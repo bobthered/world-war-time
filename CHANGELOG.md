@@ -1,0 +1,28 @@
+# Changelog
+
+Project-wide changes are recorded here. Component histories: [game](game/CHANGELOG.md), [backend](backend/CHANGELOG.md), and [frontend](frontend/CHANGELOG.md).
+
+## Unreleased
+
+### 2026-10-31
+
+#### Added
+
+- Shared project instructions covering local gameplay, immutable world recipes, acquisition, offline availability, and component responsibilities.
+- Backend foundation using SvelteKit 3, Svelte 5, TypeScript, npm, Sveltewind, and MongoDB Atlas through Mongoose, with private environment configuration and an explicit connection test.
+- Backend acquisition API accepting only explicit missing coordinates, insert-only recipe and boundary-site storage, discovery-driven biome blending, stable landmark identities, and versioned fixture asset downloads.
+- Read-only backend management map and recipe inspector, with an explicit action for generating missing quadrants.
+- Backend API documentation and acquisition JSON schema for the Godot client.
+- Backend unit, Atlas integration, and HTTP tests covering exact-coordinate acquisition, continuity, immutability, validation, assets, and restart persistence.
+- Root and component changelogs, including initial changelog files for the game and frontend directories. Game and frontend applications have not been implemented.
+
+#### Changed
+
+- All existing AGENTS.md files now require a suggested Git commit message beginning with `fix: `, `feat: `, or `refactor: ` after completing work, without creating a commit.
+- Project instructions now require updates to the root changelog and each affected component changelog, keeping component entries scoped to that component.
+
+#### Fixed
+
+- Backend oversized-request handling now discards excess bytes without cancelling the incoming stream, allowing a clean validation response instead of closing the socket.
+- Backend production form origin configuration uses SvelteKit 3's `paths.origin`.
+- Backend explicitly installs the icon dependency needed by Sveltewind's component exports.

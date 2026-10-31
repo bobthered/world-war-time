@@ -2,6 +2,8 @@
 
 ## Scope and workflow
 
+- When finishing work, always provide a suggested Git commit message in the final response. It must begin with `fix: `, `feat: `, or `refactor: `, whichever best describes the completed changes. Do not commit anything; provide the message only.
+- Maintain `CHANGELOG.md` at the repository root and in each first-level component directory (`game/`, `backend/`, `frontend/`). Record every completed change in the root changelog and in each affected component's changelog. The root covers the whole project; component changelogs contain only changes for that component. Preserve existing history and add entries under `Unreleased`, grouped by date. Do not describe planned work as completed.
 - This repository is the project root. Keep game, backend, and public website work here, not in a temporary chat workspace.
 - Preserve the distinction between agreed requirements and proposals below. Do not treat an earlier assistant suggestion as user approval.
 - Work on the task requested. Creating these instructions does not authorize scaffolding or implementing the prototype.
@@ -24,6 +26,7 @@
 - Target approximately half a mile by half a mile per quadrant. An exact internal size such as 800 meters is still a proposal.
 - On entering a quadrant, ensure its centered 3x3 neighborhood is available locally.
 - Request only missing definitions/assets. The server looks up those quadrants and creates any that have never been seeded.
+- Acquisition requests contain only an explicit list of missing quadrant coordinates; the server must not expand that list to a full 3x3. Moving east from a fully acquired 3x3 requests only the three new eastern quadrants.
 - Server generation is triggered for missing members of the requested neighborhood, even if the player never physically enters them.
 - Persist successfully acquired content locally. Previously acquired quadrants do not require periodic refresh or repeated server fetching during normal play.
 - Offline, fully acquired areas remain playable. Restrict access to areas whose recipes or required assets are unavailable until they can be fetched.
@@ -75,12 +78,12 @@
 ## Intended repository organization and stack
 
 - game/: Godot development project; GDScript is the intended learning/development direction.
-- backend/: SvelteKit application for backend management and world/content API. The user intends to write this; agree on contracts before assuming responsibility for implementation.
+- backend/: Authorized SvelteKit 3 / Svelte 5 TypeScript backend prototype, using npm, Sveltewind components, and MongoDB Atlas through Mongoose. The JSON contract lives in backend/docs/api.md.
 - frontend/: Separate public website, including eventual user submissions. Folder name may be adjusted when scaffolding is requested; website/ was an earlier proposal.
 - The user knows JavaScript/TypeScript and previously used PHP. Prefer TypeScript for web/backend code.
 - The user requested SvelteKit 3; verify available compatible versions before setup rather than silently assuming or substituting a version.
 - Shared contracts, content definitions, tools, and design docs may receive separate folders when needed. These are proposed additions, not existing scaffolding.
-- Godot is the current intended game direction. Final rendering setup, backend database, hosting, package manager, and exact dependencies are not yet selected. PostgreSQL/Node.js were recommendations, not approved infrastructure requirements.
+- Godot is the current intended game direction. Final rendering setup and production hosting remain open. Backend database and package manager are now selected above; PostgreSQL was an earlier recommendation, not the selected database.
 
 ## Proposed first prototype (not yet authorized by this file)
 

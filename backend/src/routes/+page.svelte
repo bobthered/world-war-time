@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Alert, Badge, Button, Card, Code, Div, H1, H2, Main, P } from 'sveltewind/components';
+	import { A, Alert, Badge, Button, Card, Code, Div, H1, H2, Main, P } from 'sveltewind/components';
 	import type { PageProps } from './$types';
 	let { data, form }: PageProps = $props();
 	let testing = $state(false);
@@ -43,7 +43,8 @@
 		</Card>
 		<Card class="space-y-2 bg-white p-6">
 			<H2 class="font-semibold">Management interface</H2>
-			<P class="text-sm text-stone-600">Sveltewind components are configured. World browsing and generation will be added with the recipe API.</P>
+			<P class="text-sm text-stone-600">Browse generated quadrants, inspect immutable recipes, and explicitly discover new areas.</P>
+			<A href="/world">Open world atlas</A>
 		</Card>
 	</Div>
 </Main>

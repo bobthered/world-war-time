@@ -1,0 +1,52 @@
+import { COORDINATE_LIMIT, coordinateKey, type Coordinate } from '../world.js';
+
+export class InputError extends Error {}
+export function coordinate(value: unknown): Coordinate {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InputError('Expected {x, y}.');
+	const obj = value as Record<string, unknown>;
+	if (Object.keys(obj).some((key) => key !== 'x' && key !== 'y')) throw new InputError('Unknown coordinate field.');
+	for (const axis of ['x', 'y']) {
+		if (typeof obj[axis] !== 'number' || !Number.isSafeInteger(obj[axis]) || Math.abs(obj[axis]) > COORDINATE_LIMIT) {
+			throw new InputError(`Coordinates must be integers within +/-${COORDINATE_LIMIT}.`);
+		}
+	}
+	return { x: obj.x as number, y: obj.y as number };
+}
+export function acquisition(value: unknown): Coordinate[] {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InputError('Expected {coordinates: [...]}.');
+	const obj = value as Record<string, unknown>;
+	if (Object.keys(obj).length !== 1 || !Array.isArray(obj.coordinates)) throw new InputError('Only coordinates is accepted.');
+	if (obj.coordinates.length < 1 || obj.coordinates.length > 9) throw new InputError('Request 1 to 9 missing coordinates.');
+	const points = obj.coordinates.map(coordinate);
+	if (new Set(points.map(coordinateKey)).size !== points.length) throw new InputError('Duplicate coordinates are not allowed.');
+	return points;
+}
+export function queryInteger(value: string | null, fallback?: number) {
+	if (value === null && fallback !== undefined) return fallback;
+	if (value === null || !/^-?\d+$/.test(value)) throw new InputError('Expected an integer query parameter.');
+	const number = Number(value);
+	if (!Number.isSafeInteger(number) || Math.abs(number) > COORDINATE_LIMIT) throw new InputError('Query coordinate out of range.');
+	return number;
+}
+export async function readAcquisition(request: Request) {
+	if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') throw new InputError('Use application/json.');
+	const reader = request.body?.getReader();
+	if (!reader) throw new InputError('Missing JSON body.');
+	const chunks: Uint8Array[] = [];
+	let length = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			length += value.length;
+			// Drain excess bytes without retaining them. Cancelling Node's incoming
+			// request stream can destroy its socket before the 400 response is sent.
+			if (length <= 4096) chunks.push(value);
+		}
+	} finally { reader.releaseLock(); }
+	if (length > 4096) throw new InputError('Request body exceeds 4096 bytes.');
+	let body: unknown;
+	try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+	catch { throw new InputError('Malformed JSON.'); }
+	return acquisition(body);
+}
