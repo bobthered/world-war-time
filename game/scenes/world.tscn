@@ -3,6 +3,12 @@
 [ext_resource type="PackedScene" path="res://scenes/stage.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/world.gd" id="2"]
 [ext_resource type="Material" path="res://assets/mist.tres" id="3"]
+[ext_resource type="Shader" path="res://assets/daylight.gdshader" id="4"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="5"]
+
+[sub_resource type="ShaderMaterial" id="Sky"]
+shader = ExtResource("4")
+resource_local_to_scene = true
 
 [sub_resource type="PlaneMesh" id="MistPlane"]
 size = Vector2(160, 160)
@@ -15,11 +21,23 @@ position = Vector3(16, -0.1, -16)
 mesh = SubResource("MistPlane")
 material_override = ExtResource("3")
 
-[node name="Status" type="Label" parent="Interface" index="1"]
+[node name="Daylight" type="ColorRect" parent="Interface" index="0"]
+material = SubResource("Sky")
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+
+[node name="Hud" type="Control" parent="Interface" index="1"]
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("5")
+
+[node name="Status" type="Label" parent="Interface" index="2"]
 offset_left = 10.0
-offset_top = 9.0
+offset_top = 66.0
 offset_right = 630.0
-offset_bottom = 77.0
+offset_bottom = 138.0
 theme_override_colors/font_color = Color(1, 0.94, 0.76, 1)
 theme_override_colors/font_outline_color = Color(0.06, 0.04, 0.15, 1)
 theme_override_constants/outline_size = 5

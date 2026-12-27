@@ -1,10 +1,29 @@
 extends CharacterBody3D
 
 signal moved(previous: Vector3)
+signal strike
+signal interact
+signal fallen
 
 const SPEED := 2.5
+const Journey := preload("res://scripts/journey.gd")
 var stride := 0.0
 var controls_enabled := true
+var journey: Journey
+var direction := Vector3(1, 0, 1).normalized()
+var roll_time := 0.0
+var swing_time := 0.0
+var swing_length := 0.0
+var invulnerable := 0.0
+var recovery := 0.0
+var impulse := Vector3.ZERO
+var exhausted := false
+var idle := 0.0
+var hand: Node3D
+var tools: Array[Node3D] = []
+var chopping := false
+var slash := ImmediateMesh.new()
+var edge := StandardMaterial3D.new()
 
 @onready var model: Node3D = $Traveler
 @onready var left_leg: Node3D = $Traveler/LeftBoot
@@ -12,28 +31,132 @@ var controls_enabled := true
 @onready var cloak: Node3D = $Traveler/Cloak
 
 
+func equip(data: Journey, material: Material) -> void:
+	journey = data
+	if tools.is_empty():
+		var trail := MeshInstance3D.new()
+		trail.mesh = slash
+		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge.cull_mode = BaseMaterial3D.CULL_DISABLED
+		edge.vertex_color_use_as_albedo = true
+		edge.vertex_color_is_srgb = true
+		trail.material_override = edge
+		add_child(trail)
+		hand = Node3D.new()
+		model.add_child(hand)
+		for scene in [preload("res://assets/sword.glb"), preload("res://assets/axe.glb")]:
+			var tool := scene.instantiate() as Node3D
+			for mesh in tool.find_children("*", "MeshInstance3D", true, false):
+				mesh.material_override = material
+			hand.add_child(tool)
+			tools.append(tool)
+	model.rotation.y = journey.yaw
+	direction = Vector3(sin(journey.yaw), 0, cos(journey.yaw))
+	stop_action()
+
+
+func stop_action() -> void:
+	roll_time = 0
+	swing_time = 0
+	chopping = false
+	impulse = Vector3.ZERO
+	invulnerable = 0
+	recovery = 0
+	exhausted = false
+	model.visible = true
+	_pose(0, false)
+
+
+func _spend(cost: float) -> bool:
+	if journey.stamina < cost:
+		return false
+	journey.stamina -= cost
+	recovery = 0.65
+	return true
+
+
+func swing(chop := false) -> bool:
+	if swing_time > 0 or roll_time > 0 or not _spend(14 if chop or journey.weapon else 9):
+		return false
+	chopping = chop
+	swing_length = 0.52 if chop or journey.weapon else 0.36
+	swing_time = swing_length
+	return true
+
+
+func hit(amount: int, push: Vector3) -> void:
+	if invulnerable > 0 or not controls_enabled:
+		return
+	journey.health = maxi(0, journey.health - maxi(1, amount - journey.defense()))
+	invulnerable = 0.95
+	impulse = push.normalized() * 7.5
+	if journey.health == 0:
+		fallen.emit()
+
+
+func _actions(delta: float, walking: bool) -> float:
+	invulnerable = maxf(0, invulnerable - delta)
+	recovery = maxf(0, recovery - delta)
+	roll_time = maxf(0, roll_time - delta)
+	if swing_time > 0:
+		var contact := swing_length * 0.55
+		if swing_time > contact and swing_time - delta <= contact and not chopping:
+			strike.emit()
+		swing_time = maxf(0, swing_time - delta)
+		if swing_time == 0:
+			chopping = false
+	if roll_time == 0 and swing_time == 0:
+		if Input.is_action_just_pressed("roll") and _spend(26):
+			roll_time = 0.34
+			invulnerable = maxf(invulnerable, 0.32)
+		elif Input.is_action_just_pressed("interact"):
+			interact.emit()
+		elif Input.is_action_just_pressed("attack"):
+			swing()
+	if roll_time > 0:
+		return 8.0
+	if journey.stamina >= 25:
+		exhausted = false
+	if walking and Input.is_action_pressed("sprint") and not exhausted and swing_time <= 0:
+		if _spend(16.0 * delta):
+			return 4.8
+		exhausted = true
+	if recovery <= 0:
+		journey.stamina = minf(journey.max_stamina(), journey.stamina + delta * 24)
+	return 1.1 if swing_time > 0 else SPEED
+
+
 func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = Vector3.ZERO
-	if input:
+	if input or journey:
 		var camera := get_viewport().get_camera_3d()
 		# Rotate the movement axes with the view, keeping speed on the ground plane.
 		var right := camera.global_basis.x
 		var down := right.cross(Vector3.UP)
-		var direction := right * input.x + down * input.y
-		model.rotation.y = atan2(direction.x, direction.z)
+		if input and roll_time == 0 and swing_time == 0:
+			direction = right * input.x + down * input.y
+			model.rotation.y = atan2(direction.x, direction.z)
+		var speed := SPEED
+		if journey:
+			if not controls_enabled:
+				return
+			speed = _actions(delta, input != Vector2.ZERO)
+			if roll_time > 0:
+				input = Vector2(direction.dot(right), direction.dot(down))
 		# At low FPS a one-pixel camera step can be slower than the player.
 		# Keep a margin on screen while still allowing immediate turns back.
 		var screen := get_viewport().get_visible_rect()
-		var projected := camera.unproject_position(global_position + direction * SPEED * delta)
+		var projected := camera.unproject_position(global_position + direction * speed * delta)
 		var ahead := (projected - screen.get_center()) / screen.size
 		if absf(ahead.x) > 0.15 and ahead.x * input.x > 0:
 			input.x = 0
 		if absf(ahead.y) > 0.15 and ahead.y * input.y > 0:
 			input.y = 0
-		velocity = (right * input.x + down * input.y) * SPEED
+		velocity = (right * input.x + down * input.y) * speed + impulse
+		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
 	var previous := position
 	move_and_slide()
 	if previous != position:
@@ -44,7 +167,58 @@ func _physics_process(delta: float) -> void:
 		stride = fmod(stride + distance * 5.0, TAU)
 	elif not input or is_on_wall():
 		stride = 0.0
+	_pose(delta, distance > 0.0001)
+
+
+func _pose(delta: float, walking: bool) -> void:
+	idle += delta
 	left_leg.rotation.x = sin(stride) * 0.65
 	right_leg.rotation.x = -left_leg.rotation.x
 	model.position.y = absf(sin(stride)) * 0.07
 	cloak.rotation.x = absf(sin(stride)) * 0.18
+	if not journey:
+		return
+	var breath := sin(idle * 3.6)
+	var run := velocity.length() > 3.0
+	var progress := 1.0 - roll_time / 0.34
+	model.rotation.x = TAU * progress if roll_time > 0 else (0.21 if run else 0.0)
+	model.position.y += (1.0 - cos(TAU * progress)) * 0.94 if roll_time > 0 else 0.0
+	model.scale.y = 0.74 + (0.0 if walking else breath * 0.018)
+	model.visible = invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
+	cloak.rotation.x += 0.45 if run else 0.08 + breath * 0.07
+	hand.visible = roll_time <= 0
+	tools[0].visible = not chopping and journey.weapon == 0
+	tools[1].visible = not tools[0].visible
+	if slash.get_surface_count() > 0:
+		slash.clear_surfaces()
+	hand.position = Vector3(-0.7, 0.92, 0.31 + sin(stride) * 0.27)
+	hand.rotation = Vector3(0.86 + breath * 0.06, -0.48, 0.28)
+	if swing_time > 0:
+		var t := 1.0 - swing_time / swing_length
+		var arc := smoothstep(0.13, 0.72, t)
+		var angle := lerpf(-1.7, 1.45, arc)
+		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
+		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
+		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
+		if not chopping and t > 0.16 and t < 0.82:
+			_sweep(angle, t)
+	else:
+		model.rotation.y = atan2(direction.x, direction.z)
+
+
+# Trace the leading edge of the weapon in the same plane as the melee hit.
+func _sweep(angle: float, t: float) -> void:
+	var end := atan2(direction.x, direction.z) + angle
+	var span := angle - lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
+	var tint := Color("5ee3dc") if journey.weapon == 0 else Color("ffad54")
+	slash.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 17:
+		var f := i / 16.0
+		var a := end - span * (1.0 - f)
+		var radial := Vector3(sin(a), 0, cos(a))
+		var tip := radial * 2.63 + Vector3.UP * (1.3 - t * 0.95)
+		slash.surface_set_color(tint)
+		slash.surface_add_vertex(tip - radial * (0.55 * f))
+		slash.surface_set_color(Color("fffbd6"))
+		slash.surface_add_vertex(tip)
+	slash.surface_end()

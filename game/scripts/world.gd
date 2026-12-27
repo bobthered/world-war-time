@@ -3,6 +3,8 @@ extends "res://scripts/stage.gd"
 const Cache := preload("res://scripts/world_cache.gd")
 const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const Chunk := preload("res://scripts/world_chunk.gd")
+const Journey := preload("res://scripts/journey.gd")
+const Beetle := preload("res://scripts/beetle.gd")
 const SIZE := Chunk.Terrain.SIZE
 const RADIUS := 2
 
@@ -19,8 +21,18 @@ var busy := false
 var problem := ""
 var blocked := false
 var started := false
+var journey := Journey.new()
+var saves_enabled := true
+var save_timer := 0.0
+var respawn := false
+var interaction: Node3D
+var save_blocked := false
+var remember_slot := false
+var paused := false
+var prompt_interval := 0.0
 
 @onready var player: CharacterBody3D = $Player
+@onready var hud := $Interface/Hud
 
 
 func _ready() -> void:
@@ -34,11 +46,58 @@ func _ready() -> void:
 	grass.vertex_color_is_srgb = true
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
-	origin = _key(Vector3.ZERO, spawn) * SIZE
-	player.position = _local(spawn)
+	$Interface/Hint.hide()
+	player.moved.connect(_moved)
+	player.strike.connect(_strike)
+	player.interact.connect(_interact)
+	player.fallen.connect(_fallen)
+	var slot := 1
+	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
+		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
+	_start(slot)
+
+
+func _folder() -> String:
+	if not saves_enabled or not Cache._valid_id(cache.world_id):
+		return ""
+	return cache.root.path_join(cache.world_id).path_join("journeys")
+
+
+func _start(slot: int) -> void:
+	var next := Journey.new()
+	if not next.open(_folder(), slot):
+		hud.info = next.fault
+		if not started:
+			journey = next
+			save_blocked = true
+			player.controls_enabled = false
+			$Interface/Status.text = next.fault + "    I   Slots"
+		return
+	journey = next
+	save_blocked = false
+	remember_slot = true
+	started = false
+	interaction = null
+	blocked = false
+	hud.menu = false
+	hud.remaining = 0
+	hud.prompt = ""
+	for chunk in chunks.values():
+		chunk.queue_free()
+	chunks.clear()
+	pending.clear()
 	player.visible = false
 	player.controls_enabled = false
-	player.moved.connect(_moved)
+	var fabric := paint.duplicate()
+	fabric.set_shader_parameter("is_player", true)
+	player.equip(journey, fabric)
+	player.collision_mask = 3
+	if journey.revision > 0:
+		origin = journey.anchor
+		player.position = Vector3(journey.offset.x, 0, journey.offset.y)
+	else:
+		origin = _key(Vector3.ZERO, spawn) * SIZE
+		player.position = _local(spawn)
 	sector = Discovery.coordinate(player.position, origin)
 	_refresh()
 
@@ -99,7 +158,7 @@ func _build(key: Vector2i) -> void:
 	var point := Discovery.coordinate(Vector3.ZERO, key * SIZE)
 	var chunk := Chunk.new()
 	chunk.position = _local(key * SIZE)
-	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.marker)
+	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.marker, journey.changes)
 	chunks[key] = chunk
 	add_child(chunk)
 
@@ -112,8 +171,22 @@ func _process(delta: float) -> void:
 			started = true
 			_follow_ground()
 			$Camera.snap_to_target()
+			journey.folder = _folder()
+			if not journey.folder.is_empty():
+				_save()
 			_status()
 	super(delta)
+	if not started or paused:
+		return
+	journey.hour = fposmod(journey.hour + delta / 20.0, 24.0)
+	save_timer += delta
+	if save_timer >= 10:
+		_save()
+	prompt_interval -= delta
+	if prompt_interval <= 0:
+		prompt_interval = 0.12
+		_nearest()
+		_region()
 
 
 func _follow_ground() -> void:
@@ -157,26 +230,239 @@ func _moved(previous: Vector3) -> void:
 func _status() -> void:
 	visible = started
 	player.visible = started
-	player.controls_enabled = started and not $Interface/Backdrop.visible
-	var label := "Sector  %d, %d" % [sector.x, sector.y]
-	if busy:
-		label += "     •     Fetching nearby sectors…"
+	paused = $Interface/Backdrop.visible or hud.menu or respawn
+	player.controls_enabled = started and not paused
+	var label := ""
+	if save_blocked:
+		label = journey.fault + "    I   Slots"
+	elif busy:
+		label = "Fetching nearby sectors…"
 	elif not problem.is_empty():
-		label += "     •     R   Retry\n" + problem
+		label = "R   Retry     " + problem
 	elif not started:
 		label = "Preparing terrain…"
 	if blocked and not busy:
 		label = "Unexplored ground     •     R   Retry"
 	$Interface/Status.text = label
+	$Interface/Status.visible = not paused
 
 
 func _toggle_diagnostics() -> void:
+	if hud.menu:
+		return
 	super()
+	hud.visible = not $Interface/Backdrop.visible
 	_status()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	super(event)
-	if event.is_pressed() and not event.is_echo() and event.keycode == KEY_R and not busy:
+	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
+		return
+	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked:
 		blocked = false
 		_refresh()
+	if not started and (not save_blocked and (busy or _folder().is_empty())):
+		return
+	if event.keycode == KEY_I or event.keycode == KEY_ESCAPE:
+		hud.info = ""
+		if hud.menu:
+			hud.menu = false
+		else:
+			_save()
+			hud.show_slots()
+		_status()
+		return
+	if hud.menu and event.keycode in [KEY_1, KEY_2, KEY_3]:
+		var number: int = event.keycode - KEY_1 + 1
+		if busy:
+			hud.info = "Finish discovery before switching."
+		elif not started or _save():
+			_start(number)
+		return
+	if not started:
+		return
+	match event.keycode:
+		KEY_Q:
+			if player.swing_time == 0:
+				journey.weapon = 1 - journey.weapon
+				_feedback(journey.WEAPONS[journey.weapon] + " equipped")
+		KEY_H:
+			if journey.bag.Herbs > 0 and journey.health < journey.max_health():
+				journey.bag.Herbs -= 1
+				journey.health = mini(journey.health + 35, journey.max_health())
+				_feedback("Herb used")
+			else:
+				_feedback("Full health" if journey.health == journey.max_health() else "No herbs")
+		KEY_C:
+			if hud.menu and not journey.armored:
+				if journey.bag.Wood >= 3 and journey.bag.Shells >= 2:
+					journey.bag.Wood -= 3
+					journey.bag.Shells -= 2
+					journey.armored = true
+					_feedback("Shell vest equipped")
+				else:
+					hud.info = "Need 3 wood and 2 shells"
+		KEY_F5:
+			_feedback("Saved to slot %d" % journey.slot)
+
+
+func _save() -> bool:
+	save_timer = 0
+	if not started or save_blocked or respawn or journey.health <= 0:
+		return false
+	journey.anchor = origin
+	journey.offset = Vector2(player.position.x, player.position.z)
+	journey.yaw = atan2(player.direction.x, player.direction.z)
+	if not journey.save():
+		return false
+	if remember_slot and not journey.folder.is_empty():
+		if not cache._write(journey.folder + "/active", str(journey.slot).to_utf8_buffer()):
+			journey.fault = "Saved. Could not remember the active slot."
+			return false
+		remember_slot = false
+	return true
+
+
+func _exit_tree() -> void:
+	_save()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_save()
+
+
+func _feedback(text: String) -> void:
+	if not _save():
+		text = journey.fault
+	if hud.menu:
+		hud.info = text
+		hud.show_slots()
+	else:
+		hud.notify(text)
+
+
+func _physics_process(delta: float) -> void:
+	if not started or paused:
+		return
+	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
+		if enemy.is_queued_for_deletion() or not is_ancestor_of(enemy):
+			continue
+		enemy.tick(delta, self)
+		if respawn:
+			break
+
+
+func height_at(pos: Vector3) -> float:
+	var key := _key(pos, origin)
+	if not chunks.has(key):
+		return NAN
+	var chunk: Chunk = chunks[key]
+	var local := pos - chunk.position
+	return chunk.field.at(local.x, -local.z).w
+
+
+func clear_path(a: Vector3, b: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(a + Vector3.UP, b + Vector3.UP, 1, [player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _region() -> void:
+	var key := _key(player.position, origin)
+	if not chunks.has(key):
+		return
+	var chunk: Chunk = chunks[key]
+	var pos: Vector3 = player.position - chunk.position
+	var s := chunk.field.at(pos.x, -pos.z)
+	var p := chunk.base + Vector2(pos.x, -pos.z)
+	if p.length() < 25:
+		hud.biome = "Lantern Vale"
+	elif s.z > maxf(s.x, s.y):
+		hud.biome = "Heath"
+	else:
+		hud.biome = "Forest" if s.y > s.x else "Meadow"
+
+
+func _nearest() -> void:
+	interaction = null
+	var best := 2.55
+	for obj: Node3D in get_tree().get_nodes_in_group("interactions"):
+		if not is_ancestor_of(obj):
+			continue
+		var distance := obj.global_position.distance_to(player.position)
+		if distance < best:
+			best = distance
+			interaction = obj
+	hud.prompt = interaction.get_meta("action") if interaction else ""
+
+
+func _interact() -> void:
+	_nearest()
+	if not interaction:
+		hud.notify("Move closer to a tree, herb, chest or shrine")
+		return
+	var action: String = interaction.get_meta("action")
+	var id: String = interaction.get_meta("id")
+	var chunk := interaction.get_parent() as Chunk
+	var facing: Vector3 = interaction.global_position - player.position
+	facing.y = 0
+	if facing.length() > 0.01:
+		player.direction = facing.normalized()
+	if action == "Rest":
+		journey.health = journey.max_health()
+		journey.stamina = journey.max_stamina()
+		journey.hour = 20.0 if journey.hour >= 6 and journey.hour < 18 else 8.0
+		_feedback("Rested until dusk" if journey.hour == 20 else "Rested until morning")
+		return
+	if journey.changes.has(id):
+		return
+	var text := ""
+	match action:
+		"Chop tree":
+			if not player.swing(true):
+				hud.notify("Recover stamina to chop")
+				return
+			text = journey.reward(id, {"Wood": 3}, 5)
+		"Gather herb":
+			text = journey.reward(id, {"Herbs": 1}, 3)
+		"Open chest":
+			text = journey.reward(id, {"Coins": 12, "Herbs": 2}, 10)
+		_:
+			return
+	chunk.collect(interaction)
+	interaction = null
+	hud.prompt = ""
+	_feedback(text)
+
+
+func _strike() -> void:
+	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
+		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id):
+			continue
+		var diff: Vector3 = enemy.global_position - player.position
+		diff.y = 0
+		if diff.length() > 3.0 or player.direction.dot(diff.normalized()) < 0.18:
+			continue
+		if not clear_path(player.position, enemy.global_position):
+			continue
+		if enemy.damage(journey.power(), diff):
+			_feedback(journey.reward(enemy.id, {"Shells": 1, "Coins": 4}, 25))
+
+
+func _fallen() -> void:
+	respawn = true
+	_status()
+	hud.notify("Fallen    •    Returning to the shrine")
+	await get_tree().create_timer(1.3).timeout
+	while busy:
+		await get_tree().process_frame
+	journey.health = journey.max_health()
+	journey.stamina = journey.max_stamina()
+	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE
+	journey.offset = Vector2(spawn.x - journey.anchor.x, journey.anchor.y - spawn.y)
+	respawn = false
+	if journey.save():
+		_start(journey.slot)
+	else:
+		_status()

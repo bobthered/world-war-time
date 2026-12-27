@@ -8,6 +8,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Three independent local save slots track position, facing, time, stats, equipment, inventory and permanent object changes. Autosave, manual save, last-slot resume and alternating checksummed snapshots support offline play and recovery.
+- Added sprinting, idle and movement poses, collisions, interaction prompts, falling trees and stumps, herb gathering, chests, shrine rest and respawn.
+- The traveler can swing a sword or axe, dodge and fight patrolling ember beetles. The combat system tracks stamina, health, attack warnings, knockback, damage immunity, loot, XP and level bonuses.
+- A native 640×480 HUD and inventory show health, stamina, XP, region, time, playthroughs and gear. Two shells and three wood craft a protective vest.
+- Eight new Blender models, stronger biome colors, animated shallow water, village paths, cottages, a ruined arch and changing daylight with lamp and window lighting.
+- Added a guide to controls and local saves. The exploration suite now tests independent timelines, harvesting, both weapons, crafting, death, offline reload and interrupted save recovery.
 - F5 opens an explorable world with rolling hills, blended biomes, seeded scenery, paths and verified landmark markers. A moving window loads up to 25 nearby chunks and preserves whole-pixel camera movement across origin shifts.
 - The game caches recipes and verified landmark bytes locally, requests missing neighbors on sector entry, and supports offline traversal, mist at unavailable boundaries and manual retry with R.
 - The live exploration suite now drives the main scene and verifies client terrain seams, repeatable reloads, offline restrictions, changed world identity and asset recovery. The standalone courtyard shares its player, camera and diagnostics with the main scene.

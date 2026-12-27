@@ -52,6 +52,7 @@ func _open(transport: Node, spawn: Vector2i) -> bool:
 		await process_frame
 	game = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	game.spawn = spawn
+	game.saves_enabled = false
 	game.cache = Cache.new(transport, directory)
 	game.cache.requesting.connect(func(points): requests.append(points))
 	root.add_child(game)
@@ -164,12 +165,21 @@ func _run() -> void:
 	if not game.started or requests.size() != 2:
 		return _fail("Asset retry should restore play without requesting recipes")
 	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
+	game.cache.api = offline
+	var gameplay := preload("res://tests/gameplay.gd").new()
+	if not await gameplay.run(game):
+		return _fail("Gameplay checks failed")
+	print("PASS: two timelines, chopping, combat, leveling, crafting, respawn and backup recovery")
 	quit(0)
 
 
 func _layout(chunk: Node3D) -> Array:
 	var result := []
 	for child in chunk.get_children():
+		if child is World.Beetle:
+			# Live patrols can move between the last mesh load and this check.
+			result.append([child.id, child.home])
+			continue
 		result.append(child.transform)
 		if child is MeshInstance3D:
 			result.append(child.mesh.get_aabb())

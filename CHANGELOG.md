@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- The Godot adventure now supports three local playthroughs with autosave, offline resume and recovery from an interrupted write. Harvests, opened chests, defeated enemies, inventory and progression persist independently of server recipes.
+- Added sprinting, obstacle collisions, harvesting, sword and axe combat, dodge rolls, ember beetles, experience, equipment and crafting. The starter settlement includes a shrine, cottages, a ruined arch, winding paths, shallow water and a day/night cycle.
+- Expanded the Godot exploration test to cover the path from chopping a tree and defeating two beetles to crafting a shell vest, respawning and reloading offline.
 - Godot now opens a streamed 3D world with server-defined terrain, automatic sector discovery, local recipe and landmark storage, and offline travel through acquired areas. The fixed courtyard remains available for movement tests.
 - A live Godot exploration test walks the player east and back against a temporary MongoDB world, checking that discovery adds only three sectors and preserves the original nine.
 - Playable 3D Godot courtyard with original Blender assets, eight-direction movement, collisions and F2 API diagnostics. The game and UI render at 640×480 with integer scaling, antialiasing disabled and an orthographic camera that tracks in whole pixels.

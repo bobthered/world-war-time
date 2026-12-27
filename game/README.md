@@ -4,11 +4,38 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ## Exploring the world
 
-Each launch starts six metres south of the landmark in sector (0, 0). The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. The client uses only local content when the neighborhood is already complete. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
+A new playthrough starts six metres south of the landmark in sector (0, 0). The game resumes the last active slot on subsequent launches. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. The client uses only local content when the neighborhood is already complete. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
 Recipes and the verified landmark live under `user://worlds/`, grouped by backend URL, world identity and schema. The current v1 reader accepts the pinned prototype landmark revision. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
-The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Seeded scenery remains nonblocking under the v1 open-ground policy. Nearby chunks share an integer origin to keep movement precise far from spawn.
+The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Nearby chunks share an integer origin to keep movement precise far from spawn.
+
+The v1 landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. The prototype repeats a small village and ruined arch near each sector center. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play.
+
+## Your first playthrough
+
+Approach the red maple just above and left of the starting spot. Press **E** when the prompt appears to chop it for three wood. Open the gold chest to the right of the shrine for coins and healing herbs. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+
+| Input | Action |
+| --- | --- |
+| WASD or arrows, hold Shift | Walk or sprint |
+| Space | Roll in the movement or facing direction with brief damage immunity |
+| J or left click | Swing in the direction the traveler faces |
+| Q | Switch between the faster sword and harder-hitting axe |
+| E | Chop, gather, open a chest or rest at the shrine until dusk or morning |
+| H | Consume an herb to restore up to 35 HP |
+| I or Esc | Pause and open or close the inventory and playthrough menu |
+| C in inventory | Craft and equip the shell vest for five extra defense |
+| 1, 2 or 3 in inventory | Save and switch playthroughs |
+| F5 while playing | Save immediately |
+
+Sprinting, rolling and swinging cost stamina. Ease off to recover. Gathering and combat award XP. Leveling raises maximum health, stamina, attack and defense. Falling returns the traveler near the starting shrine with their gear and progress intact.
+
+### Local saves
+
+Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and an empty pack. Switch back to see the stump and your own inventory.
+
+Saves live in `user://worlds/<backend hash>/<world ID>/journeys/`, alongside the immutable `v1/` cache. Godot saves every ten seconds of play, on rewards, rest, equipment or inventory changes, slot switches, loss of focus and normal exit. Each slot alternates between two checksummed snapshots. The newest readable revision wins. If both are damaged, choose another slot while preserving the affected files. Back up the entire world directory to keep both progress and offline content.
 
 On Windows, install the standard editor with `winget install --id GodotEngine.GodotEngine --exact --source winget --scope user`. Restart your terminal after installation to pick up PATH changes; if command aliases are unavailable, run the executable from the installation directory.
 
@@ -24,7 +51,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate all six models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets.
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
@@ -80,3 +107,5 @@ try {
 ```
 
 The test starts the F5 scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
+
+The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
