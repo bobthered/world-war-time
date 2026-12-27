@@ -1,0 +1,28 @@
+[
+  {
+    "name": "The Bell Hound", "arena": "The Sunken Belfry", "gate": "cave", "beast": "wolf",
+    "lore": "When the first hour vanished, the bell keeper sent his hound down to fetch it. It came back with a second shadow.",
+    "warning": "Wait for the double flash. Step across its charge, then strike.",
+    "requirement": "hunt", "hint": "Claim Mira’s wolf bounty in this settlement."
+  },
+  {
+    "name": "Cinder Regent", "arena": "Ash Orchard", "gate": "grove", "beast": "beetle",
+    "lore": "The orchard burned for a single second. The Regent keeps that second alive under its shell.",
+    "warning": "Keep a roll in reserve. Heat spreads through the floor before each eruption.",
+    "requirement": "sunstone", "hint": "Carry a sunstone from a bounty or a ruin."
+  },
+  {
+    "name": "The Lost Watch", "arena": "The Last Lift", "gate": "lift", "beast": "wolf",
+    "lore": "A watchman stayed below to wind the lift. Each turn brought a younger soldier back from the war.",
+    "warning": "A parry interrupts its rush. The floor keeps ticking even while it is stunned.",
+    "requirement": "riddle", "hint": "Solve the lift keeper’s riddle.",
+    "question": "I have hands but cannot hold the rope. What am I?",
+    "choices": ["A clock", "A knot", "A river"], "answer": 0
+  },
+  {
+    "name": "Keeper of Noon", "arena": "The Hollow Dial", "gate": "well", "beast": "beetle",
+    "lore": "Beneath the well lies a dial with no shadow. The Keeper struck out noon to stop the armies meeting.",
+    "warning": "When the dial turns red, leave the marked ground. After the flash, close in.",
+    "requirement": "shells", "hint": "Carry two beetle shells to the well."
+  }
+]

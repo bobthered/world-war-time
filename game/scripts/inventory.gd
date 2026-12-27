@@ -1,7 +1,11 @@
 extends RefCounted
-## Slots are stable indices. Empty cells are null. Each weapon occupies one cell.
-const PACK_SIZE := 16
-const VAULT_SIZE := 24
+## A covered cell refers to the top-left cell. Only anchors are serialized.
+const PACK_COLS := 8
+const VAULT_COLS := 12
+const ROWS := 8
+const PACK_SIZE := PACK_COLS * ROWS
+const VAULT_SIZE := VAULT_COLS * ROWS
+const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
 const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 99, "Fangs": 10, "Sunstones": 5}
 const WEAPONS := ["Sword", "Axe"]
 const FISTS := {"kind": "Fists", "damage": 8, "cost": 6, "ms": 300, "rank": 0}
@@ -14,9 +18,67 @@ func _init(starter := true) -> void:
 	pack.resize(PACK_SIZE)
 	vault.resize(VAULT_SIZE)
 	if starter:
-		pack[0] = {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0}
-		pack[1] = {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0}
+		_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0})
+		_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0})
 		equipped = 0
+
+
+static func anchor(slots: Array, index: int) -> int:
+	return slots[index] if slots[index] is int else index
+
+
+static func shape(item: Dictionary) -> Vector2i:
+	return SHAPES.get(item.kind, Vector2i.ONE)
+
+
+static func _cells(size: int, index: int, footprint: Vector2i) -> Array:
+	var columns := PACK_COLS if size == PACK_SIZE else VAULT_COLS
+	if index % columns + footprint.x > columns or index / columns + footprint.y > ROWS:
+		return []
+	var result := []
+	for row in footprint.y:
+		for col in footprint.x:
+			result.append(index + row * columns + col)
+	return result
+
+
+static func _place(slots: Array, index: int, item: Dictionary) -> bool:
+	var footprint := shape(item)
+	for i in (range(slots.size()) if index < 0 else [index]):
+		if slots[i] != null:
+			continue
+		var cells := _cells(slots.size(), i, footprint)
+		if cells.is_empty() or cells.any(func(pos): return slots[pos] != null):
+			continue
+		for pos in cells:
+			slots[pos] = i
+		slots[i] = item
+		return true
+	return false
+
+
+static func _clear(slots: Array, index: int) -> void:
+	for pos in _cells(slots.size(), index, shape(slots[index])):
+		slots[pos] = null
+
+
+func discard(index: int) -> void:
+	index = anchor(pack, index)
+	_clear(pack, index)
+	if equipped == index:
+		equipped = -1
+
+
+func shield_defense() -> int:
+	var best := 0
+	for item in pack:
+		if item is Dictionary and item.kind == "Shield":
+			best = maxi(best, item.defense)
+	return best
+
+
+static func snapshot(slots: Array) -> Array:
+	return slots.map(func(item): return item if item is Dictionary else null)
 
 
 static func roll(source: String, danger: int, guaranteed := false) -> Dictionary:
@@ -39,7 +101,7 @@ func held() -> Dictionary:
 func cycle() -> void:
 	for i in PACK_SIZE:
 		var index := (equipped + 1 + i) % PACK_SIZE
-		if pack[index] and pack[index].kind in WEAPONS:
+		if pack[index] is Dictionary and pack[index].kind in WEAPONS:
 			equipped = index
 			return
 
@@ -49,14 +111,14 @@ func totals() -> Dictionary:
 	for kind in LIMIT:
 		result[kind] = 0
 	for item in pack:
-		if item and item.kind in LIMIT:
+		if item is Dictionary and item.kind in LIMIT:
 			result[item.kind] += item.count
 	return result
 
 
 static func _put(slots: Array, kind: String, amount: int) -> bool:
 	for item in slots:
-		if item and item.kind == kind:
+		if item is Dictionary and item.kind == kind:
 			var moved := mini(amount, maxi(0, LIMIT[kind] - item.count))
 			item.count += moved
 			amount -= moved
@@ -76,7 +138,7 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 	for kind in cost:
 		var due: int = cost[kind]
 		for i in next.size():
-			if next[i] and next[i].kind == kind:
+			if next[i] is Dictionary and next[i].kind == kind:
 				var paid := mini(next[i].count, due)
 				next[i].count -= paid
 				due -= paid
@@ -84,14 +146,12 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 					next[i] = null
 		if due:
 			return false
+	# Reserve contiguous space before single-cell rewards can fragment it.
+	if not weapon.is_empty() and not _place(next, -1, weapon.duplicate()):
+		return false
 	for kind in items:
 		if not _put(next, kind, items[kind]):
 			return false
-	if not weapon.is_empty():
-		var index := next.find(null)
-		if index < 0:
-			return false
-		next[index] = weapon.duplicate()
 	pack = next
 	return true
 
@@ -99,17 +159,16 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 func transfer(index: int, withdraw: bool) -> String:
 	var source := vault if withdraw else pack
 	var target := pack if withdraw else vault
-	if index < 0 or index >= source.size() or not source[index]:
+	if index < 0 or index >= source.size() or source[index] == null:
 		return "Choose an occupied cell."
+	index = anchor(source, index)
 	var item: Dictionary = source[index]
 	var next := target.duplicate(true)
 	var full := "Bag full." if withdraw else "Vault full."
 	var remainder := 0
-	if item.kind in WEAPONS:
-		var free := next.find(null)
-		if free < 0:
-			return full
-		next[free] = item
+	if item.kind in SHAPES:
+		if not _place(next, -1, item):
+			return full + " Need adjacent cells."
 	else:
 		var amount := mini(item.count, LIMIT[item.kind])
 		if not _put(next, item.kind, amount):
@@ -118,7 +177,7 @@ func transfer(index: int, withdraw: bool) -> String:
 	if remainder:
 		item.count = remainder
 	else:
-		source[index] = null
+		_clear(source, index)
 	if withdraw:
 		pack = next
 	else:
@@ -135,21 +194,32 @@ static func _integer(value: Variant, low: int, high: int) -> bool:
 func restore(data: Dictionary) -> bool:
 	if data.version == 1:
 		return _legacy(data)
-	if not data.get("pack") is Array or data.pack.size() != PACK_SIZE \
-			or not data.get("vault") is Array or data.vault.size() != VAULT_SIZE \
-			or not _integer(data.get("equipped"), -1, PACK_SIZE - 1):
+	var old: bool = data.version == 2
+	var capacity := 16 if old else PACK_SIZE
+	if not data.get("pack") is Array or data.pack.size() != capacity \
+			or not data.get("vault") is Array or data.vault.size() != (24 if old else VAULT_SIZE) \
+			or not _integer(data.get("equipped"), -1, capacity - 1):
 		return false
+	equipped = -1
 	for slots in [data.pack, data.vault]:
-		for item in slots:
+		var carried := is_same(slots, data.pack)
+		var target := pack if carried else vault
+		target.fill(null)
+		for i in slots.size():
+			var item: Variant = slots[i]
 			if item == null:
 				continue
 			if not item is Dictionary or not item.get("kind") is String:
 				return false
 			if item.kind in LIMIT:
-				var cap: int = LIMIT[item.kind] if is_same(slots, data.pack) else 2147483647
+				var cap: int = LIMIT[item.kind] if carried else 2147483647
 				if not _integer(item.get("count"), 1, cap):
 					return false
 				item.count = int(item.count)
+			elif item.kind == "Shield":
+				if not _integer(item.get("defense"), 1, 9007199254740991):
+					return false
+				item.defense = int(item.defense)
 			elif item.kind in WEAPONS:
 				for key in ["rank", "damage", "cost", "ms"]:
 					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else 1000):
@@ -157,10 +227,14 @@ func restore(data: Dictionary) -> bool:
 					item[key] = int(item[key])
 			else:
 				return false
-	pack = data.pack
-	vault = data.vault
-	equipped = int(data.equipped)
-	return equipped == -1 or (pack[equipped] != null and pack[equipped].kind in WEAPONS)
+			# Reserve a 2x2 region per old slot, even for a completely full save.
+			var columns := 4 if carried else 6
+			var index: int = (i / columns * columns * 4 + i % columns * 2) if old else i
+			if not _place(target, index, item):
+				return false
+			if carried and data.equipped == i and item.kind in WEAPONS:
+				equipped = index
+	return data.equipped == -1 or equipped >= 0
 
 
 func _legacy(data: Dictionary) -> bool:

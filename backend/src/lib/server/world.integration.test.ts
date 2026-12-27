@@ -5,6 +5,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mongoWorldStore } from './world-store.js';
 import { worldModels } from './models/world.js';
+import { publishAssets, readAsset } from './models/asset-revision.js';
+import { assets } from './assets.js';
 import { acquire, viewport } from './world-service.js';
 import { BIOMES, coordinateKey, missingNeighborhood, neighborhood, sampleTerrain } from '../world.js';
 
@@ -30,6 +32,14 @@ describe.skipIf(!enabled)('Atlas persistence (isolated temporary database)', () 
 			} finally { await connection.close(); }
 		}
 	}, 15000);
+	it('publishes each reviewed asset once and reads exact binary payloads', async () => {
+		await Promise.all([publishAssets(connection!, assets.manifest), publishAssets(connection!, assets.manifest)]);
+		expect(await connection!.collection('asset_revisions').countDocuments()).toBe(assets.manifest.length);
+		for (const file of assets.manifest) {
+			const payload = await readAsset(connection!, file);
+			expect(payload?.equals(assets.lookup(file.id, String(file.revision))!.bytes)).toBe(true);
+		}
+	}, 30000);
 	it('persists exact recipes, resolves overlap, keeps boundaries and rejects updates', async () => {
 		const store = mongoWorldStore(connection!);
 		expect(await store.listRecipes(viewport({ x: 0, y: 0 }, 2))).toEqual([]);

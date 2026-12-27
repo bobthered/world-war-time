@@ -8,6 +8,10 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Acquisition publishes each required asset once in MongoDB's `asset_revisions` collection. Downloads verify the stored media type, size and digest and support repairs for older worlds.
+- Added four curated encounters and the read-only `GET /api/bosses/{tier}` route. The server assigns a stable identity, level, entrance, requirements and arena details to each tier without seeding sectors.
+- Added tests for concurrent asset publication, binary downloads, corruption handling, server restarts and the outward spiral of boss entrances.
+
 - New frontier-v2 recipes store normalized neighboring biome shares with signed variation, explicit bank locations, content dependencies and first-discovery levels from 0 to 100. The atlas and game retain the original boundary field.
 - Added a versioned biome file, bank and rare sunstone pedestal under backend/content. Added validation and tests for mixed recipe versions, asset selection, downloaded bytes and persistence.
 

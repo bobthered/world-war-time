@@ -5,6 +5,7 @@ const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const Chunk := preload("res://scripts/world_chunk.gd")
 const Journey := preload("res://scripts/journey.gd")
 const Beetle := preload("res://scripts/beetle.gd")
+const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
 const RADIUS := 2
 
@@ -30,10 +31,13 @@ var save_blocked := false
 var remember_slot := false
 var paused := false
 var prompt_interval := 0.0
+var arena: Arena
+var requested_slot := 0
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud := $Interface/Hud
 @onready var atlas := $Interface/Map
+@onready var book := $Interface/Chronicle
 
 
 func _ready() -> void:
@@ -56,7 +60,7 @@ func _ready() -> void:
 	var slot := 1
 	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
 		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
-	_start(slot)
+	_start(requested_slot if requested_slot > 0 else slot)
 
 
 func _folder() -> String:
@@ -79,6 +83,10 @@ func _start(slot: int) -> void:
 
 
 func _enter(next: Journey) -> void:
+	if arena:
+		arena.queue_free()
+		arena = null
+	book.hide()
 	journey = next
 	save_blocked = false
 	remember_slot = true
@@ -104,7 +112,7 @@ func _enter(next: Journey) -> void:
 	fabric.set_shader_parameter("is_player", true)
 	player.equip(journey, fabric)
 	player.collision_mask = 3
-	if journey.revision > 0:
+	if journey.revision > 0 or journey.anchor != Vector2i.ZERO:
 		origin = journey.anchor
 		player.position = Vector3(journey.offset.x, 0, journey.offset.y)
 	else:
@@ -184,6 +192,7 @@ func _process(delta: float) -> void:
 			_follow_ground()
 			$Camera.snap_to_target()
 			journey.folder = _folder()
+			cache.fetch_boss(journey.story.tier)
 			journey.chart.explore(origin, player.position, sector, chunks)
 			if not journey.folder.is_empty():
 				_save()
@@ -199,7 +208,8 @@ func _process(delta: float) -> void:
 	if prompt_interval <= 0:
 		prompt_interval = 0.12
 		_nearest()
-		_region()
+		if not arena:
+			_region()
 
 
 func _follow_ground() -> void:
@@ -213,6 +223,10 @@ func _follow_ground() -> void:
 
 
 func _moved(previous: Vector3) -> void:
+	if arena:
+		player.position = player.position.limit_length(Arena.RADIUS)
+		player.position.y = 0
+		return
 	var next := Discovery.coordinate(player.position, origin)
 	if not cache.ready_at(next):
 		player.position = previous
@@ -245,7 +259,7 @@ func _moved(previous: Vector3) -> void:
 func _status() -> void:
 	visible = started
 	player.visible = started
-	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or respawn
+	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
 	var label := ""
 	if save_blocked:
@@ -253,7 +267,7 @@ func _status() -> void:
 	elif busy:
 		label = "Fetching nearby sectors…"
 	elif not problem.is_empty():
-		label = "R   Retry     " + problem
+		label = ("R   Retry     " if started else "R   Retry     T   Title     ") + problem
 	elif not started:
 		label = "Preparing terrain…"
 	if blocked and not busy:
@@ -263,7 +277,7 @@ func _status() -> void:
 
 
 func _toggle_diagnostics() -> void:
-	if hud.menu or atlas.visible or not hud.shop.is_empty():
+	if hud.menu or atlas.visible or book.visible or not hud.shop.is_empty():
 		return
 	super()
 	hud.visible = not $Interface/Backdrop.visible
@@ -274,9 +288,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	super(event)
 	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
 		return
+	if book.visible:
+		book.handle(event.keycode)
+		return
+	if event.keycode == KEY_L and started and not paused:
+		book.open("journal")
+		return
+	if event.keycode == KEY_T and ((hud.menu and not hud.banking) or not started):
+		if not busy and (not started or _save()):
+			get_tree().change_scene_to_file("res://scenes/title.tscn")
+		return
 	if event.keycode != KEY_DELETE:
 		hud.discard_pending = false
 	if not hud.shop.is_empty():
+		if event.keycode == KEY_L:
+			var rank := int(journey.story.heard.get(hud.shop + "/mira", 0))
+			hud.shop = ""
+			book.open("talk", "Mira", rank)
+			return
 		if event.keycode in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
 			player.wait_for_release = event.keycode == KEY_E
@@ -294,10 +323,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			atlas.handle_key(event.keycode)
 		return
 	if event.keycode == KEY_M and started and not hud.menu:
+		if arena:
+			hud.notify("The arena lies outside the world map.")
+			return
 		atlas.open(journey, sector, origin, player.position, player.direction)
 		_status()
 		return
-	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked:
+	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked and not arena:
 		blocked = false
 		_refresh()
 	if not started and (not save_blocked and (busy or _folder().is_empty())):
@@ -320,10 +352,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if player.swing_time > 0 or storage.pack[hud.cell] == null:
 				return
 			if hud.discard_pending:
-				storage.pack[hud.cell] = null
-				if storage.equipped == hud.cell:
-					storage.equipped = -1
-					player.chain_time = 0
+				storage.discard(hud.cell)
+				player.chain_time = 0
 				hud.discard_pending = false
 				_feedback("Discarded.")
 			else:
@@ -380,11 +410,12 @@ func _use_cell() -> void:
 		_feedback(storage.transfer(hud.cell, hud.withdraw))
 		player.chain_time = 0
 		return
-	var item: Variant = storage.pack[hud.cell]
+	var index := Journey.Inventory.anchor(storage.pack, hud.cell)
+	var item: Variant = storage.pack[index]
 	if not item:
 		hud.info = "Empty cell."
 	elif item.kind in Journey.Inventory.WEAPONS and player.swing_time == 0:
-		storage.equipped = hud.cell
+		storage.equipped = index
 		player.chain_time = 0
 		_feedback(journey.gear() + " equipped")
 	elif item.kind == "Herbs" and journey.health < journey.max_health():
@@ -399,9 +430,10 @@ func _save() -> bool:
 	save_timer = 0
 	if not started or save_blocked or respawn or journey.health <= 0:
 		return false
-	journey.anchor = origin
-	journey.offset = Vector2(player.position.x, player.position.z)
-	journey.yaw = atan2(player.direction.x, player.direction.z)
+	if not arena:
+		journey.anchor = origin
+		journey.offset = Vector2(player.position.x, player.position.z)
+		journey.yaw = atan2(player.direction.x, player.direction.z)
 	if not journey.save():
 		return false
 	if remember_slot and not journey.folder.is_empty():
@@ -434,6 +466,10 @@ func _feedback(text: String) -> void:
 func _physics_process(delta: float) -> void:
 	if not started or paused:
 		return
+	if arena:
+		arena.tick(delta, player)
+		if respawn:
+			return
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or not is_ancestor_of(enemy):
 			continue
@@ -443,6 +479,8 @@ func _physics_process(delta: float) -> void:
 
 
 func height_at(pos: Vector3) -> float:
+	if arena:
+		return 0.0 if pos.length() <= Arena.RADIUS else NAN
 	var key := _key(pos, origin)
 	if not chunks.has(key):
 		return NAN
@@ -479,9 +517,13 @@ func _region() -> void:
 func _nearest() -> void:
 	interaction = null
 	var best := 2.55
+	var boss: Dictionary = cache.bosses.get(journey.story.tier, {})
 	for obj: Node3D in get_tree().get_nodes_in_group("interactions"):
 		if not is_ancestor_of(obj):
 			continue
+		if obj.is_in_group("hour_gates") and not boss.is_empty():
+			if obj.get_meta("id") == "%s:%d,%d/gate" % [boss.worldId,boss.entrance.x,boss.entrance.y]:
+				Chunk.light_gate(obj, boss)
 		var distance := obj.global_position.distance_to(player.position)
 		if distance < best:
 			best = distance
@@ -497,6 +539,10 @@ func _interact() -> void:
 	var action: String = interaction.get_meta("action")
 	var id: String = interaction.get_meta("id")
 	var chunk := interaction.get_parent() as Chunk
+	if arena:
+		if action == "Leave arena" and _save():
+			_enter(journey)
+		return
 	var facing: Vector3 = interaction.global_position - player.position
 	facing.y = 0
 	if facing.length() > 0.01:
@@ -509,9 +555,25 @@ func _interact() -> void:
 		hud.show_slots()
 		_status()
 		return
-	if action == "Talk to Mira":
+	if action == "Inspect arch":
+		if journey.story.prize > 0:
+			_feedback(_shield())
+			return
+		book.open("gate", "", journey.story.tier, chunk.settlement)
+		return
+	if action.begins_with("Speak to ") or action == "Talk to Mira":
+		var rank := journey.story.speak(id, randf())
+		_save()
+		if action == "Talk to Mira":
+			if rank > 0:
+				cache.fetch_boss(rank)
+				hud.info = "Mira has a tier %d lead. Press L to hear it." % rank
+			else:
+				hud.info = "We lost an hour when the war began. Press L for my story."
+		else:
+			book.open("talk", id.get_file(), rank)
+			return
 		hud.shop = chunk.settlement
-		hud.info = ""
 		_status()
 		return
 	if action == "Rest":
@@ -576,6 +638,14 @@ func _strike() -> void:
 		if not clear_path(player.position, enemy.global_position):
 			continue
 		if enemy.damage(player.swing_power, diff):
+			if arena:
+				var rank := journey.story.tier
+				journey.story.prize = rank
+				journey.story.tier += 1
+				journey.reward(enemy.id, {}, 60 + 20 * rank)
+				_feedback("Warden slain    •    " + _shield())
+				cache.fetch_boss(journey.story.tier)
+				continue
 			var chunk := enemy.get_parent() as Chunk
 			var xp := (38 if enemy.wolf else 25) + (enemy.level - 1) * 6
 			var earned := journey.reward(enemy.id, {}, xp)
@@ -584,6 +654,33 @@ func _strike() -> void:
 				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
 				loot = "Bag full. Loot left at the nest."
 			_feedback(loot + "   " + earned)
+
+
+func _shield() -> String:
+	if not journey.inventory.exchange({}, {}, {"kind":"Shield", "defense":4 + journey.story.prize * 2}):
+		return "Free a 2×2 space and claim the shield at an arch."
+	journey.story.prize = 0
+	return "Shield received"
+
+
+func enter_arena(boss: Dictionary) -> void:
+	# Keep the last saved overworld anchor and offset as the return point.
+	for chunk in chunks.values():
+		chunk.queue_free()
+	chunks.clear()
+	pending.clear()
+	$Mist.hide()
+	arena = Arena.new()
+	add_child(arena)
+	arena.build(boss,paint)
+	player.stop_action()
+	player.position = Arena.START
+	$Camera.snap_to_target()
+	interaction = null
+	hud.prompt = ""
+	hud.biome = boss.arena
+	hud.notify("Evade the red circle    •    E at the arch to leave")
+	_status()
 
 
 func _fallen() -> void:

@@ -8,6 +8,7 @@ const GOLD := Color("ffc462")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
 const RED := Color("f05c60")
+const Inventory := preload("res://scripts/inventory.gd")
 
 var menu := false
 var banking := false
@@ -109,10 +110,20 @@ func _draw() -> void:
 	_text(154,36,str(int(data.stamina)),MINT,11)
 	_box(466,9,165,60,INK)
 	_text(476,26,biome,PAPER,13)
-	_text(599,26,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
-	_text(476,43,"Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
+	if not world.arena:
+		_text(599,26,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
+	_text(476,43,"Off map" if world.arena else "Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
 	_text(599,43,"Slot %d" % data.slot,SOFT,11,true)
-	if world.cache.recipes.has(world.sector):
+	if world.arena:
+		var arena = world.arena
+		_text(476,60,"Tier %d    •    Lv %d" % [arena.definition.tier,arena.definition.level],GOLD,12)
+		_box(193,9,265,42,INK)
+		if is_instance_valid(arena.guardian):
+			_text(325,27,arena.definition.name,GOLD,14,true)
+			_bar(205,35,240,arena.guardian.health,arena.guardian.max_hp,RED)
+		else:
+			_text(325,34,"Victory    •    Return through the arch",GOLD,13,true)
+	elif world.cache.recipes.has(world.sector):
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
 		_text(476,60,"Danger   Lv %d" % level,RED if level > data.level else GOLD,12)
@@ -131,14 +142,14 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	_box(0,451,640,29,INK)
-	_text(13,470,"Shift  Run    Space  Roll    J  " + str(data.inventory.held().kind) + "    K  Guard    E  Use    Q  Switch    H  Heal    I  Inventory    M  Map",PAPER,12)
+	_text(13,470,"Shift Run   Space Roll   J " + str(data.inventory.held().kind) + "   K Guard   E Use   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
 	if menu:
 		_inventory(data)
 
 
 func navigate(key: Key) -> bool:
-	var columns := 6 if withdraw else 4
-	var count := columns * 4
+	var columns := Inventory.VAULT_COLS if withdraw else Inventory.PACK_COLS
+	var count := columns * Inventory.ROWS
 	match key:
 		KEY_TAB:
 			if not banking:
@@ -156,6 +167,7 @@ func navigate(key: Key) -> bool:
 
 # Hand-drawn silhouettes on a three-pixel grid.
 const ICONS := {
+	"Shield": ["    g","  ggwwg","ggmmmwwgg","gmmgmwmmg","gmmgggmmg"," gmgmmmg"," gmmmmmg","  gmmmg","    g"],
 	"Sword": ["       cc","      cwc","     cwc","    cwc"," g cwc","  gwc","   g","  b g"," g"],
 	"Axe": ["    g","   cgbb","  cccgbb","  ccccgbb","   cbccw","   b  w","  b"," b","g"],
 	"Coins": ["  gggg"," gwyyyg","gwyygyyg","gyyggyyg","gyyygyyg","gyygggyg"," gyyyyg","  gggg"],
@@ -169,28 +181,37 @@ const PAINT := {"c": SOFT, "w": PAPER, "b": Color("b76c50"), "g": GOLD, "y": Col
 
 
 func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) -> void:
+	var selected := Inventory.anchor(items, cell) if focused else -1
 	for i in items.size():
-		var x := left + i % columns * 46
-		var y := 115 + i / columns * 46
-		var selected := focused and cell == i
-		_box(x,y,43,43,GOLD if selected else LINE)
-		_box(x+2,y+2,39,39,Color("3c3545") if selected else PANEL)
 		var item: Variant = items[i]
-		if not item:
+		if item is int:
 			continue
-		var icon: Array = ICONS[item.kind]
-		for row in icon.size():
-			for col in icon[row].length():
-				var pixel: String = icon[row][col]
-				if pixel != " ":
-					_box(x+9+3*col,y+5+3*row,3,3,PAINT[pixel])
-		if item.has("count"):
-			_text(x+29,y+39,str(item.count) if item.count <= 999 else "999+",PAPER,10,true)
-		else:
-			for star in int(item.rank):
-				_box(x+7+star*7,y+35,5,4,GOLD)
-		if i == equipped:
-			_box(x+2,y+2,5,39,MINT)
+		var x := left + i % columns * 25
+		var y := 113 + i / columns * 25
+		var footprint := Inventory.shape(item) if item else Vector2i.ONE
+		var w := footprint.x * 25 - 2
+		var h := footprint.y * 25 - 2
+		var hot := selected == i
+		_box(x,y,w,h,GOLD if hot else LINE)
+		_box(x+1,y+1,w-2,h-2,Color("514054") if hot else PANEL)
+		if item:
+			var icon: Array = ICONS[item.kind]
+			var scale_px := 4 if footprint.x == 2 else 2
+			for row in icon.size():
+				for col in icon[row].length():
+					var pixel: String = icon[row][col]
+					if pixel != " ":
+						_box(x+w/2+(col-4)*scale_px-1,y+h/2+(row-4)*scale_px-1,scale_px,scale_px,PAINT[pixel])
+			if item.has("count"):
+				_box(x+7,y+12,16,11,INK)
+				_text(x+15,y+21,str(item.count) if item.count <= 99 else "+",PAPER,10,true)
+			else:
+				for star in int(item.get("rank", 0)):
+					_box(x+5+star*7,y+h-6,5,4,GOLD)
+			if i == equipped:
+				_box(x+1,y+2,3,h-4,MINT)
+	if focused:
+		_box(left + cell % columns * 25 + 17,113 + cell / columns * 25 + 2,4,4,GOLD)
 
 
 func _inventory(data) -> void:
@@ -202,11 +223,11 @@ func _inventory(data) -> void:
 	_text(472,56,"I  or  Esc    Return",SOFT,13)
 	_text(60,81,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
 	_text(306,81,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
-	_text(60,106,"BAG     %d / 16" % (16-inv.pack.count(null)),GOLD if not withdraw else SOFT,12)
-	_grid(inv.pack,60,4,not withdraw,inv.equipped)
+	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
+	_grid(inv.pack,60,Inventory.PACK_COLS,not withdraw,inv.equipped)
 	if banking:
-		_text(306,106,"VAULT     %d / 24" % (24-inv.vault.count(null)),GOLD if withdraw else SOFT,12)
-		_grid(inv.vault,306,6,withdraw,-1)
+		_text(282,106,"VAULT     %d / %d" % [inv.vault.size()-inv.vault.count(null),inv.vault.size()],GOLD if withdraw else SOFT,12)
+		_grid(inv.vault,282,Inventory.VAULT_COLS,withdraw,-1)
 		_text(60,373,"Tab    Switch grids      •      Enter    " + ("Withdraw" if withdraw else "Deposit"),MINT,14)
 		_text(60,402,"Only banked items survive death. All banks share this slot’s vault.",SOFT,13)
 	else:
@@ -225,18 +246,24 @@ func _inventory(data) -> void:
 		_text(60,373,"Enter    Equip or use      •      Del    Discard      •      Mint stripe    Equipped",MINT,13)
 		_text(60,402,"Death takes everything you carry. Store valuables at the bank.",SOFT)
 	_box(60,315,518,1,LINE)
-	var item: Variant = inv.vault[cell] if withdraw else inv.pack[cell]
+	var slots: Array = inv.vault if withdraw else inv.pack
+	var item: Variant = slots[Inventory.anchor(slots, cell)]
 	var detail := "Empty cell"
 	if item and item.has("count"):
 		detail = "%s   × %d     •     Stack limit %d" % [item.kind,item.count,inv.LIMIT[item.kind]]
+	elif item and item.kind == "Shield":
+		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
 		detail = "%s %s     •     %d damage     %d stamina     %.2f s" % [
 			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms/1000.0]
-	_text(60,344,detail,PAPER,14)
+	if item and item.kind in Inventory.SHAPES:
+		var footprint := Inventory.shape(item)
+		detail += "    •    %d×%d" % [footprint.x, footprint.y]
+	_text(60,344,detail,PAPER,13)
 	if discard_pending:
 		_text(60,436,"Press Del again to destroy this stack. Any other key cancels.",RED,13)
 	else:
-		_text(60,436,info if info else "Arrows / WASD    Select cell",GOLD,13)
+		_text(60,436,info if info else "Arrows / WASD    Select cell" + ("" if banking else "        T    Save and return to title"),GOLD,13)
 
 
 func _merchant(data) -> void:

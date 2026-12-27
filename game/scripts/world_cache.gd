@@ -10,6 +10,8 @@ var root: String
 var world_id := ""
 var recipes := {}
 var content := {}
+var bosses := {}
+var fetching := {}
 var error := ""
 var api: Node
 
@@ -34,6 +36,33 @@ func _folder() -> String:
 
 func recipe_path(point: Vector2i) -> String:
 	return _folder() + "%d_%d.json" % [point.x, point.y]
+
+
+func boss(rank: int) -> Dictionary:
+	if bosses.has(rank):
+		return bosses[rank]
+	if not _valid_id(world_id):
+		return {}
+	var path := _folder() + "warden-1-%d.json" % rank
+	if FileAccess.file_exists(path):
+		var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if preload("res://scripts/story.gd").valid(value, world_id, rank):
+			bosses[rank] = value
+			return value
+	return {}
+
+
+func fetch_boss(rank: int) -> void:
+	if not boss(rank).is_empty() or fetching.has(rank) or not api.has_method("get_boss"):
+		return
+	fetching[rank] = true
+	var result: Dictionary = await api.get_boss(rank)
+	fetching.erase(rank)
+	if not result.ok or not preload("res://scripts/story.gd").valid(result.data, world_id, rank):
+		return
+	var path := _folder() + "warden-1-%d.json" % rank
+	if _write(path, JSON.stringify(result.data).to_utf8_buffer()):
+		bosses[rank] = result.data
 
 
 func asset_path(id: String) -> String:

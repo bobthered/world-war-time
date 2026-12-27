@@ -200,6 +200,61 @@ func _downloaded(mesh: Mesh, p: Vector2) -> Node3D:
 	return model
 
 
+# A gate only changes for the current life. The settlement itself stays intact.
+static func light_gate(arch: Node3D, boss: Dictionary) -> void:
+	arch.remove_from_group("hour_gates")
+	var tint := Color(boss.color)
+	var rim := tint.lightened(0.55)
+	var shadow := tint.darkened(0.75)
+	var well: bool = boss.gate == "well"
+	var center := Vector3(0,0.16,0) if well else Vector3(0,1.8,0)
+	var size := Vector3(2.9,0.16,2.9) if well else Vector3(3,3.7,0.2)
+	for i in 3:
+		var mesh: PrimitiveMesh
+		if boss.gate == "lift":
+			mesh = BoxMesh.new()
+			mesh.size = Vector3.ONE
+		else:
+			mesh = CylinderMesh.new()
+			mesh.height = 1
+			mesh.radial_segments = 10
+		var layer := _gate_piece(arch,mesh,center,[rim,tint,shadow][i])
+		if well:
+			layer.scale = Vector3(size.x-i*0.33,size.y+i*0.025,size.z-i*0.33)
+		else:
+			if boss.gate != "lift":
+				layer.rotation.x = PI / 2
+			var dimensions := Vector3(size.x-i*0.3,size.y-i*0.35,size.z+i*0.03)
+			layer.scale = dimensions if boss.gate == "lift" else Vector3(dimensions.x,dimensions.z,dimensions.y)
+	for i in 5:
+		var detail := BoxMesh.new()
+		var point := Vector3((i-2)*0.5,1.8,0.17)
+		match boss.gate:
+			"lift": detail.size = Vector3(0.09,3.3,0.09)
+			"well":
+				detail.size = Vector3(0.15,0.15,0.15)
+				point.y = 0.5 + (i%3)*0.3
+			"grove":
+				detail.size = Vector3(0.17,0.6+(i%3)*0.45,0.15)
+				point.y = 3.8-detail.size.y*0.5
+			_:
+				detail.size = Vector3(0.3,0.4+(i%2)*0.3,0.25)
+				point.y = 3.2-absf(point.x)*0.45
+		_gate_piece(arch,detail,point,rim)
+
+
+static func _gate_piece(arch: Node3D, mesh: PrimitiveMesh, center: Vector3, tint: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = tint
+	part.mesh = mesh
+	part.material_override = mat
+	part.position = center
+	arch.add_child(part)
+	return part
+
+
 func _village() -> void:
 	if _owns(counter):
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
@@ -220,8 +275,23 @@ func _village() -> void:
 			_glow(house, Vector3(1.5, 2, 3))
 	if _owns(ruin):
 		var arch := _prop(ARCH, ruin - base, 1, 0)
+		_interactive(arch, "Inspect arch", settlement + "/gate")
+		arch.add_to_group("hour_gates")
 		for side in [-1, 1]:
 			_solid(arch, Vector2(1.4, 1.4), Vector3(side * 2.12, 0, 0))
+	for entry in [["Nell",Vector2(-3,7)], ["Orrin",Vector2(9,1)], ["Vale",Vector2(-10,1)]]:
+		if _owns(entry[1]):
+			var npc := _prop(MERCHANT, entry[1] - base, 0.94, PI / 4)
+			_interactive(npc, "Speak to " + entry[0], settlement + "/" + entry[0])
+			var nameplate := Label3D.new()
+			nameplate.text = entry[0]
+			nameplate.position.y = 3.1
+			nameplate.font_size = 15
+			nameplate.pixel_size = 0.055
+			nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			nameplate.modulate = Color("ffe49d")
+			nameplate.outline_size = 5
+			npc.add_child(nameplate)
 	if _owns(trader):
 		var mira := _prop(MERCHANT, trader - base, 1.0, PI / 4)
 		_interactive(mira, "Talk to Mira", settlement + "/mira")

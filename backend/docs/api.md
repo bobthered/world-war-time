@@ -56,6 +56,20 @@ Native clients need no Origin header. Browser acquisition requires same-origin J
 - `/world`: management viewport. Panning and inspecting do not generate. The explicit generation button submits only the ungenerated coordinates in the centered 3×3. This development UI tracks server existence; a game client must instead track its own acquired recipes.
 - `/world/{x}/{y}` shows the discovery time, difficulty, center sample, placements, asset revisions and raw JSON. It is read-only.
 
+## Published assets
+
+An explicit `POST /api/quadrants/acquire` inserts the required catalog revisions into the configured database's `asset_revisions` collection. Each document has an `_id` of `{id}/{revision}`, a binary `payload`, `mediaType` and `sha256`. All sectors that need that revision share one document. Examples include `bank/1` (Blender GLB), `biomes/1` (JSON) and `sun-dais/1` (GLB). Publish a changed file under a new revision and keep the old catalog entry and source file.
+
+The download route checks the media type, size and digest against the approved [catalog](../src/lib/server/assets.ts). An absent row falls back to its approved bytes to support repairs before a legacy world's next acquisition. Conflicting data returns HTTP 409. GET requests leave the collection untouched.
+
+## Boss definitions
+
+`GET /api/bosses/{tier}` returns a world-specific definition for a positive tier. It returns 404 before world creation and 400 for an invalid tier in an existing world. Reading a definition never generates terrain or reveals it on a map.
+
+- The server uses [four authored encounters](../content/wardens-1.json) and a [versioned route](../src/lib/server/bosses.ts). The first entrance is the settlement arch in (0, 0). Later tiers spiral into neighboring sectors and reverse at the coordinate limit to keep every entrance reachable. Level increases by two per tier and the interval between hazards decreases to a floor of 2.4 seconds.
+- Each response includes `worldId`, `version`, `tier`, `id`, `level`, `entrance` with sector coordinates and feature key, `gate`, `arena`, `color`, `beast`, `hazardSeconds`, `name`, `lore`, `warning`, `hint` and `requirement`. Riddles also include a question, three choices and a zero-based answer. Gate types are cave, grove, lift and well.
+- Godot caches each definition by world, version and tier. Talks, quest progress, inventory checks, riddle answers, arena combat and rewards stay in the playthrough. The gate resolves to the existing arch in that recipe or the local village arch in a legacy sector.
+
 ## Recipe structure
 
 All three content versions use the schema v1 envelope. Both frontier versions include `features`. Only `frontier-v2` includes `terrain.mix` and a bank feature.

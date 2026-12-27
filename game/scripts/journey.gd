@@ -4,8 +4,9 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 2
+const VERSION := 3
 const Inventory := preload("res://scripts/inventory.gd")
+const Story := preload("res://scripts/story.gd")
 const RANKS := ["Common", "Tempered", "Sunforged"]
 const STYLES := ["Traveler", "Duelist", "Warden", "Scout"]
 const BONUSES := ["Balanced", "+20% attack", "+8 defense", "+40 stamina"]
@@ -19,6 +20,7 @@ var xp := 0
 var health := 100
 var stamina := 100.0
 var inventory := Inventory.new()
+var story := Story.new()
 var weapon: int:
 	get: return Inventory.WEAPONS.find(inventory.held().kind)
 var bag: Dictionary:
@@ -49,7 +51,7 @@ func power() -> int:
 
 
 func defense() -> int:
-	return maxi(0, level - 1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0)
+	return maxi(0, level - 1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
 
 
 func change_style() -> String:
@@ -117,6 +119,7 @@ func restart_life() -> void:
 	var bank := inventory.vault
 	inventory = Inventory.new(false)
 	inventory.vault = bank
+	story = Story.new()
 	level = STARTING_LEVEL
 	xp = 0
 	style = 0
@@ -195,6 +198,10 @@ func _read(number: int) -> Dictionary:
 			data.health += 10
 			data.stamina += 5
 		data.storage = storage
+		var history := Story.new()
+		if not history.restore(data.get("story", {})):
+			continue
+		data.history = history
 		if not Cartography.valid(data.get("map", {})):
 			continue
 		if data.revision > latest.get("revision", 0):
@@ -229,6 +236,7 @@ func open(directory: String, number: int) -> bool:
 	yaw = data.yaw
 	hour = data.hour
 	inventory = data.storage
+	story = data.history
 	reinforced = data.get("reinforced", false)
 	style = int(data.get("style", 0))
 	changes = data.changes
@@ -246,9 +254,11 @@ func save() -> bool:
 		return true
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
+		"story": story.snapshot(),
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "changes": changes,
-		"equipped": inventory.equipped, "pack": inventory.pack, "vault": inventory.vault,
+		"equipped": inventory.equipped, "pack": Inventory.snapshot(inventory.pack),
+		"vault": Inventory.snapshot(inventory.vault),
 		"armored": armored, "level": level, "xp": xp,
 		"reinforced": reinforced, "style": style,
 		"health": health, "stamina": stamina, "map": chart.snapshot()

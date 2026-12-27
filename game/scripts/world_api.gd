@@ -16,6 +16,10 @@ func get_world() -> Dictionary:
 	return await _request_json("/api/world")
 
 
+func get_boss(tier: int) -> Dictionary:
+	return await _request_json("/api/bosses/%d" % tier)
+
+
 func get_asset_bytes(path: String, byte_count: int) -> PackedByteArray:
 	var request := HTTPRequest.new()
 	request.timeout = float(ProjectSettings.get_setting("world_api/timeout_seconds", 10.0))

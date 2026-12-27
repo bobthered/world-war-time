@@ -8,6 +8,11 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Expanded the bag to 64 cells and the bank to 96. Weapons and shields use contiguous cells in both grids. Old inventories migrate on load.
+- Added a skippable splash, title menu, settings, instructions, protected save slots and a return to the title from the bag.
+- Added The Stolen Hours, evolving village stories, 10% boss leads, a journal and an endless series of gated encounters. The server places entrances in a spiral. Godot handles entry checks, off-map combat, shields, local progress and death.
+- Sector acquisition publishes required Blender exports and biome data to MongoDB. Asset downloads check stored bytes against the approved catalog. Added coverage for publication, corruption, boss routing, offline play, menus and inventory migration.
+
 - Death now returns the player to the starting sector at level 0, empty-handed. Banks protect a separate vault per slot. Added a limited bag, procedural weapons, recoverable overflow loot, migration of old inventories and updated project rules.
 - New sectors average neighboring biome shares with signed variation and keep established edges. The backend publishes reviewed biome definitions and Blender models. Godot downloads only required files and verifies them for offline use.
 

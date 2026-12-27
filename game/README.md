@@ -1,10 +1,12 @@
 # World War Time — Godot client
 
-Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5** to explore the world. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
+[Title screen](docs/title.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
+
+Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** and an empty slot, or **Continue** to resume a saved adventure. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
 ## Exploring the world
 
-A new playthrough starts six metres south of the landmark in sector (0, 0). The game resumes the last active slot on subsequent launches. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. The client uses only local content when the neighborhood is already complete. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
+A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
 Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1, frontier-v1 and frontier-v2. New sectors use server-authored biome definitions and bank meshes. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
@@ -38,7 +40,10 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | Delete twice in the bag | Discard the selected stack. Another key cancels. |
 | Tab at a bank | Switch between bag and vault |
 | Enter or E at a bank | Deposit or withdraw the selected item or stack |
-| E | Chop, gather, open a chest, talk to Mira or rest at a shrine |
+| E | Chop, gather, open a chest, speak with villagers, inspect an arch or rest at a shrine |
+| L | Read the field journal, or hear Mira's story at her stall |
+| Left or Right in journal | Turn the page |
+| T in inventory | Save and return to the title |
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
 | H | Consume an herb to restore up to 35 HP |
@@ -50,13 +55,13 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 
 ### Inventory, banks and death
 
-A new slot starts at level 1 with a sword and an axe. **I** opens the 4×4 bag. Each weapon uses one cell, including your equipped weapon. A stack holds up to 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. A stack holds up to 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
-Look for the **Bank** sign just southeast of each shrine. Press **E** nearby. All banks in a slot share one 6×4 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Old saves automatically move excess resources to the vault.
+Look for the **Bank** sign just southeast of each shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
 **Death returns you to sector (0, 0) at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
-Every chest rolls a weapon. Each enemy has a 25% weapon chance. The sector seed and loot source determine sword or axe, damage, stamina cost, swing duration and rank. The roll survives reloads. Inspect each item before equipping it.
+Every chest rolls a weapon. Ordinary enemies have a 25% weapon chance. The sector seed and loot source determine sword or axe, damage, stamina cost, swing duration and rank. The roll survives reloads. Inspect each item before equipping it.
 
 ### The Western Hunt
 
@@ -67,6 +72,16 @@ Tap **J** again within 0.45 seconds after each swing ends. The second and third 
 Return to the same Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
+
+### The Stolen Hours
+
+Talk to Nell, Orrin, Vale and Mira in each settlement. Their stories change as the missing hours return. Each villager gets one 10% chance per life to share a boss lead. Returning to the same villager repeats the outcome. Only successful leads advance the sequence. For lead number *n*, start at tier 1 and add one for every time you can divide *n* evenly by two. That gives **1, 2, 1, 3, 1, 2, 1, 4** for the first eight. **L** opens the journal. Clues can point ahead, and hearing one is optional.
+
+Find the glowing arch near the starting shrine and press **E** after claiming Mira's bounty. Press **Enter** to cross into the Sunken Belfry. The four encounter types require a local bounty, a carried sunstone, a riddle answer (**1–3**) or two carried shells. Required items stay in the bag. The server places each next entrance in a neighboring settlement along an outward spiral. Four authored wardens recur at rising levels, with stronger attacks and more frequent floor hazards.
+
+Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and inspect an arch to collect it. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
+
+Inspect a cleared arch to see which road the tracks follow next. This direction comes from the next downloaded definition and leaves your map unexplored.
 
 ### Local saves
 
@@ -107,6 +122,7 @@ Change `world_api/base_url` in `project.godot`, or launch Godot with the `WWT_AP
 The `WorldApi` autoload provides asynchronous methods:
 
 - `await WorldApi.get_asset_manifest()` — read available asset metadata.
+- `await WorldApi.get_boss(tier)` — get the server's entrance, lore, requirements and arena for one tier.
 - `await WorldApi.get_world()` — check world identity before expanding an existing cache.
 - `await WorldApi.get_world_stats()` — read server-wide discovery totals.
 - `await WorldApi.get_world_diagnostics(center, radius)` — check existing terrain boundaries within a radius of 0–4 quadrants.
@@ -143,10 +159,12 @@ try {
 }
 ```
 
-The test starts the F5 scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
+The test starts the world scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
 
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 
 The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
+
+The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, an arena victory with a test strike, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover New game, Continue, saved settings and occupied-slot protection.

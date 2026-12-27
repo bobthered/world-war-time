@@ -1,4 +1,4 @@
-## Exercise the F5 scene against a fresh disposable demo only.
+## Exercise the world and title scenes against a fresh disposable demo only.
 extends SceneTree
 
 const World := preload("res://scripts/world.gd")
@@ -51,7 +51,7 @@ func _open(transport: Node, spawn: Vector2i) -> bool:
 	if game:
 		game.queue_free()
 		await process_frame
-	game = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	game = load("res://scenes/world.tscn").instantiate()
 	game.spawn = spawn
 	game.saves_enabled = false
 	game.cache = Cache.new(transport, directory)
@@ -222,13 +222,101 @@ func _run() -> void:
 			break
 	if not game.started or requests.size() != 2 or downloads != ["bank"]:
 		return _fail("Asset retry should restore play without requesting recipes")
+	for tier in range(1, 5):
+		await game.cache.fetch_boss(tier)
+		while game.cache.fetching.has(tier):
+			await process_frame
+		if game.cache.boss(tier).is_empty():
+			return _fail("Boss definition missing")
 	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
 	game.cache.api = offline
 	var gameplay := preload("res://tests/gameplay.gd").new()
 	if not await gameplay.run(game):
 		return _fail("Gameplay checks failed")
+	if not await gameplay.wardens():
+		return _fail("Boss encounter checks failed")
+	if not await _launch(gameplay.game):
+		return _fail("Title navigation failed")
+	if not await _fresh_slot(gameplay):
+		return _fail("New game or riddle failed")
 	print("PASS: two timelines, chopping, combat, leveling, crafting, respawn and backup recovery")
 	quit(0)
+
+
+func _key(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func _launch(scene: World) -> bool:
+	var source := scene.cache
+	scene.queue_free()
+	await process_frame
+	var title = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	title.cache = source
+	title.settings_file = directory + "/display.cfg"
+	root.add_child(title)
+	current_scene = title
+	if title.screen != "splash" or title.last_slot != 2:
+		return false
+	_key(KEY_SPACE)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	if title.screen != "settings" or title.motion or not FileAccess.file_exists(title.settings_file):
+		return false
+	_key(KEY_ESCAPE)
+	_key(KEY_UP)
+	_key(KEY_ENTER)
+	_key(KEY_ENTER)
+	if title.screen != "new" or title.message.is_empty():
+		return false
+	_key(KEY_ESCAPE)
+	_key(KEY_ENTER)
+	_key(KEY_ENTER)
+	await scene_changed
+	var resumed := current_scene as World
+	for i in 150:
+		await process_frame
+		if resumed and resumed.started:
+			print("PASS: splash, settings, overwrite protection, continue from title")
+			return resumed.journey.slot == 2 and resumed.journey.story.tier == 2
+	return false
+
+
+func _fresh_slot(gameplay) -> bool:
+	# Share only immutable files with a new save directory.
+	var source: Cache = current_scene.cache
+	var fresh := Cache.new(source.api,directory + "-new")
+	fresh.world_id = source.world_id
+	if not fresh._write(fresh.root + "/identity",fresh.world_id.to_utf8_buffer()):
+		return false
+	for path in DirAccess.get_files_at(source._folder()):
+		if not fresh._write(fresh._folder() + path,FileAccess.get_file_as_bytes(source._folder() + path)):
+			return false
+	var title = load("res://scenes/title.tscn").instantiate()
+	title.cache = fresh
+	title.settings_file = directory + "/display.cfg"
+	change_scene_to_node(title)
+	await scene_changed
+	if title.last_slot or title.motion:
+		return false
+	_key(KEY_SPACE)
+	_key(KEY_ENTER)
+	_key(KEY_DOWN)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	await scene_changed
+	gameplay.game = current_scene as World
+	if not await gameplay._loaded() or gameplay.game.journey.slot != 3:
+		return false
+	print("PASS: new game in slot 3 and saved menu settings")
+	return await gameplay.riddle()
 
 
 func _layout(chunk: Node3D) -> Array:

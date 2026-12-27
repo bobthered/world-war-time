@@ -6,6 +6,7 @@
 [ext_resource type="Shader" path="res://assets/daylight.gdshader" id="4"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/world_map.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/chronicle.gd" id="7"]
 
 [sub_resource type="ShaderMaterial" id="Sky"]
 shader = ExtResource("4")
@@ -52,3 +53,10 @@ offset_right = 640.0
 offset_bottom = 480.0
 texture_filter = 1
 script = ExtResource("6")
+
+[node name="Chronicle" type="Control" parent="Interface" index="4"]
+visible = false
+offset_right = 640.0
+offset_bottom = 480.0
+mouse_filter = 2
+script = ExtResource("7")

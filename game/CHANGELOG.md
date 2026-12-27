@@ -8,6 +8,11 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Added an animated hourglass splash, illustrated title, New game, Continue, saved display settings, How to play and a way to save and return to the title.
+- Expanded the bag to 8×8 and vault to 12×8. Added multi-cell equipment, item icons, shield defense, contiguous placement and migration for full older inventories.
+- Added The Stolen Hours, four villagers' changing accounts, a 10% chance per villager to record a boss lead, journal paging and offline access to downloaded encounters.
+- Added cave, grove, lift and well entrances at server-selected arches, quest, item and riddle checks, off-map fights with marked hazards, shield rewards and return travel. Added tests for title navigation, saves, clues, gates, arena combat and death.
+
 - Added a 4×4 inventory with stack limits, equipment selection, confirmed discard, a 6×4 bank vault per slot and migration of old saves. Death clears the current life and returns the player to sector (0, 0) at level 0 with the vault intact.
 - Chests and enemies roll weapon type, damage, stamina, swing time and rank. Full bags leave unclaimed rewards available. Added tests for carrying limits, banking, equipment and death recovery.
 - Godot blends neighboring biome shares and loads reviewed terrain definitions and Blender models on demand. Added digest verification, asset-only repairs, offline checks and content authoring instructions.

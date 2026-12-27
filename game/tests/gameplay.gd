@@ -248,7 +248,7 @@ func run(scene: World) -> bool:
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(original).substr(65))
 	legacy.version = 1
 	legacy.weapon = 0
-	legacy.bag = {"Wood": 9, "Herbs": 0, "Shells": 0, "Coins": 2400}
+	legacy.bag = {"Wood": 9, "Herbs": 0, "Shells": 0, "Coins": 8000}
 	for key in ["pack", "vault", "equipped"]:
 		legacy.erase(key)
 	legacy.erase("map")
@@ -262,7 +262,7 @@ func run(scene: World) -> bool:
 	var upgraded := Journey.new()
 	check(upgraded.open(test.folder, 3) and upgraded.bag.Wood == 9 and upgraded.chart.tiles.is_empty(),
 		"Pre-map saves must open without inheriting charted areas")
-	check(upgraded.bag.Coins + upgraded.inventory.vault[0].count == 2400, "Legacy overflow lost coins")
+	check(upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Legacy overflow lost coins")
 	check(upgraded.save() and upgraded.open(test.folder, 3), "Migrated inventory did not reload")
 	# Simulate a character who died under the previous level-zero rule.
 	upgraded.level = 0
@@ -270,7 +270,7 @@ func run(scene: World) -> bool:
 	upgraded.stamina = upgraded.max_stamina() - 3
 	check(upgraded.save() and upgraded.open(test.folder, 3) and upgraded.level == 1
 		and upgraded.health == 93 and upgraded.stamina == 97 and upgraded.bag.Wood == 9
-		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 2400, "Level-zero save migration")
+		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Level-zero save migration")
 	return not failed
 
 
@@ -369,7 +369,7 @@ func _hunt() -> bool:
 	return not failed
 
 func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
-	check(game.journey.inventory.vault.count(null) == 24, "Another vault leaked into slot 2")
+	check(game.journey.inventory.vault.count(null) == 96, "Another vault leaked into slot 2")
 	_key(KEY_I)
 	_key(KEY_1)
 	if not await _loaded():
@@ -382,12 +382,16 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	var counter := bank.global_position + Vector3.BACK * 1.4
 	_place(counter)
 	var inv := game.journey.inventory
-	var blade: Dictionary = inv.pack[5].duplicate()
+	var index := 3
+	while index < inv.pack.size() and (not inv.pack[index] is Dictionary or not inv.pack[index].kind in inv.WEAPONS):
+		index += 1
+	var blade: Dictionary = inv.pack[index].duplicate()
 	check(blade.kind in inv.WEAPONS, "Chest weapon missing")
 	_key(KEY_I)
-	_key(KEY_DOWN)
+	for i in index - inv.equipped:
+		_key(KEY_RIGHT)
 	_key(KEY_ENTER)
-	check(inv.equipped == 5, "Cannot equip rolled weapon")
+	check(inv.equipped == index, "Cannot equip rolled weapon")
 	_key(KEY_I)
 	var energy := game.journey.stamina
 	check(game.player.swing() and is_equal_approx(game.player.swing_length, blade.ms / 1000.0)
@@ -396,15 +400,16 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	await _frames(45)
 	await _action("interact")
 	check(game.hud.banking and game.paused, "Cannot open bank")
-	_key(KEY_RIGHT)
+	for i in index:
+		_key(KEY_RIGHT)
 	_key(KEY_DOWN)
 	_key(KEY_ENTER)
-	check(inv.vault[0] == blade and inv.pack[5] == null and inv.equipped == -1, "Equipped deposit")
+	check(inv.vault[0] == blade and inv.pack[index] == null and inv.equipped == -1, "Equipped deposit")
 	_key(KEY_TAB)
 	_key(KEY_ENTER)
 	check(inv.pack.has(blade) and inv.vault[0] == null, "Withdrawal failed")
 	_key(KEY_TAB)
-	var index := inv.pack.find(blade)
+	index = inv.pack.find(blade)
 	for i in index:
 		_key(KEY_RIGHT)
 	_key(KEY_ENTER)
@@ -420,7 +425,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	for i in 2:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(immediate._path(1, i)).substr(65))
 		check(data.level == 1 and data.xp == 0 and data.health == 100 and data.stamina == 100
-			and data.pack.count(null) == 16, "Backup did not capture the level 1 reset")
+			and data.pack.count(null) == 64, "Backup did not capture the level 1 reset")
 	await _frames(90)
 	if not await _loaded() or not await _restart():
 		return false
@@ -428,7 +433,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	check(game.sector == Vector2i.ZERO and game.player.position.is_equal_approx(start)
 		and fresh.health == fresh.max_health() and fresh.stamina == fresh.max_stamina()
 		and fresh.level == 1 and fresh.xp == 0 and fresh.target_xp() == 30
-		and fresh.inventory.pack.count(null) == 16 and fresh.weapon == -1 and not fresh.armored
+		and fresh.inventory.pack.count(null) == 64 and fresh.weapon == -1 and not fresh.armored
 		and not fresh.reinforced and fresh.style == 0 and fresh.changes.is_empty()
 		and fresh.chart.snapshot() == initial_map and _find("interactions", "12,12/cache") != null
 		and _find("enemies", site + "/fang") != null, "Death failed to reset this life")
@@ -440,7 +445,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_key(KEY_ENTER)
 	_key(KEY_ESCAPE)
 	_key(KEY_Q)
-	check(fresh.inventory.held() == blade and fresh.inventory.vault.count(null) == 24, "Post-death withdrawal")
+	check(fresh.inventory.held() == blade and fresh.inventory.vault.count(null) == 96, "Post-death withdrawal")
 	_key(KEY_I)
 	_key(KEY_DELETE)
 	_key(KEY_RIGHT)
@@ -448,11 +453,11 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_key(KEY_LEFT)
 	_key(KEY_DELETE)
 	_key(KEY_DELETE)
-	check(fresh.weapon == -1 and fresh.inventory.pack.count(null) == 16, "Discard confirmation")
+	check(fresh.weapon == -1 and fresh.inventory.pack.count(null) == 64, "Discard confirmation")
 	_key(KEY_2)
 	if not await _loaded():
 		return false
-	check(game.journey.level == 1 and game.journey.inventory.vault.count(null) == 24,
+	check(game.journey.level == 1 and game.journey.inventory.vault.count(null) == 96,
 		"Death crossed playthroughs")
 	print("PASS: deposit, withdrawal, weapon stats, level 1 reset, vault and both backups")
 	return not failed
@@ -465,21 +470,36 @@ func _full_bag() -> void:
 	for i in 14:
 		var weapon := inv.roll(str(i), 4, true)
 		variants[weapon.kind] = true
-		check(weapon == inv.roll(str(i), 4, true) and inv.exchange({}, {}, weapon), "Unstable loot")
+		check(weapon == inv.roll(str(i), 4, true), "Unstable loot")
 	check(variants.size() == 2, "Weapon types never varied")
+	check(inv.pack.count(null) == 58 and inv.anchor(inv.pack, 10) == 1, "Weapon coverage")
+	check(inv.exchange({}, {"Wood": 58 * 20}), "Fill remaining cells")
 	check(test.reward("chest", {"Wood": 2}, 10).contains("full") and not test.changes.has("chest")
 		and test.xp == 0, "Full bag consumed a chest")
-	inv.transfer(0, false)
-	check(inv.exchange({}, {"Coins": 7}), "Should fit coins")
+	inv.transfer(8, false)
+	check(inv.equipped == -1 and inv.vault.count(null) == 94, "Transfer from covered cell")
+	check(inv.exchange({}, {"Coins": 7, "Shells": 1}), "Should fit coins")
 	test.trade("site", 2)
 	check(test.bag.Coins == 7 and test.bag.Herbs == 0, "Full bag charged for failed purchase")
-	check(inv.transfer(0, true).contains("full") and inv.vault[0] != null, "Full bag lost deposit")
+	check(inv.transfer(12, true).contains("full") and inv.vault[0] != null, "Full bag lost deposit")
 	check(inv.exchange({"Coins": 7}, {"Wood": 20}) and not inv.exchange({}, {"Wood": 1}),
 		"Stack cap or exchange failed")
-	for i in inv.vault.size():
-		inv.vault[i] = inv.roll(str(i), 3, true)
+	inv.vault.fill({"kind": "Coins", "count": 99})
 	check(inv.transfer(1, false).contains("full") and inv.pack[1] != null, "Full vault ate a weapon")
-	print("PASS: capacity, capped stacks, failed trades and repeatable weapon rolls")
+	var old := {"version": 2, "pack": [], "vault": [], "equipped": 15}
+	for i in 24:
+		old.vault.append(inv.pack[1].duplicate())
+		if i < 16:
+			old.pack.append(inv.pack[1].duplicate())
+	check(inv.restore(old) and inv.pack.count(null) == 0 and inv.vault.count(null) == 0
+		and inv.equipped == 54, "Full legacy grids lost gear")
+	inv.discard(63)
+	check(inv.pack.count(null) == 4 and inv.equipped == -1, "Discard from covered cell")
+	check(inv.exchange({}, {}, {"kind": "Shield", "defense": 6}) and test.defense() == 6, "Shield bonus")
+	var snapshot := {"version": 3, "pack": inv.snapshot(inv.pack), "vault": inv.snapshot(inv.vault), "equipped": -1}
+	snapshot.pack[63] = {"kind": "Coins", "count": 1}
+	check(not inv.restore(snapshot), "Overlapping saved items")
+	print("PASS: capacity, multi-cell transfers, legacy migration and weapon rolls")
 
 
 func _recover_loot() -> bool:
@@ -488,8 +508,7 @@ func _recover_loot() -> bool:
 	if not foe:
 		return false
 	var storage := game.journey.inventory
-	for i in 14:
-		storage.exchange({}, {}, storage.roll("full" + str(i), 1, true))
+	storage.exchange({}, {"Wood": 58 * 20})
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	game.player.swing_power = 999
@@ -505,11 +524,125 @@ func _recover_loot() -> bool:
 	_place(chest.global_position + Vector3.LEFT)
 	await _action("interact")
 	check(game.journey.changes.has(id + "/unclaimed"), "Blocked pickup erased loot")
-	for index in 3:
+	for index in range(16):
 		game.journey.inventory.transfer(index, false)
 	await _action("interact")
 	check(game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 25
 		and not game.journey.changes.has(id + "/unclaimed") and not _find("interactions", id + "/loot"),
 		"Overflow loot duplicated XP or lost drops")
-	print("PASS: full-bag enemy loot persists and pays XP once")
+	if not failed:
+		print("PASS: full-bag enemy loot persists and pays XP once")
+	return not failed
+
+func wardens() -> bool:
+	var logbook := Journey.Story.new()
+	for i in 8:
+		check(logbook.speak("miss%d" % i, 0.1) == 0, "The ten percent cutoff must be exclusive")
+		var tier: int = [1,2,1,3,1,2,1,4][i]
+		check(logbook.speak("hit%d" % i, 0.099) == tier, "Wrong clue tier")
+		check(logbook.speak("hit%d" % i, 0.99) == tier and logbook.count == i+1, "Repeated NPC rerolled")
+	check(logbook.clue_tier(1048576) == 21 and logbook.clue_tier(1048577) == 1, "Capped clue progression")
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var gate := _find("interactions",site + "/gate")
+	var npc := _find("interactions",site + "/Nell")
+	if not npc or not gate:
+		return false
+	var outside := gate.global_position + Vector3.BACK * 1.5
+	game.journey.story.speak(site + "/Nell", 0.02)
+	_place(npc.global_position + Vector3.BACK)
+	await _action("interact")
+	check(game.book.visible and game.paused and game.book.tier == 1, "NPC did not share a clue")
+	_key(KEY_ESCAPE)
+	_key(KEY_L)
+	check(game.book.visible and game.book.tier == 1, "Missing journal entry")
+	_key(KEY_L)
+	_place(outside)
+	await _action("interact")
+	_key(KEY_ENTER)
+	check(game.book.visible and not game.arena, "Skipped bounty gate")
+	_key(KEY_ESCAPE)
+	game.journey.changes[site + "/paid"] = true
+	# Clear the test filler used by the capacity scenario.
+	game.journey.inventory = Journey.Inventory.new()
+	var chart := game.journey.chart.snapshot().duplicate()
+	await _action("interact")
+	_key(KEY_ENTER)
+	await _frames(3)
+	if not game.arena:
+		push_error("Could not enter arena")
+		return false
+	_key(KEY_M)
+	check(not game.atlas.visible and game.chunks.is_empty(), "Arena exposed world map")
+	game._moved(game.player.position)
+	check(game.journey.chart.snapshot() == chart and game._save(), "Arena revealed terrain")
+	check(game.journey.offset.is_equal_approx(Vector2(outside.x,outside.z)), "Arena coordinates leaked into save")
+	var foe := game.arena.guardian
+	game.player.position = foe.position + Vector3.LEFT * 1.6
+	game.player.direction = Vector3.RIGHT
+	game.player.swing_power = foe.max_hp
+	game._strike()
+	await _frames(2)
+	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 6, "Victory reward missing")
+	game.player.position = game.arena.ring.position + Vector3.LEFT
+	await _action("interact")
+	if not await _loaded() or not await _restart():
+		return false
+	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 6 and
+		game.journey.story.clues == [1] and game.player.position.distance_to(outside) < 0.05,
+		"Boss progression, shield or exit lost on restart")
+	var current := game.journey.story
+	check(current.speak(site + "/Nell", 0.0) == 1 and current.count == 1, "NPC rerolled after load")
+	current.speak("second",0.0)
+	_key(KEY_L)
+	check(game.book.tier == 2, "Journal did not reopen on latest clue")
+	_key(KEY_LEFT)
+	check(game.book.tier == 1, "Journal lost old clue")
+	_key(KEY_L)
+	check(current.blocked(game.cache.boss(2),game.journey,site), "Sunstone check skipped")
+	game.journey.inventory.exchange({}, {"Sunstones":1})
+	check(not current.blocked(game.cache.boss(2),game.journey,site), "Sunstone ignored")
+	game.book.open("gate","",2,site)
+	_key(KEY_ENTER)
+	check(not game.arena and game.book.visible, "Wrong sector opened a gate")
+	_key(KEY_ESCAPE)
+	print("PASS: NPC odds, clue order, journal, gate, arena, shield and offline return")
+	return not failed
+
+
+func riddle() -> bool:
+	var player := game.journey
+	var logbook := player.story
+	check(logbook.tier == 1 and logbook.count == 0, "New game inherited progress")
+	check(logbook.blocked(game.cache.boss(4),player,""), "Missing shells accepted")
+	player.inventory.exchange({}, {"Shells":2})
+	check(not logbook.blocked(game.cache.boss(4),player,""), "Shells ignored")
+	player.inventory.transfer(0, false)
+	logbook.tier = 3
+	logbook.speak("test",0.01)
+	# Jump to the third gate in the cached northeastern sector.
+	player.anchor = Vector2i(1184,1184)
+	player.offset = Vector2(16,-10)
+	game._enter(player)
+	if not await _loaded():
+		return false
+	var gate := _find("interactions",game.cache.recipes[Vector2i(1,1)].id + "/gate")
+	if not gate:
+		return false
+	_place(gate.global_position + Vector3.BACK * 1.5)
+	await _action("interact")
+	_key(KEY_2)
+	check(game.book.visible and game.book.note != "" and not game.arena, "Incorrect answer accepted")
+	_key(KEY_1)
+	await _frames(3)
+	if not game.arena:
+		return false
+	game.player.hit(9999,Vector3.LEFT)
+	await tree.create_timer(1.4).timeout
+	if not await _loaded() or not await _restart():
+		return false
+	player = game.journey
+	check(not game.arena and game.sector == Vector2i.ZERO and player.level == 1 and
+		player.story.count == 0 and player.story.tier == 1 and player.inventory.pack.count(null) == 64
+		and player.inventory.vault.count(null) == 94, "Death in arena lost vault or kept a life")
+	print("PASS: riddle rejection, entry, death outside the map and offline respawn")
 	return not failed

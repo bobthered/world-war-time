@@ -11,7 +11,9 @@ config_version=5
 [application]
 
 config/name="World War Time"
-run/main_scene="res://scenes/world.tscn"
+run/main_scene="res://scenes/title.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.063, 0.075, 0.157, 1)
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

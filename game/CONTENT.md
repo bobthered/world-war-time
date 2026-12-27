@@ -24,6 +24,10 @@ The current frontier set ships with the client. The recipe's content version sel
 
 ## Downloadable assets
 
+The configured MongoDB database stores published downloads in `asset_revisions`. Filter by `{ "_id": "bank/1" }` to inspect the bank GLB or `{ "_id": "biomes/1" }` for the biome JSON. Each document holds the file bytes in `payload`, plus `sha256` and `mediaType`. Keep the editable Blender source and generation tools in the development workflow. Only the reviewed exports go into this collection.
+
+An explicit sector acquisition publishes the revisions its recipes require. For example, `sun-dais/1` appears after an acquisition that includes a relic. A previously cached neighborhood can play without contacting MongoDB. The [asset endpoint](../backend/docs/api.md#published-assets) can also repair pre-upgrade worlds from the approved catalog when a row is absent.
+
 The server prepares assets before exploration. [assets.ts](../backend/src/lib/server/assets.ts) pins their immutable identities. The client ships a small trusted index in [content.gd](scripts/content.gd). [world_cache.gd](scripts/world_cache.gd) reads only the dependencies of acquired sectors and checks local bytes before requesting missing files. It verifies size and SHA-256 before decoding and saves the verified bytes under their digest. Fully acquired sectors work offline.
 
 1. Build and review each model with Blender. The bank and sunstone pedestal are exported into `game/.godot/content/` for review. Copy each approved single-mesh GLB into `backend/content/` under a new ID and revision. Keep published bytes immutable, including JSON whitespace.

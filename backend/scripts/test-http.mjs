@@ -55,6 +55,7 @@ try {
 	assert.equal((await (await request('/api/world/diagnostics')).json()).status, 'insufficient');
 	assert.equal((await request('/api/world/diagnostics?radius=5')).status, 400);
 	assert.equal(await connection.collection('world_identity').countDocuments(), 0);
+	assert.equal((await request('/api/bosses/1')).status, 404);
 	assert.equal((await request('/world')).status, 200);
 	assert.equal((await request('/api/quadrants/0/0')).status, 404);
 	assert.equal((await connection.collection('quadrant_recipes').countDocuments()), 0);
@@ -74,6 +75,11 @@ try {
 	const initial = await response.json();
 	assert.ok(validate(initial), JSON.stringify(validate.errors));
 	assert.equal((await (await request('/api/world')).json()).worldId, initial.worldId);
+	const firstBoss = await (await request('/api/bosses/1')).json();
+	assert.equal(firstBoss.worldId, initial.worldId);
+	assert.deepEqual(firstBoss.entrance, { x: 0, y: 0, feature: 'gate' });
+	assert.equal((await request('/api/bosses/0')).status, 400);
+	assert.equal((await (await request('/api/bosses/10001')).json()).tier, 10001);
 	assert.deepEqual(initial.recipes.map((r) => r.coordinate), coordinates);
 	const east = [{ x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }];
 	assert.equal((await post({ coordinates: east }, { 'X-WWT-Level': '101' })).status, 400);
@@ -100,6 +106,9 @@ try {
 	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v2' && r.terrain.mix));
 	assert.deepEqual(initial.assets.slice(0, 3).map((a) => a.id), ['prototype-landmark', 'biomes', 'bank']);
 	for (const asset of initial.assets) {
+		const stored = await connection.collection('asset_revisions').findOne({ _id: asset.id + '/' + asset.revision });
+		assert.equal(stored.sha256, asset.sha256);
+		assert.equal(createHash('sha256').update(stored.payload.buffer).digest('hex'), asset.sha256);
 		const download = await request(asset.url);
 		assert.equal(download.status, 200);
 		const bytes = Buffer.from(await download.arrayBuffer());
@@ -113,6 +122,10 @@ try {
 	await stop();
 	await start();
 	assert.deepEqual(await (await post({ coordinates })).json(), initial);
+	assert.deepEqual(await (await request('/api/bosses/1')).json(), firstBoss);
+	assert.equal(await connection.collection('asset_revisions').countDocuments({ _id: 'bank/1' }), 1);
+	await connection.collection('asset_revisions').updateOne({ _id: 'bank/1' }, { $set: { payload: Buffer.from('broken') } });
+	assert.equal((await request('/api/assets/bank/1')).status, 409);
 	// Break a shared site only inside this run's scratch database.
 	assert.equal(connection.name, database);
 	assert.equal((await connection.collection('boundary_sites').deleteOne({ _id: '4,0' })).deletedCount, 1);
