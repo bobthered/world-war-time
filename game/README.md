@@ -1,14 +1,28 @@
 # World War Time — Godot client
 
-Open `project.godot` in the standard Godot 4.7 editor (validated with 4.7.2; GDScript, no .NET required), then press **F6** for the open main scene or **F5** for the project. The Compatibility renderer is an initial setup default; the gameplay rendering/art approach is still undecided.
+Open `project.godot` in the standard Godot 4.7 editor (tested with 4.7.2) and press **F5** to play the 3D courtyard. Move with **WASD** or **arrow keys**. **F2** toggles backend diagnostics. The courtyard runs locally without a server.
 
 On Windows, install the standard editor with `winget install --id GodotEngine.GodotEngine --exact --source winget --scope user`. Restart your terminal after installation to pick up PATH changes; if command aliases are unavailable, run the executable from the installation directory.
+
+## Rendering and models
+
+Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the largest integer scale that fits, with borders as needed. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
+
+The 40° orthographic camera sees 20 metres vertically in its image plane (24 pixels per metre). It rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. At 60 fps this matches the traveler's horizontal speed of 2.5 m/s. At lower frame rates the camera can trail behind. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
+
+The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
+
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate all six models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
+```
 
 ## Local backend
 
 From `backend/`, run `npm run dev -- --port 5175 --strictPort`. Backend database setup is documented in [the backend README](../backend/README.md).
 
-The client defaults to `http://127.0.0.1:5175`. Press **Test API connection** to read `/api/assets`. The check does not generate quadrants or change server data, and the project opens with no backend running.
+The client defaults to `http://127.0.0.1:5175`. Press **F2**, then **Test API connection** to read `/api/assets`. The check does not generate quadrants or change server data.
 
 Change `world_api/base_url` in `project.godot`, or launch Godot with the `WWT_API_BASE_URL` environment variable set. Restart Godot after changing its inherited environment. `world_api/timeout_seconds` controls the request timeout.
 
@@ -22,15 +36,16 @@ The `WorldApi` autoload provides asynchronous methods:
 
 Each returns `{ok, status, data, error}`. Errors contain `code` and `message`; transport failures use status 0 when there is no HTTP response. There are no automatic retries or background refreshes. Native Godot HTTP requests do not require browser CORS configuration or an Origin header. See the [backend API contract](../backend/docs/api.md) and [Godot HTTPRequest reference](https://docs.godotengine.org/en/stable/classes/class_httprequest.html).
 
-This is project initialization and JSON transport only. Asset downloading/hash verification, durable recipe caches, 3×3 acquisition orchestration, local timelines, terrain, movement, and combat are not implemented. A successful HTTP response alone does not make a quadrant playable offline.
+The courtyard uses a fixed test layout. Asset downloading and verification, durable recipe caches, 3×3 acquisition, local timelines, recipe terrain and combat remain future work.
 
 ## Validation
 
 With the Godot executable on PATH, from the repository root:
 
 ```powershell
-godot --headless --path game --editor --quit
-godot --headless --path game --quit-after 2
+godot --headless --path game --import
+godot --headless --path game --fixed-fps 60 --script res://tests/courtyard.gd
+godot --headless --path game --fixed-fps 30 --script res://tests/courtyard.gd
 ```
 
 Run the project and press **Test API connection** with the backend running; repeat with it stopped to check the recoverable error state. Generated `.godot/` files are ignored by the root Git configuration; keep script `.uid` files if your editor creates them.

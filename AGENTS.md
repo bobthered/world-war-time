@@ -16,7 +16,7 @@
 - PC isometric action RPG with Zelda-like fighting mechanics; detailed combat design is still open.
 - Windows is the primary platform; macOS and Linux are desirable secondary targets.
 - The provided demo screenshots establish the elevated camera angle, not a required art style.
-- Rendering remains open: 2D, sprite-based 2.5D, or a hybrid/3D implementation. Do not commit to an asset style based on those screenshots.
+- Render the 3D world and UI at 640×480 with antialiasing disabled. Scale up in whole pixels, preserve 4:3, and advance the elevated orthographic camera in single screen-pixel steps. Use original low-poly assets with strong silhouettes and crisp color separation.
 - Gameplay occurs on essentially one ground plane, with possible gentle hills. No overlapping floors, bridges with traversal underneath, cliffs, or second floors are currently planned.
 - The world expands indefinitely through discovery. Co-op is a future possibility, not initial scope.
 
@@ -83,7 +83,7 @@
 - The user knows JavaScript/TypeScript and previously used PHP. Prefer TypeScript for web/backend code.
 - The user requested SvelteKit 3; verify available compatible versions before setup rather than silently assuming or substituting a version.
 - Shared contracts, content definitions, tools, and design docs may receive separate folders when needed. These are proposed additions, not existing scaffolding.
-- Godot is the current intended game direction. Final rendering setup and production hosting remain open. Backend database and package manager are now selected above; PostgreSQL was an earlier recommendation, not the selected database.
+- The game uses Godot and GDScript with Blender for 3D assets. Production hosting remains open.
 
 ## Proposed first prototype (not yet authorized by this file)
 
@@ -94,4 +94,4 @@
 - Offline movement in acquired areas and clear restriction at unavailable areas.
 - Verify reload persistence and a second playthrough receiving the same initial content while the first retains its changes.
 - Defer public submissions, production hosting, co-op, elaborate anti-tampering, and full combat until the foundation is proven.
-- Confirm prototype rendering and who implements the backend before building those components.
+- The initial 3D sandbox covers movement and camera testing. Keep further world and gameplay milestones scoped to the current request.

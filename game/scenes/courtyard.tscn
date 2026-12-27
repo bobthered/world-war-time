@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/courtyard.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/glade.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/traveler.glb" id="3"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/pixel_camera.gd" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/main.tscn" id="6"]
+
+[sub_resource type="CapsuleShape3D" id="Body"]
+radius = 0.43
+height = 1.9
+
+[node name="Courtyard" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Ground" parent="." instance=ExtResource("2")]
+
+[node name="Player" type="CharacterBody3D" parent="."]
+motion_mode = 1
+script = ExtResource("4")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.95, 0)
+shape = SubResource("Body")
+
+[node name="Traveler" parent="Player" instance=ExtResource("3")]
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+rotation = Vector3(-0.698132, 0, 0)
+position = Vector3(0, 26.2, 30.2)
+projection = 1
+current = true
+size = 20.0
+script = ExtResource("5")
+target = NodePath("../Player")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Hint" type="Label" parent="Interface"]
+offset_left = 10.0
+offset_top = 451.0
+theme_override_colors/font_color = Color(1, 0.94, 0.76, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.04, 0.15, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+text = "WASD / Arrows   Move       F2   API"
+
+[node name="Backdrop" type="ColorRect" parent="Interface"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.04, 0.05, 0.1, 0.96)
+
+[node name="Diagnostics" parent="Interface/Backdrop" instance=ExtResource("6")]
+
+[node name="Close" type="Button" parent="Interface/Backdrop"]
+offset_left = 469.0
+offset_top = 18.0
+offset_right = 618.0
+offset_bottom = 54.0
+text = "Back   [F2]"

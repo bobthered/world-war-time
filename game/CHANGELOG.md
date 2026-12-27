@@ -4,6 +4,19 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ## Unreleased
 
+### 2026-12-27
+
+#### Added
+
+- A playable 3D courtyard with eight-direction movement, collisions, an animated traveler, and a cutaway for foreground obstacles.
+- Blender source and six original low-poly GLBs with vertex colors and stepped lantern lighting.
+- Checks for viewport scaling, camera movement, wall collisions and the diagnostics overlay at 30 and 60 fps.
+
+#### Changed
+
+- The game and UI render at 640×480 with integer scaling and antialiasing disabled. The elevated orthographic camera steps one native pixel at a time per axis.
+- F5 opens the courtyard and F2 toggles the existing API connection test.
+
 ### 2026-10-31
 
 #### Added

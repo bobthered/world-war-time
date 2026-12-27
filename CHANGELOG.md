@@ -6,6 +6,10 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ### 2026-12-27
 
+#### Added
+
+- Playable 3D Godot courtyard with original Blender assets, eight-direction movement, collisions and F2 API diagnostics. The game and UI render at 640×480 with integer scaling, antialiasing disabled and an orthographic camera that tracks in whole pixels.
+
 #### Changed
 
 - Project and backend instructions now require automatically committing verified task changes, pushing to GitHub, and reporting the result.
