@@ -16,6 +16,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- `npm run dev` binds to `127.0.0.1:43126` and stops if the port is occupied.
 - Acquisition batches coordinate lookups and shared support cells, validates stored recipes and refuses inconsistent discovery without replacing existing records.
 - Mongoose now validates typed nested recipes, boundary sites and world identities on insert while preserving the stored v1 format.
 - The asset catalog pins revision hashes, checks placement dependencies and deduplicates the response manifest by the assets each recipe uses.

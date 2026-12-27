@@ -18,7 +18,7 @@
 ## Commands (run from backend/)
 
 - `npm ci`: install the locked dependencies.
-- `npm run dev -- --host 127.0.0.1 --port 5175 --strictPort` runs the local server at the game client’s development URL.
+- `npm run dev` serves the backend at `http://127.0.0.1:43126` and fails if the port is busy.
 - `npm run demo` opens an isolated temporary world on loopback port 43128. Stop it before local or browser tests. Never point saved playthroughs at the temporary world.
 - `npm run check`: Svelte and TypeScript checks.
 - `npm test`: automated tests.

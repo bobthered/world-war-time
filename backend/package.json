@@ -4,7 +4,7 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
-		"dev": "vite dev",
+		"dev": "vite dev --host 127.0.0.1 --port 43126 --strictPort",
 		"demo": "npm run build:browser && node scripts/demo.mjs",
 		"start": "node --env-file-if-exists=.env build",
 		"test": "vitest run",

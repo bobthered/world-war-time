@@ -12,12 +12,14 @@ Use Node 22.18 or newer (Node 22+ is required by this framework stack).
 cd backend
 npm ci
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
-npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
+npm run dev
 ```
 
 Keep your Atlas connection string in the ignored `.env` under `MONGODB_URI`. `MONGODB_DB` defaults to `world_war_time`. Restart the server after changing configuration. Keep the connection string out of commits and client code.
 
-The [home page](http://127.0.0.1:5175/) works without credentials. Once configured, use **Test Atlas connection** to ping Atlas. Browsing the page does not connect or write data. A configured URI is not proof of a working connection. Atlas must allow your machine's IP and the URI must use a database user with the appropriate permissions.
+Use `http://127.0.0.1:43126` as the Godot API base URL. If port 43126 is occupied, startup fails so the game and backend stay on the same port.
+
+The [home page](http://127.0.0.1:43126/) works without credentials. Once configured, use **Test Atlas connection** to ping Atlas. Browsing the page does not connect or write data. A configured URI is not proof of a working connection. Atlas must allow your machine's IP and the URI must use a database user with the appropriate permissions.
 
 ## Try a temporary world without Atlas
 
@@ -59,7 +61,7 @@ Sveltewind 4.15.0 imports `@lucide/svelte` but lists it only as a development de
 
 ## Explore the atlas
 
-1. Open the [world atlas](http://127.0.0.1:5175/world). Browsing, zooming, following inspection links and reading diagnostics are read-only. Only use the generation button if you intend to persist discoveries in the configured world.
+1. Open the [world atlas](http://127.0.0.1:43126/world). Browsing, zooming, following inspection links and reading diagnostics are read-only. Only use the generation button if you intend to persist discoveries in the configured world.
 2. Navigate by dragging the map, using the direction buttons or entering signed coordinates. North is positive Y. The URL preserves the center, zoom and terrain layer. The solid outline marks the center and the dashed outline marks its 3×3 neighborhood. The 3×3 through 9×9 zoom levels change the view only.
 3. On an empty world, **Generate missing quadrants** at (0, 0) saves nine recipes. Move east once. Check that the three proposed points have X=2 and Y from −1 to 1. Generating again adds only those three. When the list is empty, the action is disabled.
 4. Switch between blended biomes and the elevation scale from 0 to 8 meters. Hide the grid, coordinates and landmark markers to look for discontinuities. Select a generated square for its discovery time, difficulty, stable placement IDs, sample values, exact asset revision and raw recipe.
