@@ -67,7 +67,9 @@ Sveltewind 4.15.0 imports `@lucide/svelte` but lists it only as a development de
 4. Switch between blended biomes and the elevation scale from 0 to 8 meters. Hide the grid, coordinates and landmark markers to look for discontinuities. Select a generated square for its discovery time, difficulty, stable placement IDs, sample values, exact asset revision and raw recipe.
 5. Compare the visible diagnostic report with global statistics. A 4×3 rectangle has 12 recipes covering 7.68 km². When all 12 are visible, the report checks 17 shared edges and 12 diagonal pairs for a total of 301 terrain samples. An isolated quadrant has no comparable pair. Widen the view to include a neighbor. The JSON links provide the values for further investigation.
 
-The management UI checks which recipes exist on the server. The game computes its own difference from local storage. Read [the API contract](docs/api.md) for the acquisition model, level header, request limits and biome sampling. Each new 800 m quadrant permanently takes the first discoverer's level, bounded to 1–100. **Generating in the atlas sets level 1 for those sectors.** Use the disposable demo to experiment. Gameplay and personal saves belong to the game.
+The management UI checks which recipes exist on the server. The game computes its own difference from local storage. Read [the API contract](docs/api.md) for the acquisition model, level header, request limits and biome sampling. Each new 800 m quadrant permanently takes the first discoverer's level, bounded to 0–100. **Generating in the atlas sets level 1 for those sectors.** Use the disposable demo to experiment. Gameplay and personal saves belong to the game.
+
+Keep `content/` alongside the Node build and start the server from `backend/`. Its published biome definitions and GLBs are checked against pinned hashes. See [the content guide](../game/CONTENT.md) before adding revisions.
 
 ## Verification
 

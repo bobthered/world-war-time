@@ -25,6 +25,8 @@
 ## Core difficulty and discovery
 
 - **World War Time should be very hard.** Keep exploration and combat demanding as the player levels up. Treat this as a core design requirement.
+- Death returns the player to the starting sector at level 0. Lose all carried and equipped items. Keep banked items safe within that playthrough. Never clear immutable recipes, verified assets or another slot.
+- Limit carried items through a finite inventory grid. Allow vault transfers at banks. Roll the type and combat stats of every weapon drop procedurally and preserve those rolls across saves.
 - Base each new sector's difficulty on the level of the player whose exploration first causes the server to generate it. This includes newly seeded neighbors in that player's 3×3 acquisition. A later visitor or level increase must never rescale an existing sector.
 - Preserve the initial difficulty in the immutable shared recipe for all playthroughs. Keep combat and progression local. The exact level curve, bounds, neighboring difficulty rules and handling of simultaneous discoveries remain open. Preserve legacy recipes when adding support.
 - Track the player's map separately in each local playthrough. Reveal terrain through physical exploration. Fetching a neighborhood, generating a recipe, or exploring in another save must never reveal territory on the player's map. Keep discovered areas visible offline.
@@ -60,8 +62,7 @@
 - The client may procedurally generate terrain detail, grass, road appearance, hills, and decoration under reproducible rules and placement constraints.
 - Do not allow generated obstacles or terrain to invalidate required routes, entrances, or quest destinations.
 - Biomes, NPCs, enemies, quests, and other predefined content have weighted probabilities, including rare content.
-- Do not represent biome transitions as decimal interpolation between numerically ordered biome IDs; that restricts transitions to a linear ordering.
-- Explore irregular regions and spatial blending, including Voronoi-style layouts and gradients. The exact algorithm is not yet selected.
+- Represent a sector's biome mixture with floating-point shares for named biomes. Average the shares of known adjacent sectors, including diagonals, add positive or negative random variation, clamp and normalize. Keep existing mixtures permanent. Preserve old readers and shared edges.
 - Visible biome boundaries should not expose the square storage grid. Regions can be designed independently of quadrant addressing.
 - New generation must honor previously established neighbor edges and corners without altering existing quadrants. Include connectivity and terrain continuity in validation.
 - Perlin noise, wave function collapse, and other algorithms are candidates, not mandated choices.
@@ -77,7 +78,7 @@
 
 ## Assets and submissions
 
-- Ship an initial asset set and support acquiring missing required assets from the server as new areas are acquired.
+- Prepare reviewed biome definitions and assets in advance on the backend. A client can ship a starter set. Download only missing dependencies of acquired recipes, verify exact identities and bytes before decoding, and retry missing assets independently.
 - Retain required assets locally for offline play and existing timelines. Avoid silently replacing old asset identities with incompatible content.
 - Long-term intent includes user submissions for biomes, NPCs, enemies, quests, and related assets through a public website.
 - AI-assisted submissions are an idea to explore, not a required provider or approved integration.

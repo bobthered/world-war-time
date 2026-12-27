@@ -6,9 +6,10 @@ export const SITE_SPACING = 400;
 export const INFLUENCE_RADIUS = 1000;
 export const BIOMES = ['meadow', 'forest', 'heath', 'fen'] as const;
 export type Biome = typeof BIOMES[number];
+export type Mix = Record<Biome, number>;
 export const BIOME_COLORS: Record<Biome, string> = { meadow: '#9ab875', forest: '#326554', heath: '#b490ad', fen: '#498c99' };
 export const MAX_DISCOVERY_LEVEL = 100;
-export type Feature = { key: string; kind: 'cottage' | 'arch' | 'merchant' | 'relic' | 'wolf'; x: number; y: number };
+export type Feature = { key: string; kind: 'cottage' | 'arch' | 'merchant' | 'relic' | 'wolf' | 'bank'; x: number; y: number };
 export type Site = { id: string; x: number; y: number; biome: Biome; elevation: number };
 export type AssetRef = { id: string; revision: number; sha256: string };
 export type AssetManifest = AssetRef & { url: string; mediaType: string; bytes: number };
@@ -20,11 +21,11 @@ export type Recipe = {
 	dimensions: { width: number; height: number; unit: 'meter' };
 	seed: string;
 	generator: 'discovery-sites-v1';
-	contentVersion: 'prototype-v1' | 'frontier-v1';
+	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2';
 	features?: Feature[];
 	createdAt: string;
 	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' };
-	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[] };
+	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[]; mix?: Mix };
 	placements: { id: string; kind: 'landmark'; x: number; y: number; blocking: false; asset: AssetRef }[];
 	traversal: { policy: 'open-ground-v1'; obstacles: [] };
 	npcs: string[]; enemies: string[]; quests: string[];
@@ -55,5 +56,14 @@ export function sampleTerrain(recipe: Recipe, worldX: number, worldY: number) {
 	}
 	if (!total) throw new Error('Terrain sample outside recipe coverage');
 	for (const biome of BIOMES) weights[biome] /= total;
+	if (recipe.terrain.mix) {
+		// Smoothly return to the immutable shared field at every edge and corner.
+		const taper = (axis: number) => {
+			const t = Math.min(1, Math.abs(axis % QUADRANT_METERS) / QUADRANT_METERS);
+			return 4 * t * (1 - t);
+		};
+		const influence = (taper(worldX) * taper(worldY)) ** 2;
+		for (const biome of BIOMES) weights[biome] += influence * (recipe.terrain.mix[biome] - weights[biome]);
+	}
 	return { weights, elevation: elevation / total };
 }

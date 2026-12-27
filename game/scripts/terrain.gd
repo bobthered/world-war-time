@@ -30,7 +30,14 @@ static func sample_field(terrain: Dictionary, east: float, north: float) -> Vect
 			"heath": heath += weight
 			"fen": fen += weight
 	var total := meadow + forest + heath + fen
-	return Vector4(meadow / total, forest / total, heath / total, elevation / total)
+	var result := Vector4(meadow / total, forest / total, heath / total, elevation / total)
+	if terrain.has("mix"):
+		var u := fposmod(east, 800.0) / 800.0
+		var v := fposmod(north, 800.0) / 800.0
+		var taper := 16.0 * u * (1.0 - u) * v * (1.0 - v)
+		var mix: Dictionary = terrain.mix
+		result = result.lerp(Vector4(mix.meadow, mix.forest, mix.heath, result.w), taper * taper)
+	return result
 
 
 static func fen_weight(s: Vector4) -> float:

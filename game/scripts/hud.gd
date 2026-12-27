@@ -10,6 +10,10 @@ const SOFT := Color("bbc3d9")
 const RED := Color("f05c60")
 
 var menu := false
+var banking := false
+var withdraw := false
+var cell := 0
+var discard_pending := false
 var shop := ""
 var message := ""
 var remaining := 0.0
@@ -127,47 +131,112 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	_box(0,451,640,29,INK)
-	_text(13,470,"Shift  Run    Space  Roll    J  " + data.WEAPONS[data.weapon] + "    K  Guard    E  Use    Q  Switch    H  Heal    I  Inventory    M  Map",PAPER,12)
+	_text(13,470,"Shift  Run    Space  Roll    J  " + str(data.inventory.held().kind) + "    K  Guard    E  Use    Q  Switch    H  Heal    I  Inventory    M  Map",PAPER,12)
 	if menu:
 		_inventory(data)
 
 
-func _inventory(data) -> void:
-	_box(0,0,640,480,Color(0.03,0.025,0.10,0.76))
-	_box(65,40,510,400,INK)
-	_box(65,40,510,3,GOLD)
-	_text(86,76,"Traveler  /  Slot %d" % data.slot,PAPER,22)
-	_text(405,74,"I  or  Esc    Return",SOFT,14)
-	_text(86,101,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
-	_text(310,101,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
-	_box(86,114,468,1,LINE)
-	_text(86,139,"PACK",MINT,12)
-	_text(281,139,"EQUIPMENT",MINT,12)
-	var items: Array = data.ITEMS + data.MATERIALS
+func navigate(key: Key) -> bool:
+	var columns := 6 if withdraw else 4
+	var count := columns * 4
+	match key:
+		KEY_TAB:
+			if not banking:
+				return false
+			withdraw = not withdraw
+			cell = 0
+		KEY_UP, KEY_W: cell = posmod(cell - columns, count)
+		KEY_DOWN, KEY_S: cell = (cell + columns) % count
+		KEY_LEFT, KEY_A: cell = posmod(cell - 1, count)
+		KEY_RIGHT, KEY_D: cell = (cell + 1) % count
+		_: return false
+	info = ""
+	return true
+
+
+# Hand-drawn silhouettes on a three-pixel grid.
+const ICONS := {
+	"Sword": ["       cc","      cwc","     cwc","    cwc"," g cwc","  gwc","   g","  b g"," g"],
+	"Axe": ["    g","   cgbb","  cccgbb","  ccccgbb","   cbccw","   b  w","  b"," b","g"],
+	"Coins": ["  gggg"," gwyyyg","gwyygyyg","gyyggyyg","gyyygyyg","gyygggyg"," gyyyyg","  gggg"],
+	"Herbs": ["   rr","  rwrr","   rr  m","m  b  mm","mm b mm"," mmbmm","   m","  m"," m"],
+	"Wood": ["     bbb","    bbyyb","   bbyyyb","  bbyybb"," bbyybb","bgggbb","gybyb","gyyyg"," bgg"],
+	"Shells": ["   ccc","  cwwwc"," cwcmcwc","cwccmccwc","cmccmccmc"," cmcmcmc","  cmcmc","   ccc"],
+	"Fangs": ["   bbbb","  byyyb","  cwwc","  cwwc","  cwwc","  cwc"," cwc"," cc","c"],
+	"Sunstones": ["    g","   gwg","  gwyyg"," gwyyybg","gwyryybbg"," gyyyrbg","  gybbg","   gbg","    g"]
+}
+const PAINT := {"c": SOFT, "w": PAPER, "b": Color("b76c50"), "g": GOLD, "y": Color("ed942b"), "m": MINT, "r": RED}
+
+
+func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) -> void:
 	for i in items.size():
-		var item: String = items[i]
-		_text(86,156+16*i,item,PAPER,12)
-		_text(210,156+16*i,str(data.bag[item]),GOLD,12)
-	var tier: int = data.ranks[data.weapon]
-	var rarity: String = ["Common", "Rare", "Epic"][tier]
-	var tone: Color = [PAPER, MINT, GOLD][tier]
-	_text(281,162,"Q     " + data.gear() + ("   •   " + rarity if tier else ""),tone)
-	_text(281,184,"H     Use an herb  (+35 HP)")
-	_text(281,206,"Shell vest equipped" if data.armored else "C     Craft shell vest   (+5 defense)")
-	_text(281,228,("Reinforced  +14" if data.reinforced else "Armor fitted  +5") if data.armored else "Needs  3 wood  +  2 shells",SOFT,12)
-	_box(86,244,468,1,LINE)
-	_text(86,267,"PLAYTHROUGHS",MINT,12)
-	_text(301,267,"1 / 2 / 3    Save and switch",SOFT,12)
-	for i in 3:
-		var selected: bool = data.slot == i+1
-		_box(86,279+i*34,468,31,PANEL if selected else Color("191b32"))
-		_text(98,299+i*34,"Slot %d" % (i+1),GOLD if selected else PAPER)
-		_text(189,299+i*34,saves[i],SOFT)
-		if selected:
-			_text(489,299+i*34,"Active",MINT,12)
-	_text(86,397,"B    " + data.STYLES[data.style] + "    •    " +
-		("Styles unlock at level 2" if data.level < 2 else data.BONUSES[data.style] + "    •    Switch style"),MINT,13)
-	_text(86,422,info if not info.is_empty() else "F5   Save now        F2   Diagnostics from the world",GOLD,13)
+		var x := left + i % columns * 46
+		var y := 115 + i / columns * 46
+		var selected := focused and cell == i
+		_box(x,y,43,43,GOLD if selected else LINE)
+		_box(x+2,y+2,39,39,Color("3c3545") if selected else PANEL)
+		var item: Variant = items[i]
+		if not item:
+			continue
+		var icon: Array = ICONS[item.kind]
+		for row in icon.size():
+			for col in icon[row].length():
+				var pixel: String = icon[row][col]
+				if pixel != " ":
+					_box(x+9+3*col,y+5+3*row,3,3,PAINT[pixel])
+		if item.has("count"):
+			_text(x+29,y+39,str(item.count) if item.count <= 999 else "999+",PAPER,10,true)
+		else:
+			for star in int(item.rank):
+				_box(x+7+star*7,y+35,5,4,GOLD)
+		if i == equipped:
+			_box(x+2,y+2,5,39,MINT)
+
+
+func _inventory(data) -> void:
+	var inv = data.inventory
+	_box(0,0,640,480,Color(0.03,0.025,0.10,0.80))
+	_box(38,22,564,436,INK)
+	_box(38,22,564,3,GOLD)
+	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
+	_text(472,56,"I  or  Esc    Return",SOFT,13)
+	_text(60,81,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
+	_text(306,81,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
+	_text(60,106,"BAG     %d / 16" % (16-inv.pack.count(null)),GOLD if not withdraw else SOFT,12)
+	_grid(inv.pack,60,4,not withdraw,inv.equipped)
+	if banking:
+		_text(306,106,"VAULT     %d / 24" % (24-inv.vault.count(null)),GOLD if withdraw else SOFT,12)
+		_grid(inv.vault,306,6,withdraw,-1)
+		_text(60,373,"Tab    Switch grids      •      Enter    " + ("Withdraw" if withdraw else "Deposit"),MINT,14)
+		_text(60,402,"Only banked items survive death. All banks share this slot’s vault.",SOFT,13)
+	else:
+		_text(273,106,"EQUIPPED",MINT,12)
+		_text(273,130,"Q    " + data.gear(),PAPER,14)
+		_text(273,152,"H    Use herb   +35 HP       •       %d held" % data.bag.Herbs,SOFT)
+		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else "C    Craft vest    3 wood + 2 shells",SOFT)
+		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
+			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
+		_text(273,223,"1 / 2 / 3    SAVE AND SWITCH",MINT,12)
+		for i in 3:
+			var selected: bool = data.slot == i+1
+			_box(273,231+i*23,305,21,PANEL if selected else Color("191b32"))
+			_text(281,246+i*23,str(i+1),GOLD if selected else SOFT,12)
+			_text(306,246+i*23,saves[i],PAPER if selected else SOFT,12)
+		_text(60,373,"Enter    Equip or use      •      Del    Discard      •      Mint stripe    Equipped",MINT,13)
+		_text(60,402,"Death takes everything you carry. Store valuables at the bank.",SOFT)
+	_box(60,315,518,1,LINE)
+	var item: Variant = inv.vault[cell] if withdraw else inv.pack[cell]
+	var detail := "Empty cell"
+	if item and item.has("count"):
+		detail = "%s   × %d     •     Stack limit %d" % [item.kind,item.count,inv.LIMIT[item.kind]]
+	elif item:
+		detail = "%s %s     •     %d damage     %d stamina     %.2f s" % [
+			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms/1000.0]
+	_text(60,344,detail,PAPER,14)
+	if discard_pending:
+		_text(60,436,"Press Del again to destroy this stack. Any other key cancels.",RED,13)
+	else:
+		_text(60,436,info if info else "Arrows / WASD    Select cell",GOLD,13)
 
 
 func _merchant(data) -> void:
@@ -191,8 +260,8 @@ func _merchant(data) -> void:
 		"Bounty complete"][stage],MINT)
 	_text(74,253,"2    Buy a healing herb",PAPER,14)
 	_text(324,253,"6 coins",GOLD)
-	_text(74,285,"3    Improve " + data.gear(),PAPER,14)
-	_text(324,285,["10 coins, 3 wood, 1 fang", "25 coins, 1 sunstone", "Fully upgraded"][data.ranks[data.weapon]],GOLD)
+	_text(74,285,"3    Improve " + data.gear() if data.weapon >= 0 else "3    Equip a weapon first",PAPER,14)
+	_text(324,285,["10 coins, 3 wood, 1 fang", "25 coins, 1 sunstone", "Fully upgraded"][data.inventory.held().rank] if data.weapon >= 0 else "—",GOLD)
 	_text(74,317,"4    Reinforce shell vest",PAPER,14)
 	_text(324,317,"Reinforced" if data.reinforced else "20 coins, 2 fangs",GOLD)
 	_box(74,340,492,1,LINE)

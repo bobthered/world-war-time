@@ -14,7 +14,7 @@ The client computes the centered 3×3 neighborhood on entry and subtracts its lo
 
 For a player moving east from (0,0) to (1,0) with the first nine sectors cached, those three X=2 coordinates are the entire request body. Requests accept 1–9 unique coordinates in any order. Response recipes preserve request order. The server returns existing recipes unchanged and creates only requested recipes that do not exist.
 
-Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 1–100. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
+Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–100. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
 
 Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats and loot.
 
@@ -58,7 +58,7 @@ Native clients need no Origin header. Browser acquisition requires same-origin J
 
 ## Recipe structure
 
-Both content versions use the schema v1 envelope. `features` belongs exclusively to `frontier-v1`.
+All three content versions use the schema v1 envelope. Both frontier versions include `features`. Only `frontier-v2` includes `terrain.mix` and a bank feature.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -69,17 +69,19 @@ Both content versions use the schema v1 envelope. `features` belongs exclusively
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v1"` on new inserts, `"prototype-v1"` for legacy records |
+| `contentVersion` | `"frontier-v2"` on new inserts. Existing `"prototype-v1"` and `"frontier-v1"` records stay unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
-| `difficulty` | New sectors use `{level:1..100,policy:"discoverer-v1"}`. Legacy sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` |
+| `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
-| `features` | Stored local `{key,kind,x,y}` entries for cottages, a ruined arch, merchant, wolf and optional sunstone. Keys are scoped to the recipe ID. |
+| `features` | Stored local `{key,kind,x,y}` entries for cottages, a ruined arch, merchant, wolf and optional sunstone. Frontier v2 adds a bank at local (406, 397). Keys are scoped to the recipe ID. |
 | `npcs`, `enemies`, `quests` | `["mira"]`, `["ember","fang"]`, `["wolf-bounty"]` for frontier. Legacy lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
+
+Both older versions require only `prototype-landmark/1`. Frontier v2 also requires `biomes/1` (JSON ground colors, vegetation, display names and generation weights) and `bank/1` (GLB). Only sectors with a relic require the `sun-dais/1` GLB. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
 
 ## Branching, persistence and offline use
 
@@ -106,7 +108,13 @@ For a small evaluator test, take p=(0,0), radius 1000 m and just two contributin
 
 Iterate sites in ascending string-ID order, as stored. Blend independent categorical weights; never interpolate numeric biome IDs. The finite-support kernel and its vanishing derivatives at its support boundary create smooth blends and gentle terrain. Render the mixed weights continuously; choosing only the maximum-weight biome would introduce hard visual transitions.
 
-All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. Storage quadrant boundaries are absent from the field formula. The map's thin grid lines are inspection overlays. This is a small inspectable blended-field prototype, not the final biome algorithm.
+All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. The map's thin grid lines are inspection overlays.
+
+### Frontier v2 biome shares
+
+For the first insert, take the arithmetic mean of each named share across known neighbors one sector away, including diagonals and winners of earlier inserts in this batch. Use the center sample for a neighbor that predates mixtures. With no neighbors, use the published weights. Add independent uniform variation in [−0.20, +0.20) to each share, floor at zero and divide by their sum. The stored `terrain.mix` contains meadow, forest, heath and fen floats summing to one. Existing sectors never recalculate their mix.
+
+In both renderers, use local coordinates u and v in [0, 1]. Blend the support field toward the stored mix with influence `(16 u (1−u) v (1−v))²`. The sector center has the exact mix. The influence and its slope vanish on all four edges. Elevation keeps the original kernel everywhere.
 
 The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each new sector has a 12% chance of a sunstone near the arch. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
 

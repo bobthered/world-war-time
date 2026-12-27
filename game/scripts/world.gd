@@ -75,6 +75,10 @@ func _start(slot: int) -> void:
 			player.controls_enabled = false
 			$Interface/Status.text = next.fault + "    I   Slots"
 		return
+	_enter(next)
+
+
+func _enter(next: Journey) -> void:
 	journey = next
 	save_blocked = false
 	remember_slot = true
@@ -82,6 +86,10 @@ func _start(slot: int) -> void:
 	interaction = null
 	blocked = false
 	hud.menu = false
+	hud.banking = false
+	hud.withdraw = false
+	hud.cell = 0
+	hud.discard_pending = false
 	hud.shop = ""
 	atlas.hide()
 	hud.remaining = 0
@@ -162,7 +170,7 @@ func _build(key: Vector2i) -> void:
 	var point := Discovery.coordinate(Vector3.ZERO, key * SIZE)
 	var chunk := Chunk.new()
 	chunk.position = _local(key * SIZE)
-	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.marker, journey.changes)
+	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.content, journey.changes)
 	chunks[key] = chunk
 	add_child(chunk)
 
@@ -266,6 +274,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	super(event)
 	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
 		return
+	if event.keycode != KEY_DELETE:
+		hud.discard_pending = false
 	if not hud.shop.is_empty():
 		if event.keycode in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
@@ -296,11 +306,37 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		hud.info = ""
 		if hud.menu:
 			hud.menu = false
+			hud.banking = false
+			hud.withdraw = false
 		else:
 			_save()
+			hud.cell = maxi(0, journey.inventory.equipped)
 			hud.show_slots()
 		_status()
 		return
+	if started and hud.menu:
+		if event.keycode == KEY_DELETE and not hud.banking:
+			var storage := journey.inventory
+			if player.swing_time > 0 or storage.pack[hud.cell] == null:
+				return
+			if hud.discard_pending:
+				storage.pack[hud.cell] = null
+				if storage.equipped == hud.cell:
+					storage.equipped = -1
+					player.chain_time = 0
+				hud.discard_pending = false
+				_feedback("Discarded.")
+			else:
+				hud.discard_pending = true
+			return
+		if hud.navigate(event.keycode):
+			return
+		if event.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER]:
+			player.wait_for_release = event.keycode == KEY_E
+			_use_cell()
+			return
+		if hud.banking:
+			return
 	if hud.menu and event.keycode in [KEY_1, KEY_2, KEY_3]:
 		var number: int = event.keycode - KEY_1 + 1
 		if busy:
@@ -316,12 +352,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_feedback(journey.change_style())
 		KEY_Q:
 			if player.swing_time == 0:
-				journey.weapon = 1 - journey.weapon
+				journey.inventory.cycle()
+				hud.cell = maxi(0, journey.inventory.equipped)
 				player.chain_time = 0
 				_feedback(journey.gear() + " equipped")
 		KEY_H:
 			if journey.bag.Herbs > 0 and journey.health < journey.max_health():
-				journey.bag.Herbs -= 1
+				journey.pay({"Herbs": 1})
 				journey.health = mini(journey.health + 35, journey.max_health())
 				_feedback("Herb used")
 			else:
@@ -335,6 +372,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					hud.info = "Need 3 wood and 2 shells"
 		KEY_F5:
 			_feedback("Saved to slot %d" % journey.slot)
+
+
+func _use_cell() -> void:
+	var storage := journey.inventory
+	if hud.banking:
+		_feedback(storage.transfer(hud.cell, hud.withdraw))
+		player.chain_time = 0
+		return
+	var item: Variant = storage.pack[hud.cell]
+	if not item:
+		hud.info = "Empty cell."
+	elif item.kind in Journey.Inventory.WEAPONS and player.swing_time == 0:
+		storage.equipped = hud.cell
+		player.chain_time = 0
+		_feedback(journey.gear() + " equipped")
+	elif item.kind == "Herbs" and journey.health < journey.max_health():
+		journey.pay({"Herbs": 1})
+		journey.health = mini(journey.health + 35, journey.max_health())
+		_feedback("Herb used")
+	else:
+		hud.info = "Visit a bank to store this item."
 
 
 func _save() -> bool:
@@ -408,12 +466,14 @@ func _region() -> void:
 	var p := chunk.base + Vector2(pos.x, -pos.z)
 	if p.length() < 25:
 		hud.biome = "Lantern Vale"
-	elif Chunk.Terrain.is_fen(s):
-		hud.biome = "Cypress Fen"
+		return
+	var key_name := "forest" if s.y > s.x else "meadow"
+	if Chunk.Terrain.is_fen(s):
+		key_name = "fen"
 	elif s.z > maxf(s.x, s.y):
-		hud.biome = "Heath"
-	else:
-		hud.biome = "Forest" if s.y > s.x else "Meadow"
+		key_name = "heath"
+	hud.biome = chunk.biomes[key_name].name if not chunk.biomes.is_empty() else \
+		("Cypress Fen" if key_name == "fen" else key_name.capitalize())
 
 
 func _nearest() -> void:
@@ -441,6 +501,14 @@ func _interact() -> void:
 	facing.y = 0
 	if facing.length() > 0.01:
 		player.direction = facing.normalized()
+	if action == "Open vault":
+		hud.banking = true
+		hud.withdraw = false
+		hud.cell = 0
+		hud.info = ""
+		hud.show_slots()
+		_status()
+		return
 	if action == "Talk to Mira":
 		hud.shop = chunk.settlement
 		hud.info = ""
@@ -464,15 +532,37 @@ func _interact() -> void:
 		"Gather herb":
 			text = journey.reward(id, {"Herbs": 1}, 3)
 		"Open chest":
-			text = journey.reward(id, {"Coins": 12, "Herbs": 2}, 10)
+			var drop := Journey.Inventory.roll(chunk.sector_seed + id, chunk.danger, true)
+			text = journey.reward(id, {"Coins": 12, "Herbs": 2}, 10, drop)
+		"Collect loot":
+			var source := id.trim_suffix("/loot")
+			text = _claim(chunk, source, interaction.get_meta("wolf"))
 		"Take sunstone":
 			text = journey.reward(id, {"Sunstones": 1}, 40)
 		_:
 			return
+	if not journey.changes.has(id):
+		hud.notify(text)
+		return
 	chunk.collect(interaction)
 	interaction = null
 	hud.prompt = ""
 	_feedback(text)
+
+
+func _claim(chunk: Chunk, id: String, wolf: bool) -> String:
+	var loot := {"Fangs": 1, "Coins": 12} if wolf else {"Shells": 1, "Coins": 4}
+	loot.Coins += maxi(0, chunk.danger - 1)
+	if wolf and not id.ends_with("/fang") and posmod(id.hash(), 12) == 0:
+		loot.Sunstones = 1
+	var drop := Journey.Inventory.roll(chunk.sector_seed + id, chunk.danger)
+	var key := id + "/loot"
+	var text := journey.reward(key, loot, 0, drop)
+	if journey.changes.has(key):
+		journey.changes.erase(id + "/unclaimed")
+	else:
+		journey.changes[id + "/unclaimed"] = true
+	return text
 
 
 func _strike() -> void:
@@ -481,34 +571,33 @@ func _strike() -> void:
 			continue
 		var diff: Vector3 = enemy.global_position - player.position
 		diff.y = 0
-		if diff.length() > 3.0 or player.direction.dot(diff.normalized()) < 0.18:
+		if diff.length() > (1.9 if journey.weapon < 0 else 3.0) or player.direction.dot(diff.normalized()) < 0.18:
 			continue
 		if not clear_path(player.position, enemy.global_position):
 			continue
 		if enemy.damage(player.swing_power, diff):
-			var loot := {"Fangs": 1, "Coins": 12} if enemy.wolf else {"Shells": 1, "Coins": 4}
-			loot.Coins += enemy.level - 1
-			if enemy.wolf and not enemy.id.ends_with("/fang") and posmod(enemy.id.hash(), 12) == 0:
-				loot.Sunstones = 1
+			var chunk := enemy.get_parent() as Chunk
 			var xp := (38 if enemy.wolf else 25) + (enemy.level - 1) * 6
-			_feedback(journey.reward(enemy.id, loot, xp))
+			var earned := journey.reward(enemy.id, {}, xp)
+			var loot := _claim(chunk, enemy.id, enemy.wolf)
+			if journey.changes.has(enemy.id + "/unclaimed"):
+				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
+				loot = "Bag full. Loot left at the nest."
+			_feedback(loot + "   " + earned)
 
 
 func _fallen() -> void:
 	respawn = true
 	_status()
-	hud.notify(journey.death_cost())
-	journey.health = journey.max_health()
-	journey.stamina = journey.max_stamina()
+	hud.notify("Fallen    •    Carried items lost    •    Vault safe")
+	journey.restart_life()
 	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE
 	journey.offset = Vector2(spawn.x - journey.anchor.x, journey.anchor.y - spawn.y)
-	# Persist the penalty and safe spawn before the fade or a pending request.
-	var saved := journey.save()
+	# Replace both recovery snapshots before the fade. The vault survives.
+	if journey.save():
+		journey.save()
 	await get_tree().create_timer(1.3).timeout
 	while busy:
 		await get_tree().process_frame
 	respawn = false
-	if saved:
-		_start(journey.slot)
-	else:
-		_status()
+	_enter(journey)

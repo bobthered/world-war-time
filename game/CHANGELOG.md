@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Added a 4×4 inventory with stack limits, equipment selection, confirmed discard, a 6×4 bank vault per slot and migration of old saves. Death clears the current life and returns the player to sector (0, 0) at level 0 with the vault intact.
+- Chests and enemies roll weapon type, damage, stamina, swing time and rank. Full bags leave unclaimed rewards available. Added tests for carrying limits, banking, equipment and death recovery.
+- Godot blends neighboring biome shares and loads reviewed terrain definitions and Blender models on demand. Added digest verification, asset-only repairs, offline checks and content authoring instructions.
+
 - Godot sends a bounded level on discovery and reads the permanent danger level from local sector recipes. Added Cypress Fen, cypress trees, settlement variants, road bends, rare sunstones, map support and a biome and asset authoring guide.
 - Added wolf charges, stronger beetles, directional blocks, timed parries, attack combinations, scaled enemy stats and rewards, and a 25% death cost on coins and current-level XP.
 - Mira's stall offers a village bounty, herbs, weapon forging and armor reinforcement. Each slot tracks quests, fangs, sunstones, weapon rarity and a choice of three level-two fighting styles.

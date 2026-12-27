@@ -60,7 +60,7 @@ func acquire_quadrants(missing_coordinates: Array[Vector2i], level := 1) -> Dict
 		seen[coordinate] = true
 		coordinates.append({"x": coordinate.x, "y": coordinate.y})
 	return await _request_json(
-		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}, clampi(level, 1, 100)
+		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}, clampi(level, 0, 100)
 	)
 
 

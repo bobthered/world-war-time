@@ -6,13 +6,13 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). The game resumes the last active slot on subsequent launches. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. The client uses only local content when the neighborhood is already complete. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and the verified landmark live under `user://worlds/`, grouped by backend URL, world identity and schema. The current v1 reader accepts the pinned prototype landmark revision. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1, frontier-v1 and frontier-v2. New sectors use server-authored biome definitions and bank meshes. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
 The landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. New sectors have one of three settlement plans, varied roads, a ruined arch and a chance of a sunstone. Cypress Fen joins meadow, forest and heath. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
-**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 1–100. The atlas defaults to level 1. Legacy sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
+**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–100. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
 
 ### World map
 
@@ -24,7 +24,7 @@ Map history lives in the playthrough's local saves and stays available offline, 
 
 ## Your first playthrough
 
-Approach the red maple just above and left of the starting spot. Press **E** when the prompt appears to chop it for three wood. Open the gold chest to the right of the shrine for coins and healing herbs. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the red maple just above and left of the starting spot. Press **E** when the prompt appears to chop it for three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -32,7 +32,12 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | Space | Roll in the movement or facing direction with brief damage immunity |
 | J or left click | Swing in the direction the traveler faces. Chain up to three strikes |
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
-| Q | Switch between the faster sword and harder-hitting axe |
+| Q | Cycle through weapons in the bag |
+| WASD or arrows in a grid | Select a cell |
+| Enter or E in the bag | Equip a weapon or consume an herb |
+| Delete twice in the bag | Discard the selected stack. Another key cancels. |
+| Tab at a bank | Switch between bag and vault |
+| Enter or E at a bank | Deposit or withdraw the selected item or stack |
 | E | Chop, gather, open a chest, talk to Mira or rest at a shrine |
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
@@ -43,19 +48,29 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
 | F5 while playing | Save immediately |
 
+### Inventory, banks and death
+
+A new slot starts at level 1 with a sword and an axe. **I** opens the 4×4 bag. Each weapon uses one cell, including your equipped weapon. A stack holds up to 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+
+Look for the **Bank** sign just southeast of each shrine. Press **E** nearby. All banks in a slot share one 6×4 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Old saves automatically move excess resources to the vault.
+
+**Death returns you to sector (0, 0) at level 0 with an empty bag and fists. Banked items survive.** Armor, XP, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
+
+Every chest rolls a weapon. Each enemy has a 25% weapon chance. The sector seed and loot source determine sword or axe, damage, stamina cost, swing duration and rank. The roll survives reloads. Inspect each item before equipping it.
+
 ### The Western Hunt
 
 Find Mira just west of the starting shrine. Press **E** and **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
-Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings. **Death costs one quarter of carried coins and progress toward the next level**, rounded up. Equipment, levels and completed objectives survive. You return to the starting shrine.
+Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 
-Return to the same Mira for 20 coins, a sunstone and 30 XP. Each village pays once per slot. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Both weapons improve independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+Return to the same Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
 ### Local saves
 
-Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and an empty pack. Switch back to see the stump and your own inventory.
+Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and the starter weapons. Switch back to see the stump and your own inventory.
 
 Saves live in `user://worlds/<backend hash>/<world ID>/journeys/`, alongside the immutable `v1/` cache. Godot saves every ten seconds of play, on rewards, rest, equipment or inventory changes, slot switches, loss of focus and normal exit. Each slot alternates between two checksummed snapshots. The newest readable revision wins. If both are damaged, choose another slot while preserving the affected files. Back up the entire world directory to keep both progress and offline content.
 
@@ -100,7 +115,7 @@ The `WorldApi` autoload provides asynchronous methods:
 
 Each returns `{ok, status, data, error}`. Errors contain `code` and `message`; transport failures use status 0 when there is no HTTP response. There are no automatic retries or background refreshes. Native Godot HTTP requests do not require browser CORS configuration or an Origin header. See the [backend API contract](../backend/docs/api.md) and [Godot HTTPRequest reference](https://docs.godotengine.org/en/stable/classes/class_httprequest.html).
 
-`await WorldApi.get_asset_bytes(path, byte_count)` returns a bounded byte array for local verification. The client checks the exact size and SHA-256 before decoding the landmark.
+`await WorldApi.get_asset_bytes(path, byte_count)` returns a bounded byte array for local verification. The client checks the exact size and SHA-256 before decoding each asset.
 
 ## Validation
 
@@ -134,4 +149,4 @@ The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks 
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 
-The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, death penalties and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
+The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 0 resets, bag limits, vault transfers, migration, procedural stats and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.

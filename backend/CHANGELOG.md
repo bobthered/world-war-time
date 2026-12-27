@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- New frontier-v2 recipes store normalized neighboring biome shares with signed variation, explicit bank locations, content dependencies and first-discovery levels from 0 to 100. The atlas and game retain the original boundary field.
+- Added a versioned biome file, bank and rare sunstone pedestal under backend/content. Added validation and tests for mixed recipe versions, asset selection, downloaded bytes and persistence.
+
 - Acquisition accepts a bounded `X-WWT-Level` header while keeping the coordinate-only request body. First inserts lock difficulty independently per sector. Existing recipes and support sites are preserved.
 - Added `frontier-v1` plans for settlements, ruins, merchant and wolf encounters, optional sunstones and quest references. Schema validation, MongoDB storage, the atlas and diagnostics now support the fourth biome, fen.
 - Updated the API and recovery guidance for mixed content versions. Extended unit, MongoDB and HTTP tests for simultaneous discoveries at different levels, invalid inputs, settlement constraints and unchanged legacy terrain.

@@ -52,6 +52,7 @@ func _loaded() -> bool:
 		await tree.process_frame
 		if game.started and game.pending.is_empty():
 			return true
+	push_error("Load failed: %s / %s / %s" % [game.problem, game.hud.info, game.journey.fault])
 	return false
 
 
@@ -103,6 +104,7 @@ func run(scene: World) -> bool:
 	var prefix := "12,12/"
 	var grove := _find("interactions", prefix + "grove")
 	if not grove:
+		push_error("Missing starting grove")
 		return false
 	var trunk := grove.global_position
 	_place(trunk + Vector3.RIGHT * 2.0)
@@ -167,6 +169,7 @@ func run(scene: World) -> bool:
 	await _frames(60)
 	var foe := _find("enemies", prefix + "ember")
 	if not foe:
+		push_error("Missing beetle")
 		return false
 	_place(foe.global_position + Vector3.LEFT * 1.45)
 	await _frames(53)
@@ -194,6 +197,7 @@ func run(scene: World) -> bool:
 	check(game.journey.level == 2 and game.journey.max_health() == 110, "Level up")
 	var pond := _find("enemies", "12,11/ember")
 	if not pond:
+		push_error("Missing pond beetle")
 		return false
 	await _frames(34)
 	for i in 2:
@@ -211,17 +215,6 @@ func run(scene: World) -> bool:
 		"Crafting resources must be consumed exactly once")
 	_key(KEY_I)
 	await _frames(70)
-	var before_death := game.journey.bag.Coins as int
-	var before_xp := game.journey.xp
-	game.player.hit(1000, Vector3.LEFT)
-	await _frames(90)
-	if not await _loaded():
-		return false
-	check(game.player.position.is_equal_approx(start) and game.journey.health == 110 and
-		game.journey.armored and not _find("enemies", prefix + "ember") and
-		not _find("enemies", "12,11/ember"), "Respawn or defeated enemy save")
-	check(game.journey.bag.Coins == floori(before_death * 0.75) and
-		game.journey.xp == floori(before_xp * 0.75), "Death penalty missing")
 	_place(start + Vector3.FORWARD * 5)
 	await _action("interact")
 	check(game.journey.hour >= 20, "Shrine rest")
@@ -235,11 +228,16 @@ func run(scene: World) -> bool:
 		not _find("interactions", prefix + "cache"), "Reopening offline lost the playthrough")
 	if not await _hunt():
 		return false
+	if not await _bank_and_death(start, initial_map):
+		return false
+	_full_bag()
+	if not await _recover_loot():
+		return false
 	var test := Journey.new()
 	test.open(game.journey.folder, 3)
-	test.bag.Wood = 9
+	test.inventory.exchange({}, {"Wood": 9})
 	test.save()
-	test.bag.Wood = 11
+	test.inventory.exchange({}, {"Wood": 2})
 	test.save()
 	var damaged := FileAccess.open(test._path(3, test.revision % 2), FileAccess.WRITE)
 	damaged.store_string("interrupted")
@@ -248,12 +246,15 @@ func run(scene: World) -> bool:
 	check(backup.open(test.folder, 3) and backup.bag.Wood == 9, "Save backup unavailable")
 	var original := test._path(3, 1)
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(original).substr(65))
+	legacy.version = 1
+	legacy.weapon = 0
+	legacy.bag = {"Wood": 9, "Herbs": 0, "Shells": 0, "Coins": 2400}
+	for key in ["pack", "vault", "equipped"]:
+		legacy.erase(key)
 	legacy.erase("map")
 	legacy.erase("reinforced")
 	legacy.erase("style")
 	legacy.erase("ranks")
-	legacy.bag.erase("Fangs")
-	legacy.bag.erase("Sunstones")
 	var payload := JSON.stringify(legacy)
 	var file := FileAccess.open(original, FileAccess.WRITE)
 	file.store_string(payload.sha256_text() + "\n" + payload)
@@ -261,6 +262,8 @@ func run(scene: World) -> bool:
 	var upgraded := Journey.new()
 	check(upgraded.open(test.folder, 3) and upgraded.bag.Wood == 9 and upgraded.chart.tiles.is_empty(),
 		"Pre-map saves must open without inheriting charted areas")
+	check(upgraded.bag.Coins + upgraded.inventory.vault[0].count == 2400, "Legacy overflow lost coins")
+	check(upgraded.save() and upgraded.open(test.folder, 3), "Migrated inventory did not reload")
 	return not failed
 
 
@@ -278,7 +281,7 @@ func _hunt() -> bool:
 	_key(KEY_1)
 	check(game.journey.bounty(site) == 1, "Quest should be active")
 	_key(KEY_3)
-	check(game.journey.ranks[1] == 0, "Cannot forge without materials")
+	check(game.journey.inventory.held().rank == 0, "Cannot forge without materials")
 	Input.action_press("interact")
 	_key(KEY_E)
 	await _frames(2)
@@ -323,14 +326,13 @@ func _hunt() -> bool:
 	_key(KEY_2)
 	check(game.journey.bag.Herbs == herbs + 1 and game.journey.bag.Coins == coins - 6, "Herb trade")
 	# Isolate the remaining recipes from random tree and roaming wolf placement.
-	game.journey.bag.Wood = 3
+	game.journey.inventory.exchange({}, {"Wood": 3})
 	var power := game.journey.power()
 	_key(KEY_3)
 	_key(KEY_3)
-	check(game.journey.ranks == [0, 2] and game.journey.power() == power + 18 and
+	check(game.journey.inventory.held().rank == 2 and game.journey.power() == power + 18 and
 		game.journey.bag.Fangs == 0 and game.journey.bag.Sunstones == 0, "Weapon upgrades")
-	game.journey.bag.Coins = 20
-	game.journey.bag.Fangs = 2
+	game.journey.inventory.exchange({}, {"Coins": 20, "Fangs": 2})
 	var defense := game.journey.defense()
 	_key(KEY_4)
 	check(game.journey.defense() == defense + 9 and game.journey.bag.Fangs == 0, "Vest reinforcement")
@@ -348,13 +350,157 @@ func _hunt() -> bool:
 	_key(KEY_I)
 	if not await _restart():
 		return false
-	check(game.journey.style == 3 and game.journey.bounty(site) == 3 and game.journey.reinforced and game.journey.ranks == [0, 2]
+	check(game.journey.style == 3 and game.journey.bounty(site) == 3 and game.journey.reinforced and game.journey.inventory.held().rank == 2
 		and not _find("enemies", site + "/fang"), "Offline quest and equipment persistence")
 	_key(KEY_I)
 	_key(KEY_2)
 	if not await _loaded():
 		return false
-	check(game.journey.bounty(site) == 0 and game.journey.ranks == [0, 0] and
+	check(game.journey.bounty(site) == 0 and game.journey.inventory.held().rank == 0 and
 		_find("enemies", site + "/fang") != null, "Bounty or equipment leaked into another slot")
-	print("PASS: death cost, block, wolf parry, combo, merchant, bounty and gear persistence")
+	print("PASS: block, wolf parry, combo, merchant, bounty and gear persistence")
+	return not failed
+
+func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
+	check(game.journey.inventory.vault.count(null) == 24, "Another vault leaked into slot 2")
+	_key(KEY_I)
+	_key(KEY_1)
+	if not await _loaded():
+		return false
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var bank := _find("interactions", site + "/bank")
+	if not bank:
+		push_error("Missing bank")
+		return false
+	var counter := bank.global_position + Vector3.BACK * 1.4
+	_place(counter)
+	var inv := game.journey.inventory
+	var blade: Dictionary = inv.pack[5].duplicate()
+	check(blade.kind in inv.WEAPONS, "Chest weapon missing")
+	_key(KEY_I)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	check(inv.equipped == 5, "Cannot equip rolled weapon")
+	_key(KEY_I)
+	var energy := game.journey.stamina
+	check(game.player.swing() and is_equal_approx(game.player.swing_length, blade.ms / 1000.0)
+		and game.journey.stamina == energy - blade.cost and game.player.swing_power == game.journey.power(),
+		"Rolled swing or stamina ignored")
+	await _frames(45)
+	await _action("interact")
+	check(game.hud.banking and game.paused, "Cannot open bank")
+	_key(KEY_RIGHT)
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	check(inv.vault[0] == blade and inv.pack[5] == null and inv.equipped == -1, "Equipped deposit")
+	_key(KEY_TAB)
+	_key(KEY_ENTER)
+	check(inv.pack.has(blade) and inv.vault[0] == null, "Withdrawal failed")
+	_key(KEY_TAB)
+	var index := inv.pack.find(blade)
+	for i in index:
+		_key(KEY_RIGHT)
+	_key(KEY_ENTER)
+	_key(KEY_I)
+	if not await _restart():
+		return false
+	check(game.journey.inventory.vault[0] == blade, "Offline vault did not persist")
+	_place(start + Vector3.LEFT * 5)
+	game.player.hit(1000, Vector3.LEFT)
+	var immediate := Journey.new()
+	check(immediate.open(game.journey.folder, 1) and immediate.level == 0 and
+		immediate.inventory.vault[0] == blade, "Death did not save immediately")
+	for i in 2:
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(immediate._path(1, i)).substr(65))
+		check(data.level == 0 and data.pack.count(null) == 16, "Backup can resurrect dead character")
+	await _frames(90)
+	if not await _loaded() or not await _restart():
+		return false
+	var fresh := game.journey
+	check(game.sector == Vector2i.ZERO and game.player.position.is_equal_approx(start)
+		and fresh.health == fresh.max_health() and fresh.level == 0 and fresh.xp == 0
+		and fresh.inventory.pack.count(null) == 16 and fresh.weapon == -1 and not fresh.armored
+		and not fresh.reinforced and fresh.style == 0 and fresh.changes.is_empty()
+		and fresh.chart.snapshot() == initial_map and _find("interactions", "12,12/cache") != null
+		and _find("enemies", site + "/fang") != null, "Death failed to reset this life")
+	check(fresh.inventory.vault[0] == blade and game.cache.recipes[Vector2i.ZERO].id == site,
+		"Death lost banked items or changed recipe")
+	_place(counter)
+	await _action("interact")
+	_key(KEY_TAB)
+	_key(KEY_ENTER)
+	_key(KEY_ESCAPE)
+	_key(KEY_Q)
+	check(fresh.inventory.held() == blade and fresh.inventory.vault.count(null) == 24, "Post-death withdrawal")
+	_key(KEY_I)
+	_key(KEY_DELETE)
+	_key(KEY_RIGHT)
+	check(fresh.inventory.held() == blade and not game.hud.discard_pending, "Discard cancellation")
+	_key(KEY_LEFT)
+	_key(KEY_DELETE)
+	_key(KEY_DELETE)
+	check(fresh.weapon == -1 and fresh.inventory.pack.count(null) == 16, "Discard confirmation")
+	_key(KEY_2)
+	if not await _loaded():
+		return false
+	check(game.journey.level == 1 and game.journey.inventory.vault.count(null) == 24,
+		"Death crossed playthroughs")
+	print("PASS: deposit, withdrawal, weapon stats, level 0 reset, vault and both backups")
+	return not failed
+
+
+func _full_bag() -> void:
+	var test := Journey.new()
+	var inv := test.inventory
+	var variants := {}
+	for i in 14:
+		var weapon := inv.roll(str(i), 4, true)
+		variants[weapon.kind] = true
+		check(weapon == inv.roll(str(i), 4, true) and inv.exchange({}, {}, weapon), "Unstable loot")
+	check(variants.size() == 2, "Weapon types never varied")
+	check(test.reward("chest", {"Wood": 2}, 10).contains("full") and not test.changes.has("chest")
+		and test.xp == 0, "Full bag consumed a chest")
+	inv.transfer(0, false)
+	check(inv.exchange({}, {"Coins": 7}), "Should fit coins")
+	test.trade("site", 2)
+	check(test.bag.Coins == 7 and test.bag.Herbs == 0, "Full bag charged for failed purchase")
+	check(inv.transfer(0, true).contains("full") and inv.vault[0] != null, "Full bag lost deposit")
+	check(inv.exchange({"Coins": 7}, {"Wood": 20}) and not inv.exchange({}, {"Wood": 1}),
+		"Stack cap or exchange failed")
+	for i in inv.vault.size():
+		inv.vault[i] = inv.roll(str(i), 3, true)
+	check(inv.transfer(1, false).contains("full") and inv.pack[1] != null, "Full vault ate a weapon")
+	print("PASS: capacity, capped stacks, failed trades and repeatable weapon rolls")
+
+
+func _recover_loot() -> bool:
+	var id := "12,12/ember"
+	var foe := _find("enemies", id)
+	if not foe:
+		return false
+	var storage := game.journey.inventory
+	for i in 14:
+		storage.exchange({}, {}, storage.roll("full" + str(i), 1, true))
+	_place(foe.global_position + Vector3.LEFT * 1.6)
+	game.player.direction = Vector3.RIGHT
+	game.player.swing_power = 999
+	game._strike()
+	check(game.journey.changes.has(id + "/unclaimed") and game.journey.xp == 25,
+		"Defeat must grant XP and leave loot when full")
+	if not await _restart():
+		return false
+	var chest := _find("interactions", id + "/loot")
+	if not chest or _find("enemies", id):
+		push_error("Overflow loot did not survive a reload")
+		return false
+	_place(chest.global_position + Vector3.LEFT)
+	await _action("interact")
+	check(game.journey.changes.has(id + "/unclaimed"), "Blocked pickup erased loot")
+	for index in 3:
+		game.journey.inventory.transfer(index, false)
+	await _action("interact")
+	check(game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 25
+		and not game.journey.changes.has(id + "/unclaimed") and not _find("interactions", id + "/loot"),
+		"Overflow loot duplicated XP or lost drops")
+	print("PASS: full-bag enemy loot persists and pays XP once")
 	return not failed

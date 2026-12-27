@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ensure } from './integrity.js';
 import type { AssetManifest, AssetRef, Recipe } from '../world.js';
 
@@ -47,4 +49,19 @@ export function catalog(entries: Entry[]) {
 	};
 }
 
-export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }]);
+// Only reviewed files can enter the catalog. The request URL never becomes a file path.
+const directory = existsSync('backend/content') ? 'backend/content' : 'content';
+function published(id: string, revision: number, extension: 'glb' | 'json', sha256: string): Entry {
+	const bytes = readFileSync(join(directory, `${id}-${revision}.${extension}`));
+	const mediaType = extension === 'glb' ? 'model/gltf-binary' : 'application/json';
+	return { bytes, manifest: { id, revision, sha256, mediaType, bytes: bytes.length, url: `/api/assets/${id}/${revision}` } };
+}
+const biomes = published('biomes', 1, 'json', '1c098ddd89e8c8cd3d5e2d1baa41593b8815762bf823750bfc616bc734a96598');
+const bank = published('bank', 1, 'glb', '28c4e6e13b228fe269ae267797fea337475df919a20003549254f82d1a51a2de');
+const dais = published('sun-dais', 1, 'glb', '2005dcd2799ecb03adc2fb24b6815ce7d8e200dc3e21c9bc1be03dc7789cf0c1');
+export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, dais]);
+
+export function frontierAssets(rare: boolean): AssetRef[] {
+	const entries = rare ? [biomes, bank, dais] : [biomes, bank];
+	return [assetReference, ...entries.map(({ manifest: { id, revision, sha256 } }) => ({ id, revision, sha256 }))];
+}

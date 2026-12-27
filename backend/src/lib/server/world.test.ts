@@ -8,8 +8,8 @@ import { acquisition, readAcquisition, readLevel } from './validation.js';
 import { inspect } from './diagnostics.js';
 import { IntegrityError } from './integrity.js';
 import { checkRecipe } from './contract.js';
-import { assets, catalog, assetReference, markerAsset, markerBytes } from './assets.js';
-import { createSite, frontierFeatures } from './generator.js';
+import { assets, catalog, assetReference, markerAsset, markerBytes, frontierAssets } from './assets.js';
+import { createSite, frontierFeatures, sectorMix } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
 	const recipes = new Map<string, Recipe>();
@@ -52,12 +52,44 @@ export function assertSeams(recipes: Recipe[]) {
 }
 
 describe('missing-coordinate acquisition', () => {
+	it('averages known mixes, varies in both directions and keeps the center normalized', async () => {
+		const [a, b] = await acquire(memoryStore(), [{ x: -1, y: -1 }, { x: 0, y: 0 }], 0);
+		expect(a.difficulty.level).toBe(0);
+		expect(sampleTerrain(a, -400, -400).weights.meadow).toBeCloseTo(a.terrain.mix!.meadow);
+		a.terrain.mix = { meadow: 1, forest: 0, heath: 0, fen: 0 };
+		b.terrain.mix = { meadow: 0, forest: 0, heath: 0, fen: 1 };
+		expect(sectorMix([a, b], () => 0.5)).toEqual({ meadow: 0.5, forest: 0, heath: 0, fen: 0.5 });
+		const rolls = [0, 0.5, 0.5, 1];
+		expect(sectorMix([a, b], () => rolls.shift()!)).toEqual({ meadow: 0.3, forest: 0, heath: 0, fen: 0.7 });
+		b.terrain.mix.fen = 0.7;
+		expect(() => checkRecipe(b, b.worldId, b.coordinate)).toThrow(IntegrityError);
+	});
+	it('preserves frontier-v1 and seeds from a diagonal neighbor without including distant records', async () => {
+		const store = memoryStore();
+		const [old, far] = await acquire(store, [{ x: -1, y: -1 }, { x: 2, y: 2 }], 23);
+		old.contentVersion = 'frontier-v1';
+		old.assets = [assetReference];
+		old.features = frontierFeatures(0, true, false);
+		delete old.terrain.mix;
+		store.recipes.set('-1,-1', structuredClone(old));
+		expect(sectorMix([old], () => 0.5).meadow).toBeCloseTo(sampleTerrain(old, -400, -400).weights.meadow);
+		const [next, same] = await acquire(store, [{ x: 0, y: 0 }, old.coordinate], 0);
+		expect(same).toEqual(old);
+		expect(next.features!.some((f) => f.kind === 'bank')).toBe(true);
+		assertSeams([old, next]);
+		far.terrain.mix = { meadow: 0, forest: 0, heath: 0, fen: 1 };
+		store.recipes.set('2,2', far);
+		const [adjacent] = await acquire(store, [{ x: 3, y: 3 }]);
+		expect(adjacent.terrain.mix!.fen).toBeGreaterThan(0.55);
+	});
 	it('locks first discovery including neighbors and retains legacy recipes', async () => {
 		const store = memoryStore();
 		const [old] = await acquire(store, [{ x: 0, y: 0 }]);
 		const legacy = { ...old, contentVersion: 'prototype-v1' as const,
 			difficulty: { level: 1, policy: 'fixed-prototype' as const }, npcs: [], enemies: [], quests: [] };
 		delete legacy.features;
+		delete legacy.terrain.mix;
+		legacy.assets = [assetReference];
 		for (const site of legacy.terrain.sites) {
 			if (site.biome === 'fen') {
 				site.biome = 'forest';
@@ -79,6 +111,8 @@ describe('missing-coordinate acquisition', () => {
 		const [r] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);
 		for (const plan of [0, 1, 2]) for (const rare of [false, true]) {
 			r.features = frontierFeatures(plan, rare);
+			r.assets = frontierAssets(rare);
+			expect(assets.required([r]).some((a) => a.id === 'sun-dais')).toBe(rare);
 			checkRecipe(r, r.worldId, r.coordinate);
 			r.features[0].x = r.features[0].y = 400;
 			expect(() => checkRecipe(r, r.worldId, r.coordinate)).toThrow(IntegrityError);
@@ -171,7 +205,8 @@ describe('request validation and assets', () => {
 	it('bounds the discoverer header and leaves request coordinates unchanged', () => {
 		expect(readLevel(new Headers())).toBe(1);
 		expect(readLevel(new Headers({ 'X-WWT-Level': '100' }))).toBe(100);
-		for (const value of ['0', '101', '1e2', '-3', '2.5', '1,2', '']) {
+		expect(readLevel(new Headers({ 'X-WWT-Level': '0' }))).toBe(0);
+		for (const value of ['00', '101', '1e2', '-3', '2.5', '1,2', '']) {
 			expect(() => readLevel(new Headers({ 'X-WWT-Level': value }))).toThrow();
 		}
 	});
@@ -284,13 +319,15 @@ describe('inspection, compatibility and integrity checks', () => {
 	});
 	it('pins each revision independently and deduplicates by actual dependencies', async () => {
 		const recipes = await acquire(memoryStore(), neighborhood(center));
-		expect(assets.required(recipes)).toEqual([markerAsset]);
+		const rare = recipes.some((r) => r.features!.some((f) => f.kind === 'relic'));
+		expect(assets.required(recipes).map((a) => a.id)).toEqual(frontierAssets(rare).map((a) => a.id));
 		const bytes = Buffer.from(markerBytes);
 		bytes[0] ^= 1;
 		expect(() => catalog([{ manifest: markerAsset, bytes }])).toThrow(IntegrityError);
 		const second = { ...markerAsset, revision: 2, url: '/api/assets/prototype-landmark/2' };
 		const registry = catalog([markerAsset, second].map((manifest) => ({ manifest, bytes: markerBytes })));
 		recipes[0].placements[0].asset = { ...assetReference, revision: 2 };
+		recipes[0].assets = [assetReference];
 		expect(() => registry.required(recipes)).toThrow('undeclared');
 	});
 });

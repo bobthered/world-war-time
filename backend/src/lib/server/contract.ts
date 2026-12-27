@@ -2,7 +2,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from '../../../docs/acquire-response.schema.json';
 import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
 import { frontierFeatures, siteCells } from './generator.js';
-import { assets } from './assets.js';
+import { assets, assetReference, frontierAssets } from './assets.js';
 import { ensure } from './integrity.js';
 
 const ajv = new Ajv2020().addSchema(schema, 'acquisition');
@@ -30,11 +30,19 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
-	if (recipe.contentVersion === 'frontier-v1') {
+	const modern = recipe.contentVersion === 'frontier-v2';
+	const mix = recipe.terrain.mix;
+	ensure(modern ? mix && Math.abs(Object.values(mix).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
+		!mix && recipe.difficulty.level >= 1, 'Invalid sector mix or difficulty.');
+	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic')) : [assetReference];
+	ensure(recipe.assets.length === expectedAssets.length && expectedAssets.every(({ id, revision, sha256 }, i) =>
+		recipe.assets[i].id === id && recipe.assets[i].revision === revision && recipe.assets[i].sha256 === sha256),
+		'Incompatible sector content.');
+	if (recipe.contentVersion !== 'prototype-v1') {
 		const actual = recipe.features!;
 		const rare = actual.some((item) => item.kind === 'relic');
 		ensure([0, 1, 2].some((plan) => {
-			const expected = frontierFeatures(plan, rare);
+			const expected = frontierFeatures(plan, rare, modern);
 			return expected.length === actual.length && expected.every(({ key, kind, x, y }, i) =>
 				key === actual[i].key && kind === actual[i].kind && x === actual[i].x && y === actual[i].y);
 		}), 'Unsupported settlement or obstructed route.');

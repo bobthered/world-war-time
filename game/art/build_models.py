@@ -467,3 +467,41 @@ for seed, name, draw in [(61, "wolf", wolf), (62, "merchant", merchant),
     draw(mesh)
     mesh.build(name.title())
     export(name)
+
+
+# Downloadable revisions live outside the Godot project. Never republish changed
+# bytes under an existing name. Build into staging.
+def bank(m):
+    slate, teal, gold = "343152", "219587", "ffbf4a"
+    m.box(0, 0, 0, 2.5, 1.65, .27, slate)
+    m.box(0, 0, .27, 2.1, 1.3, 1.53, "635675")
+    m.box(0, .64, .36, 1.36, .18, 1.35, "221f42")
+    for side in (-1, 1):
+        m.box(side*.93, .65, .27, .32, .34, 1.55, "ffd782")
+        m.box(side*.93, .65, .36, .34, .36, .18, gold)
+    m.box(0, 0, 1.8, 2.55, 1.73, .19, gold)
+    m.lathe(0, 0, [(1.99, 2.03, 1.44), (2.86, .56, .52)], teal, 4, tau/8)
+    m.gem(0, 0, 2.79, .31, .31, .55, gold, 6, False)
+    for i in range(12):
+        m.box(.49*cos(i*tau/12), .8, 1+.49*sin(i*tau/12), .21, .14, .21, gold)
+    m.box(0, .85, 1, .8, .1, .12, "fff6bc")
+    m.box(0, .85, .61, .12, .1, .8, "fff6bc")
+    m.box(0, .91, .85, .3, .1, .3, teal)
+
+
+def dais(m):
+    for z, r, color in [(0, 1.6, "352945"), (.19, 1.36, "eca24a"), (.24, 1.25, "79507c")]:
+        m.lathe(0, 0, [(z, r, r), (z+.19, r, r)], color, 8)
+    for i in range(8):
+        m.gem(cos(i*tau/8)*1.2, sin(i*tau/8)*1.2, .37, .16, .16, .65, "ffe876", 5, False)
+
+
+OUT = Path(__file__).resolve().parents[1] / ".godot" / "content"
+OUT.mkdir(parents=True, exist_ok=True)
+for seed, name, draw in [(65, "bank-1", bank), (66, "sun-dais-1", dais)]:
+    rng.seed(seed)
+    reset()
+    mesh = Mesh()
+    draw(mesh)
+    mesh.build(name)
+    export(name)

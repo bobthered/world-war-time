@@ -2,6 +2,14 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform int lots = 3;
+uniform vec3 meadow_low = vec3(0.11,0.26,0.28);
+uniform vec3 meadow_high = vec3(0.38,0.66,0.37);
+uniform vec3 forest_low = vec3(0.07,0.09,0.22);
+uniform vec3 forest_high = vec3(0.06,0.38,0.38);
+uniform vec3 heath_low = vec3(0.24,0.14,0.32);
+uniform vec3 heath_high = vec3(0.75,0.38,0.58);
+uniform vec3 fen_low = vec3(0.05,0.17,0.28);
+uniform vec3 fen_high = vec3(0.19,0.61,0.62);
 
 // Periodic cell noise keeps the dapple and paving continuous at sector edges.
 float hash_cell(vec2 p, float period) {
@@ -23,10 +31,10 @@ void fragment() {
 	vec2 p = UV;
 	float dapple = noise(p, 4.0) * 0.56 + noise(p, 1.0) * 0.31 + noise(p, 0.25) * 0.13;
 	float bands = floor(6.0 * dapple) / 6.0;
-	vec3 meadow = mix(vec3(0.11,0.26,0.28), vec3(0.38,0.66,0.37), bands);
-	vec3 forest = mix(vec3(0.07,0.09,0.22), vec3(0.06,0.38,0.38), bands);
-	vec3 heath = mix(vec3(0.24,0.14,0.32), vec3(0.75,0.38,0.58), bands);
-	vec3 fen = mix(vec3(0.05,0.17,0.28), vec3(0.19,0.61,0.62), bands);
+	vec3 meadow = mix(meadow_low, meadow_high, bands);
+	vec3 forest = mix(forest_low, forest_high, bands);
+	vec3 heath = mix(heath_low, heath_high, bands);
+	vec3 fen = mix(fen_low, fen_high, bands);
 	vec4 weights = COLOR * COLOR;
 	vec3 tone = (meadow * weights.r + forest * weights.g + heath * weights.b + fen * weights.a)
 		/ max(0.01, dot(weights, vec4(1.0)));

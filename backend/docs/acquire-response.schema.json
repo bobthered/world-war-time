@@ -170,7 +170,7 @@
         {
           "required": ["features"],
           "properties": {
-            "contentVersion": { "const": "frontier-v1" },
+            "contentVersion": { "enum": ["frontier-v1", "frontier-v2"] },
             "difficulty": {
               "type": "object",
               "properties": { "policy": { "const": "discoverer-v1" } }
@@ -241,7 +241,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2"]
         },
         "createdAt": {
           "type": "string",
@@ -256,7 +256,7 @@
           ],
           "properties": {
             "level": {
-              "type": "integer", "minimum": 1, "maximum": 100
+              "type": "integer", "minimum": 0, "maximum": 100
             },
             "policy": {
               "enum": ["fixed-prototype", "discoverer-v1"]
@@ -277,6 +277,16 @@
             },
             "radius": {
               "const": 1000
+            },
+            "mix": {
+              "type": "object", "additionalProperties": false,
+              "required": ["meadow", "forest", "heath", "fen"],
+              "properties": {
+                "meadow": { "type": "number", "minimum": 0, "maximum": 1 },
+                "forest": { "type": "number", "minimum": 0, "maximum": 1 },
+                "heath": { "type": "number", "minimum": 0, "maximum": 1 },
+                "fen": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
             },
             "sites": {
               "type": "array",
@@ -348,13 +358,13 @@
           }
         },
         "features": {
-          "type": "array", "minItems": 5, "maxItems": 8,
+          "type": "array", "minItems": 5, "maxItems": 9,
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["key", "kind", "x", "y"],
             "properties": {
               "key": { "type": "string", "minLength": 1 },
-              "kind": { "enum": ["cottage", "arch", "merchant", "wolf", "relic"] },
+              "kind": { "enum": ["cottage", "arch", "merchant", "wolf", "relic", "bank"] },
               "x": { "type": "integer", "minimum": 0, "maximum": 799 },
               "y": { "type": "integer", "minimum": 0, "maximum": 799 }
             }
@@ -369,7 +379,21 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 1
+          "maxItems": 4
+        }
+      },
+      "if": { "properties": { "contentVersion": { "const": "frontier-v2" } } },
+      "then": {
+        "properties": {
+          "terrain": { "type": "object", "properties": { "mix": true }, "required": ["mix"] },
+          "assets": { "type": "array", "minItems": 3 }
+        }
+      },
+      "else": {
+        "properties": {
+          "terrain": { "type": "object", "properties": { "mix": false } },
+          "difficulty": { "type": "object", "properties": { "level": { "type": "integer", "minimum": 1 } } },
+          "assets": { "type": "array", "maxItems": 1 }
         }
       }
     }

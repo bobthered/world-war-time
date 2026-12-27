@@ -90,10 +90,11 @@ func _spend(cost: float) -> bool:
 
 
 func swing(chop := false) -> bool:
-	if guarding or swing_time > 0 or roll_time > 0 or not _spend(14 if chop or journey.weapon else 9):
+	var weapon := journey.inventory.held()
+	if guarding or swing_time > 0 or roll_time > 0 or not _spend(14 if chop else weapon.cost):
 		return false
 	chopping = chop
-	swing_length = 0.52 if chop or journey.weapon else 0.36
+	swing_length = 0.52 if chop else weapon.ms / 1000.0
 	swing_time = swing_length
 	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
 	chain_time = swing_length + 0.45
@@ -239,7 +240,7 @@ func _pose(delta: float, walking: bool) -> void:
 	cloak.rotation.x += 0.45 if run else 0.08 + breath * 0.07
 	hand.visible = roll_time <= 0
 	tools[0].visible = not chopping and journey.weapon == 0
-	tools[1].visible = not tools[0].visible
+	tools[1].visible = chopping or journey.weapon == 1
 	if slash.get_surface_count() > 0:
 		slash.clear_surfaces()
 	hand.position = Vector3(-0.7, 0.92, 0.31 + sin(stride) * 0.27)
@@ -275,7 +276,7 @@ func _sweep(angle: float, t: float) -> void:
 		var f := i / 16.0
 		var a := end - span * (1.0 - f)
 		var radial := Vector3(sin(a), 0, cos(a))
-		var tip := radial * 2.63 + Vector3.UP * (1.3 - t * 0.95)
+		var tip := radial * (1.5 if journey.weapon < 0 else 2.63) + Vector3.UP * (1.3 - t * 0.95)
 		slash.surface_set_color(tint)
 		slash.surface_add_vertex(tip - radial * (0.55 * f))
 		slash.surface_set_color(Color("fffbd6"))

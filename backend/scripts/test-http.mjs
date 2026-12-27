@@ -97,12 +97,15 @@ try {
 	assert.equal((await request('/api/quadrants?radius=5')).status, 400);
 	const inspect = await (await request('/api/quadrants?x=0&y=0&radius=2')).json();
 	assert.equal(inspect.quadrants.length, 12);
-	const asset = initial.assets[0];
-	const download = await request(asset.url);
-	assert.equal(download.status, 200);
-	const bytes = Buffer.from(await download.arrayBuffer());
-	assert.equal(bytes.length, asset.bytes);
-	assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256);
+	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v2' && r.terrain.mix));
+	assert.deepEqual(initial.assets.slice(0, 3).map((a) => a.id), ['prototype-landmark', 'biomes', 'bank']);
+	for (const asset of initial.assets) {
+		const download = await request(asset.url);
+		assert.equal(download.status, 200);
+		const bytes = Buffer.from(await download.arrayBuffer());
+		assert.equal(bytes.length, asset.bytes);
+		assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256);
+	}
 	assert.equal((await request('/api/assets/prototype-landmark/999')).status, 404);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
 	assert.deepEqual(await (await request('/api/world/stats')).json(), stats);

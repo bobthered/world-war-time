@@ -56,13 +56,17 @@ export async function acquire(store: WorldStore, coordinates: Coordinate[], leve
 			sites.set(winner.id, winner);
 		}));
 	}
+	const known = new Map(neighbors.map((r) => [coordinateKey(r.coordinate), r]));
 	for (const point of missing) {
 		const support = siteCells(point).map((p) => sites.get(coordinateKey(p))!);
-		const candidate = createRecipe(point, world.id, support, level);
+		const adjacent = viewport(point, 1).filter((p) => p.x !== point.x || p.y !== point.y)
+			.flatMap((p) => known.get(coordinateKey(p)) ?? []);
+		const candidate = createRecipe(point, world.id, support, level, adjacent);
 		checkRecipe(candidate, world.id, point);
 		const winner = await store.insertRecipe(candidate);
 		checkRecipe(winner, world.id, point);
 		checkCanonical(winner, sites);
+		known.set(coordinateKey(point), winner);
 		result.set(coordinateKey(point), winner);
 	}
 	return ordered();

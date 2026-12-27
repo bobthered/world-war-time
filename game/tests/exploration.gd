@@ -10,6 +10,7 @@ const EAST_STRIP := [Vector2i(2, -1), Vector2i(2, 0), Vector2i(2, 1)]
 var directory := "user://tests/%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 var game: World
 var requests := []
+var downloads := []
 var api: Node
 
 
@@ -55,6 +56,7 @@ func _open(transport: Node, spawn: Vector2i) -> bool:
 	game.saves_enabled = false
 	game.cache = Cache.new(transport, directory)
 	game.cache.requesting.connect(func(points): requests.append(points))
+	game.cache.downloading.connect(func(id): downloads.append(id))
 	root.add_child(game)
 	for frame in 900:
 		await process_frame
@@ -112,9 +114,18 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(24, 12)] as Node3D
 	var layout := _layout(first)
+	var expected := ["prototype-landmark", "biomes", "bank"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v1":
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v2":
 			return _fail("Unexpected initial difficulty or content")
+		var mix: Dictionary = recipe.terrain.mix
+		var sample := Terrain.sample_field(recipe.terrain, recipe.coordinate.x * 800 + 400, recipe.coordinate.y * 800 + 400)
+		if not Vector3(sample.x, sample.y, sample.z).is_equal_approx(Vector3(mix.meadow, mix.forest, mix.heath)):
+			return _fail("Wrong biome mix at center")
+		if recipe.assets.size() == 4 and not expected.has("sun-dais"):
+			expected.append("sun-dais")
+	if downloads != expected or not game.cache.content.bank is Mesh:
+		return _fail("Did not download exactly the required content once " + str(downloads))
 	game.journey.level = 13
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed")
@@ -193,19 +204,23 @@ func _run() -> void:
 		return _fail("Negative map coordinates did not round-trip")
 	print("PASS: map reveals only visited ground, including offline and negative coordinates")
 	# Simulate damaged bytes only in this run's private cache.
-	var file := FileAccess.open(game.cache.marker_path(), FileAccess.WRITE)
-	file.store_buffer(PackedByteArray([0, 1, 2]))
+	var path := game.cache.asset_path("bank")
+	var damaged := FileAccess.get_file_as_bytes(path)
+	damaged[20] ^= 1
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(damaged)
 	file.close()
 	if await _open(offline, Vector2i(400, 394)) or game.cache.ready_at(Vector2i.ZERO) \
 			or game.player.controls_enabled:
 		return _fail("Unverified asset accepted")
 	game.cache.api = api
+	downloads.clear()
 	game._refresh()
 	for frame in 600:
 		await process_frame
 		if game.started:
 			break
-	if not game.started or requests.size() != 2:
+	if not game.started or requests.size() != 2 or downloads != ["bank"]:
 		return _fail("Asset retry should restore play without requesting recipes")
 	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
 	game.cache.api = offline

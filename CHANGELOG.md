@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Death now returns the player to the starting sector at level 0, empty-handed. Banks protect a separate vault per slot. Added a limited bag, procedural weapons, recoverable overflow loot, migration of old inventories and updated project rules.
+- New sectors average neighboring biome shares with signed variation and keep established edges. The backend publishes reviewed biome definitions and Blender models. Godot downloads only required files and verifies them for offline use.
+
 - New sectors permanently inherit the first discoverer's level, bounded to 1–100. The backend and Godot support both legacy and frontier recipes, with Cypress Fen, three settlement layouts, varied roads and rare sunstones.
 - Added charging wolves, stronger beetles, directional guard, timed parries, three-hit combinations, death costs and danger-scaled rewards. Mira offers a local bounty, healing supplies, weapon upgrades and armor reinforcement. Three fighting styles unlock at level two.
 - Added four original Blender models, a content authoring guide, mixed-version terrain and persistence checks, and offline combat, trade and save tests.

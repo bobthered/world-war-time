@@ -29,13 +29,19 @@ var bend := 0.0
 var danger := 1
 var frontier := false
 var settlement: String
+var sector_seed: String
 var wolf := Vector2(-22, 2)
 var trader := Vector2(-5, 0)
 var has_relic := false
+var bank_mesh: Mesh
+var counter := Vector2(6, -3)
+var biomes := {}
+var tints := [Color("61a078"), Color("1c6671"), Color("c4709b"), Color("70c3ac")]
+var dais: Mesh
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
-		ground: ShaderMaterial, grass: StandardMaterial3D, marker: Texture2D,
+		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
 		history: Dictionary) -> void:
 	changes = history
 	prefix = "%d,%d/" % [key.x, key.y]
@@ -45,7 +51,8 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	base = Vector2(local) - Vector2(400, 400)
 	danger = int(recipe.difficulty.level)
 	settlement = recipe.id
-	frontier = recipe.contentVersion == "frontier-v1"
+	sector_seed = recipe.seed
+	frontier = recipe.contentVersion != "prototype-v1"
 	if frontier:
 		houses.clear()
 		for item in recipe.features:
@@ -54,12 +61,23 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 				"cottage": houses.append(p)
 				"arch": ruin = p
 				"merchant": trader = p
+				"bank": counter = p
 				"wolf": wolf = p
 				"relic": has_relic = true
 		bend = float(posmod(recipe.seed.hash(), 17) - 8)
 		ground = ground.duplicate()
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
+		if recipe.contentVersion == "frontier-v2":
+			bank_mesh = content.bank
+			if has_relic:
+				dais = content["sun-dais"]
+			biomes = content.biomes
+			tints = [Color(biomes.meadow.grass), Color(biomes.forest.grass), Color(biomes.heath.grass), Color(biomes.fen.grass)]
+			for biome in biomes:
+				for i in 2:
+					var rgb: Array = biomes[biome].ground[i]
+					ground.set_shader_parameter(biome + ["_low", "_high"][i], Vector3(rgb[0], rgb[1], rgb[2]))
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 	_mesh(field.mesh(), ground)
 	_scatter_props()
@@ -69,7 +87,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	for item in recipe.placements:
 		var place := Vector2(item.x - local.x, item.y - local.y)
 		if Rect2(0, 0, Terrain.SIZE, Terrain.SIZE).has_point(place):
-			_landmark(place, item.id, marker)
+			_landmark(place, item.id, content["prototype-landmark"])
 
 
 func _mesh(data: ArrayMesh, material: Material) -> void:
@@ -173,7 +191,28 @@ func _owns(p: Vector2) -> bool:
 	return Rect2(base, Vector2.ONE * Terrain.SIZE).has_point(p)
 
 
+func _downloaded(mesh: Mesh, p: Vector2) -> Node3D:
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	model.material_override = paint
+	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
+	add_child(model)
+	return model
+
+
 func _village() -> void:
+	if _owns(counter):
+		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
+		_interactive(bank, "Open vault", settlement + "/bank")
+		var sign := Label3D.new()
+		sign.text = "Bank"
+		sign.font_size = 16
+		sign.pixel_size = 0.059
+		sign.position.y = 3.85 if bank_mesh else 2.6
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign.modulate = Color("74e5ca")
+		sign.outline_size = 5
+		bank.add_child(sign)
 	for point: Vector2 in houses:
 		if _owns(point):
 			var house := _prop(COTTAGE, point - base, 1, 0)
@@ -199,6 +238,8 @@ func _village() -> void:
 	if _owns(wolf):
 		_enemy(wolf - base, settlement + "/fang", true)
 	if has_relic and _owns(Vector2(11, 25)):
+		if dais:
+			_downloaded(dais, Vector2(11, 25) - base)
 		_gatherable(RELIC, Vector2(11, 25) - base, 1, 0, "sunstone")
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
@@ -235,13 +276,21 @@ func _wildlife() -> void:
 
 
 func _enemy(p: Vector2, id: String, is_wolf: bool) -> void:
-	if not changes.has(id):
+	if changes.has(id + "/unclaimed"):
+		loot_chest(p, id, is_wolf)
+	elif not changes.has(id):
 		var foe := Beetle.new()
 		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
 		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell, danger, is_wolf)
 		add_child(foe)
+
+
+func loot_chest(p: Vector2, id: String, is_wolf: bool) -> void:
+	var model := _prop(CHEST, p, 0.65, 0.0)
+	_interactive(model, "Collect loot", id + "/loot")
+	model.set_meta("wolf", is_wolf)
 
 
 static func _wet(p: Vector2) -> bool:
@@ -284,7 +333,10 @@ func _scatter_props() -> void:
 			var biome := field.at(p.x, p.y)
 			var roll := rng.randf()
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
-			if frontier:
+			if not biomes.is_empty():
+				chance = biome.x * biomes.meadow.trees + biome.y * biomes.forest.trees \
+					+ biome.z * biomes.heath.trees + Terrain.fen_weight(biome) * biomes.fen.trees
+			elif frontier:
 				chance += 0.5 * Terrain.fen_weight(biome)
 			# Preserve the initial view down to the landmark from the southeast.
 			var in_front := offset.y < 0 and absf(offset.x + offset.y) < 11 and offset.length() < 25
@@ -317,9 +369,9 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 		if _path(base + p) < 1.9 or (base + p).length() < 5.7 or _wet(base + p):
 			continue
 		var s := field.at(p.x, p.y)
-		var tint := Color("61a078").lerp(Color("1c6671"), s.y).lerp(Color("c4709b"), s.z)
+		var tint: Color = tints[0].lerp(tints[1], s.y).lerp(tints[2], s.z)
 		if frontier:
-			tint = tint.lerp(Color("70c3ac"), Terrain.fen_weight(s))
+			tint = tint.lerp(tints[3], Terrain.fen_weight(s))
 		tint *= rng.randf_range(0.6, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:

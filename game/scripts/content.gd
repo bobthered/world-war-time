@@ -1,0 +1,89 @@
+extends RefCounted
+## Trusted decoder table only. Bytes stay on the server until a recipe needs them.
+const INDEX := {
+	"prototype-landmark": ["115e34bb68193da3af00eb38a1df6f7176fa663a11d269200292208d3e298ba5", 220, ".svg", "image/svg+xml"],
+	"biomes": ["1c098ddd89e8c8cd3d5e2d1baa41593b8815762bf823750bfc616bc734a96598", 587, ".json", "application/json"],
+	"bank": ["28c4e6e13b228fe269ae267797fea337475df919a20003549254f82d1a51a2de", 24120, ".glb", "model/gltf-binary"],
+	"sun-dais": ["2005dcd2799ecb03adc2fb24b6815ce7d8e200dc3e21c9bc1be03dc7789cf0c1", 25772, ".glb", "model/gltf-binary"]
+}
+
+
+static func url(id: String) -> String:
+	return "/api/assets/" + id + "/1"
+
+
+static func matches(ref: Variant, id: String) -> bool:
+	return ref is Dictionary and ref.get("id") == id and ref.get("revision") == 1 \
+		and ref.get("sha256") == INDEX[id][0]
+
+
+static func valid_recipe(recipe: Dictionary) -> bool:
+	var ids := ["prototype-landmark"]
+	if recipe.contentVersion == "frontier-v2":
+		var mix: Variant = recipe.terrain.get("mix")
+		if not mix is Dictionary or mix.size() != 4:
+			return false
+		var total := 0.0
+		for biome in ["meadow", "forest", "heath", "fen"]:
+			if not mix.get(biome) is float or mix[biome] < 0 or mix[biome] > 1:
+				return false
+			total += mix[biome]
+		if not is_equal_approx(total, 1.0):
+			return false
+		ids.append_array(["biomes", "bank"])
+		if recipe.features.any(func(f): return f.kind == "relic"):
+			ids.append("sun-dais")
+	elif recipe.terrain.has("mix"):
+		return false
+	if not recipe.get("assets") is Array or recipe.assets.size() != ids.size():
+		return false
+	for i in ids.size():
+		if not matches(recipe.assets[i], ids[i]):
+			return false
+	return true
+
+
+static func manifest_valid(entries: Array, recipes: Array) -> bool:
+	var required := {}
+	for recipe in recipes:
+		for ref in recipe.assets:
+			required[ref.id] = true
+	for entry in entries:
+		if not entry is Dictionary or not required.erase(entry.get("id")):
+			return false
+		var id: String = entry.id
+		if not matches(entry, id) or entry.get("url") != url(id) \
+				or entry.get("bytes") != INDEX[id][1] or entry.get("mediaType") != INDEX[id][3]:
+			return false
+	return required.is_empty()
+
+
+static func decode(id: String, bytes: PackedByteArray) -> Variant:
+	if bytes.size() != INDEX[id][1]:
+		return null
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(bytes)
+	if ctx.finish().hex_encode() != INDEX[id][0]:
+		return null
+	match INDEX[id][2]:
+		".svg":
+			var image := Image.new()
+			if image.load_svg_from_buffer(bytes) == OK:
+				return ImageTexture.create_from_image(image)
+		".json":
+			return JSON.parse_string(bytes.get_string_from_utf8())
+		".glb":
+			# Extract only the reviewed static mesh. Never attach a downloaded scene.
+			var document := GLTFDocument.new()
+			var state := GLTFState.new()
+			if document.append_from_buffer(bytes, "", state) == OK:
+				var root := document.generate_scene(state)
+				if root:
+					var meshes := root.find_children("*", "MeshInstance3D", true, false)
+					if root is MeshInstance3D:
+						meshes.append(root)
+					var mesh: Mesh = meshes[0].mesh if meshes.size() == 1 else null
+					root.free()
+					return mesh
+	return null
