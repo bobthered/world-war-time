@@ -25,10 +25,11 @@ position = Vector3(0, 0.95, 0)
 shape = SubResource("Body")
 
 [node name="Traveler" parent="Player" instance=ExtResource("3")]
+rotation = Vector3(0, 0.7853982, 0)
 
 [node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
-rotation = Vector3(-0.698132, 0, 0)
-position = Vector3(0, 26.2, 30.2)
+rotation = Vector3(-0.6154797, 0.7853982, 0)
+position = Vector3(22.805, 23.672, 22.805)
 projection = 1
 current = true
 size = 20.0

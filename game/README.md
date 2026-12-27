@@ -8,7 +8,9 @@ On Windows, install the standard editor with `winget install --id GodotEngine.Go
 
 Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the largest integer scale that fits, with borders as needed. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
 
-The 40° orthographic camera sees 20 metres vertically in its image plane (24 pixels per metre). It rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. At 60 fps this matches the traveler's horizontal speed of 2.5 m/s. At lower frame rates the camera can trail behind. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
+The orthographic camera looks diagonally across the courtyard at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen, so holding two directions follows the diagonal paths.
+
+The view spans 20 metres vertically in the image plane (24 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. At 60 fps this matches the traveler's horizontal speed of 2.5 m/s. At lower frame rates the camera can trail behind. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 

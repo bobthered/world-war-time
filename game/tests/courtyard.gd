@@ -19,6 +19,14 @@ func _run() -> void:
 	await scene_changed
 	var player := current_scene.get_node("Player") as CharacterBody3D
 	var camera := root.get_camera_3d()
+	check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "Perspective projection")
+	var origin := camera.unproject_position(Vector3.ZERO)
+	var east := camera.unproject_position(Vector3.RIGHT) - origin
+	var south := camera.unproject_position(Vector3.BACK) - origin
+	var up := camera.unproject_position(Vector3.UP) - origin
+	check(absf(east.length() - up.length()) < 0.001 and
+		absf(south.length() - up.length()) < 0.001 and east.y > 0 and south.y > 0,
+		"Isometric projection must foreshorten all three axes equally")
 	check(root.get_visible_rect().size == Vector2(640, 480), "Wrong viewport size")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT
 		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_INTEGER
@@ -65,14 +73,27 @@ func _run() -> void:
 	last = camera.unproject_position(marker)
 	Input.action_press("move_right")
 	var lead := 0.0
-	for frame in 525:
+	for frame in 78:
 		await process_frame
 		var point := camera.unproject_position(marker)
 		check(absf(point.x - last.x) <= 1.001, "Horizontal camera jumped")
+		var motion := camera.unproject_position(player.position) - camera.unproject_position(Vector3.ZERO)
+		check(absf(motion.y) < 0.001, "Right input drifted vertically")
 		last = point
 		lead = maxf(lead, absf(camera.unproject_position(player.position).x - 320.0))
 	Input.action_release("move_right")
+	check(last.x < start.x - 50, "Right input did not move right on screen")
 	check(lead < 100, "Player drifted too far from the camera")
+	# Screen down-right follows the world's positive X path to the east wall.
+	player.position = Vector3.ZERO
+	for frame in 100:
+		await process_frame
+	Input.action_press("move_right")
+	Input.action_press("move_down")
+	for frame in 410:
+		await process_frame
+	Input.action_release("move_down")
+	Input.action_release("move_right")
 	check(player.position.x > 14.8 and player.position.x < 15.1, "Missed perimeter wall")
 	print("Player at wall: ", player.position, ", maximum horizontal lead in pixels: ", lead)
 	quit(1 if failed else 0)

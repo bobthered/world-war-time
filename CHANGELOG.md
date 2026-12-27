@@ -12,6 +12,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- The courtyard uses an isometric orthographic view with screen-relative controls and whole-pixel tracking. Camera tests check equal axis lengths and movement direction.
 - Project and backend instructions now require automatically committing verified task changes, pushing to GitHub, and reporting the result.
 
 ### 2026-10-31

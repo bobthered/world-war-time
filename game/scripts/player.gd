@@ -14,19 +14,24 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = Vector3(input.x, 0.0, input.y) * SPEED
+	velocity = Vector3.ZERO
 	if input:
-		model.rotation.y = atan2(input.x, input.y)
+		var camera := get_viewport().get_camera_3d()
+		# Rotate the movement axes with the view, keeping speed on the ground plane.
+		var right := camera.global_basis.x
+		var down := right.cross(Vector3.UP)
+		var direction := right * input.x + down * input.y
+		model.rotation.y = atan2(direction.x, direction.z)
 		# At low FPS a one-pixel camera step can be slower than the player.
 		# Keep a margin on screen while still allowing immediate turns back.
-		var camera := get_viewport().get_camera_3d()
 		var screen := get_viewport().get_visible_rect()
-		var projected := camera.unproject_position(global_position + velocity * delta)
+		var projected := camera.unproject_position(global_position + direction * SPEED * delta)
 		var ahead := (projected - screen.get_center()) / screen.size
 		if absf(ahead.x) > 0.15 and ahead.x * input.x > 0:
-			velocity.x = 0
+			input.x = 0
 		if absf(ahead.y) > 0.15 and ahead.y * input.y > 0:
-			velocity.z = 0
+			input.y = 0
+		velocity = (right * input.x + down * input.y) * SPEED
 	move_and_slide()
 
 	var distance := get_position_delta().length()

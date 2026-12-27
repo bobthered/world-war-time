@@ -14,6 +14,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- The courtyard uses an isometric orthographic view with screen-relative controls and whole-pixel tracking. Camera tests check equal axis lengths and movement direction.
 - The game and UI render at 640×480 with integer scaling and antialiasing disabled. The elevated orthographic camera steps one native pixel at a time per axis.
 - F5 opens the courtyard and F2 toggles the existing API connection test.
 
