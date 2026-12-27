@@ -52,6 +52,7 @@ func _ready() -> void:
 	player.strike.connect(_strike)
 	player.interact.connect(_interact)
 	player.fallen.connect(_fallen)
+	player.defense_feedback.connect(hud.notify)
 	var slot := 1
 	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
 		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
@@ -81,6 +82,7 @@ func _start(slot: int) -> void:
 	interaction = null
 	blocked = false
 	hud.menu = false
+	hud.shop = ""
 	atlas.hide()
 	hud.remaining = 0
 	hud.prompt = ""
@@ -122,7 +124,7 @@ func _refresh() -> void:
 	cache.load_local(requested)
 	_plan()
 	_status()
-	var failure := await cache.acquire(requested)
+	var failure := await cache.acquire(requested, journey.level)
 	if not is_inside_tree():
 		return
 	busy = false
@@ -235,7 +237,7 @@ func _moved(previous: Vector3) -> void:
 func _status() -> void:
 	visible = started
 	player.visible = started
-	paused = $Interface/Backdrop.visible or hud.menu or atlas.visible or respawn
+	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or respawn
 	player.controls_enabled = started and not paused
 	var label := ""
 	if save_blocked:
@@ -253,7 +255,7 @@ func _status() -> void:
 
 
 func _toggle_diagnostics() -> void:
-	if hud.menu or atlas.visible:
+	if hud.menu or atlas.visible or not hud.shop.is_empty():
 		return
 	super()
 	hud.visible = not $Interface/Backdrop.visible
@@ -263,6 +265,16 @@ func _toggle_diagnostics() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	super(event)
 	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
+		return
+	if not hud.shop.is_empty():
+		if event.keycode in [KEY_ESCAPE, KEY_E]:
+			hud.shop = ""
+			player.wait_for_release = event.keycode == KEY_E
+			_status()
+		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+			hud.info = journey.trade(hud.shop, event.keycode - KEY_1 + 1)
+			if not _save():
+				hud.info = journey.fault
 		return
 	if atlas.visible:
 		if event.keycode in [KEY_M, KEY_ESCAPE]:
@@ -299,10 +311,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not started:
 		return
 	match event.keycode:
+		KEY_B:
+			if hud.menu:
+				_feedback(journey.change_style())
 		KEY_Q:
 			if player.swing_time == 0:
 				journey.weapon = 1 - journey.weapon
-				_feedback(journey.WEAPONS[journey.weapon] + " equipped")
+				player.chain_time = 0
+				_feedback(journey.gear() + " equipped")
 		KEY_H:
 			if journey.bag.Herbs > 0 and journey.health < journey.max_health():
 				journey.bag.Herbs -= 1
@@ -312,9 +328,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_feedback("Full health" if journey.health == journey.max_health() else "No herbs")
 		KEY_C:
 			if hud.menu and not journey.armored:
-				if journey.bag.Wood >= 3 and journey.bag.Shells >= 2:
-					journey.bag.Wood -= 3
-					journey.bag.Shells -= 2
+				if journey.pay({"Wood": 3, "Shells": 2}):
 					journey.armored = true
 					_feedback("Shell vest equipped")
 				else:
@@ -394,6 +408,8 @@ func _region() -> void:
 	var p := chunk.base + Vector2(pos.x, -pos.z)
 	if p.length() < 25:
 		hud.biome = "Lantern Vale"
+	elif Chunk.Terrain.is_fen(s):
+		hud.biome = "Cypress Fen"
 	elif s.z > maxf(s.x, s.y):
 		hud.biome = "Heath"
 	else:
@@ -416,7 +432,7 @@ func _nearest() -> void:
 func _interact() -> void:
 	_nearest()
 	if not interaction:
-		hud.notify("Move closer to a tree, herb, chest or shrine")
+		hud.notify("Move closer to interact")
 		return
 	var action: String = interaction.get_meta("action")
 	var id: String = interaction.get_meta("id")
@@ -425,6 +441,11 @@ func _interact() -> void:
 	facing.y = 0
 	if facing.length() > 0.01:
 		player.direction = facing.normalized()
+	if action == "Talk to Mira":
+		hud.shop = chunk.settlement
+		hud.info = ""
+		_status()
+		return
 	if action == "Rest":
 		journey.health = journey.max_health()
 		journey.stamina = journey.max_stamina()
@@ -444,6 +465,8 @@ func _interact() -> void:
 			text = journey.reward(id, {"Herbs": 1}, 3)
 		"Open chest":
 			text = journey.reward(id, {"Coins": 12, "Herbs": 2}, 10)
+		"Take sunstone":
+			text = journey.reward(id, {"Sunstones": 1}, 40)
 		_:
 			return
 	chunk.collect(interaction)
@@ -462,23 +485,30 @@ func _strike() -> void:
 			continue
 		if not clear_path(player.position, enemy.global_position):
 			continue
-		if enemy.damage(journey.power(), diff):
-			_feedback(journey.reward(enemy.id, {"Shells": 1, "Coins": 4}, 25))
+		if enemy.damage(player.swing_power, diff):
+			var loot := {"Fangs": 1, "Coins": 12} if enemy.wolf else {"Shells": 1, "Coins": 4}
+			loot.Coins += enemy.level - 1
+			if enemy.wolf and not enemy.id.ends_with("/fang") and posmod(enemy.id.hash(), 12) == 0:
+				loot.Sunstones = 1
+			var xp := (38 if enemy.wolf else 25) + (enemy.level - 1) * 6
+			_feedback(journey.reward(enemy.id, loot, xp))
 
 
 func _fallen() -> void:
 	respawn = true
 	_status()
-	hud.notify("Fallen    •    Returning to the shrine")
-	await get_tree().create_timer(1.3).timeout
-	while busy:
-		await get_tree().process_frame
+	hud.notify(journey.death_cost())
 	journey.health = journey.max_health()
 	journey.stamina = journey.max_stamina()
 	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE
 	journey.offset = Vector2(spawn.x - journey.anchor.x, journey.anchor.y - spawn.y)
+	# Persist the penalty and safe spawn before the fade or a pending request.
+	var saved := journey.save()
+	await get_tree().create_timer(1.3).timeout
+	while busy:
+		await get_tree().process_frame
 	respawn = false
-	if journey.save():
+	if saved:
 		_start(journey.slot)
 	else:
 		_status()

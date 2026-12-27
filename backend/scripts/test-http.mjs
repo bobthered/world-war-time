@@ -76,9 +76,14 @@ try {
 	assert.equal((await (await request('/api/world')).json()).worldId, initial.worldId);
 	assert.deepEqual(initial.recipes.map((r) => r.coordinate), coordinates);
 	const east = [{ x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }];
-	const eastResponse = await post({ coordinates: east });
+	assert.equal((await post({ coordinates: east }, { 'X-WWT-Level': '101' })).status, 400);
+	const eastResponse = await post({ coordinates: east }, { 'X-WWT-Level': '22' });
 	assert.equal(eastResponse.status, 200);
-	assert.deepEqual((await eastResponse.json()).recipes.map((r) => r.coordinate), east);
+	const strip = await eastResponse.json();
+	assert.deepEqual(strip.recipes.map((r) => r.coordinate), east);
+	// The browser tour already discovered this strip without a level header.
+	assert.deepEqual(strip.recipes.map((r) => r.difficulty.level), Array(3).fill(browser ? 1 : 22));
+	assert.deepEqual(await (await post({ coordinates: east }, { 'X-WWT-Level': '77' })).json(), strip);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
 	const stats = await (await request('/api/world/stats')).json();
 	assert.deepEqual([stats.recipes, stats.sites, stats.areaKm2, stats.placements], [12, 168, 7.68, 12]);

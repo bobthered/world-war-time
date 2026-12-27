@@ -39,7 +39,7 @@
 				for (let k = 0; k < 3; k++) {
 					image.data[i + k] = layer === 'elevation'
 						? [31, 66, 91][k] * (1 - t) + [255, 222, 139][k] * t
-						: colors[0][k] * weights.meadow + colors[1][k] * weights.forest + colors[2][k] * weights.heath;
+						: BIOMES.reduce((sum, biome, index) => sum + colors[index][k] * weights[biome], 0);
 				}
 				image.data[i + 3] = 255;
 			}

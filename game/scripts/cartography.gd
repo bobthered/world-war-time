@@ -8,7 +8,7 @@ const STEP := 2
 const SIDE := SIZE / STEP
 const ENCODED_SIZE := ((SIDE * SIDE + 2) / 3) * 4
 const RADIUS := 26
-enum { UNKNOWN, MEADOW, FOREST, HEATH, WATER, TRAIL, HOUSE, SHRINE, ARCH }
+enum { UNKNOWN, MEADOW, FOREST, HEATH, WATER, TRAIL, HOUSE, SHRINE, ARCH, FEN }
 var tiles := {}
 var sectors := {}
 var last_cell: Vector2i
@@ -37,7 +37,7 @@ static func valid(data: Variant) -> bool:
 		if cells.size() != SIDE * SIDE:
 			return false
 		for cell in cells:
-			if cell > ARCH:
+			if cell > FEN:
 				return false
 	return true
 
@@ -65,21 +65,21 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 	var p := chunk.base + local
 	if p == Vector2(1, 1):
 		return SHRINE
-	if p == Chunk.RUIN:
+	if p == (chunk.ruin / 2).floor() * 2 + Vector2.ONE:
 		return ARCH
-	for house: Vector2 in Chunk.HOUSES:
+	for house: Vector2 in chunk.houses:
 		var offset := (p - house).abs()
 		if offset.x <= 3 and offset.y <= 2:
 			return HOUSE
-	if Chunk._path(p) < 1.85 or p.length() < 5.6:
+	if chunk._path(p) < 1.85 or p.length() < 5.6:
 		return TRAIL
-	if (absf(p.y - 6.4) < 1.4 and absf(p.x + 6) < 10.4) \
-			or (absf(p.x + 10.5) < 1.3 and absf(p.y - 11) < 5.4) \
-			or (absf(p.y - 15.3) < 1.25 and absf(p.x + 12) < 3.4):
+	if chunk.lane(p):
 		return TRAIL
 	if Chunk._wet(p):
 		return WATER
 	var s := chunk.field.at(local.x, local.y)
+	if Chunk.Terrain.is_fen(s):
+		return FEN
 	if s.z > maxf(s.x, s.y):
 		return HEATH
 	return FOREST if s.y > s.x else MEADOW

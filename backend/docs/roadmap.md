@@ -82,4 +82,4 @@ Keep SvelteKit 3, Svelte 5, Sveltewind, npm, Node and Mongoose. Preserve the v1 
 
 ## Decisions outside this delivery
 
-Player-level difficulty still needs an agreed bounding and simultaneous-discovery policy. Content authoring, blocking buildings and quest routes need gameplay definitions and review rules. Production hosting, accounts, community submissions and multiplayer remain outside the local prototype. The game owns local caches, saves, rendering, movement and offline enforcement. No server-side player records, continual synchronization, or personal timeline uploads are introduced.
+The first difficulty policy uses a bounded level of 1–100 and the first successful insert per coordinate. See [the API contract](api.md) for versioned features and terrain. Further balancing, content review, hosting, accounts, community submissions and multiplayer remain open. The game owns local caches, saves, rendering, movement and offline enforcement.

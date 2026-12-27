@@ -1,5 +1,5 @@
 import { Schema, type Connection, type Model } from 'mongoose';
-import { BIOMES, coordinateKey, type AssetRef, type Recipe, type Site } from '../../world.js';
+import { BIOMES, coordinateKey, type AssetRef, type Feature, type Recipe, type Site } from '../../world.js';
 import { checkRecipe, checkSite, checkWorld } from '../contract.js';
 import { ensure } from '../integrity.js';
 
@@ -23,6 +23,8 @@ const placement = new Schema<Recipe['placements'][number]>({
 	asset: { type: asset, required: true }
 }, nested);
 const reserved = { ...list, type: [String], validate: (items: unknown[]) => items.length === 0 };
+const feature = new Schema<Feature>({ key: text, kind: text, x: number, y: number }, nested);
+const references = { ...list, type: [String] };
 const recipe = new Schema<Recipe>({
 	schemaVersion: number, id: text, worldId: text, coordinate: { x: number, y: number },
 	dimensions: { width: number, height: number, unit: text },
@@ -31,7 +33,8 @@ const recipe = new Schema<Recipe>({
 	terrain: { algorithm: text, radius: number, sites: { ...list, type: [site] } },
 	placements: { ...list, type: [placement] },
 	traversal: { policy: text, obstacles: reserved },
-	npcs: reserved, enemies: reserved, quests: reserved, assets: { ...list, type: [asset] }
+	features: { type: [feature], default: undefined, castNonArrays: false },
+	npcs: references, enemies: references, quests: references, assets: { ...list, type: [asset] }
 }, nested);
 
 const options = { versionKey: false, strict: 'throw', autoCreate: false, autoIndex: false, bufferCommands: false } as const;

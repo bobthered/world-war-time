@@ -46,7 +46,7 @@ func get_quadrant(coordinate: Vector2i) -> Dictionary:
 	return await _request_json("/api/quadrants/%d/%d" % [coordinate.x, coordinate.y])
 
 
-func acquire_quadrants(missing_coordinates: Array[Vector2i]) -> Dictionary:
+func acquire_quadrants(missing_coordinates: Array[Vector2i], level := 1) -> Dictionary:
 	# The caller supplies only missing coordinates. Never expand this list here.
 	if missing_coordinates.is_empty() or missing_coordinates.size() > 9:
 		return _failure("INVALID_REQUEST", "Supply 1–9 missing coordinates.")
@@ -60,12 +60,12 @@ func acquire_quadrants(missing_coordinates: Array[Vector2i]) -> Dictionary:
 		seen[coordinate] = true
 		coordinates.append({"x": coordinate.x, "y": coordinate.y})
 	return await _request_json(
-		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}
+		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}, clampi(level, 1, 100)
 	)
 
 
 func _request_json(
-	path: String, method: int = HTTPClient.METHOD_GET, payload: Dictionary = {}
+	path: String, method: int = HTTPClient.METHOD_GET, payload: Dictionary = {}, level := 1
 ) -> Dictionary:
 	# A separate node per request permits independent concurrent requests.
 	var request := HTTPRequest.new()
@@ -77,6 +77,7 @@ func _request_json(
 	var body := ""
 	if method == HTTPClient.METHOD_POST:
 		headers.append("Content-Type: application/json")
+		headers.append("X-WWT-Level: %d" % level)
 		body = JSON.stringify(payload)
 	var start_error := request.request(get_base_url() + path, headers, method, body)
 	if start_error != OK:

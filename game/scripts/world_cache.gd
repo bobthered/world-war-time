@@ -64,7 +64,7 @@ static func _marker_ref(ref: Variant) -> bool:
 func _valid(recipe: Variant, point: Vector2i) -> bool:
 	if not recipe is Dictionary or recipe.get("worldId") != world_id \
 			or recipe.get("id") != "%s:%d,%d" % [world_id, point.x, point.y] \
-			or recipe.get("schemaVersion") != 1 or recipe.get("contentVersion") != "prototype-v1" \
+			or recipe.get("schemaVersion") != 1 or not _content_valid(recipe) \
 			or recipe.get("generator") != "discovery-sites-v1" or not recipe.get("seed") is String \
 			or not _valid_id(recipe.seed):
 		return false
@@ -82,7 +82,8 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 	for site in terrain.sites:
 		if not site is Dictionary or not site.get("x") is float or not site.get("y") is float \
 				or not site.get("elevation") is float or site.elevation < 0 or site.elevation > 8 \
-				or not site.get("biome") in ["meadow", "forest", "heath"]:
+				or not site.get("biome") in ["meadow", "forest", "heath", "fen"] \
+				or (site.biome == "fen" and recipe.contentVersion == "prototype-v1"):
 			return false
 		var cell := Vector2i(floori(site.x / 400), floori(site.y / 400))
 		var offset := cell - point * 2
@@ -98,6 +99,45 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 	return item is Dictionary and item.get("kind") == "landmark" and item.get("blocking") == false \
 		and item.get("x") == 400 and item.get("y") == 400 and _marker_ref(item.get("asset")) \
 		and item.get("id") == recipe.id + ":landmark:0"
+
+
+static func _content_valid(recipe: Dictionary) -> bool:
+	var d: Variant = recipe.get("difficulty")
+	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
+			or d.level < 1 or d.level > 100:
+		return false
+	if recipe.get("contentVersion") == "prototype-v1":
+		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
+			and recipe.get("npcs") == [] and recipe.get("enemies") == [] and recipe.get("quests") == []
+	if recipe.get("contentVersion") != "frontier-v1" or d.get("policy") != "discoverer-v1" \
+			or recipe.get("npcs") != ["mira"] or recipe.get("enemies") != ["ember", "fang"] \
+			or recipe.get("quests") != ["wolf-bounty"] or not recipe.get("features") is Array:
+		return false
+	var known := {
+		"house-0": ["cottage", 385, 410], "house-1": ["cottage", 394, 412],
+		"house-2": ["cottage", 386, 419], "house-3": ["cottage", 377, 410],
+		"house-4": ["cottage", 378, 419], "mira": ["merchant", 395, 400],
+		"fang": ["wolf", 372, 394], "sunstone": ["relic", 411, 425]
+	}
+	var seen := {}
+	var layout: Array
+	for obj in recipe.features:
+		if not obj is Dictionary or not obj.get("key") is String or seen.has(obj.key):
+			return false
+		if obj.key == "gate":
+			if obj.get("kind") != "arch" or obj.get("x") != 411:
+				return false
+			match obj.get("y"):
+				409.0: layout = ["house-0", "house-1", "house-2"]
+				414.0: layout = ["house-0", "house-3"]
+				420.0: layout = ["house-0", "house-1", "house-3", "house-4"]
+				_: return false
+		elif not known.has(obj.key) or obj.get("kind") != known[obj.key][0] \
+				or obj.get("x") != known[obj.key][1] or obj.get("y") != known[obj.key][2]:
+			return false
+		seen[obj.key] = true
+	seen.erase("sunstone")
+	return seen.has_all(["gate", "mira", "fang"] + layout) and seen.size() == layout.size() + 3
 
 
 func _load_marker(bytes: PackedByteArray) -> bool:
@@ -141,7 +181,7 @@ func load_local(center: Vector2i) -> void:
 		recipes[point] = json.data
 
 
-func acquire(center: Vector2i) -> String:
+func acquire(center: Vector2i, level := 1) -> String:
 	# A previous run can have saved recipes before its asset transfer failed.
 	# Restore access to these even when fetching new sectors is unavailable.
 	if not recipes.is_empty() and marker == null:
@@ -161,7 +201,7 @@ func acquire(center: Vector2i) -> String:
 			if identity.data.get("worldId") != world_id:
 				return "Server world changed. Keeping cached sectors."
 		requesting.emit(points)
-		var result: Dictionary = await api.acquire_quadrants(points)
+		var result: Dictionary = await api.acquire_quadrants(points, level)
 		if not result.ok:
 			return result.error.message
 		var data: Dictionary = result.data

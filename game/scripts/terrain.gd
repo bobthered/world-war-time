@@ -13,6 +13,7 @@ static func sample_field(terrain: Dictionary, east: float, north: float) -> Vect
 	var meadow := 0.0
 	var forest := 0.0
 	var heath := 0.0
+	var fen := 0.0
 	var elevation := 0.0
 	var radius_sq: float = terrain.radius * terrain.radius
 	for site in terrain.sites:
@@ -27,8 +28,18 @@ static func sample_field(terrain: Dictionary, east: float, north: float) -> Vect
 			"meadow": meadow += weight
 			"forest": forest += weight
 			"heath": heath += weight
-	var total := meadow + forest + heath
+			"fen": fen += weight
+	var total := meadow + forest + heath + fen
 	return Vector4(meadow / total, forest / total, heath / total, elevation / total)
+
+
+static func fen_weight(s: Vector4) -> float:
+	# Four normalized weights sum to one. Keep elevation in the fourth component.
+	return clampf(1.0 - s.x - s.y - s.z, 0, 1)
+
+
+static func is_fen(s: Vector4) -> bool:
+	return fen_weight(s) > maxf(s.x, maxf(s.y, s.z))
 
 
 func _init(key: Vector2i, recipe: Dictionary) -> void:
@@ -65,7 +76,7 @@ func mesh() -> ArrayMesh:
 			var index := j * ROW + i
 			var s := samples[index]
 			vertices.append(Vector3(i * STEP, s.w, -j * STEP))
-			colors.append(Color(s.x, s.y, s.z))
+			colors.append(Color(s.x, s.y, s.z, fen_weight(s)))
 			uv.append(Vector2(base.x + i * STEP, base.y + j * STEP))
 			if i < ROW - 1 and j < ROW - 1:
 				indices.append_array([index, index + ROW, index + 1,

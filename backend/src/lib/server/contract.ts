@@ -1,7 +1,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from '../../../docs/acquire-response.schema.json';
 import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
-import { siteCells } from './generator.js';
+import { frontierFeatures, siteCells } from './generator.js';
 import { assets } from './assets.js';
 import { ensure } from './integrity.js';
 
@@ -30,6 +30,17 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
+	if (recipe.contentVersion === 'frontier-v1') {
+		const actual = recipe.features!;
+		const rare = actual.some((item) => item.kind === 'relic');
+		ensure([0, 1, 2].some((plan) => {
+			const expected = frontierFeatures(plan, rare);
+			return expected.length === actual.length && expected.every(({ key, kind, x, y }, i) =>
+				key === actual[i].key && kind === actual[i].kind && x === actual[i].x && y === actual[i].y);
+		}), 'Unsupported settlement or obstructed route.');
+	} else {
+		ensure(recipe.terrain.sites.every((s) => s.biome !== 'fen'), 'Unknown legacy biome.');
+	}
 	assets.required([recipe]);
 	const cells = new Map(siteCells(point).map((cell) => [coordinateKey(cell), cell]));
 	let previous = '';

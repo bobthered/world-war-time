@@ -2,6 +2,9 @@ extends Node3D
 ## Stable local prop identities are independent of load order and save slot.
 const Terrain := preload("res://scripts/terrain.gd")
 const MAPLE := preload("res://assets/maple.glb")
+const CYPRESS := preload("res://assets/cypress.glb")
+const MERCHANT := preload("res://assets/merchant.glb")
+const RELIC := preload("res://assets/relic.glb")
 const ROCK := preload("res://assets/rock.glb")
 const LANTERN := preload("res://assets/lantern.glb")
 const COTTAGE := preload("res://assets/cottage.glb")
@@ -20,6 +23,15 @@ var paint: ShaderMaterial
 var base: Vector2
 var changes: Dictionary
 var prefix: String
+var houses := HOUSES.duplicate()
+var ruin := RUIN
+var bend := 0.0
+var danger := 1
+var frontier := false
+var settlement: String
+var wolf := Vector2(-22, 2)
+var trader := Vector2(-5, 0)
+var has_relic := false
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
@@ -31,6 +43,23 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	paint = material
 	var local := Vector2i(posmod(field.start.x, 800), posmod(field.start.y, 800))
 	base = Vector2(local) - Vector2(400, 400)
+	danger = int(recipe.difficulty.level)
+	settlement = recipe.id
+	frontier = recipe.contentVersion == "frontier-v1"
+	if frontier:
+		houses.clear()
+		for item in recipe.features:
+			var p := Vector2(item.x, item.y) - Vector2(400, 400)
+			match item.kind:
+				"cottage": houses.append(p)
+				"arch": ruin = p
+				"merchant": trader = p
+				"wolf": wolf = p
+				"relic": has_relic = true
+		bend = float(posmod(recipe.seed.hash(), 17) - 8)
+		ground = ground.duplicate()
+		ground.set_shader_parameter("bend", bend)
+		ground.set_shader_parameter("lots", houses.size())
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 	_mesh(field.mesh(), ground)
 	_scatter_props()
@@ -108,16 +137,19 @@ func _interactive(model: Node3D, action: String, id: String) -> void:
 func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: String) -> void:
 	var id := prefix + key
 	if changes.has(id):
-		if scene == MAPLE:
+		if scene == MAPLE or scene == CYPRESS:
 			_prop(STUMP, p, size, yaw)
 		return
 	var model := _prop(scene, p, size, yaw)
-	if scene == MAPLE:
+	if scene == MAPLE or scene == CYPRESS:
 		_solid(model, Vector2(0.62 * size, 0))
 		_interactive(model, "Chop tree", id)
 	elif scene == CHEST:
 		_solid(model, Vector2(1.6, 1.1))
 		_interactive(model, "Open chest", id)
+	elif scene == RELIC:
+		_interactive(model, "Take sunstone", id)
+		_glow(model, Vector3.UP * 2.4)
 	else:
 		_interactive(model, "Gather herb", id)
 
@@ -142,15 +174,32 @@ func _owns(p: Vector2) -> bool:
 
 
 func _village() -> void:
-	for point: Vector2 in HOUSES:
+	for point: Vector2 in houses:
 		if _owns(point):
 			var house := _prop(COTTAGE, point - base, 1, 0)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
-	if _owns(RUIN):
-		var arch := _prop(ARCH, RUIN - base, 1, 0)
+	if _owns(ruin):
+		var arch := _prop(ARCH, ruin - base, 1, 0)
 		for side in [-1, 1]:
 			_solid(arch, Vector2(1.4, 1.4), Vector3(side * 2.12, 0, 0))
+	if _owns(trader):
+		var mira := _prop(MERCHANT, trader - base, 1.0, PI / 4)
+		_interactive(mira, "Talk to Mira", settlement + "/mira")
+		_glow(mira, Vector3.UP * 1.7)
+		var tag := Label3D.new()
+		tag.text = "Mira"
+		tag.font_size = 16
+		tag.pixel_size = 0.059
+		tag.position.y = 3.2
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.modulate = Color("fff099")
+		tag.outline_size = 5
+		mira.add_child(tag)
+	if _owns(wolf):
+		_enemy(wolf - base, settlement + "/fang", true)
+	if has_relic and _owns(Vector2(11, 25)):
+		_gatherable(RELIC, Vector2(11, 25) - base, 1, 0, "sunstone")
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
 		if _owns(entry[1]):
@@ -180,13 +229,18 @@ func _wildlife() -> void:
 		p = Vector2(16, 16)
 	if not Rect2(Vector2.ZERO, Vector2.ONE * Terrain.SIZE).has_point(p):
 		return
-	var id := prefix + "ember"
+	var predator := frontier and not in_village and not _owns(pond) \
+		and posmod(prefix.hash(), 5) == 0 and _path(base + p) > 9 and (base + p).length() > 35
+	_enemy(p, prefix + ("wolf" if predator else "ember"), predator)
+
+
+func _enemy(p: Vector2, id: String, is_wolf: bool) -> void:
 	if not changes.has(id):
 		var foe := Beetle.new()
-		# The scenery cutaway would hide an attacking beetle in front of the player.
+		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
-		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell)
+		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell, danger, is_wolf)
 		add_child(foe)
 
 
@@ -197,8 +251,27 @@ static func _wet(p: Vector2) -> bool:
 	return absf(p.x - brook) < 3.2 or pool.length() < 1.12 or pools.length() < 1.12
 
 
-static func _path(p: Vector2) -> float:
-	return minf(absf(p.x - 4 * sin(p.y * TAU / 100)), absf(p.y + 3 * sin(p.x * TAU / 100)))
+func _path(p: Vector2) -> float:
+	var dx := _turn(p.y)
+	var dy := _turn(p.x)
+	return minf(absf(p.x - 4 * sin(p.y * TAU / 100) - dx), absf(p.y + 3 * sin(p.x * TAU / 100) - dy))
+
+
+func _turn(axis: float) -> float:
+	# Return to the original road well before a seam, including old neighbors.
+	var edge := 1.0 - smoothstep(310, 370, absf(axis))
+	return bend * sin(axis * TAU / 200) * smoothstep(40, 120, absf(axis)) * edge
+
+
+func lane(p: Vector2) -> bool:
+	var west := -16.4 if houses.size() == 3 else -24.4
+	if absf(p.y - 6.4) < 1.4 and p.x > west and p.x < 4.4:
+		return true
+	if houses.size() == 2:
+		return false
+	var fork := -18.8 if houses.size() == 4 else -10.5
+	return (absf(p.x - fork) < 1.3 and absf(p.y - 11) < 5.4) \
+		or (absf(p.y - 15.3) < 1.25 and absf(p.x - fork + 1.5) < 3.4)
 
 
 func _scatter_props() -> void:
@@ -211,17 +284,23 @@ func _scatter_props() -> void:
 			var biome := field.at(p.x, p.y)
 			var roll := rng.randf()
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
+			if frontier:
+				chance += 0.5 * Terrain.fen_weight(biome)
 			# Preserve the initial view down to the landmark from the southeast.
 			var in_front := offset.y < 0 and absf(offset.x + offset.y) < 11 and offset.length() < 25
 			var reserved := _wet(offset) or Rect2(-20, 5, 19, 19).has_point(offset) \
 				or Rect2(4, 2, 11, 11).has_point(offset) or offset.distance_to(Vector2(-6, -5)) < 3 \
 				or offset.distance_to(Vector2(10, -10)) < 3 or offset.distance_to(Vector2(-12, -17)) < 3 \
 				or p.distance_to(Vector2(16, 16)) < 2
+			if frontier:
+				reserved = reserved or Rect2(-29, 4, 28, 21).has_point(offset) \
+					or Rect2(5, 3, 11, 26).has_point(offset) or offset.distance_to(wolf) < 4
 			if roll < chance and not in_front:
 				var size := rng.randf_range(0.7, 1.16)
 				var yaw := rng.randf() * TAU
 				if not reserved:
-					_gatherable(MAPLE, p, size, yaw, "tree%d" % (i * 4 + j))
+					var tree := CYPRESS if Terrain.is_fen(biome) else MAPLE
+					_gatherable(tree, p, size, yaw, "tree%d" % (i * 4 + j))
 			elif roll < chance + 0.14:
 				var size := rng.randf_range(0.55, 1.3)
 				var yaw := rng.randf() * TAU
@@ -239,6 +318,8 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 			continue
 		var s := field.at(p.x, p.y)
 		var tint := Color("61a078").lerp(Color("1c6671"), s.y).lerp(Color("c4709b"), s.z)
+		if frontier:
+			tint = tint.lerp(Color("70c3ac"), Terrain.fen_weight(s))
 		tint *= rng.randf_range(0.6, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:

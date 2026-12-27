@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform float bend = 0.0;
+uniform int lots = 3;
 
 // Periodic cell noise keeps the dapple and paving continuous at sector edges.
 float hash_cell(vec2 p, float period) {
@@ -24,12 +26,15 @@ void fragment() {
 	vec3 meadow = mix(vec3(0.11,0.26,0.28), vec3(0.38,0.66,0.37), bands);
 	vec3 forest = mix(vec3(0.07,0.09,0.22), vec3(0.06,0.38,0.38), bands);
 	vec3 heath = mix(vec3(0.24,0.14,0.32), vec3(0.75,0.38,0.58), bands);
-	vec3 weights = COLOR.rgb * COLOR.rgb;
-	vec3 tone = (meadow * weights.r + forest * weights.g + heath * weights.b)
-		/ max(0.01, weights.r + weights.g + weights.b);
+	vec3 fen = mix(vec3(0.05,0.17,0.28), vec3(0.19,0.61,0.62), bands);
+	vec4 weights = COLOR * COLOR;
+	vec3 tone = (meadow * weights.r + forest * weights.g + heath * weights.b + fen * weights.a)
+		/ max(0.01, dot(weights, vec4(1.0)));
 
 	// Winding footpaths widen into a stone compass around each landmark.
-	vec2 path = abs(p - sin(p.yx * (TAU / 100.0)) * vec2(4.0, -3.0));
+	vec2 turn = bend * sin(p.yx * (TAU / 200.0)) * smoothstep(vec2(40.0),vec2(120.0),abs(p.yx));
+	turn *= 1.0 - smoothstep(vec2(310.0),vec2(370.0),abs(p.yx));
+	vec2 path = abs(p - sin(p.yx * (TAU / 100.0)) * vec2(4.0, -3.0) - turn);
 	float dist = min(path.x, path.y);
 	float r = length(p);
 	// A shallow stream, irregular pools and stepping stones at trail crossings.
@@ -46,9 +51,13 @@ void fragment() {
 		if (bank > 0.0) { tone = mix(vec3(0.31,0.29,0.37),vec3(0.71,0.61,0.45),bands); }
 	}
 	// The settlement track connects the doors back to the main paths.
-	float lane = max(abs(p.y-6.4)-1.0,abs(p.x+6.0)-10.0);
-	lane = min(lane, max(abs(p.x+10.5)-0.9,abs(p.y-11.0)-5.0));
-	lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+12.0)-3.0));
+	float extra = lots == 3 ? 0.0 : 4.0;
+	float lane = max(abs(p.y-6.4)-1.0,abs(p.x+6.0+extra)-10.0-extra);
+	if (lots != 2) {
+		float fork = lots == 4 ? 18.8 : 10.5;
+		lane = min(lane, max(abs(p.x+fork)-0.9,abs(p.y-11.0)-5.0));
+		lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+fork+1.5)-3.0));
+	}
 	if (lane + dapple * 0.55 < 0.4) { tone = mix(vec3(0.22,0.21,0.30),vec3(0.59,0.46,0.37), bands); }
 	float edge = min(dist - 1.55, r - 5.6) + (dapple - 0.5) * 2.8;
 	if (edge < 0.25) {

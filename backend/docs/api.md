@@ -1,6 +1,6 @@
 # World content API v1
 
-This is the shared contract for the backend and a future Godot client. The executable TypeScript definitions and terrain reference evaluator are in `src/lib/world.ts`. Validate [requests](acquire.schema.json) and [responses](acquire-response.schema.json) with JSON Schema 2020-12. The response schema describes this prototype's v1 format. The server also checks relationships between fields, IDs, timestamps and asset digests.
+This is the shared contract for the backend and the Godot client. The executable TypeScript definitions and terrain reference evaluator are in `src/lib/world.ts`. Validate [requests](acquire.schema.json) and [responses](acquire-response.schema.json) with JSON Schema 2020-12. The server also checks relationships between fields, IDs, timestamps and asset digests.
 
 ## Acquisition: request only missing coordinates
 
@@ -12,7 +12,11 @@ The client computes the centered 3×3 neighborhood on entry and subtracts its lo
 {"coordinates":[{"x":2,"y":-1},{"x":2,"y":0},{"x":2,"y":1}]}
 ```
 
-Example: the client has X=-1..1, Y=-1..1 and moves from (0,0) to (1,0). These three X=2 coordinates are the entire request. Initial acquisition can send all nine missing coordinates. Requests accept 1–9 unique coordinates in any order; they need not be adjacent. Response recipes preserve request order. The server returns existing recipes unchanged and creates only requested recipes that do not exist. A retry can request the same coordinates safely.
+For a player moving east from (0,0) to (1,0) with the first nine sectors cached, those three X=2 coordinates are the entire request body. Requests accept 1–9 unique coordinates in any order. Response recipes preserve request order. The server returns existing recipes unchanged and creates only requested recipes that do not exist.
+
+Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 1–100. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
+
+Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats and loot.
 
 Success (`200`):
 
@@ -54,7 +58,7 @@ Native clients need no Origin header. Browser acquisition requires same-origin J
 
 ## Recipe structure
 
-All fields below are required in schema v1. Empty gameplay lists are intentional prototype placeholders, not implemented combat or quest content.
+Both content versions use the schema v1 envelope. `features` belongs exclusively to `frontier-v1`.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -65,16 +69,17 @@ All fields below are required in schema v1. Empty gameplay lists are intentional
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"prototype-v1"` |
+| `contentVersion` | `"frontier-v1"` on new inserts, `"prototype-v1"` for legacy records |
 | `createdAt` | UTC ISO-8601 creation timestamp |
-| `difficulty` | `{level:1,policy:"fixed-prototype"}` |
+| `difficulty` | New sectors use `{level:1..100,policy:"discoverer-v1"}`. Legacy sectors retain `{level:1,policy:"fixed-prototype"}` |
 | `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
-| `npcs`, `enemies`, `quests` | Empty arrays in this prototype |
+| `features` | Stored local `{key,kind,x,y}` entries for cottages, a ruined arch, merchant, wolf and optional sunstone. Keys are scoped to the recipe ID. |
+| `npcs`, `enemies`, `quests` | `["mira"]`, `["ember","fang"]`, `["wolf-bounty"]` for frontier. Legacy lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
-Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath",elevation:number}`. Positions and elevations are in meters. Site coordinates are global; placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling, then converts to its rendering coordinate system (Godot's axes need not match these API axes).
+Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
 ## Branching, persistence and offline use
 
@@ -84,7 +89,7 @@ Cache by world identity, quadrant identity and schema, with exact asset revision
 
 ## Generator and boundary compatibility
 
-Sites are random on discovery, not derived from a globally predetermined world seed. A jittered 400-meter support lattice supplies at least one site per cell. Site positions are jittered within 15–85% of their cell; biome selection probabilities are meadow 55%, forest 40%, rare heath 5%. These are probabilities for sites, not guarantees of exact map-area percentages.
+New sites use a jittered 400-meter support lattice. Site positions are jittered within 15–85% of their cell. New site weights are meadow 44%, forest 35%, fen 16% and rare heath 5%. Actual land coverage depends on nearby sites. Legacy sites retain their original categories and positions.
 
 When a quadrant is requested, materialize any missing support sites in its bounding box expanded by the 1000-meter influence radius. This reserves some boundary information outside requested quadrants but **does not create their recipes or acquire them for a client**. This is the deliberate tradeoff that makes future boundaries stable while leaving further-away areas undiscovered. Each recipe embeds the required sites, so the client needs no separate boundary download.
 
@@ -103,10 +108,10 @@ Iterate sites in ascending string-ID order, as stored. Blend independent categor
 
 All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. Storage quadrant boundaries are absent from the field formula. The map's thin grid lines are inspection overlays. This is a small inspectable blended-field prototype, not the final biome algorithm.
 
-The open-ground traversal policy has no blocking obstacles or entrances; the marker has no collision. Client decoration must remain nonblocking under this policy. Future building/road/quest generation must introduce explicit route and clearance constraints before adding obstacles.
+The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each new sector has a 12% chance of a sunstone near the arch. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
 
 MongoDB stores insert-only recipes, sites and world identity. Coordinate/site keys are unique `_id` values. Competing inserts read and return the winning record; no upsert that mutates an existing record is used. The batch reads requested keys together, skips creation on hits, and unions support cells across missing points. Before inserting new sites it checks shared values against stored recipes within three quadrants (eight support cells per axis, stepping two cells per quadrant). Only requested recipe keys can be created. A recipe is saved only after all required sites exist. Mongoose rejects updates, replacements, deletes, bulk mutations and saves of existing records. Database administrators with direct database access can bypass application safeguards; no claim of database-level tamper-proof storage is made.
 
 Existing recipes and boundary records must survive generator releases. Retain readers and the `compact-kernel-v1` boundary interpretation. The world identity pins its boundary provider to `discovery-sites-v1`; an unsupported provider stops new generation rather than silently reseeding. A future interior algorithm may use a new generator ID only while preserving established boundary influence. Changing spacing/radius/edge interpretation requires a deliberate compatibility design, not a version bump alone. Client detail algorithms likewise need their own versioned, reproducible interpretation of `seed`.
 
-Fixed difficulty 1 and exactly 800 meters are explicit prototype simplifications. Discoverer-level difficulty, final dimensions, richer weighted content, and rendering decisions remain open. Do not retrofit changes into existing recipes.
+The [content guide](../../game/CONTENT.md) covers adding biomes and models, preserving old asset revisions and testing mixed-version seams.

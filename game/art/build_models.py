@@ -269,6 +269,63 @@ for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall
     draw(mesh,0,0)
     mesh.build(name.title())
     export(name)
+
+
+def wolf(m):
+    disk(m, 0, 0, .04, 1.1, 1.82, "242038")
+    for s in (-1, 1):
+        for y in (-.82, .68):
+            m.lathe(s*.43, y, [(.04,.18,.27), (.36,.13,.14), (1,.26,.32)], "433256", 5)
+            m.box(s*.43, y+.1, .04, .32, .5, .15, "262439")
+        m.gem(s*.29, .75, 1.28, .19, .24, .75, "433256", 4)
+        m.gem(s*.29, .92, 1.35, .12, .08, .52, "e57957", 4)
+    m.lathe(0, -1, [(.7,.18,.22), (1.1,.32,.36,0,-.67), (1.7,.08,.08,0,-1)], "f89f61", 5)
+    m.gem(0, -.15, .57, .65, 1.21, 1, "6c557f")
+    m.gem(0, .55, .56, .75, .62, 1.18, "cf6657")
+    m.gem(0, .94, .93, .57, .63, .83, "494270")
+    m.gem(0, 1.45, .85, .37, .52, .42, "ffd89d")
+    m.box(0, 1.87, 1, .38, .2, .2, "211c36")
+    for s in (-1, 1):
+        m.box(s*.27, 1.46, 1.33, .23, .12, .15, "ffea6a", False)
+        m.lathe(s*.24, 1.61, [(.69,.02,.02), (1,.1,.1)], "fff1cf", 4)
+
+
+def merchant(m):
+    disk(m, 0, 0, .05, .86, .61, "262140")
+    m.lathe(0, 0, [(.07,.59,.42),(.29,.61,.45),(1.18,.39,.32)], "168477")
+    m.lathe(0, 0, [(.23,.63,.48),(.37,.61,.46)], "fbbe57")
+    m.box(0, -.38, .6, 1.15, .45, 1.05, "9e5040")
+    m.gem(0, 0, 1, .46, .4, .7, "ffcf8c")
+    for s in (-1, 1):
+        m.box(.2*s, .36, 1.32, .1, .06, .09, "432044")
+        m.gem(.45*s, .08, .64, .21, .23, .59, "52c4a9")
+    m.lathe(0, 0, [(1.59,.91,.81),(1.78,.79,.7),(2.29,.17,.16,-.29,0)], "5b3273")
+    m.lathe(0, 0, [(1.81,.78,.7),(1.97,.59,.52,-.09,0)], "ffc052")
+    m.gem(-.36, 0, 2.25, .15, .16, .3, "fff179", shade=False)
+    m.box(0, .76, 0, 2.05, .74, .83, "723b43")
+    m.box(0, .76, .76, 2.16, .83, .15, "e88856")
+    for i, c in enumerate(["ff5779","ffd259","62fcd1"]):
+        m.gem((i-1)*.54, .8, .91, .19, .18, .34, c)
+
+
+def cypress(m):
+    disk(m, 0, 0, .06, 1.56, 1.35, "18273c")
+    m.lathe(0, 0, [(0,.9,.86),(2,.35,.31),(8,.17,.13)], "503554", 7)
+    for i in range(4):
+        w = 2.1 - i * .31
+        z = 2.5 + i * 1.65
+        m.lathe(0, 0, [(z,w,w), (z+1,w*.87,w*.87), (z+4,.08,.07)],
+                ["164559","176060","288482","50ab8f"][i], 8, rough=.17)
+
+
+def relic(m):
+    m.lathe(0, 0, [(0,.82,.76),(.36,.7,.67),(1.14,.47,.5)], "625988", 6)
+    m.lathe(0, 0, [(1.1,.61,.59),(1.3,.61,.59)], "f7ae4b", 6)
+    m.lathe(0, 0, [(1.53,.05,.05),(2.44,.56,.51),(3.12,.04,.04)], "6effe4", 5)
+    for s in (-1, 1):
+        m.gem(s*.84, 0, 1.92, .12, .12, .46, "ffdd64", 4, False)
+
+
 reset()
 ground = Mesh()
 terrain(ground)
@@ -393,6 +450,18 @@ def herb(m):
 for name, draw in [("cottage",cottage),("arch",arch),("beetle",beetle),
                    ("sword",lambda m: blade(m,False)),("axe",lambda m: blade(m,True)),
                    ("chest",chest),("stump",stump),("herb",herb)]:
+    reset()
+    mesh = Mesh()
+    draw(mesh)
+    mesh.build(name.title())
+    export(name)
+
+
+# Give each new model its own random stream so later additions cannot change
+# previously shipped geometry or vertex colors.
+for seed, name, draw in [(61, "wolf", wolf), (62, "merchant", merchant),
+                         (63, "cypress", cypress), (64, "relic", relic)]:
+    rng.seed(seed)
     reset()
     mesh = Mesh()
     draw(mesh)

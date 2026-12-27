@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { COORDINATE_LIMIT, coordinateKey, type Coordinate, type Recipe } from '../world.js';
-import { acquisition } from './validation.js';
+import { acquisition, discoveryLevel } from './validation.js';
 import { createRecipe, createSite, siteCells } from './generator.js';
 import { checkCanonicalSite, checkCanonical, checkRecipe, checkSite, checkWorld } from './contract.js';
 import { ensure } from './integrity.js';
@@ -17,7 +17,8 @@ export async function identity(store: WorldStore) {
 	return concurrent;
 }
 
-export async function acquire(store: WorldStore, coordinates: Coordinate[]): Promise<Recipe[]> {
+export async function acquire(store: WorldStore, coordinates: Coordinate[], level = 1): Promise<Recipe[]> {
+	discoveryLevel(level);
 	const points = acquisition({ coordinates });
 	const existing = await store.listRecipes(points);
 	const world = await identity(store) ?? await store.insertWorld({ id: randomUUID(), boundaryVersion: 'discovery-sites-v1' });
@@ -57,7 +58,7 @@ export async function acquire(store: WorldStore, coordinates: Coordinate[]): Pro
 	}
 	for (const point of missing) {
 		const support = siteCells(point).map((p) => sites.get(coordinateKey(p))!);
-		const candidate = createRecipe(point, world.id, support);
+		const candidate = createRecipe(point, world.id, support, level);
 		checkRecipe(candidate, world.id, point);
 		const winner = await store.insertRecipe(candidate);
 		checkRecipe(winner, world.id, point);

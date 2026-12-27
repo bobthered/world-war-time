@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Godot sends a bounded level on discovery and reads the permanent danger level from local sector recipes. Added Cypress Fen, cypress trees, settlement variants, road bends, rare sunstones, map support and a biome and asset authoring guide.
+- Added wolf charges, stronger beetles, directional blocks, timed parries, attack combinations, scaled enemy stats and rewards, and a 25% death cost on coins and current-level XP.
+- Mira's stall offers a village bounty, herbs, weapon forging and armor reinforcement. Each slot tracks quests, fangs, sunstones, weapon rarity and a choice of three level-two fighting styles.
+- Added four Blender models and expanded tests for offline danger, mixed content, road continuity, combat timing, trade, progression, legacy saves and slot isolation.
 - Press M to pause and view a north-up world map with terrain, landmarks, player position and facing. Pan, zoom, recenter and view coordinates for visited sectors.
 - Each playthrough saves its own explored ground offline. Earlier saves begin charting at the traveler's saved position. Tests cover map controls, independent slots, legacy saves, sector boundaries and negative coordinates.
 - Three independent local save slots track position, facing, time, stats, equipment, inventory and permanent object changes. Autosave, manual save, last-slot resume and alternating checksummed snapshots support offline play and recovery.

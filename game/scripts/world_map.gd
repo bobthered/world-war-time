@@ -7,7 +7,7 @@ const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
 const COLORS := [
 	Color.TRANSPARENT, Color("81ac68"), Color("397660"), Color("986083"),
-	Color("227b9a"), Color("d8b67a"), Color("ab5740"), Color("f9d375"), Color("b3a9a2")
+	Color("227b9a"), Color("d8b67a"), Color("ab5740"), Color("f9d375"), Color("b3a9a2"), Color("589f96")
 ]
 const FOG := Color("171d32")
 const GRID := Color("222c42")
@@ -249,4 +249,6 @@ func _frame() -> void:
 		_text(x + 15, 431, names[i], HUD.PAPER, 12)
 	_arch(Vector2(24, 458))
 	_text(37, 463, "Ruin", HUD.PAPER)
-	_text(85, 463, "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close", HUD.SOFT, 13)
+	_box(86, 453, 10, 10, COLORS[Chart.FEN])
+	_text(102, 463, "Fen", HUD.PAPER)
+	_text(149, 463, "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close", HUD.SOFT, 13)

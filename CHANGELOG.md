@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- New sectors permanently inherit the first discoverer's level, bounded to 1–100. The backend and Godot support both legacy and frontier recipes, with Cypress Fen, three settlement layouts, varied roads and rare sunstones.
+- Added charging wolves, stronger beetles, directional guard, timed parries, three-hit combinations, death costs and danger-scaled rewards. Mira offers a local bounty, healing supplies, weapon upgrades and armor reinforcement. Three fighting styles unlock at level two.
+- Added four original Blender models, a content authoring guide, mixed-version terrain and persistence checks, and offline combat, trade and save tests.
 - Documented very hard gameplay as a core design requirement in `AGENTS.md`. The first discovering player's level determines a new sector's permanent difficulty. The rule applies to newly generated neighbors and is separate from personal map exploration.
 - Added an offline Godot world map for each playthrough. The traveler reveals nearby ground by walking, while prefetched areas stay hidden. Added map navigation, save compatibility and boundary tests.
 - The Godot adventure now supports three local playthroughs with autosave, offline resume and recovery from an interrupted write. Harvests, opened chests, defeated enemies, inventory and progression persist independently of server recipes.

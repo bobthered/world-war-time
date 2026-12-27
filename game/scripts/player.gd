@@ -4,6 +4,7 @@ signal moved(previous: Vector3)
 signal strike
 signal interact
 signal fallen
+signal defense_feedback(text: String)
 
 const SPEED := 2.5
 const Journey := preload("res://scripts/journey.gd")
@@ -22,6 +23,13 @@ var idle := 0.0
 var hand: Node3D
 var tools: Array[Node3D] = []
 var chopping := false
+var guarding := false
+var wait_for_release := false
+var parry_time := 0.0
+var guard_delay := 0.0
+var combo := 0
+var chain_time := 0.0
+var swing_power := 0
 var slash := ImmediateMesh.new()
 var edge := StandardMaterial3D.new()
 
@@ -56,6 +64,12 @@ func equip(data: Journey, material: Material) -> void:
 
 
 func stop_action() -> void:
+	wait_for_release = false
+	guarding = false
+	parry_time = 0
+	guard_delay = 0
+	combo = 0
+	chain_time = 0
 	roll_time = 0
 	swing_time = 0
 	chopping = false
@@ -76,17 +90,38 @@ func _spend(cost: float) -> bool:
 
 
 func swing(chop := false) -> bool:
-	if swing_time > 0 or roll_time > 0 or not _spend(14 if chop or journey.weapon else 9):
+	if guarding or swing_time > 0 or roll_time > 0 or not _spend(14 if chop or journey.weapon else 9):
 		return false
 	chopping = chop
 	swing_length = 0.52 if chop or journey.weapon else 0.36
 	swing_time = swing_length
+	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
+	chain_time = swing_length + 0.45
+	swing_power = roundi(journey.power() * [0.0, 1.0, 1.25, 1.8][combo])
 	return true
 
 
-func hit(amount: int, push: Vector3) -> void:
+func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null) -> void:
 	if invulnerable > 0 or not controls_enabled:
 		return
+	if guarding and direction.dot(-push.normalized()) > 0.35:
+		if parry_time > 0:
+			parry_time = 0
+			if attacker:
+				attacker.parried()
+			invulnerable = 0.25
+			defense_feedback.emit("Parry!   Strike now")
+			return
+		if _spend(22):
+			invulnerable = 0.22
+			impulse = push.normalized() * 3
+			defense_feedback.emit("Blocked")
+			return
+		guarding = false
+		guard_delay = 0.8
+		defense_feedback.emit("Guard broken")
+	combo = 0
+	chain_time = 0
 	journey.health = maxi(0, journey.health - maxi(1, amount - journey.defense()))
 	invulnerable = 0.95
 	impulse = push.normalized() * 7.5
@@ -95,8 +130,13 @@ func hit(amount: int, push: Vector3) -> void:
 
 
 func _actions(delta: float, walking: bool) -> float:
+	if not Input.is_action_pressed("interact"):
+		wait_for_release = false
 	invulnerable = maxf(0, invulnerable - delta)
 	recovery = maxf(0, recovery - delta)
+	guard_delay = maxf(0, guard_delay - delta)
+	parry_time = maxf(0, parry_time - delta)
+	chain_time = maxf(0, chain_time - delta)
 	roll_time = maxf(0, roll_time - delta)
 	if swing_time > 0:
 		var contact := swing_length * 0.55
@@ -105,12 +145,21 @@ func _actions(delta: float, walking: bool) -> float:
 		swing_time = maxf(0, swing_time - delta)
 		if swing_time == 0:
 			chopping = false
+	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend(5 * delta)
+	if guarding:
+		if Input.is_action_just_pressed("guard") and guard_delay == 0:
+			parry_time = 0.17
+			guard_delay = 0.64
+		return 0.94
+	parry_time = 0
 	if roll_time == 0 and swing_time == 0:
 		if Input.is_action_just_pressed("roll") and _spend(26):
 			roll_time = 0.34
 			invulnerable = maxf(invulnerable, 0.32)
-		elif Input.is_action_just_pressed("interact"):
+		elif Input.is_action_just_pressed("interact") and not wait_for_release:
 			interact.emit()
+			if not controls_enabled:
+				return 0
 		elif Input.is_action_just_pressed("attack"):
 			swing()
 	if roll_time > 0:
@@ -144,6 +193,8 @@ func _physics_process(delta: float) -> void:
 			if not controls_enabled:
 				return
 			speed = _actions(delta, input != Vector2.ZERO)
+			if not controls_enabled:
+				return
 			if roll_time > 0:
 				input = Vector2(direction.dot(right), direction.dot(down))
 		# At low FPS a one-pixel camera step can be slower than the player.
@@ -193,10 +244,15 @@ func _pose(delta: float, walking: bool) -> void:
 		slash.clear_surfaces()
 	hand.position = Vector3(-0.7, 0.92, 0.31 + sin(stride) * 0.27)
 	hand.rotation = Vector3(0.86 + breath * 0.06, -0.48, 0.28)
+	if guarding:
+		hand.position = Vector3(-0.45, 1.1, 0.72)
+		hand.rotation = Vector3(0.3, 0, -1.12)
 	if swing_time > 0:
 		var t := 1.0 - swing_time / swing_length
 		var arc := smoothstep(0.13, 0.72, t)
 		var angle := lerpf(-1.7, 1.45, arc)
+		if combo == 2:
+			angle = -angle
 		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
 		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
 		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
@@ -209,8 +265,11 @@ func _pose(delta: float, walking: bool) -> void:
 # Trace the leading edge of the weapon in the same plane as the melee hit.
 func _sweep(angle: float, t: float) -> void:
 	var end := atan2(direction.x, direction.z) + angle
-	var span := angle - lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
+	var previous := lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
+	var span := angle - (-previous if combo == 2 else previous)
 	var tint := Color("5ee3dc") if journey.weapon == 0 else Color("ffad54")
+	if combo == 3:
+		tint = Color("ff5381")
 	slash.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 17:
 		var f := i / 16.0

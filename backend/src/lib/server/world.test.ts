@@ -4,12 +4,12 @@ import { BIOMES, coordinateKey, missingNeighborhood, neighborhood, QUADRANT_METE
 import { acquire, viewport } from './world-service.js';
 import type { WorldStore } from './world-store.js';
 import type { WorldIdentity } from './models/world.js';
-import { acquisition, readAcquisition } from './validation.js';
+import { acquisition, readAcquisition, readLevel } from './validation.js';
 import { inspect } from './diagnostics.js';
 import { IntegrityError } from './integrity.js';
 import { checkRecipe } from './contract.js';
 import { assets, catalog, assetReference, markerAsset, markerBytes } from './assets.js';
-import { createSite } from './generator.js';
+import { createSite, frontierFeatures } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
 	const recipes = new Map<string, Recipe>();
@@ -52,6 +52,38 @@ export function assertSeams(recipes: Recipe[]) {
 }
 
 describe('missing-coordinate acquisition', () => {
+	it('locks first discovery including neighbors and retains legacy recipes', async () => {
+		const store = memoryStore();
+		const [old] = await acquire(store, [{ x: 0, y: 0 }]);
+		const legacy = { ...old, contentVersion: 'prototype-v1' as const,
+			difficulty: { level: 1, policy: 'fixed-prototype' as const }, npcs: [], enemies: [], quests: [] };
+		delete legacy.features;
+		for (const site of legacy.terrain.sites) {
+			if (site.biome === 'fen') {
+				site.biome = 'forest';
+				store.sites.get(site.id)!.biome = 'forest';
+			}
+		}
+		store.recipes.set('0,0', structuredClone(legacy));
+		const points = neighborhood({ x: 0, y: 0 });
+		const result = await acquire(store, points, 34);
+		expect(result[4]).toEqual(legacy);
+		for (const r of result.filter((r) => r.id !== old.id)) {
+			expect(r.difficulty).toEqual({ level: 34, policy: 'discoverer-v1' });
+			expect(r.features?.some((f) => f.kind === 'merchant')).toBe(true);
+		}
+		expect(await acquire(store, points, 100)).toEqual(result);
+		assertSeams(result);
+	});
+	it('validates every settlement variant and refuses a moved building on the shrine', async () => {
+		const [r] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);
+		for (const plan of [0, 1, 2]) for (const rare of [false, true]) {
+			r.features = frontierFeatures(plan, rare);
+			checkRecipe(r, r.worldId, r.coordinate);
+			r.features[0].x = r.features[0].y = 400;
+			expect(() => checkRecipe(r, r.worldId, r.coordinate)).toThrow(IntegrityError);
+		}
+	});
 	it('plans exactly three eastern coordinates after moving east', () => {
 		const owned = new Set(neighborhood({ x: 0, y: 0 }).map(coordinateKey));
 		expect(missingNeighborhood({ x: 1, y: 0 }, owned)).toEqual([{ x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }]);
@@ -72,7 +104,7 @@ describe('missing-coordinate acquisition', () => {
 	});
 	it('overlapping concurrent requests converge without modifying existing recipes', async () => {
 		const store = memoryStore();
-		const [a, b] = await Promise.all([acquire(store, neighborhood({ x: 0, y: 0 })), acquire(store, neighborhood({ x: 1, y: 0 }))]);
+		const [a, b] = await Promise.all([acquire(store, neighborhood({ x: 0, y: 0 }), 4), acquire(store, neighborhood({ x: 1, y: 0 }), 22)]);
 		for (const recipe of a) {
 			const overlap = b.find((other) => other.id === recipe.id);
 			if (overlap) expect(overlap).toEqual(recipe);
@@ -130,11 +162,19 @@ describe('boundary continuity', () => {
 	it('includes a rare biome and weighted selection', () => {
 		expect(createSite({ x: 0, y: 0 }, () => 0.1).biome).toBe('meadow');
 		expect(createSite({ x: 0, y: 0 }, () => 0.6).biome).toBe('forest');
+		expect(createSite({ x: 0, y: 0 }, () => 0.85).biome).toBe('fen');
 		expect(createSite({ x: 0, y: 0 }, () => 0.99).biome).toBe('heath');
 	});
 });
 
 describe('request validation and assets', () => {
+	it('bounds the discoverer header and leaves request coordinates unchanged', () => {
+		expect(readLevel(new Headers())).toBe(1);
+		expect(readLevel(new Headers({ 'X-WWT-Level': '100' }))).toBe(100);
+		for (const value of ['0', '101', '1e2', '-3', '2.5', '1,2', '']) {
+			expect(() => readLevel(new Headers({ 'X-WWT-Level': value }))).toThrow();
+		}
+	});
 	it.each([{}, [], { coordinates: [] }, { coordinates: Array(10).fill({ x: 0, y: 0 }) }, { coordinates: [{ x: 0, y: 0 }, { x: 0, y: 0 }] }, { coordinates: [{ x: '0', y: 0 }] }, { coordinates: [{ x: 0.5, y: 0 }] }, { coordinates: [{ x: 1_000_001, y: 0 }] }, { coordinates: [{ x: NaN, y: 0 }] }, { coordinates: [{ x: 0, y: 0 }], level: 500 }])('rejects malformed/excessive input: %j', (body) => {
 		expect(() => acquisition(body)).toThrow();
 	});

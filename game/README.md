@@ -10,7 +10,9 @@ Recipes and the verified landmark live under `user://worlds/`, grouped by backen
 
 The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-The v1 landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. The prototype repeats a small village and ruined arch near each sector center. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play.
+The landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. New sectors have one of three settlement plans, varied roads, a ruined arch and a chance of a sunstone. Cypress Fen joins meadow, forest and heath. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+
+**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 1–100. The atlas defaults to level 1. Legacy sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
 
 ### World map
 
@@ -28,9 +30,12 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | --- | --- |
 | WASD or arrows, hold Shift | Walk or sprint |
 | Space | Roll in the movement or facing direction with brief damage immunity |
-| J or left click | Swing in the direction the traveler faces |
+| J or left click | Swing in the direction the traveler faces. Chain up to three strikes |
+| K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Switch between the faster sword and harder-hitting axe |
-| E | Chop, gather, open a chest or rest at the shrine until dusk or morning |
+| E | Chop, gather, open a chest, talk to Mira or rest at a shrine |
+| 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
+| B in inventory | Switch fighting style from level 2 |
 | H | Consume an herb to restore up to 35 HP |
 | M | Open or close the world map |
 | I or Esc | Pause and open or close the inventory and playthrough menu |
@@ -38,7 +43,15 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
 | F5 while playing | Save immediately |
 
-Sprinting, rolling and swinging cost stamina. Ease off to recover. Gathering and combat award XP. Leveling raises maximum health, stamina, attack and defense. Falling returns the traveler near the starting shrine with their gear and progress intact.
+### The Western Hunt
+
+Find Mira just west of the starting shrine. Press **E** and **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+
+Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings. **Death costs one quarter of carried coins and progress toward the next level**, rounded up. Equipment, levels and completed objectives survive. You return to the starting shrine.
+
+Return to the same Mira for 20 coins, a sunstone and 30 XP. Each village pays once per slot. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Both weapons improve independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+
+At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
 ### Local saves
 
@@ -83,7 +96,7 @@ The `WorldApi` autoload provides asynchronous methods:
 - `await WorldApi.get_world_stats()` — read server-wide discovery totals.
 - `await WorldApi.get_world_diagnostics(center, radius)` — check existing terrain boundaries within a radius of 0–4 quadrants.
 - `await WorldApi.get_quadrant(Vector2i(x, y))` — read an existing recipe; a missing recipe returns 404.
-- `await WorldApi.acquire_quadrants(missing_coordinates)` — POST only the supplied 1–9 unique `Vector2i` coordinates; this may permanently create server recipes. The caller must compute missing coordinates from local availability. Skip the call when none are missing.
+- `await WorldApi.acquire_quadrants(missing_coordinates, level)` — POST only the supplied 1–9 unique `Vector2i` coordinates. The level travels in the `X-WWT-Level` header. This may permanently create server recipes. Skip the call when no coordinates are missing.
 
 Each returns `{ok, status, data, error}`. Errors contain `code` and `message`; transport failures use status 0 when there is no HTTP response. There are no automatic retries or background refreshes. Native Godot HTTP requests do not require browser CORS configuration or an Origin header. See the [backend API contract](../backend/docs/api.md) and [Godot HTTPRequest reference](https://docs.godotengine.org/en/stable/classes/class_httprequest.html).
 
@@ -120,3 +133,5 @@ The test starts the F5 scene at (794, 400) metres using an isolated test cache a
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
+
+The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, death penalties and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.

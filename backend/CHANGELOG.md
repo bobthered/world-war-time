@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Acquisition accepts a bounded `X-WWT-Level` header while keeping the coordinate-only request body. First inserts lock difficulty independently per sector. Existing recipes and support sites are preserved.
+- Added `frontier-v1` plans for settlements, ruins, merchant and wolf encounters, optional sunstones and quest references. Schema validation, MongoDB storage, the atlas and diagnostics now support the fourth biome, fen.
+- Updated the API and recovery guidance for mixed content versions. Extended unit, MongoDB and HTTP tests for simultaneous discoveries at different levels, invalid inputs, settlement constraints and unchanged legacy terrain.
 - A navigable 3×3 through 9×9 atlas with coordinate entry, draggable map, biome and elevation layers, landmark markers, a missing-coordinate preview and a read-only recipe inspector.
 - Read-only world identity and aggregate statistics APIs, plus diagnostics for stored site consistency, shared edges and diagonal corners.
 - A v1 JSON response schema, a terrain reference example for Godot, a five-milestone roadmap and recovery instructions.

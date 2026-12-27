@@ -76,6 +76,8 @@ func run(scene: World) -> bool:
 	var start := game.player.position
 	var initial_map := game.journey.chart.snapshot().duplicate()
 	var initial_hour := game.journey.hour
+	game.journey.change_style()
+	check(game.journey.style == 0, "Styles unlock at level 2")
 	_key(KEY_M)
 	check(game.paused and game.atlas.visible and not game.player.controls_enabled, "Map must pause play")
 	var zoom: int = game.atlas.zoom
@@ -193,7 +195,10 @@ func run(scene: World) -> bool:
 	var pond := _find("enemies", "12,11/ember")
 	if not pond:
 		return false
+	await _frames(34)
 	for i in 2:
+		if not is_instance_valid(pond):
+			break
 		_place(pond.global_position + Vector3.LEFT * 1.6)
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
@@ -206,6 +211,8 @@ func run(scene: World) -> bool:
 		"Crafting resources must be consumed exactly once")
 	_key(KEY_I)
 	await _frames(70)
+	var before_death := game.journey.bag.Coins as int
+	var before_xp := game.journey.xp
 	game.player.hit(1000, Vector3.LEFT)
 	await _frames(90)
 	if not await _loaded():
@@ -213,6 +220,8 @@ func run(scene: World) -> bool:
 	check(game.player.position.is_equal_approx(start) and game.journey.health == 110 and
 		game.journey.armored and not _find("enemies", prefix + "ember") and
 		not _find("enemies", "12,11/ember"), "Respawn or defeated enemy save")
+	check(game.journey.bag.Coins == floori(before_death * 0.75) and
+		game.journey.xp == floori(before_xp * 0.75), "Death penalty missing")
 	_place(start + Vector3.FORWARD * 5)
 	await _action("interact")
 	check(game.journey.hour >= 20, "Shrine rest")
@@ -224,6 +233,8 @@ func run(scene: World) -> bool:
 		return false
 	check(game.journey.slot == 1 and game.journey.hour >= 20 and game.journey.armored and
 		not _find("interactions", prefix + "cache"), "Reopening offline lost the playthrough")
+	if not await _hunt():
+		return false
 	var test := Journey.new()
 	test.open(game.journey.folder, 3)
 	test.bag.Wood = 9
@@ -238,6 +249,11 @@ func run(scene: World) -> bool:
 	var original := test._path(3, 1)
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(original).substr(65))
 	legacy.erase("map")
+	legacy.erase("reinforced")
+	legacy.erase("style")
+	legacy.erase("ranks")
+	legacy.bag.erase("Fangs")
+	legacy.bag.erase("Sunstones")
 	var payload := JSON.stringify(legacy)
 	var file := FileAccess.open(original, FileAccess.WRITE)
 	file.store_string(payload.sha256_text() + "\n" + payload)
@@ -245,4 +261,100 @@ func run(scene: World) -> bool:
 	var upgraded := Journey.new()
 	check(upgraded.open(test.folder, 3) and upgraded.bag.Wood == 9 and upgraded.chart.tiles.is_empty(),
 		"Pre-map saves must open without inheriting charted areas")
+	return not failed
+
+
+func _hunt() -> bool:
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var merchant := _find("interactions", site + "/mira")
+	var wolf := _find("enemies", site + "/fang")
+	if not merchant or not wolf or not wolf.wolf:
+		push_error("Missing outfitter or wolf")
+		return false
+	var stall := merchant.global_position + Vector3.BACK * 1.3
+	_place(stall)
+	await _action("interact")
+	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
+	_key(KEY_1)
+	check(game.journey.bounty(site) == 1, "Quest should be active")
+	_key(KEY_3)
+	check(game.journey.ranks[1] == 0, "Cannot forge without materials")
+	Input.action_press("interact")
+	_key(KEY_E)
+	await _frames(2)
+	check(not game.paused and game.hud.shop.is_empty(), "Leaving the stall reopened it")
+	Input.action_release("interact")
+	game.player.direction = Vector3.RIGHT
+	Input.action_press("guard")
+	await _frames(16)
+	game.player.hit(40, Vector3.LEFT)
+	check(game.player.guarding and game.journey.health == 110 and game.journey.stamina < 85,
+		"Front block must spend stamina")
+	Input.action_release("guard")
+	await _frames(62)
+	_place(wolf.global_position + Vector3.LEFT * 2.6)
+	game.player.direction = Vector3.RIGHT
+	for i in 90:
+		await _frames(1)
+		if wolf.windup > 0 and wolf.windup < 0.065:
+			break
+	Input.action_press("guard")
+	await _frames(13)
+	Input.action_release("guard")
+	check(game.journey.health == 110 and wolf.stagger > 0.7, "Timed parry failed to stun charging wolf")
+	await _frames(1)
+	for i in 3:
+		if not is_instance_valid(wolf):
+			break
+		_place(wolf.global_position + Vector3.LEFT * 1.6)
+		game.player.direction = Vector3.RIGHT
+		await _action("attack")
+		check(game.player.combo == i + 1, "Combo sequence reset")
+		await _frames(32)
+	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1, "Wolf kill or fang missing")
+	_place(stall)
+	await _action("interact")
+	_key(KEY_1)
+	var coins: int = game.journey.bag.Coins
+	_key(KEY_1)
+	check(game.journey.bounty(site) == 3 and game.journey.bag.Coins == coins and
+		game.journey.bag.Sunstones == 1, "Bounty should pay once")
+	var herbs: int = game.journey.bag.Herbs
+	_key(KEY_2)
+	check(game.journey.bag.Herbs == herbs + 1 and game.journey.bag.Coins == coins - 6, "Herb trade")
+	# Isolate the remaining recipes from random tree and roaming wolf placement.
+	game.journey.bag.Wood = 3
+	var power := game.journey.power()
+	_key(KEY_3)
+	_key(KEY_3)
+	check(game.journey.ranks == [0, 2] and game.journey.power() == power + 18 and
+		game.journey.bag.Fangs == 0 and game.journey.bag.Sunstones == 0, "Weapon upgrades")
+	game.journey.bag.Coins = 20
+	game.journey.bag.Fangs = 2
+	var defense := game.journey.defense()
+	_key(KEY_4)
+	check(game.journey.defense() == defense + 9 and game.journey.bag.Fangs == 0, "Vest reinforcement")
+	_key(KEY_ESCAPE)
+	_key(KEY_I)
+	var attack := game.journey.power()
+	var stamina := game.journey.max_stamina()
+	_key(KEY_B)
+	check(game.journey.power() > attack, "Duelist attack bonus")
+	_key(KEY_B)
+	check(game.journey.power() == attack and game.journey.defense() == defense + 17, "Warden defense")
+	_key(KEY_B)
+	check(game.journey.max_stamina() == stamina + 40 and game.journey.defense() == defense + 9,
+		"Scout bonus or exclusive fighting styles")
+	_key(KEY_I)
+	if not await _restart():
+		return false
+	check(game.journey.style == 3 and game.journey.bounty(site) == 3 and game.journey.reinforced and game.journey.ranks == [0, 2]
+		and not _find("enemies", site + "/fang"), "Offline quest and equipment persistence")
+	_key(KEY_I)
+	_key(KEY_2)
+	if not await _loaded():
+		return false
+	check(game.journey.bounty(site) == 0 and game.journey.ranks == [0, 0] and
+		_find("enemies", site + "/fang") != null, "Bounty or equipment leaked into another slot")
+	print("PASS: death cost, block, wolf parry, combo, merchant, bounty and gear persistence")
 	return not failed

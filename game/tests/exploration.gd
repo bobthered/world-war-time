@@ -29,7 +29,7 @@ class Disconnected extends Node:
 			return {"ok": true, "data": {"worldId": "another-world"}}
 		return unavailable()
 
-	func acquire_quadrants(_points: Array) -> Dictionary:
+	func acquire_quadrants(_points: Array, _level := 1) -> Dictionary:
 		return unavailable()
 
 	func get_asset_bytes(_path: String, _size: int) -> PackedByteArray:
@@ -112,11 +112,19 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(24, 12)] as Node3D
 	var layout := _layout(first)
+	for recipe in recipes.values():
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v1":
+			return _fail("Unexpected initial difficulty or content")
+	game.journey.level = 13
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed")
 	if chart.sectors.size() != 2 or not chart.tiles.has(Vector2i(25, 12)):
 		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
+	for point in EAST_STRIP:
+		if recipes[point].difficulty.level != 13:
+			return _fail("New neighbors must use the discovering player's level")
+	print("PASS: first nine stay level 1, new strip is level 13")
 	var east: Dictionary = await api.get_world_stats()
 	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
 			or requests.size() != 2 or requests[1] != EAST_STRIP or game.chunks.size() != 25:
@@ -149,6 +157,23 @@ func _run() -> void:
 		return _fail("Cached layout did not survive a reload")
 	if not await _walk(true) or offline.calls != 0:
 		return _fail("Cached crossing should require no network calls")
+	if not await _open(offline, Vector2i(2000, 394)):
+		return _fail("Failed to open level 13 sector offline")
+	var high := false
+	for enemy in get_nodes_in_group("enemies"):
+		if game.is_ancestor_of(enemy) and enemy.id.ends_with("/fang"):
+			high = enemy.level == 13 and enemy.max_hp == 336 and enemy.attack == 118
+	if not high or game.journey.level != 1:
+		return _fail("Offline visitor rescaled a high-level encounter")
+	var old := game.cache.recipes[Vector2i(2, 0)].duplicate(true) as Dictionary
+	old.difficulty.level = 101.0
+	if Cache._content_valid(old):
+		return _fail("Accepted excessive difficulty")
+	old.difficulty.level = 13.0
+	old.features[0].x = 400.0
+	if Cache._content_valid(old):
+		return _fail("Unsupported house placement accepted")
+	print("PASS: offline level 1 visitor faces the original level 13 wolf")
 	if not await _open(offline, Vector2i(2399, 400)) or await _walk(true) or not game.blocked:
 		return _fail("Missing terrain should stop the player")
 	if not game.player.controls_enabled or game.sector != Vector2i(2, 0):
@@ -205,6 +230,20 @@ func _layout(chunk: Node3D) -> Array:
 
 
 func _seams_match(recipes: Dictionary) -> bool:
+	var fen := Terrain.sample_field({"radius": 1000, "sites": [
+		{"x": 0, "y": 0, "biome": "fen", "elevation": 5},
+		{"x": 0, "y": 0, "biome": "forest", "elevation": 3}
+	]}, 0, 0)
+	if not is_equal_approx(Terrain.fen_weight(fen), 0.5) or fen.w != 4:
+		return false
+	for bend in [-8, 0, 8]:
+		var block := World.Chunk.new()
+		block.bend = bend
+		for seam in [Vector2(-400, 0), Vector2(400, 0), Vector2(0, -400), Vector2(0, 400)]:
+			if block._path(seam) > 0.0001:
+				block.free()
+				return false
+		block.free()
 	var sample := Terrain.sample_field({"radius": 1000, "sites": [
 		{"x": 0, "y": 0, "biome": "meadow", "elevation": 2},
 		{"x": 600, "y": 0, "biome": "forest", "elevation": 6}

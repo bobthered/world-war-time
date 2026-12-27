@@ -1,6 +1,18 @@
-import { COORDINATE_LIMIT, coordinateKey, type Coordinate } from '../world.js';
+import { COORDINATE_LIMIT, MAX_DISCOVERY_LEVEL, coordinateKey, type Coordinate } from '../world.js';
 
 export class InputError extends Error {}
+export function discoveryLevel(level: number) {
+	if (!Number.isInteger(level) || level < 1 || level > MAX_DISCOVERY_LEVEL) {
+		throw new InputError('Discovery level must be an integer from 1 to ' + MAX_DISCOVERY_LEVEL + '.');
+	}
+	return level;
+}
+export function readLevel(headers: Headers) {
+	const value = headers.get('X-WWT-Level');
+	if (value === null) return 1;
+	if (!/^[1-9]\d{0,2}$/.test(value)) throw new InputError('Invalid discovery level.');
+	return discoveryLevel(Number(value));
+}
 export function coordinate(value: unknown): Coordinate {
 	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new InputError('Expected {x, y}.');
 	const obj = value as Record<string, unknown>;

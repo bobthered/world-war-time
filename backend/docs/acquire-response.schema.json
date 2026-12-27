@@ -125,7 +125,8 @@
           "enum": [
             "meadow",
             "forest",
-            "heath"
+            "heath",
+            "fen"
           ]
         },
         "elevation": {
@@ -156,6 +157,29 @@
         "enemies",
         "quests",
         "assets"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "contentVersion": { "const": "prototype-v1" },
+            "difficulty": { "const": { "policy": "fixed-prototype", "level": 1 } },
+            "features": false,
+            "npcs": { "const": [] }, "enemies": { "const": [] }, "quests": { "const": [] }
+          }
+        },
+        {
+          "required": ["features"],
+          "properties": {
+            "contentVersion": { "const": "frontier-v1" },
+            "difficulty": {
+              "type": "object",
+              "properties": { "policy": { "const": "discoverer-v1" } }
+            },
+            "npcs": { "const": ["mira"] },
+            "enemies": { "const": ["ember", "fang"] },
+            "quests": { "const": ["wolf-bounty"] }
+          }
+        }
       ],
       "properties": {
         "schemaVersion": {
@@ -217,7 +241,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "const": "prototype-v1"
+          "enum": ["prototype-v1", "frontier-v1"]
         },
         "createdAt": {
           "type": "string",
@@ -232,10 +256,10 @@
           ],
           "properties": {
             "level": {
-              "const": 1
+              "type": "integer", "minimum": 1, "maximum": 100
             },
             "policy": {
-              "const": "fixed-prototype"
+              "enum": ["fixed-prototype", "discoverer-v1"]
             }
           }
         },
@@ -323,18 +347,22 @@
             }
           }
         },
-        "npcs": {
-          "type": "array",
-          "maxItems": 0
+        "features": {
+          "type": "array", "minItems": 5, "maxItems": 8,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["key", "kind", "x", "y"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "kind": { "enum": ["cottage", "arch", "merchant", "wolf", "relic"] },
+              "x": { "type": "integer", "minimum": 0, "maximum": 799 },
+              "y": { "type": "integer", "minimum": 0, "maximum": 799 }
+            }
+          }
         },
-        "enemies": {
-          "type": "array",
-          "maxItems": 0
-        },
-        "quests": {
-          "type": "array",
-          "maxItems": 0
-        },
+        "npcs": { "type": "array" },
+        "enemies": { "type": "array" },
+        "quests": { "type": "array" },
         "assets": {
           "type": "array",
           "items": {
