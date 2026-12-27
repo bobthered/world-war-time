@@ -24,9 +24,9 @@ Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to 
 
 ## Local backend
 
-From `backend/`, run `npm run dev -- --port 5175 --strictPort`. Backend database setup is documented in [the backend README](../backend/README.md).
+From `backend/`, run `npm run dev`. Backend database setup is documented in [the backend README](../backend/README.md).
 
-The client defaults to `http://127.0.0.1:5175`. Press **F2**, then **Test API connection** to read `/api/assets`. The check does not generate quadrants or change server data.
+The client defaults to `http://127.0.0.1:43126`. Press **F2**, then **Test API connection** to check the asset manifest and read sector count and area from `/api/world/stats`. Both checks are read-only.
 
 Change `world_api/base_url` in `project.godot`, or launch Godot with the `WWT_API_BASE_URL` environment variable set. Restart Godot after changing its inherited environment. `world_api/timeout_seconds` controls the request timeout.
 

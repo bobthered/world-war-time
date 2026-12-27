@@ -17,6 +17,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Godot now connects to port 43126 and checks database access through world statistics in the F2 panel.
 - The backend development server now uses a fixed Godot API base URL of `http://127.0.0.1:43126`.
 - Clarified that every completed task requires a commit and a verified GitHub push before the final response.
 - The isometric camera shows four times as much ground. The courtyard now spans 64 metres, with taller maples, a human-sized traveler and clearer paths beneath the trees.
