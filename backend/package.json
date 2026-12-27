@@ -5,6 +5,8 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev --host 127.0.0.1 --port 43126 --strictPort",
+		"playtest": "npm run build && node --env-file-if-exists=.env scripts/playtest.mjs",
+		"test:playtest": "npm run build:browser && node scripts/test-playtest.mjs",
 		"demo": "npm run build:browser && node scripts/demo.mjs",
 		"start": "node --env-file-if-exists=.env build",
 		"test": "vitest run",

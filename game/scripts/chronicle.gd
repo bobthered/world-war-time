@@ -175,4 +175,4 @@ func _draw() -> void:
 			_line(321,boss.warning,SOFT,14)
 			if mode == "journal":
 				_line(365,"Whisper %d of %d    •    Left / Right    Turn page" % [page+1,story.count],GOLD,13)
-	_line(405,"Esc    Return",SOFT,13)
+	_line(405,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)

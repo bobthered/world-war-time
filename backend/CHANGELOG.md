@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Added a playtest launcher with a private per-installation path, local subnet checks, a limited game API, compressed exports and automatic Godot rebuilds after local pushes. Added isolated browser tests and host instructions.
+
 - Acquisition publishes each required asset once in MongoDB's `asset_revisions` collection. Downloads verify the stored media type, size and digest and support repairs for older worlds.
 - Added four curated encounters and the read-only `GET /api/bosses/{tier}` route. The server assigns a stable identity, level, entrance, requirements and arena details to each tier without seeding sectors.
 - Added tests for concurrent asset publication, binary downloads, corruption handling, server restarts and the outward spiral of boss entrances.

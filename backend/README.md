@@ -4,6 +4,20 @@ SvelteKit 3 + Svelte 5 + TypeScript, npm, Sveltewind, Tailwind CSS 4, and MongoD
 
 [Backend roadmap and delivery checks](docs/roadmap.md) · [Godot API contract](docs/api.md) · [Request schema](docs/acquire.schema.json) · [Response schema](docs/acquire-response.schema.json)
 
+## Home-network playtest
+
+Use a trusted LAN. Install the matching Godot web export templates, set up the backend dependencies and `.env` as below, then run this from `backend/` in PowerShell. Substitute the PC's home-network IPv4 address. Set `GODOT` to the Godot executable path if it is outside the standard project installation or PATH.
+
+```powershell
+npm.cmd run playtest -- 192.168.1.74
+```
+
+Open the printed link in Safari. See [touch controls and browser saves](../game/README.md#playtesting-on-iphone). Without an address the launcher uses loopback. Stop a foreground host with Ctrl+C. The host binds to the selected interface on TCP 43129, serves compressed exports, checks the local subnet and request origin, and exposes only game files and the required API routes. It loads the built backend directly and can run alongside port 43126. Discovery can create permanent recipes in the configured database. This is plain HTTP for local testing. Keep the link private and do not forward the port.
+
+The launch key and export live under the ignored `game/.godot/` directory. Keep `playtest-key` to reuse the same URL and save namespace. While running, the host watches the local Git tracking ref every 15 seconds. When a push updates it to match HEAD, the host exports the current working game again and swaps the in-memory files after a successful export. Save and reload on the phone to pick up changes. Restart the host after backend changes.
+
+`npm.cmd run test:playtest` builds the browser-test backend, exports Godot and exercises touch input and reload in Chrome with a temporary local MongoDB database on an isolated game origin. For WebKit, install the matching Playwright browser with `node node_modules/playwright-core/cli.js install webkit` and run `npm.cmd run test:playtest -- --webkit`. The tests use port 43130 and save screenshots under `game/.godot/`.
+
 ## Local development
 
 Use Node 22.18 or newer (Node 22+ is required by this framework stack).

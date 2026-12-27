@@ -8,6 +8,8 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Added a single-threaded web export, landscape phone layout, hourglass shortcut icon, virtual stick and touch controls for combat, exploration, inventory, banks, maps, conversations and menus. The web client connects through the playtest URL and stores its own saves in the browser.
+
 - Added an animated hourglass splash, illustrated title, New game, Continue, saved display settings, How to play and a way to save and return to the title.
 - Expanded the bag to 8×8 and vault to 12×8. Added multi-cell equipment, item icons, shield defense, contiguous placement and migration for full older inventories.
 - Added The Stolen Hours, four villagers' changing accounts, a 10% chance per villager to record a boss lead, journal paging and offline access to downloaded encounters.

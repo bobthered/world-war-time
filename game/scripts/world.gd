@@ -679,7 +679,7 @@ func enter_arena(boss: Dictionary) -> void:
 	interaction = null
 	hud.prompt = ""
 	hud.biome = boss.arena
-	hud.notify("Evade the red circle    •    E at the arch to leave")
+	hud.notify("Evade the red circle    •    Use the arch to leave")
 	_status()
 
 

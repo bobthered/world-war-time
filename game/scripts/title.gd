@@ -18,7 +18,8 @@ var motion := true
 
 
 func _ready() -> void:
-	get_window().min_size = Vector2i(640,480)
+	if not OS.has_feature("web"):
+		get_window().min_size = Vector2i(640,480)
 	config.load(settings_file)
 	motion = config.get_value("display","motion",true)
 	if config.has_section_key("display","fullscreen"):
@@ -41,7 +42,7 @@ func _ready() -> void:
 
 
 func _display(full: bool) -> void:
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not OS.has_feature("web"):
 		get_window().mode = Window.MODE_FULLSCREEN if full else Window.MODE_WINDOWED
 
 
@@ -61,10 +62,12 @@ func _rows() -> Array:
 				rows.append("Slot %d     %s" % [i+1,slots[i]])
 			return rows + ["Back"]
 		"settings":
+			if OS.has_feature("web"):
+				return ["Menu motion     " + ("On" if motion else "Off"), "Back"]
 			return ["Display     " + ("Fullscreen" if config.get_value("display","fullscreen",false) else "Windowed"),
 				"Menu motion     " + ("On" if motion else "Off"),"Back"]
 		"guide": return ["Back"]
-	return OPTIONS
+	return OPTIONS.slice(0,4) if OS.has_feature("web") else OPTIONS
 
 
 func _rect(i: int) -> Rect2:
@@ -82,6 +85,17 @@ func _back() -> void:
 
 func _input(event: InputEvent) -> void:
 	if screen == "starting":
+		return
+	if PlaytestControls.touch and event is InputEventScreenTouch and event.pressed:
+		if screen == "splash":
+			_back()
+			return
+		for i in _rows().size():
+			if _rect(i).has_point(event.position):
+				cursor = i
+				_choose()
+				queue_redraw()
+				break
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	var press: bool = event is InputEventKey and event.pressed and not event.echo
@@ -128,7 +142,7 @@ func _choose() -> void:
 	elif cursor == _rows().size()-1:
 		_back()
 	elif screen == "settings":
-		if cursor == 0:
+		if cursor == 0 and not OS.has_feature("web"):
 			var full: bool = not config.get_value("display","fullscreen",false)
 			config.set_value("display","fullscreen",full)
 			_display(full)
@@ -167,7 +181,8 @@ func _draw() -> void:
 		lettering(48,119,"WAR TIME",5)
 		rect(49,177,209,1,Color("ad6a4d"))
 		rect(262,175,5,5,GOLD)
-		label(49,437,message if message else "↑ ↓   Choose      Enter   Select",MUTED,13)
+		var prompt := "Tap an option to begin" if PlaytestControls.touch else "↑ ↓   Choose      Enter   Select"
+		label(49,437,message if message else prompt,MUTED,13)
 	else:
 		rect(58,58,524,364,Color("11152bf9"))
 		rect(58,58,524,3,GOLD)
@@ -181,6 +196,14 @@ func _draw() -> void:
 				"Speak with villagers. Inspect the arch beyond each shrine.",
 				"Death resets you to level 1. Only banked items survive.",
 				"Press T in your bag to save and return here."]
+			if PlaytestControls.touch:
+				lines = ["Drag the stick to walk. Push to the rim to sprint.",
+					"Face a foe and tap Strike. Hold Guard or tap Roll.",
+					"Tap Use near villagers, banks, chests and arches.",
+					"Tap a cell, then use Equip or Move. Drop asks twice.",
+					"Read clues in Journal. Drag the map to pan.",
+					"Death resets you to level 1. Banked items survive.",
+					"Use Bag, then Title to save before leaving Safari."]
 			for i in lines.size():
 				label(88,149+27*i,lines[i],MINT if i in [2,5] else IVORY,14)
 	var rows := _rows()

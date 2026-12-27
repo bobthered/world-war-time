@@ -3,6 +3,10 @@ extends Node
 
 
 func get_base_url() -> String:
+	if OS.has_feature("web"):
+		# The playtest server serves the game and its limited API under one private path.
+		var location = JavaScriptBridge.get_interface("window").location
+		return str(location.origin) + str(location.pathname).get_base_dir()
 	var override_url := OS.get_environment("WWT_API_BASE_URL").strip_edges()
 	var configured_url := str(ProjectSettings.get_setting("world_api/base_url"))
 	return (configured_url if override_url.is_empty() else override_url).trim_suffix("/")

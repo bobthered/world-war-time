@@ -4,6 +4,19 @@
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** and an empty slot, or **Continue** to resume a saved adventure. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
+## Playtesting on iPhone
+
+![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
+
+Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. For a shortcut, use **Share → Add to Home Screen**. If offered, enable **Open as Web App**. Use the same launch method and address each time to keep your browser save available.
+
+- Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Hold **Guard** to block or tap **Roll** to dodge. Tap **Use** near a person or object.
+- Touch a cell to select gear or use the side arrows. **Equip / use** activates it. At a bank, select a cell in either grid and tap **Move**. **Drop** asks for a second tap.
+- Open **Map** to drag the map or use the zoom and center buttons. **Journal** opens collected clues. Use the numbered buttons for shops and riddles.
+- **Bag → Title** saves before you leave. Safari holds its own playthroughs and cached sectors in browser storage. Clearing site data or changing origin can make that progress unavailable. Keep the PC running to open or reload the game and discover new ground.
+
+Godot exports a single-threaded WebGL build. The game stays at 640×480 and the shell uses integer physical-pixel scaling when it fits. Touch controls occupy the side margins. The web build uses the page's own API base. Windows retains the existing keyboard, mouse and port 43126 defaults.
+
 ## Exploring the world
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).

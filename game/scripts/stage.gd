@@ -4,7 +4,8 @@ var paint := ShaderMaterial.new()
 
 
 func _ready() -> void:
-	get_window().min_size = Vector2i(640, 480)
+	if not OS.has_feature("web"):
+		get_window().min_size = Vector2i(640, 480)
 	$Interface/Backdrop/Close.pressed.connect(_toggle_diagnostics)
 	paint.shader = preload("res://assets/paint.gdshader")
 	var lamps := _lamps()

@@ -138,11 +138,14 @@ func _draw() -> void:
 	if remaining > 0:
 		_tag(103,message,GOLD)
 	if not prompt.is_empty():
-		_tag(420,"E    " + prompt,MINT)
+		_tag(420,("Use    " if PlaytestControls.touch else "E    ") + prompt,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	_box(0,451,640,29,INK)
-	_text(13,470,"Shift Run   Space Roll   J " + str(data.inventory.held().kind) + "   K Guard   E Use   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
+	if PlaytestControls.touch:
+		_text(320,470,"Drag to walk   •   Push to the rim to sprint   •   Hold Guard to block",PAPER,14,true)
+	else:
+		_text(13,470,"Shift Run   Space Roll   J " + str(data.inventory.held().kind) + "   K Guard   E Use   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
 	if menu:
 		_inventory(data)
 
@@ -220,7 +223,7 @@ func _inventory(data) -> void:
 	_box(38,22,564,436,INK)
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
-	_text(472,56,"I  or  Esc    Return",SOFT,13)
+	_text(472,56,"Back    Return" if PlaytestControls.touch else "I  or  Esc    Return",SOFT,13)
 	_text(60,81,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
 	_text(306,81,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
@@ -228,7 +231,8 @@ func _inventory(data) -> void:
 	if banking:
 		_text(282,106,"VAULT     %d / %d" % [inv.vault.size()-inv.vault.count(null),inv.vault.size()],GOLD if withdraw else SOFT,12)
 		_grid(inv.vault,282,Inventory.VAULT_COLS,withdraw,-1)
-		_text(60,373,"Tab    Switch grids      •      Enter    " + ("Withdraw" if withdraw else "Deposit"),MINT,14)
+		var transfer := "Move    " if PlaytestControls.touch else "Tab    Switch grids      •      Enter    "
+		_text(60,373,transfer + ("Withdraw" if withdraw else "Deposit"),MINT,14)
 		_text(60,402,"Only banked items survive death. All banks share this slot’s vault.",SOFT,13)
 	else:
 		_text(273,106,"EQUIPPED",MINT,12)
@@ -243,7 +247,8 @@ func _inventory(data) -> void:
 			_box(273,231+i*23,305,21,PANEL if selected else Color("191b32"))
 			_text(281,246+i*23,str(i+1),GOLD if selected else SOFT,12)
 			_text(306,246+i*23,saves[i],PAPER if selected else SOFT,12)
-		_text(60,373,"Enter    Equip or use      •      Del    Discard      •      Mint stripe    Equipped",MINT,13)
+		var options := "Equip / use      •      Drop twice to discard" if PlaytestControls.touch else "Enter    Equip or use      •      Del    Discard"
+		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
 		_text(60,402,"Death takes everything you carry. Store valuables at the bank.",SOFT)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
@@ -261,9 +266,13 @@ func _inventory(data) -> void:
 		detail += "    •    %d×%d" % [footprint.x, footprint.y]
 	_text(60,344,detail,PAPER,13)
 	if discard_pending:
-		_text(60,436,"Press Del again to destroy this stack. Any other key cancels.",RED,13)
+		var warning := "Tap Drop again to discard. Select another cell to cancel." if PlaytestControls.touch else "Press Del again to destroy this stack. Any other key cancels."
+		_text(60,436,warning,RED,13)
 	else:
-		_text(60,436,info if info else "Arrows / WASD    Select cell" + ("" if banking else "        T    Save and return to title"),GOLD,13)
+		var hint := "Arrows / WASD    Select cell" + ("" if banking else "        T    Save and return to title")
+		if PlaytestControls.touch:
+			hint = "Tap a cell in either grid, then Move." if banking else "Tap a cell to inspect it. Title saves and exits."
+		_text(60,436,info if info else hint,GOLD,13)
 
 
 func _merchant(data) -> void:
@@ -271,7 +280,7 @@ func _merchant(data) -> void:
 	_box(52,46,536,388,INK)
 	_box(52,46,536,3,GOLD)
 	_text(74,83,"Mira   /   Outfitter",GOLD,22)
-	_text(458,80,"E or Esc   Leave",SOFT)
+	_text(458,80,"Back   Leave" if PlaytestControls.touch else "E or Esc   Leave",SOFT)
 	_text(74,112,"%d coins     %d wood     %d fangs     %d sunstones" % [
 		data.bag.Coins,data.bag.Wood,data.bag.Fangs,data.bag.Sunstones],MINT,14)
 	_box(74,128,492,96,PANEL)

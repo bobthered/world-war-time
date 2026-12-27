@@ -251,4 +251,5 @@ func _frame() -> void:
 	_text(37, 463, "Ruin", HUD.PAPER)
 	_box(86, 453, 10, 10, COLORS[Chart.FEN])
 	_text(102, 463, "Fen", HUD.PAPER)
-	_text(149, 463, "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close", HUD.SOFT, 13)
+	var hint := "Drag to pan    •    + / − to zoom    •    Back to close" if PlaytestControls.touch else "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close"
+	_text(149, 463, hint, HUD.SOFT, 13)
