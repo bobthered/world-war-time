@@ -1,36 +1,78 @@
 import { randomUUID } from 'node:crypto';
-import { coordinateKey, type Coordinate, type Recipe } from '../world.js';
+import { COORDINATE_LIMIT, coordinateKey, type Coordinate, type Recipe } from '../world.js';
 import { acquisition } from './validation.js';
 import { createRecipe, createSite, siteCells } from './generator.js';
+import { checkCanonicalSite, checkCanonical, checkRecipe, checkSite, checkWorld } from './contract.js';
+import { ensure } from './integrity.js';
 import type { WorldStore } from './world-store.js';
 
+export async function identity(store: WorldStore) {
+	const world = await store.getWorld();
+	if (world) return world;
+	const totals = await store.totals();
+	if (!totals.recipes && !totals.sites) return null;
+	// A concurrent first acquisition may have completed between these two reads.
+	const concurrent = await store.getWorld();
+	ensure(concurrent, 'World identity missing for existing records.');
+	return concurrent;
+}
+
 export async function acquire(store: WorldStore, coordinates: Coordinate[]): Promise<Recipe[]> {
-	// Validate even callers that don't pass through HTTP (including management actions).
 	const points = acquisition({ coordinates });
-	const result: Recipe[] = [];
-	for (const point of points) {
-		const existing = await store.getRecipe(point);
-		if (existing) { result.push(existing); continue; }
-		const world = await store.getWorld() ?? await store.insertWorld({ id: randomUUID(), boundaryVersion: 'discovery-sites-v1' });
-		if (world.boundaryVersion !== 'discovery-sites-v1') throw new Error('Unsupported boundary format; generation stopped.');
-		const cells = siteCells(point);
-		const sites = new Map((await store.getSites(cells.map(coordinateKey))).map((site) => [site.id, site]));
-		// Bounded parallel inserts; existing shared sites always win, even across processes.
-		const missing = cells.filter((cell) => !sites.has(coordinateKey(cell)));
-		for (let i = 0; i < missing.length; i += 8) {
-			const created = await Promise.all(missing.slice(i, i + 8).map((cell) => store.insertSite(createSite(cell))));
-			for (const site of created) sites.set(site.id, site);
-		}
-		// A recipe is inserted only after all its immutable boundary dependencies exist.
-		result.push(await store.insertRecipe(createRecipe(point, world.id, [...sites.values()])));
+	const existing = await store.listRecipes(points);
+	const world = await identity(store) ?? await store.insertWorld({ id: randomUUID(), boundaryVersion: 'discovery-sites-v1' });
+	checkWorld(world.id);
+	const result = new Map<string, Recipe>();
+	for (const recipe of existing) {
+		checkRecipe(recipe, world.id, recipe.coordinate);
+		result.set(coordinateKey(recipe.coordinate), recipe);
 	}
-	return result;
+	const missing = points.filter((p) => !result.has(coordinateKey(p)));
+	const ordered = () => points.map((p) => result.get(coordinateKey(p))!);
+	if (!missing.length) return ordered();
+	ensure(world.boundaryVersion === 'discovery-sites-v1', 'Unsupported boundary format.');
+
+	// Each quadrant uses eight cells per axis, advancing two cells per quadrant.
+	// Radius three covers every recipe that can share even one of these sites.
+	const nearby = new Map<string, Coordinate>();
+	for (const p of missing) for (const q of viewport(p, 3)) nearby.set(coordinateKey(q), q);
+	const neighbors = await store.listRecipes([...nearby.values()]);
+	const cells = new Map(missing.flatMap(siteCells).map((p) => [coordinateKey(p), p]));
+	const sites = new Map((await store.getSites([...cells.keys()])).map((s) => [s.id, s]));
+	for (const [id, site] of sites) checkSite(site, cells.get(id)!);
+	for (const recipe of neighbors) {
+		checkRecipe(recipe, world.id, recipe.coordinate);
+		for (const s of recipe.terrain.sites) {
+			if (cells.has(s.id)) checkCanonicalSite(s, sites);
+		}
+	}
+
+	const unseeded = [...cells.values()].filter((p) => !sites.has(coordinateKey(p)));
+	for (let i = 0; i < unseeded.length; i += 8) {
+		await Promise.all(unseeded.slice(i, i + 8).map(async (cell) => {
+			const winner = await store.insertSite(createSite(cell));
+			checkSite(winner, cell);
+			sites.set(winner.id, winner);
+		}));
+	}
+	for (const point of missing) {
+		const support = siteCells(point).map((p) => sites.get(coordinateKey(p))!);
+		const candidate = createRecipe(point, world.id, support);
+		checkRecipe(candidate, world.id, point);
+		const winner = await store.insertRecipe(candidate);
+		checkRecipe(winner, world.id, point);
+		checkCanonical(winner, sites);
+		result.set(coordinateKey(point), winner);
+	}
+	return ordered();
 }
 
 export function viewport(center: Coordinate, radius: number) {
 	const points: Coordinate[] = [];
-	for (let y = center.y - radius; y <= center.y + radius; y++) {
-		for (let x = center.x - radius; x <= center.x + radius; x++) points.push({ x, y });
+	const min = (axis: number) => Math.max(-COORDINATE_LIMIT, axis - radius);
+	const max = (axis: number) => Math.min(COORDINATE_LIMIT, axis + radius);
+	for (let y = min(center.y); y <= max(center.y); y++) {
+		for (let x = min(center.x); x <= max(center.x); x++) points.push({ x, y });
 	}
 	return points;
 }

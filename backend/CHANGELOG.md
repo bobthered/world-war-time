@@ -6,8 +6,19 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ### 2026-12-27
 
+#### Added
+
+- A navigable 3×3 through 9×9 atlas with coordinate entry, draggable map, biome and elevation layers, landmark markers, a missing-coordinate preview and a read-only recipe inspector.
+- Read-only world identity and aggregate statistics APIs, plus diagnostics for stored site consistency, shared edges and diagonal corners.
+- A v1 JSON response schema, a terrain reference example for Godot, a five-milestone roadmap and recovery instructions.
+- A disposable MongoDB test runner and Chrome checks covering read-only navigation, requests for nine then three coordinates, restart persistence and failure handling.
+- An explicit `npm run demo` command that serves a labeled temporary world on loopback and leaves the persistent Atlas configuration intact.
+
 #### Changed
 
+- Acquisition batches coordinate lookups and shared support cells, validates stored recipes and refuses inconsistent discovery without replacing existing records.
+- Mongoose now validates typed nested recipes, boundary sites and world identities on insert while preserving the stored v1 format.
+- The asset catalog pins revision hashes, checks placement dependencies and deduplicates the response manifest by the assets each recipe uses.
 - Backend instructions now follow the project workflow for automatic commits and verified GitHub pushes.
 
 ### 2026-10-31

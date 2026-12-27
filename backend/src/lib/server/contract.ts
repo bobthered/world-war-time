@@ -1,0 +1,52 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import schema from '../../../docs/acquire-response.schema.json';
+import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
+import { siteCells } from './generator.js';
+import { assets } from './assets.js';
+import { ensure } from './integrity.js';
+
+const ajv = new Ajv2020().addSchema(schema, 'acquisition');
+const validRecipe = ajv.getSchema<Recipe>('acquisition#/$defs/recipe')!;
+const validSite = ajv.getSchema<Site>('acquisition#/$defs/site')!;
+const validWorldId = ajv.compile(schema.properties.worldId);
+
+export function checkWorld(id: unknown) {
+	ensure(validWorldId(id), 'Invalid world identity.');
+}
+
+export function checkSite(site: Site, cell: Coordinate) {
+	ensure(validSite(site) && site.id === coordinateKey(cell), 'Invalid support site or cell ID.');
+	for (const axis of ['x', 'y'] as const) {
+		const offset = site[axis] / SITE_SPACING - cell[axis];
+		// Allow for floating-point cancellation near the coordinate limit.
+		ensure(offset >= 0.15 - 1e-8 && offset <= 0.85 + 1e-8, 'Site outside its support cell.');
+	}
+}
+
+export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) {
+	ensure(validRecipe(recipe), 'Unsupported or malformed v1 recipe at ' + (validRecipe.errors?.[0].instancePath || '/'));
+	ensure(recipe.worldId === worldId && coordinateKey(recipe.coordinate) === coordinateKey(point)
+		&& recipe.id === worldId + ':' + coordinateKey(point), 'World or coordinate identity mismatch.');
+	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
+		'Invalid discovery time.');
+	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
+	assets.required([recipe]);
+	const cells = new Map(siteCells(point).map((cell) => [coordinateKey(cell), cell]));
+	let previous = '';
+	for (const site of recipe.terrain.sites) {
+		const cell = cells.get(site.id);
+		ensure(cell && site.id > previous, 'Missing, duplicate or unordered support cells.');
+		checkSite(site, cell);
+		previous = site.id;
+	}
+}
+
+export function checkCanonical(recipe: Recipe, canonical: Map<string, Site>) {
+	for (const site of recipe.terrain.sites) checkCanonicalSite(site, canonical);
+}
+
+export function checkCanonicalSite(site: Site, canonical: Map<string, Site>) {
+	const stored = canonical.get(site.id);
+	ensure(stored && stored.x === site.x && stored.y === site.y && stored.biome === site.biome
+		&& stored.elevation === site.elevation, 'Missing or conflicting support site ' + site.id + '.');
+}

@@ -8,7 +8,7 @@ export default defineConfig(({ command, mode }) => ({
 		tailwindcss(),
 		sveltekit({
 			paths: {
-				origin: command === 'build'
+				origin: mode === 'browser-test' ? 'http://127.0.0.1:43128' : command === 'build'
 					? loadEnv(mode, process.cwd(), 'ORIGIN').ORIGIN || 'http://127.0.0.1:3000'
 					: undefined
 			},
@@ -18,7 +18,7 @@ export default defineConfig(({ command, mode }) => ({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			adapter: adapter()
+			adapter: adapter({ out: mode === 'browser-test' ? 'build-browser' : 'build' })
 		})
 	]
 }));

@@ -38,6 +38,18 @@ describe.skipIf(!enabled)('Atlas persistence (isolated temporary database)', () 
 		expect(await models.sites.countDocuments()).toBe(0);
 		const points = neighborhood({ x: 0, y: 0 });
 		const [initial, simultaneous] = await Promise.all([acquire(store, points), acquire(store, [...points].reverse())]);
+		const savedRecipe = await models.quadrants.findById('-1,-1').lean();
+		expect(savedRecipe?.value).toEqual(initial[0]);
+		await expect(models.quadrants.create({ _id: '8,8', value: initial[0] })).rejects.toThrow();
+		const invalid = structuredClone(initial[0]);
+		invalid.terrain.sites[0].elevation = 99;
+		await expect(new models.quadrants({ _id: '-1,-1', value: invalid }).validate()).rejects.toThrow();
+		await expect(new models.sites({ _id: '9,9', value: {
+			id: '9,9', x: '3800', y: 3800, elevation: 2, biome: 'forest'
+		} }).validate()).rejects.toThrow();
+		await expect(new models.world({ _id: 'world', value: {
+			id: initial[0].worldId, boundaryVersion: 'unknown'
+		} }).validate()).rejects.toThrow();
 		for (const recipe of initial) expect(simultaneous.find((r) => r.id === recipe.id)).toEqual(recipe);
 		const east = missingNeighborhood({ x: 1, y: 0 }, new Set(initial.map((r) => coordinateKey(r.coordinate))));
 		expect(east.length).toBe(3);

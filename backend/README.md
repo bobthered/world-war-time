@@ -2,6 +2,8 @@
 
 SvelteKit 3 + Svelte 5 + TypeScript, npm, Sveltewind, Tailwind CSS 4, and MongoDB Atlas through Mongoose.
 
+[Backend roadmap and delivery checks](docs/roadmap.md) · [Godot API contract](docs/api.md) · [Request schema](docs/acquire.schema.json) · [Response schema](docs/acquire-response.schema.json)
+
 ## Local development
 
 Use Node 22.18 or newer (Node 22+ is required by this framework stack).
@@ -9,14 +11,19 @@ Use Node 22.18 or newer (Node 22+ is required by this framework stack).
 ```powershell
 cd backend
 npm ci
-# On a fresh checkout, copy the example; do not overwrite an existing .env.
-Copy-Item .env.example .env
-npm run dev -- --host 127.0.0.1
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
+npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
 ```
 
 Keep your Atlas connection string in the ignored `.env` under `MONGODB_URI`. `MONGODB_DB` defaults to `world_war_time`. Restart the server after changing configuration. Keep the connection string out of commits and client code.
 
-The home page works without credentials. Once configured, use **Test Atlas connection** to ping Atlas. Browsing the page does not connect or write data. A configured URI is not proof of a working connection. Atlas must allow your machine's IP and the URI must use a database user with the appropriate permissions.
+The [home page](http://127.0.0.1:5175/) works without credentials. Once configured, use **Test Atlas connection** to ping Atlas. Browsing the page does not connect or write data. A configured URI is not proof of a working connection. Atlas must allow your machine's IP and the URI must use a database user with the appropriate permissions.
+
+## Try a temporary world without Atlas
+
+Run `npm run demo` in `backend/` after installing dependencies. Open [the temporary atlas](http://127.0.0.1:43128/world) after the server prints its URL. The banner identifies the temporary session. It starts empty, so use **Generate missing quadrants** to begin. The demo binds to loopback and uses a separate local MongoDB instance. The first launch may download MongoDB 7.0.24.
+
+**Ctrl+C discards the demo world.** Each launch has a new world identity. Keep regular playthroughs on the persistent Atlas database. Demo mode is always an explicit command. A connection failure during normal development never switches the database. Stop the demo before running browser or local tests because they share port 43128.
 
 ## Commands
 
@@ -24,10 +31,11 @@ The home page works without credentials. Once configured, use **Test Atlas conne
 npm run check
 npm test
 npm run build
-npm run test:integration
-npm run test:http
+npm run test:local
 npm start
 ```
+
+`npm run test:local` is optional for startup. See [verification](#verification) for browser and database prerequisites.
 
 `npm start` runs the Node adapter build, loads `.env`, and binds to `127.0.0.1:3000` using the example configuration. `ORIGIN` is read at build time into SvelteKit 3's `paths.origin`; rebuild when changing it, and use that exact origin for production form submissions. Keep this unauthenticated prototype local. For development use `npm run dev`; the development origin is inferred automatically.
 
@@ -39,7 +47,9 @@ npm start
 - `src/lib/server/models/`: insert-only quadrant, boundary-site, and world-identity Mongoose models.
 - `src/lib/server/world-service.ts`: exact-coordinate acquisition and generation orchestration.
 - `src/lib/world.ts`: public recipe types, missing-neighborhood planner, and reference terrain evaluation.
-- `docs/api.md` and `docs/acquire.schema.json`: Godot handoff and JSON request contract.
+- `src/lib/server/contract.ts` validates persisted recipes, identity fields and support sites.
+- `src/lib/server/assets.ts` holds the immutable asset catalog and computes the manifest for each acquisition.
+- `src/lib/server/diagnostics.ts` checks visible recipes against the stored sites and samples adjoining boundaries.
 - `src/env.ts`: private runtime configuration; Atlas credentials are not bundled into browser code.
 - `src/app.css` and the root layout: Tailwind source scanning, palettes, and Sveltewind theme.
 
@@ -47,22 +57,38 @@ Use `sveltewind/components` when an appropriate component is available. A native
 
 Sveltewind 4.15.0 imports `@lucide/svelte` but lists it only as a development dependency. This application installs it explicitly so the public component exports can be bundled.
 
-## Try the prototype
+## Explore the atlas
 
-1. Start the development server and open `/world`.
-2. Inspect center (0,0). Browsing does not generate anything.
-3. Click **Generate missing quadrants** to acquire the nine initial coordinates.
-4. Click **East**. The generation button now lists only the three new eastern coordinates. Its POST contains only those three.
-5. Click a generated quadrant to inspect its immutable recipe. Restart the backend and inspect again to see the same stored recipe.
+1. Open the [world atlas](http://127.0.0.1:5175/world). Browsing, zooming, following inspection links and reading diagnostics are read-only. Only use the generation button if you intend to persist discoveries in the configured world.
+2. Navigate by dragging the map, using the direction buttons or entering signed coordinates. North is positive Y. The URL preserves the center, zoom and terrain layer. The solid outline marks the center and the dashed outline marks its 3×3 neighborhood. The 3×3 through 9×9 zoom levels change the view only.
+3. On an empty world, **Generate missing quadrants** at (0, 0) saves nine recipes. Move east once. Check that the three proposed points have X=2 and Y from −1 to 1. Generating again adds only those three. When the list is empty, the action is disabled.
+4. Switch between blended biomes and the elevation scale from 0 to 8 meters. Hide the grid, coordinates and landmark markers to look for discontinuities. Select a generated square for its discovery time, difficulty, stable placement IDs, sample values, exact asset revision and raw recipe.
+5. Compare the visible diagnostic report with global statistics. A 4×3 rectangle has 12 recipes covering 7.68 km². When all 12 are visible, the report checks 17 shared edges and 12 diagonal pairs for a total of 301 terrain samples. An isolated quadrant has no comparable pair. Widen the view to include a neighbor. The JSON links provide the values for further investigation.
 
-Recipes use 800-meter quadrants, fixed difficulty 1, weighted meadow/forest/heath sites, gentle hills, and one nonblocking landmark fixture. These are explicit prototype choices. There is no gameplay simulation, player-save storage, public submission system, or Godot implementation. Read [the API and generator contract](docs/api.md) before implementing the game consumer.
+The management UI checks which recipes exist on the server. The game computes its own difference from local storage. An existing server recipe may still be new to a playthrough. Read [the API contract](docs/api.md) for the acquisition model, request limits, sampling formula and a reference vector. Prototype settings remain 800 m per quadrant, difficulty 1, meadow, forest, rare heath and one nonblocking landmark. Gameplay and personal saves belong to the game.
 
 ## Verification
 
-`npm test` runs 26 unit tests without Atlas access. The integration test is skipped unless explicitly enabled by `npm run test:integration`. It checks real Atlas concurrency, insert-only safeguards, boundaries, and exact persistence through a fresh OS process.
+From `backend/`, install dependencies with `npm ci`. Run checks sequentially so the SvelteKit tools can finish generating types and build files.
 
-`npm run test:http` requires `npm run build` first. It launches the built server on loopback port 43127, checks exact-coordinate requests, read-only map/recipe inspection, validation, asset download hashes, and identical acquisition results after a full server restart.
+| Command | Coverage |
+| --- | --- |
+| `npm run check` | Svelte and TypeScript diagnostics |
+| `npm test` | Unit tests, contract validation, boundary continuity and interrupted discovery. Skips live integration by default. |
+| `npm run build` | Node production build in `build/`. Run before the local or HTTP suite. |
+| `npm run test:local` | Disposable local MongoDB, concurrent discovery, fresh-process reads, HTTP restart tests and browser suite. No Atlas credentials required. |
+| `npm run test:integration` | Persistence and concurrency against the MongoDB URI in `.env` |
+| `npm run test:http` | Built production server on 127.0.0.1 port 43127, using the URI in `.env` |
+| `npm run test:browser` | Dedicated browser build and HTTP checks including Chrome on 127.0.0.1 port 43128, using the URI in `.env` |
 
-Both live test commands use the existing URI but override the database with a fresh random `wwt_test_*` name, then remove only that test database in cleanup. The Atlas database user must have permission to create and drop that temporary database. Neither command modifies the configured world database. If a test is forcibly terminated, its temporary database may require manual cleanup. Runtime database errors sent to clients omit credentials and driver details.
+The local runner starts MongoDB 7.0.24 on loopback at a temporary port. The first run may need to download the MongoDB binary. Install Chrome or set `$env:WWT_BROWSER = 'msedge'` in PowerShell for installed Edge. Both browser commands automatically build `build-browser/` with the test origin. Keep ports 43127 and 43128 free. The normal production build keeps its own origin.
 
-Verified 2026-10-31: type checking passed with no errors or warnings; all 26 unit tests passed; the live Atlas integration test passed; the production build passed; HTTP checks passed, including exact 9-then-3 acquisition and identical results after a complete server restart. Temporary databases were cleaned up. Management pages were checked through HTTP server rendering; browser interaction and Godot offline/save behavior were not tested.
+Each database test uses a separate randomly named `wwt_test_*` database. The HTTP suite deliberately removes a support record **only in that disposable database** to check failure handling. Cleanup drops only the matching test database. Atlas tests require permission to create and remove these temporary databases. If you terminate the process forcibly, check for the exact temporary database left by that run. Never delete a gameplay database as test cleanup.
+
+## Recovery and compatibility
+
+- **Interrupted acquisition.** Reload the atlas to see any persisted subset. A game client retries only its remaining missing coordinates or asset revisions. Duplicate requests return the original recipes. Preserve local changes and any verified downloads.
+- **Unavailable storage (503).** Use **Test Atlas connection** on the home page. Check the configured cluster hostname against Atlas, cluster availability, DNS, network access and database permissions. Check SRV resolution for a `mongodb+srv` URI. Keep credentials private. Restart after an environment change and retry inspection.
+- **Integrity failure (409 or failed diagnostics).** Pause discovery, save the diagnostic JSON and identify the affected coordinates and site IDs. Compare the world identity, supported versions, placement references and canonical sites with a known good snapshot. A broken identity or storage key can prevent even a local report. Do not delete conflicting records or reroll a site.
+- **Consistent backups.** Pause writes and take a consistent snapshot of `world_identity`, `quadrant_recipes` and `boundary_sites` together. Preserve the corresponding code revision, schemas, generator interpretation, asset catalog and exact bytes. Restore to a separate database first. Check world ID, counts, affected areas, shared edges, asset hashes and newer discoveries before switching connections. Keep the original database until every acquired recipe is accounted for.
+- **New assets.** Give changed bytes a new revision, compute and pin the SHA-256 and byte count independently, then append an entry in `src/lib/server/assets.ts`. Keep old bytes and URLs available. Update compatible schema readers and tests before referencing the new revision in future recipes. Verify the download digest and that the same old recipe still resolves its original dependencies.

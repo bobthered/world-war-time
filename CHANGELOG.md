@@ -9,9 +9,15 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 #### Added
 
 - Playable 3D Godot courtyard with original Blender assets, eight-direction movement, collisions and F2 API diagnostics. The game and UI render at 640×480 with integer scaling, antialiasing disabled and an orthographic camera that tracks in whole pixels.
+- A backend world atlas with zoom, drag navigation, biome and elevation views, placement details and an explicit preview of missing coordinates.
+- An optional temporary world for trying the backend locally without Atlas credentials or persistent world changes.
+- Read-only world identity, statistics and boundary diagnostics APIs, a Godot acquisition response schema, and a backend roadmap and recovery guide.
+- Automated browser and isolated MongoDB checks for discovery, restart persistence, asset downloads and damaged boundary data.
 
 #### Changed
 
+- The backend batches acquisition, validates immutable records and returns only the asset revisions referenced by the requested recipes. Missing or conflicting shared sites block affected generation.
+- Typed Mongoose schemas validate backend world records and their storage keys before insertion.
 - The courtyard uses an isometric orthographic view with screen-relative controls and whole-pixel tracking. Camera tests check equal axis lengths and movement direction.
 - Project and backend instructions now require automatically committing verified task changes, pushing to GitHub, and reporting the result.
 

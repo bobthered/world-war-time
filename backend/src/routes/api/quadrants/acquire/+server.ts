@@ -3,7 +3,7 @@ import { worldStore } from '#lib/server/world-runtime.js';
 import { acquire } from '#lib/server/world-service.js';
 import { readAcquisition } from '#lib/server/validation.js';
 import { apiError } from '#lib/server/api.js';
-import { markerAsset } from '#lib/server/assets.js';
+import { assets } from '#lib/server/assets.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url }) => {
@@ -13,6 +13,6 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	try {
 		const coordinates = await readAcquisition(request);
 		const recipes = await acquire(await worldStore(), coordinates);
-		return json({ schemaVersion: 1, worldId: recipes[0].worldId, recipes, assets: [markerAsset] }, { headers: { 'cache-control': 'no-store' } });
+		return json({ schemaVersion: 1, worldId: recipes[0].worldId, recipes, assets: assets.required(recipes) }, { headers: { 'cache-control': 'no-store' } });
 	} catch (error) { return apiError(error); }
 };

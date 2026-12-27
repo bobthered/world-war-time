@@ -1,6 +1,6 @@
 # World content API v1
 
-This is the shared contract for the backend and a future Godot client. The executable TypeScript definitions and terrain reference evaluator are in `src/lib/world.ts`. The acquisition request schema is `docs/acquire.schema.json`.
+This is the shared contract for the backend and a future Godot client. The executable TypeScript definitions and terrain reference evaluator are in `src/lib/world.ts`. Validate [requests](acquire.schema.json) and [responses](acquire-response.schema.json) with JSON Schema 2020-12. The response schema describes this prototype's v1 format. The server also checks relationships between fields, IDs, timestamps and asset digests.
 
 ## Acquisition: request only missing coordinates
 
@@ -23,29 +23,34 @@ Success (`200`):
   "recipes": ["three complete recipe objects; see structure below"],
   "assets": [{
     "id": "prototype-landmark", "revision": 1,
-    "sha256": "64-character lowercase SHA-256 of downloaded bytes",
+    "sha256": "115e34bb68193da3af00eb38a1df6f7176fa663a11d269200292208d3e298ba5",
     "url": "/api/assets/prototype-landmark/1",
-    "mediaType": "image/svg+xml", "bytes": 218
+    "mediaType": "image/svg+xml", "bytes": 220
   }]
 }
 ```
 
-The example's byte count is illustrative; use the actual manifest. Asset metadata is deduplicated across the response. The server does not know which assets the client already has; download only missing exact identities/revisions and verify their hashes. Never overwrite an old revision with new bytes.
+This abbreviated envelope uses a placeholder for the recipe list. Use the response schema for validation and the returned manifest for downloads. Asset metadata is deduplicated across the response. The server does not know which assets the client already has; download only missing exact identities/revisions and verify their hashes. Never overwrite an old revision with new bytes.
 
 Input is bounded to 4096 UTF-8 bytes, integer X/Y in [-1000000,1000000], and at most nine unique entries. Fractional/string coordinates, duplicates, unknown fields, empty arrays, invalid JSON and oversized bodies return `400`. This coordinate limit is a prototype arithmetic/abuse bound, not an implemented world edge in gameplay. Management inspection is limited to radius 4 (81 quadrants).
 
-Errors use `{ "error": { "code": "...", "message": "..." } }`. Codes: `INVALID_REQUEST` (400), `FORBIDDEN` (403), `NOT_GENERATED` (404), `WORLD_UNAVAILABLE` (503). On 503 or interruption a subset may already be persisted; retry missing recipes. Do not interpret failure as permission to regenerate or reset local state. The batch is intentionally not an all-or-nothing transaction.
+Errors use `{ "error": { "code": "...", "message": "..." } }`. Codes: `INVALID_REQUEST` (400), `FORBIDDEN` (403), `NOT_GENERATED` (404), `WORLD_INTEGRITY` (409), `WORLD_UNAVAILABLE` (503). On 503 or interruption a subset may already be persisted; retry missing recipes. Do not interpret failure as permission to regenerate or reset local state. A batch can partially succeed. On 409, keep existing local content and investigate the world identity, recipe format, references and support records before continuing discovery. The server never heals a conflict by rerolling a site.
 
 Native clients need no Origin header. Browser acquisition requires same-origin JSON requests; cross-origin browser generation is rejected. No accounts or progression uploads are involved. The unauthenticated management server is for local use.
 
 ## Read-only endpoints
+
+- `GET /api/world` returns `{schemaVersion:1,worldId,boundaryVersion}`. Both identity fields are null before the first discovery. Treat this as an optional check while online. Fully cached gameplay has no dependency on it.
+- `GET /api/world/stats` returns database-wide `recipes`, `sites`, `placements`, `areaKm2`, `minX`, `maxX`, `minY`, `maxY`, `first` and `latest`. Area counts generated squares only (0.64 km² each), including disconnected regions. Bounds and UTC timestamps are null for an empty world. Support sites count independently and may exist after an interrupted POST. Totals are live aggregates and can change during a concurrent discovery.
+- `GET /api/world/diagnostics?x=0&y=0&radius=2` checks generated recipes in a square, clipped at the coordinate limits. The defaults are shown. Radius 0–4 is allowed. The response includes `worldId`, `center`, `radius`, `capacity` (in-bounds slots), `generated`, `edges`, `corners`, `samples`, `maxWeightDelta`, `maxElevationDelta`, `tolerance`, `status` and `issues`. Each issue identifies a point, an optional neighbor and a reason. A successful read returns HTTP 200 even if issues exist. Broken storage keys or identity can prevent inspection and return 409.
+- Each edge pair contributes 17 samples, 50 m apart including endpoints. Each diagonal pair contributes one corner. Pairs are counted once inside the requested square. A difference above 1e-8 in any weight or elevation (meters) fails. The report also compares each embedded support site to its stored value exactly and checks open-ground traversal and asset identity. Malformed recipes are reported and excluded from sampling. `passed` means all checks passed with at least one pair, `insufficient` means no comparable pairs and no problems, and `failed` means at least one issue. Checks are local to the requested square.
 
 - `GET /api/quadrants?x=0&y=0&radius=2`: bounded list of generated quadrant summaries, ordered by Y then X. Defaults are 0,0,2. Response contains `center`, `radius`, `quadrants`; each summary has `id`, `coordinate`, `generator`, `createdAt`, `difficulty`. Empty space is omitted.
 - `GET /api/quadrants/{x}/{y}`: complete stored recipe, or 404. Never generates.
 - `GET /api/assets`: manifest with `schemaVersion: 1` and `assets`.
 - `GET /api/assets/{id}/{revision}`: exact asset bytes, SHA-256 ETag, content type, and immutable cache headers. Unknown revisions return 404.
 - `/world`: management viewport. Panning and inspecting do not generate. The explicit generation button submits only the ungenerated coordinates in the centered 3×3. This development UI tracks server existence; a game client must instead track its own acquired recipes.
-- `/world/{x}/{y}`: read-only JSON inspector.
+- `/world/{x}/{y}` shows the discovery time, difficulty, center sample, placements, asset revisions and raw JSON. It is read-only.
 
 ## Recipe structure
 
@@ -92,13 +97,15 @@ biome_weight[b] = sum(w for sites with biome b) / sum(w)
 elevation = sum(w * site.elevation) / sum(w)
 ```
 
+For a small evaluator test, take p=(0,0), radius 1000 m and just two contributing sites. Place a meadow at (0,0) with elevation 2 and forest at (600,0) with elevation 6. Any sites at or beyond 1000 m contribute zero. The two raw weights are 1 and 0.64⁴. Expect meadow 0.856331426843, forest 0.143668573157, heath 0 and elevation 2.574674292629 m. This is an arithmetic example. A persisted v1 recipe includes all 64 support cells.
+
 Iterate sites in ascending string-ID order, as stored. Blend independent categorical weights; never interpolate numeric biome IDs. The finite-support kernel and its vanishing derivatives at its support boundary create smooth blends and gentle terrain. Render the mixed weights continuously; choosing only the maximum-weight biome would introduce hard visual transitions.
 
 All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. Storage quadrant boundaries are absent from the field formula. The map's thin grid lines are inspection overlays. This is a small inspectable blended-field prototype, not the final biome algorithm.
 
 The open-ground traversal policy has no blocking obstacles or entrances; the marker has no collision. Client decoration must remain nonblocking under this policy. Future building/road/quest generation must introduce explicit route and clearance constraints before adding obstacles.
 
-MongoDB stores insert-only recipes, sites and world identity. Coordinate/site keys are unique `_id` values. Competing inserts read and return the winning record; no upsert that mutates an existing record is used. A recipe is saved only after all required sites exist. Mongoose rejects updates, replacements, deletes, bulk mutations and saves of existing records. Database administrators with direct database access can bypass application safeguards; no claim of database-level tamper-proof storage is made.
+MongoDB stores insert-only recipes, sites and world identity. Coordinate/site keys are unique `_id` values. Competing inserts read and return the winning record; no upsert that mutates an existing record is used. The batch reads requested keys together, skips creation on hits, and unions support cells across missing points. Before inserting new sites it checks shared values against stored recipes within three quadrants (eight support cells per axis, stepping two cells per quadrant). Only requested recipe keys can be created. A recipe is saved only after all required sites exist. Mongoose rejects updates, replacements, deletes, bulk mutations and saves of existing records. Database administrators with direct database access can bypass application safeguards; no claim of database-level tamper-proof storage is made.
 
 Existing recipes and boundary records must survive generator releases. Retain readers and the `compact-kernel-v1` boundary interpretation. The world identity pins its boundary provider to `discovery-sites-v1`; an unsupported provider stops new generation rather than silently reseeding. A future interior algorithm may use a new generator ID only while preserving established boundary influence. Changing spacing/radius/edge interpretation requires a deliberate compatibility design, not a version bump alone. Client detail algorithms likewise need their own versioned, reproducible interpretation of `seed`.
 

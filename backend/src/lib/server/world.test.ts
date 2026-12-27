@@ -5,7 +5,10 @@ import { acquire, viewport } from './world-service.js';
 import type { WorldStore } from './world-store.js';
 import type { WorldIdentity } from './models/world.js';
 import { acquisition, readAcquisition } from './validation.js';
-import { assetReference, markerAsset, markerBytes } from './assets.js';
+import { inspect } from './diagnostics.js';
+import { IntegrityError } from './integrity.js';
+import { checkRecipe } from './contract.js';
+import { assets, catalog, assetReference, markerAsset, markerBytes } from './assets.js';
 import { createSite } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
@@ -14,6 +17,10 @@ export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; site
 	let world: WorldIdentity | null = null;
 	return {
 		recipes, sites,
+		async totals() {
+			return { recipes: recipes.size, sites: sites.size, areaKm2: recipes.size * 0.64,
+				placements: recipes.size, minX: null, maxX: null, minY: null, maxY: null, first: null, latest: null };
+		},
 		async getRecipe(p) { return structuredClone(recipes.get(coordinateKey(p)) ?? null); },
 		async listRecipes(points) { return structuredClone(points.flatMap((p) => recipes.has(coordinateKey(p)) ? [recipes.get(coordinateKey(p))!] : [])); },
 		async insertRecipe(recipe) {
@@ -140,5 +147,110 @@ describe('request validation and assets', () => {
 		expect(assetReference.sha256).toBe(createHash('sha256').update(markerBytes).digest('hex'));
 		expect(markerAsset.bytes).toBe(markerBytes.length);
 		expect(markerAsset.url).toBe(`/api/assets/${assetReference.id}/${assetReference.revision}`);
+	});
+});
+
+describe('inspection, compatibility and integrity checks', () => {
+	const center = { x: 0, y: 0 };
+	it('clips to both coordinate limits and retains request order on mixed hits', async () => {
+		const store = memoryStore();
+		const far = { x: -1_000_000, y: 1_000_000 };
+		expect(viewport(far, 1)).toHaveLength(4);
+		const [saved] = await acquire(store, [far]);
+		const points = [center, far, { x: 1_000_000, y: -1_000_000 }];
+		const result = await acquire(store, points);
+		expect(result.map((r) => r.coordinate)).toEqual(points);
+		expect(result[1]).toEqual(saved);
+		expect(store.recipes.size).toBe(3);
+	});
+	it('checks every adjoining pair once and leaves all storage intact', async () => {
+		const store = memoryStore();
+		expect((await inspect(store, center, 1)).report.status).toBe('insufficient');
+		expect(await store.getWorld()).toBeNull();
+		const recipes = await acquire(store, neighborhood(center));
+		const snapshot = structuredClone(store.sites);
+		expect((await inspect(store, center, 1)).report).toMatchObject({
+			status: 'passed', edges: 12, corners: 8, samples: 212, issues: [], generated: 9, capacity: 9
+		});
+		expect(store.sites).toEqual(snapshot);
+		expect([...store.recipes.values()]).toEqual(recipes);
+	});
+	it('detects both canonical and diagonal-only corner discrepancies', async () => {
+		const store = memoryStore();
+		await acquire(store, [center, { x: 1, y: 1 }]);
+		const site = store.recipes.get('1,1')!.terrain.sites.find((s) => s.id === '2,2')!;
+		site.elevation = site.elevation < 4 ? 8 : 0;
+		site.biome = site.biome === 'forest' ? 'heath' : 'forest';
+		const { report } = await inspect(store, center, 1);
+		expect(report).toMatchObject({ status: 'failed', edges: 0, corners: 1, samples: 1 });
+		expect(report.maxElevationDelta).toBeGreaterThan(report.tolerance);
+		expect(report.maxWeightDelta).toBeGreaterThan(report.tolerance);
+		expect(report.issues.map((i) => i.reason)).toContain('Corner mismatch');
+		expect(report.issues).toHaveLength(2);
+	});
+	it('refuses to reseed a missing site even three quadrants away', async () => {
+		const store = memoryStore();
+		await acquire(store, [center]);
+		store.sites.delete('4,0');
+		const snapshot = structuredClone(store.sites);
+		await expect(acquire(store, [{ x: 3, y: 0 }])).rejects.toThrow(IntegrityError);
+		expect(store.sites).toEqual(snapshot);
+		expect(store.recipes.size).toBe(1);
+	});
+	it('blocks generation with a missing identity or unsupported provider', async () => {
+		const store = memoryStore();
+		const first = await acquire(store, [center]);
+		const world = (await store.getWorld())!;
+		store.getWorld = async () => null;
+		await expect(acquire(store, [{ x: 2, y: 0 }])).rejects.toThrow(IntegrityError);
+		store.getWorld = async () => ({ ...world, boundaryVersion: 'future' } as unknown as WorldIdentity);
+		await expect(acquire(store, [{ x: 2, y: 0 }])).rejects.toThrow(IntegrityError);
+		expect(await acquire(store, [center])).toEqual(first);
+	});
+	it('isolates unsupported terrain and prevents malformed recipes from being served', async () => {
+		const store = memoryStore();
+		const [r] = await acquire(store, [center]);
+		for (const mutate of [
+			(copy: Recipe) => copy.terrain.sites.pop(),
+			(copy: Recipe) => copy.terrain.sites.reverse(),
+			(copy: Recipe) => copy.terrain.sites[0].x += 500,
+			(copy: Recipe) => copy.placements[0].id = 'different',
+			(copy: Recipe) => copy.id = 'different',
+			(copy: Recipe) => copy.assets[0].sha256 = '0'.repeat(64),
+			(copy: Recipe) => copy.placements[0].asset = { ...assetReference, revision: 2 }
+		]) {
+			const copy = structuredClone(r);
+			mutate(copy);
+			expect(() => checkRecipe(copy, r.worldId, center)).toThrow(IntegrityError);
+		}
+		store.recipes.get('0,0')!.terrain.radius = 999;
+		const inspection = await inspect(store, center, 1);
+		expect(inspection.recipes).toHaveLength(0);
+		expect(inspection.report.status).toBe('failed');
+		await expect(acquire(store, [center])).rejects.toThrow(IntegrityError);
+	});
+	it('matches the documented Godot terrain reference vector', async () => {
+		const [recipe] = await acquire(memoryStore(), [center]);
+		recipe.terrain.sites = [
+			{ id: 'a', x: 0, y: 0, biome: 'meadow', elevation: 2 },
+			{ id: 'b', x: 600, y: 0, biome: 'forest', elevation: 6 },
+			{ id: 'c', x: 1000, y: 0, biome: 'heath', elevation: 8 }
+		];
+		const { weights, elevation } = sampleTerrain(recipe, 0, 0);
+		expect(weights.meadow).toBeCloseTo(0.856331426843, 11);
+		expect(weights.forest).toBeCloseTo(0.143668573157, 11);
+		expect(weights.heath).toBe(0);
+		expect(elevation).toBeCloseTo(2.574674292629, 11);
+	});
+	it('pins each revision independently and deduplicates by actual dependencies', async () => {
+		const recipes = await acquire(memoryStore(), neighborhood(center));
+		expect(assets.required(recipes)).toEqual([markerAsset]);
+		const bytes = Buffer.from(markerBytes);
+		bytes[0] ^= 1;
+		expect(() => catalog([{ manifest: markerAsset, bytes }])).toThrow(IntegrityError);
+		const second = { ...markerAsset, revision: 2, url: '/api/assets/prototype-landmark/2' };
+		const registry = catalog([markerAsset, second].map((manifest) => ({ manifest, bytes: markerBytes })));
+		recipes[0].placements[0].asset = { ...assetReference, revision: 2 };
+		expect(() => registry.required(recipes)).toThrow('undeclared');
 	});
 });

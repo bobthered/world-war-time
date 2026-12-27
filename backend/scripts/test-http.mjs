@@ -1,3 +1,5 @@
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { randomUUID, createHash } from 'node:crypto';
@@ -6,21 +8,23 @@ import mongoose from 'mongoose';
 
 // Exercise the actual production server, with no writes to the user's world database.
 const database = `wwt_test_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
-const base = 'http://127.0.0.1:43127';
+const browser = process.argv.includes('--browser');
+const base = browser ? 'http://127.0.0.1:43128' : 'http://127.0.0.1:43127';
+const validate = new Ajv2020().compile(JSON.parse(readFileSync('docs/acquire-response.schema.json', 'utf8')));
 let child;
 let connection;
 let phase = 'connecting to the isolated database';
-async function start() {
+async function start(offline = false) {
 	phase = 'starting the HTTP server';
-	child = spawn(process.execPath, ['build'], {
-		env: { ...process.env, MONGODB_DB: database, HOST: '127.0.0.1', PORT: '43127' }, stdio: 'pipe'
+	child = spawn(process.execPath, [browser ? 'build-browser' : 'build'], {
+		env: { ...process.env, MONGODB_DB: database, HOST: '127.0.0.1', PORT: new URL(base).port, ...(offline ? { MONGODB_URI: '' } : {}) }, stdio: 'pipe'
 	});
 	let logs = '';
 	child.stdout.on('data', (chunk) => { logs += chunk; });
 	child.stderr.on('data', () => {});
 	for (let i = 0; i < 100; i++) {
-		if (child.exitCode !== null) throw new Error('HTTP test server exited before startup; check port 43127.');
-		if (logs.includes('Listening on')) return;
+		if (child.exitCode !== null) throw new Error('HTTP test server exited before startup.');
+		if (logs.includes('Listening on ' + base)) return;
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 	throw new Error('HTTP test server startup timed out.');
@@ -39,8 +43,18 @@ const post = (body, headers = {}) => request('/api/quadrants/acquire', {
 try {
 	if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required.');
 	connection = await mongoose.createConnection(process.env.MONGODB_URI, { dbName: database, serverSelectionTimeoutMS: 10000 }).asPromise();
+	await start(true);
+	assert.equal((await request('/api/world')).status, 503);
+	assert.match(await (await request('/world')).text(), /World storage unavailable/);
+	assert.equal((await request('/api/assets')).status, 200);
+	await stop();
 	await start();
 	assert.equal((await request('/')).status, 200);
+	assert.equal((await (await request('/api/world')).json()).worldId, null);
+	assert.equal((await (await request('/api/world/stats')).json()).recipes, 0);
+	assert.equal((await (await request('/api/world/diagnostics')).json()).status, 'insufficient');
+	assert.equal((await request('/api/world/diagnostics?radius=5')).status, 400);
+	assert.equal(await connection.collection('world_identity').countDocuments(), 0);
 	assert.equal((await request('/world')).status, 200);
 	assert.equal((await request('/api/quadrants/0/0')).status, 404);
 	assert.equal((await connection.collection('quadrant_recipes').countDocuments()), 0);
@@ -49,16 +63,28 @@ try {
 		assert.equal((await post(body)).status, 400);
 	}
 	assert.equal((await post({ coordinates: [{ x: 0, y: 0 }] }, { origin: 'https://not-this-server.example' })).status, 403);
+	if (browser) {
+		phase = 'browser';
+		const { exerciseAtlas } = await import('./atlas-browser.mjs');
+		await exerciseAtlas(base);
+	}
 	const coordinates = Array.from({ length: 9 }, (_, i) => ({ x: i % 3 - 1, y: Math.floor(i / 3) - 1 }));
 	const response = await post({ coordinates });
 	assert.equal(response.status, 200);
 	const initial = await response.json();
+	assert.ok(validate(initial), JSON.stringify(validate.errors));
+	assert.equal((await (await request('/api/world')).json()).worldId, initial.worldId);
 	assert.deepEqual(initial.recipes.map((r) => r.coordinate), coordinates);
 	const east = [{ x: 2, y: -1 }, { x: 2, y: 0 }, { x: 2, y: 1 }];
 	const eastResponse = await post({ coordinates: east });
 	assert.equal(eastResponse.status, 200);
 	assert.deepEqual((await eastResponse.json()).recipes.map((r) => r.coordinate), east);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
+	const stats = await (await request('/api/world/stats')).json();
+	assert.deepEqual([stats.recipes, stats.sites, stats.areaKm2, stats.placements], [12, 168, 7.68, 12]);
+	assert.deepEqual([stats.minX, stats.maxX, stats.minY, stats.maxY], [-1, 2, -1, 1]);
+	const report = await (await request('/api/world/diagnostics')).json();
+	assert.deepEqual([report.status, report.edges, report.corners, report.samples], ['passed', 17, 12, 301]);
 	const map = await request('/world');
 	assert.equal(map.status, 200);
 	assert.ok((await map.text()).includes('Inspect quadrant 0, 0'));
@@ -74,13 +100,23 @@ try {
 	assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256);
 	assert.equal((await request('/api/assets/prototype-landmark/999')).status, 404);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
+	assert.deepEqual(await (await request('/api/world/stats')).json(), stats);
+	assert.equal(await connection.collection('world_identity').countDocuments(), 1);
 	await stop();
 	await start();
 	assert.deepEqual(await (await post({ coordinates })).json(), initial);
+	// Break a shared site only inside this run's scratch database.
+	assert.equal(connection.name, database);
+	assert.equal((await connection.collection('boundary_sites').deleteOne({ _id: '4,0' })).deletedCount, 1);
+	assert.equal((await (await request('/api/world/diagnostics')).json()).status, 'failed');
+	assert.equal((await post({ coordinates: [{ x: 3, y: 0 }] })).status, 409);
+	assert.equal(await connection.collection('boundary_sites').countDocuments(), 167);
+	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
 	console.log('HTTP checks passed: exact 9 then 3 requests, validation, read-only map, asset bytes, and full server restart persistence.');
 } catch (error) {
 	// Assertion messages contain only fixture data. Other driver failures are deliberately redacted.
-	console.error(error instanceof assert.AssertionError ? error.message : `HTTP integration failed during ${phase} (${error?.name || 'Error'}). Check Atlas access, build output, and port 43127.`);
+	if (phase === 'browser') console.error(error.message.split('\n').slice(0, 6).join('\n'));
+	console.error(error instanceof assert.AssertionError ? error.message : `HTTP integration failed during ${phase} (${error?.name || 'Error'}). Check MongoDB access, build output and ${base}.`);
 	process.exitCode = 1;
 } finally {
 	await stop();

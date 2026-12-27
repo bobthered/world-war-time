@@ -43,7 +43,8 @@ export function sampleTerrain(recipe: Recipe, worldX: number, worldY: number) {
 	let elevation = 0;
 	for (const site of recipe.terrain.sites) {
 		const d2 = (worldX - site.x) ** 2 + (worldY - site.y) ** 2;
-		const t = Math.max(0, 1 - d2 / recipe.terrain.radius ** 2);
+		if (d2 >= recipe.terrain.radius ** 2) continue;
+		const t = 1 - d2 / recipe.terrain.radius ** 2;
 		const weight = t ** 4;
 		weights[site.biome] += weight;
 		elevation += site.elevation * weight;

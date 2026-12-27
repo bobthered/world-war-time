@@ -5,9 +5,13 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
+		"demo": "npm run build:browser && node scripts/demo.mjs",
 		"start": "node --env-file-if-exists=.env build",
 		"test": "vitest run",
+		"build:browser": "vite build --mode browser-test",
+		"test:local": "npm run build:browser && node scripts/test-local.mjs",
 		"test:integration": "node --env-file=.env scripts/test-integration.mjs",
+		"test:browser": "npm run build:browser && node --env-file=.env scripts/test-http.mjs --browser",
 		"test:http": "node --env-file=.env scripts/test-http.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
@@ -21,6 +25,8 @@
 		"@sveltejs/vite-plugin-svelte": "^7.2.0",
 		"@tailwindcss/vite": "^4.3.3",
 		"@types/node": "^26.6.6",
+		"mongodb-memory-server-core": "^10.4.3",
+		"playwright-core": "^1.66.1",
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.6.0",
 		"tailwindcss": "^4.3.3",
@@ -34,6 +40,7 @@
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.66.0",
+		"ajv": "^8.21.0",
 		"mongoose": "^9.11.4",
 		"sveltewind": "^4.15.0"
 	}

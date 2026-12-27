@@ -10,7 +10,7 @@
 - Keep Tailwind CSS 4 and Sveltewind palettes/source scanning in src/app.css. Initialize the Sveltewind theme in the root layout.
 - Use SvelteKit 3's `#lib` imports and Svelte 5 runes. Keep database access out of browser modules.
 - Management inspection must be read-only. Generation requires an explicit POST/action. Do not expose recipe edit/delete operations.
-- Acquisition accepts only explicit missing coordinates (1–9); never expand a request into a full neighborhood. See docs/api.md and docs/acquire.schema.json for the Godot contract.
+- Acquisition accepts only explicit missing coordinates (1–9); never expand a request into a full neighborhood. See docs/api.md, docs/acquire.schema.json and docs/acquire-response.schema.json for the Godot contract.
 - Keep boundary sites immutable and retain their finite-support field interpretation across generator updates. New recipes must embed all sites that can influence their edges and corners.
 - Never overwrite existing quadrant recipes. Coordinate identity and shared boundary constraints must be protected by persistence safeguards, not merely UI conventions.
 - Keep `.env` untracked; `.env.example` documents configuration without credentials. The app must start without Atlas credentials and clearly describe unavailable database operations.
@@ -18,9 +18,12 @@
 ## Commands (run from backend/)
 
 - `npm ci`: install the locked dependencies.
-- `npm run dev -- --host 127.0.0.1`: local development.
+- `npm run dev -- --host 127.0.0.1 --port 5175 --strictPort` runs the local server at the game client’s development URL.
+- `npm run demo` opens an isolated temporary world on loopback port 43128. Stop it before local or browser tests. Never point saved playthroughs at the temporary world.
 - `npm run check`: Svelte and TypeScript checks.
 - `npm test`: automated tests.
+- `npm run test:local` runs the persistence, HTTP and browser suites with disposable local MongoDB after a production build. Chrome or Edge is required.
+- `npm run test:browser` builds a separate browser test origin on port 43128 and exercises the atlas with a temporary database using .env credentials.
 - `npm run test:integration`: Atlas tests using .env credentials and a randomly named temporary `wwt_test_*` database, removed afterward. Never run destructive tests against the configured gameplay database.
 - `npm run test:http`: after building, exercise the real HTTP server and its restart persistence on loopback port 43127, using another isolated temporary database.
 - `npm run build`: production build.

@@ -50,3 +50,10 @@ export async function readAcquisition(request: Request) {
 	catch { throw new InputError('Malformed JSON.'); }
 	return acquisition(body);
 }
+
+export function areaQuery(params: URLSearchParams, minimum = 0) {
+	const center = { x: queryInteger(params.get('x'), 0), y: queryInteger(params.get('y'), 0) };
+	const radius = queryInteger(params.get('radius'), 2);
+	if (radius < minimum || radius > 4) throw new InputError('Inspection radius must be ' + minimum + ' to 4.');
+	return { center, radius };
+}
