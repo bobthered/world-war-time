@@ -28,6 +28,14 @@ func _run() -> void:
 		absf(south.length() - up.length()) < 0.001 and east.y > 0 and south.y > 0,
 		"Isometric projection must foreshorten all three axes equally")
 	check(root.get_visible_rect().size == Vector2(640, 480), "Wrong viewport size")
+	var pixels_per_metre := camera.unproject_position(camera.global_basis.x).distance_to(origin)
+	check(is_equal_approx(pixels_per_metre, 12.0), "Unexpected orthographic zoom")
+	var traveler := player.get_node("Traveler/TravelerBody") as MeshInstance3D
+	var height := traveler.to_global(traveler.get_aabb().end).y - player.global_position.y
+	check(height > 1.8 and height < 1.9, "Traveler should be human scale")
+	var tree := current_scene.find_child("Maple", true, false) as MeshInstance3D
+	check(tree != null and tree.global_basis.y.length() * tree.get_aabb().size.y > 5.0 * height,
+			"Maples should tower above the traveler")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT
 		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_INTEGER
 		and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP,
@@ -39,7 +47,7 @@ func _run() -> void:
 	var last := start
 	Input.action_press("move_left")
 	Input.action_press("move_up")
-	for frame in 55:
+	for frame in 65:
 		await process_frame
 		var point := camera.unproject_position(marker)
 		var shift := point - start
@@ -82,7 +90,7 @@ func _run() -> void:
 		last = point
 		lead = maxf(lead, absf(camera.unproject_position(player.position).x - 320.0))
 	Input.action_release("move_right")
-	check(last.x < start.x - 50, "Right input did not move right on screen")
+	check(last.x < start.x - 3.0 * pixels_per_metre, "Right input did not travel three metres")
 	check(lead < 100, "Player drifted too far from the camera")
 	# Screen down-right follows the world's positive X path to the east wall.
 	player.position = Vector3.ZERO
@@ -90,10 +98,11 @@ func _run() -> void:
 		await process_frame
 	Input.action_press("move_right")
 	Input.action_press("move_down")
-	for frame in 410:
+	for frame in 820:
 		await process_frame
 	Input.action_release("move_down")
 	Input.action_release("move_right")
-	check(player.position.x > 14.8 and player.position.x < 15.1, "Missed perimeter wall")
+	check(absf(player.position.x - 31.08) < 0.05 and absf(player.position.z) < 0.01,
+			"Missed perimeter wall or hit an obstacle on the road")
 	print("Player at wall: ", player.position, ", maximum horizontal lead in pixels: ", lead)
 	quit(1 if failed else 0)

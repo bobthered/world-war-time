@@ -14,6 +14,8 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Doubled the orthographic camera span to 40 metres and the courtyard width to 64 metres. Extended terrain and forest scenery beyond the walls.
+- Rescaled the traveler, lanterns and collisions, rebuilt the maple model with taller trunks and wider crowns, and widened the canopy cutaway to show the road ahead. Tests now check zoom, model scale and the longer route to the perimeter.
 - The courtyard uses an isometric orthographic view with screen-relative controls and whole-pixel tracking. Camera tests check equal axis lengths and movement direction.
 - The game and UI render at 640×480 with integer scaling and antialiasing disabled. The elevated orthographic camera steps one native pixel at a time per axis.
 - F5 opens the courtyard and F2 toggles the existing API connection test.

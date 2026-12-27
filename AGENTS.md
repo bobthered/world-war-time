@@ -2,7 +2,9 @@
 
 ## Scope and workflow
 
-- After updating changelogs and verifying completed work, automatically commit only the task's changes and push the current branch to GitHub via `origin`. Leave unrelated edits and staging intact. Start the commit message with `fix: `, `feat: `, or `refactor: `. Verify the remote branch and report the commit hash, message, and push result. If blocked, report the issue and preserve local work. Never force-push.
+- **Commit and publish completed work to GitHub before the final response.** After updating changelogs and verifying the work, automatically commit the task's changes and push the current branch to `origin`. A suggested commit message alone does not complete the task.
+- Leave unrelated edits and staging intact. Start each commit message with `fix: `, `feat: `, or `refactor: `. Never force-push.
+- Verify that the remote branch contains the commit and report the hash, message and push result. If blocked, preserve local work and report the specific blocker.
 - Maintain `CHANGELOG.md` at the repository root and in each first-level component directory (`game/`, `backend/`, `frontend/`). Record every completed change in the root changelog and in each affected component's changelog. The root covers the whole project; component changelogs contain only changes for that component. Preserve existing history and add entries under `Unreleased`, grouped by date. Do not describe planned work as completed.
 - This repository is the project root. Keep game, backend, and public website work here, not in a temporary chat workspace.
 - Preserve the distinction between agreed requirements and proposals below. Do not treat an earlier assistant suggestion as user approval.

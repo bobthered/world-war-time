@@ -16,6 +16,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Clarified that every completed task requires a commit and a verified GitHub push before the final response.
+- The isometric camera shows four times as much ground. The courtyard now spans 64 metres, with taller maples, a human-sized traveler and clearer paths beneath the trees.
 - The backend batches acquisition, validates immutable records and returns only the asset revisions referenced by the requested recipes. Missing or conflicting shared sites block affected generation.
 - Typed Mongoose schemas validate backend world records and their storage keys before insertion.
 - The courtyard uses an isometric orthographic view with screen-relative controls and whole-pixel tracking. Camera tests check equal axis lengths and movement direction.

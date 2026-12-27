@@ -26,7 +26,8 @@ func _target_pixel() -> Vector2i:
 
 func _place_camera() -> void:
 	var offset := Vector2(_pixel) * _pixel_size()
-	global_position = global_basis * Vector3(offset.x, offset.y, 40.0)
+	# Keep the near plane in front of even the closest treetops at the perimeter.
+	global_position = global_basis * Vector3(offset.x, offset.y, 100.0)
 
 
 func _pixel_size() -> float:

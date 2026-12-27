@@ -16,9 +16,11 @@ void fragment() {
 	vec3 relative = world_position - traveler;
 	vec3 view_offset = mat3(VIEW_MATRIX) * relative;
 	float radius = length(view_offset.xy);
-	if (!is_player && relative.y > -1.0 && view_offset.z > 0.0 && radius < 1.75) {
-		// Clear the character's silhouette and dither only the rim.
-		if (radius < 1.4 || mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) < 1.0) {
+	if (!is_player && world_position.y > 0.2 && view_offset.z > 0.0) {
+		// Open a wider window beneath the canopy so the path ahead stays visible.
+		float opening = mix(1.5, 4.0, smoothstep(2.0, 5.0, world_position.y));
+		if (radius < opening || (radius < opening * 1.2 &&
+				mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) < 1.0)) {
 			discard;
 		}
 	}
@@ -26,7 +28,7 @@ void fragment() {
 	// Keep light bands locked to the scenery as the camera tracks.
 	float warmth = 0.0;
 	for (int i = 0; i < 4; i++) {
-		float d = length(vec3(world_position.xz - lamps[i], (world_position.y - 2.8) * 0.5));
+		float d = length(vec3(world_position.xz - lamps[i], (world_position.y - 2.1) * 0.5));
 		warmth += max(0.0, 1.0 - d * 0.28);
 	}
 	warmth = floor(warmth * 9.0) / 9.0;

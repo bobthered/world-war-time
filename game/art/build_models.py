@@ -147,23 +147,26 @@ def paving(m, x, y, w, d):
 
 
 def terrain(m):
-    m.box(0,0,-1,78,90,.92,"203952")
-    for _ in range(2500):
-        x,y = rand(-34,34),rand(-41,41)
-        disk(m,x,y,rand(-.075,-.04),rand(.45,2.8),rand(.4,2.5),
+    # Include the visible ground beyond the walls at all four corners.
+    m.box(0,0,-1,164,164,.92,"203952")
+    for _ in range(4700):
+        x,y = rand(-80,80),rand(-80,80)
+        disk(m,x,y,rand(-.075,-.04),rand(.65,4.4),rand(.6,3.9),
              pick(["1e344d","233c56","20505d","1c4559","273556","214452"]),8,.26)
-    for j in range(-24,25):
-        for i in range(-19,20):
-            x,y = (i + (j%2)*.5)*1.75, j*1.58
+    for j in range(-60,61):
+        for i in range(-55,56):
+            x,y = (i + (j%2)*.5)*1.43, j*1.28
             # A worn path crosses an octagonal flagstone clearing.
             dist = min(abs(x - 1.1*sin(y*.23)) - 2.2,
                        abs(y - 1.6*sin(x*.28)) - 1.8, math.hypot(x, y) - 4.8)
             if dist < rand(-.3,1.6):
-                paving(m,x,y,rand(1.49,1.7),rand(1.36,1.54))
+                paving(m,x,y,rand(1.23,1.4),rand(1.1,1.25))
             elif dist < 2.2:
                 disk(m,x,y,.008,.5,.34,"425b78",6)
-    for _ in range(6100):
-        x,y = rand(-31,31),rand(-34,34)
+    for i in range(10500):
+        # Concentrate finer detail in the playable area.
+        reach = 37 if i < 6200 else 80
+        x,y = rand(-reach,reach),rand(-reach,reach)
         if abs(x - 1.1*sin(y*.23)) < 2.8 or abs(y - 1.6*sin(x*.28)) < 2.25 or x*x+y*y < 27:
             continue
         shade = pick(["116370","1b7073","227576","306684","237783","265370","318a80"])
@@ -188,33 +191,34 @@ def terrain(m):
             for sign, color in [(1,"95a6b0"),(-1,"3e4c6c")]:
                 side = (cos(a+sign*.15)*2.65, sin(a+sign*.15)*2.65,.066)
                 m.face([origin,side,tip],color,False)
-    for _ in range(1800):
-        x,y=rand(-24,24),rand(-27,27)
+    for _ in range(2600):
+        x,y=rand(-36,36),rand(-36,36)
         if x*x+y*y > 1.9:
             disk(m,x,y,rand(.067,.08),rand(.025,.135),rand(.025,.07),
                  pick(["bf5342","e88d3e","ee7351","549592","354763"]),5)
 
 
 def tree(m,x,y,z=0):
-    disk(m,x+.6,y+.4,.09,2.45,1.6,"1a2a47")
+    disk(m,x+.6,y+.4,.11,3.95,2.9,"1a2a47")
     for i in range(6):
         a = i*tau/6
-        m.lathe(x,y,[(z,.26,.24,cos(a)*.9,sin(a)*.9),(z+.78,.23,.2)],"463050",5)
-    m.lathe(x,y,[(z,.75,.69),(z+1.2,.39,.37,.12,0),(z+2.4,.32,.28,-.25,0),
-                 (z+4,.19,.15,.23,0)],"513452",7,rough=.18)
+        m.lathe(x,y,[(z,.26,.24,cos(a)*1.28,sin(a)*1.28),(z+1.4,.29,.25)],"463050",5)
+    m.lathe(x,y,[(z,.86,.82),(z+1.6,.52,.46,.12,0),(z+4.6,.4,.38,-.25,0),
+                 (z+9,.2,.18,.42,0)],"513452",7,rough=.18)
     for i in range(6):
         a = tau*i/6
-        m.lathe(x,y,[(z+1.65,.2,.25),(z+3.2,.13,.13,cos(a)*1.4,sin(a)*1.4)],"523456",5)
+        m.lathe(x,y,[(z+3.3+i*.32,.34,.3,-.15,0),
+                     (z+6.9+i*.38,.14,.14,cos(a)*2.6,sin(a)*2.6)],"523456",5)
     for i in range(12):
         a = i * 2.4
-        radius = 1.8*(1-i/13)
+        radius = 3.3*(1-i/13)
         xx,yy = x+cos(a)*radius,y+sin(a)*radius
-        h = z+2.65+.19*i+rand(-.32,.32)
-        m.lathe(xx,yy,[(h,.48,.48),(h+.46,1.42,1.25),(h+1.17,1.1,1.03),
-                       (h+1.65,.4,.33)],pick(["b92853","d53d44","e0503e","ee6937"]),7,a,.22)
+        h = z+5.35+.42*i+rand(-.55,.55)
+        m.lathe(xx,yy,[(h,.84,.84),(h+1.03,2.54,2.28),(h+2.5,2.05,1.88),
+                       (h+3.6,.74,.63)],pick(["b92853","d53d44","e0503e","ee6937"]),7,a,.22)
         for _ in range(18):
             u = rand(0,tau)
-            disk(m,xx+1.04*cos(u),yy+1.05*sin(u),h+rand(.87,1.56),.21,.18,
+            disk(m,xx+1.94*cos(u),yy+1.93*sin(u),h+rand(1.86,3.4),.32,.29,
                  pick(["ff9843","ef4b35","ffbd57","e34949"]),5,.35)
 
 

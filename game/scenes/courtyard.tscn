@@ -8,8 +8,8 @@
 [ext_resource type="PackedScene" path="res://scenes/main.tscn" id="6"]
 
 [sub_resource type="CapsuleShape3D" id="Body"]
-radius = 0.43
-height = 1.9
+radius = 0.32
+height = 1.86
 
 [node name="Courtyard" type="Node3D"]
 script = ExtResource("1")
@@ -21,18 +21,20 @@ motion_mode = 1
 script = ExtResource("4")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
-position = Vector3(0, 0.95, 0)
+position = Vector3(0, 0.93, 0)
 shape = SubResource("Body")
 
 [node name="Traveler" parent="Player" instance=ExtResource("3")]
 rotation = Vector3(0, 0.7853982, 0)
+scale = Vector3(0.74, 0.74, 0.74)
 
 [node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
 rotation = Vector3(-0.6154797, 0.7853982, 0)
-position = Vector3(22.805, 23.672, 22.805)
+position = Vector3(57.452, 58.302, 57.452)
 projection = 1
 current = true
-size = 20.0
+size = 40.0
+far = 240.0
 script = ExtResource("5")
 target = NodePath("../Player")
 
