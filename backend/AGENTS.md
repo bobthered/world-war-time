@@ -1,7 +1,7 @@
 # Backend conventions
 
 - Read the root AGENTS.md for shared world and client/server architecture.
-- When finishing work, always provide a suggested Git commit message in the final response, prefixed with `fix: `, `feat: `, or `refactor: `. Do not commit anything; provide the message only.
+- Follow the root Git workflow. After verification, automatically commit the task's changes with a `fix: `, `feat: `, or `refactor: ` message and push the current branch to GitHub via `origin`. Verify and report the result.
 - Record completed backend changes in both `backend/CHANGELOG.md` and the root `CHANGELOG.md`, under `Unreleased` grouped by date. Preserve history. Keep the backend changelog limited to backend changes; the root changelog covers all affected components.
 - This component uses SvelteKit 3, Svelte 5, TypeScript, and npm. Keep package-lock.json updated; do not introduce another package manager.
 - Use MongoDB Atlas with Mongoose models. Keep connection code and models under src/lib/server/. Read credentials from private server environment variables; never expose or log the URI.

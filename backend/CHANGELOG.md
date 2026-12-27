@@ -4,6 +4,12 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ## Unreleased
 
+### 2026-12-27
+
+#### Changed
+
+- Backend instructions now follow the project workflow for automatic commits and verified GitHub pushes.
+
 ### 2026-10-31
 
 #### Added

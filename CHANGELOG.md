@@ -4,6 +4,12 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ## Unreleased
 
+### 2026-12-27
+
+#### Changed
+
+- Project and backend instructions now require automatically committing verified task changes, pushing to GitHub, and reporting the result.
+
 ### 2026-10-31
 
 #### Added
