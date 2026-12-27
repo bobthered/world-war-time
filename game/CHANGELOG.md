@@ -34,6 +34,8 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Death now restores level 1, zero XP and full health and stamina. Old level 0 saves advance to level 1 on load while retaining their items and any health or stamina deficit. Added checks for both recovery snapshots and old saves.
+
 - Updated the default API port to 43126. The F2 connection test checks world storage and displays sector count and area when connected.
 - Doubled the orthographic camera span to 40 metres and the courtyard width to 64 metres. Extended terrain and forest scenery beyond the walls.
 - Rescaled the traveler, lanterns and collisions, rebuilt the maple model with taller trunks and wider crowns, and widened the canopy cutaway to show the road ahead. Tests now check zoom, model scale and the longer route to the perimeter.

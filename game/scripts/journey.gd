@@ -2,6 +2,7 @@ extends RefCounted
 ## A local playthrough owns its rewards and world changes. Two alternating
 ## snapshots allow recovery if a write is interrupted, including on Windows.
 const SLOTS := 3
+const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
 const VERSION := 2
 const Inventory := preload("res://scripts/inventory.gd")
@@ -13,7 +14,7 @@ var slot := 1
 var revision := 0
 var folder := ""
 var fault := ""
-var level := 1
+var level := STARTING_LEVEL
 var xp := 0
 var health := 100
 var stamina := 100.0
@@ -116,7 +117,7 @@ func restart_life() -> void:
 	var bank := inventory.vault
 	inventory = Inventory.new(false)
 	inventory.vault = bank
-	level = 0
+	level = STARTING_LEVEL
 	xp = 0
 	style = 0
 	armored = false
@@ -188,6 +189,11 @@ func _read(number: int) -> Dictionary:
 		var storage := Inventory.new()
 		if not storage.restore(data):
 			continue
+		# Earlier death saves used level 0. Preserve any HP and stamina deficits.
+		if data.level == 0:
+			data.level = STARTING_LEVEL
+			data.health += 10
+			data.stamina += 5
 		data.storage = storage
 		if not Cartography.valid(data.get("map", {})):
 			continue

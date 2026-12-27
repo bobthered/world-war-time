@@ -29,6 +29,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Corrected the death reset to level 1 with zero XP. Existing level 0 characters resume at level 1 with their banked items intact.
+
 - Godot now connects to port 43126 and checks database access through world statistics in the F2 panel.
 - The backend development server now uses a fixed Godot API base URL of `http://127.0.0.1:43126`.
 - Clarified that every completed task requires a commit and a verified GitHub push before the final response.

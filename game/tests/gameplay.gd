@@ -264,6 +264,13 @@ func run(scene: World) -> bool:
 		"Pre-map saves must open without inheriting charted areas")
 	check(upgraded.bag.Coins + upgraded.inventory.vault[0].count == 2400, "Legacy overflow lost coins")
 	check(upgraded.save() and upgraded.open(test.folder, 3), "Migrated inventory did not reload")
+	# Simulate a character who died under the previous level-zero rule.
+	upgraded.level = 0
+	upgraded.health = upgraded.max_health() - 7
+	upgraded.stamina = upgraded.max_stamina() - 3
+	check(upgraded.save() and upgraded.open(test.folder, 3) and upgraded.level == 1
+		and upgraded.health == 93 and upgraded.stamina == 97 and upgraded.bag.Wood == 9
+		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 2400, "Level-zero save migration")
 	return not failed
 
 
@@ -408,17 +415,19 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_place(start + Vector3.LEFT * 5)
 	game.player.hit(1000, Vector3.LEFT)
 	var immediate := Journey.new()
-	check(immediate.open(game.journey.folder, 1) and immediate.level == 0 and
+	check(immediate.open(game.journey.folder, 1) and immediate.level == 1 and
 		immediate.inventory.vault[0] == blade, "Death did not save immediately")
 	for i in 2:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(immediate._path(1, i)).substr(65))
-		check(data.level == 0 and data.pack.count(null) == 16, "Backup can resurrect dead character")
+		check(data.level == 1 and data.xp == 0 and data.health == 100 and data.stamina == 100
+			and data.pack.count(null) == 16, "Backup did not capture the level 1 reset")
 	await _frames(90)
 	if not await _loaded() or not await _restart():
 		return false
 	var fresh := game.journey
 	check(game.sector == Vector2i.ZERO and game.player.position.is_equal_approx(start)
-		and fresh.health == fresh.max_health() and fresh.level == 0 and fresh.xp == 0
+		and fresh.health == fresh.max_health() and fresh.stamina == fresh.max_stamina()
+		and fresh.level == 1 and fresh.xp == 0 and fresh.target_xp() == 30
 		and fresh.inventory.pack.count(null) == 16 and fresh.weapon == -1 and not fresh.armored
 		and not fresh.reinforced and fresh.style == 0 and fresh.changes.is_empty()
 		and fresh.chart.snapshot() == initial_map and _find("interactions", "12,12/cache") != null
@@ -445,7 +454,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		return false
 	check(game.journey.level == 1 and game.journey.inventory.vault.count(null) == 24,
 		"Death crossed playthroughs")
-	print("PASS: deposit, withdrawal, weapon stats, level 0 reset, vault and both backups")
+	print("PASS: deposit, withdrawal, weapon stats, level 1 reset, vault and both backups")
 	return not failed
 
 

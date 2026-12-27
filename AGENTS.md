@@ -25,7 +25,7 @@
 ## Core difficulty and discovery
 
 - **World War Time should be very hard.** Keep exploration and combat demanding as the player levels up. Treat this as a core design requirement.
-- Death returns the player to the starting sector at level 0. Lose all carried and equipped items. Keep banked items safe within that playthrough. Never clear immutable recipes, verified assets or another slot.
+- Death returns the player to the starting sector at level 1 with zero XP. Lose all carried and equipped items. Keep banked items safe within that playthrough. Never clear immutable recipes, verified assets or another slot.
 - Limit carried items through a finite inventory grid. Allow vault transfers at banks. Roll the type and combat stats of every weapon drop procedurally and preserve those rolls across saves.
 - Base each new sector's difficulty on the level of the player whose exploration first causes the server to generate it. This includes newly seeded neighbors in that player's 3×3 acquisition. A later visitor or level increase must never rescale an existing sector.
 - Preserve the initial difficulty in the immutable shared recipe for all playthroughs. Keep combat and progression local. The exact level curve, bounds, neighboring difficulty rules and handling of simultaneous discoveries remain open. Preserve legacy recipes when adding support.
