@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal moved(previous: Vector3)
+
 const SPEED := 2.5
 var stride := 0.0
 var controls_enabled := true
@@ -32,7 +34,10 @@ func _physics_process(delta: float) -> void:
 		if absf(ahead.y) > 0.15 and ahead.y * input.y > 0:
 			input.y = 0
 		velocity = (right * input.x + down * input.y) * SPEED
+	var previous := position
 	move_and_slide()
+	if previous != position:
+		moved.emit(previous)
 
 	var distance := get_position_delta().length()
 	if distance > 0.0001:

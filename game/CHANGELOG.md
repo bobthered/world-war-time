@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- F5 opens an explorable world with rolling hills, blended biomes, seeded scenery, paths and verified landmark markers. A moving window loads up to 25 nearby chunks and preserves whole-pixel camera movement across origin shifts.
+- The game caches recipes and verified landmark bytes locally, requests missing neighbors on sector entry, and supports offline traversal, mist at unavailable boundaries and manual retry with R.
+- The live exploration suite now drives the main scene and verifies client terrain seams, repeatable reloads, offline restrictions, changed world identity and asset recovery. The standalone courtyard shares its player, camera and diagnostics with the main scene.
 - Quadrant coordinate and missing-neighbor calculations, read-only world statistics and diagnostics, and a temporary-world integration test that crosses the 800-metre boundary, backtracks and verifies all twelve recipes and 301 boundary samples.
 - A playable 3D courtyard with eight-direction movement, collisions, an animated traveler, and a cutaway for foreground obstacles.
 - Blender source and six original low-poly GLBs with vertex colors and stepped lantern lighting.

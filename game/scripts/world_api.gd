@@ -1,6 +1,5 @@
 extends Node
-## HTTP transport only. Acquisition, verified asset caching and saves belong to
-## future client systems. Calling acquire_quadrants can create server recipes.
+## HTTP transport only. Calling acquire_quadrants can create server recipes.
 
 
 func get_base_url() -> String:
@@ -11,6 +10,26 @@ func get_base_url() -> String:
 
 func get_asset_manifest() -> Dictionary:
 	return await _request_json("/api/assets")
+
+
+func get_world() -> Dictionary:
+	return await _request_json("/api/world")
+
+
+func get_asset_bytes(path: String, byte_count: int) -> PackedByteArray:
+	var request := HTTPRequest.new()
+	request.timeout = float(ProjectSettings.get_setting("world_api/timeout_seconds", 10.0))
+	request.body_size_limit = byte_count
+	request.max_redirects = 0
+	add_child(request)
+	if request.request(get_base_url() + path) != OK:
+		request.queue_free()
+		return PackedByteArray()
+	var response: Array = await request.request_completed
+	request.queue_free()
+	if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
+		return PackedByteArray()
+	return response[3]
 
 
 func get_world_stats() -> Dictionary:
@@ -51,6 +70,8 @@ func _request_json(
 	# A separate node per request permits independent concurrent requests.
 	var request := HTTPRequest.new()
 	request.timeout = float(ProjectSettings.get_setting("world_api/timeout_seconds", 10.0))
+	request.body_size_limit = 2 * 1024 * 1024
+	request.max_redirects = 0
 	add_child(request)
 	var headers := PackedStringArray(["Accept: application/json"])
 	var body := ""

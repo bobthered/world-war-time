@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://scripts/stage.gd"
 
 const MAPLE := preload("res://assets/maple.glb")
 const ROCK := preload("res://assets/rock.glb")
@@ -6,12 +6,9 @@ const LANTERN := preload("res://assets/lantern.glb")
 const WALL := preload("res://assets/wall.glb")
 const WALL_DISTANCE := 32
 const LAMPS := [Vector2(-4, -9), Vector2(4, -9), Vector2(8, 4), Vector2(-5, 9)]
-var paint := ShaderMaterial.new()
 
 
 func _ready() -> void:
-	get_window().min_size = Vector2i(640, 480)
-	$Interface/Backdrop/Close.pressed.connect(_toggle_diagnostics)
 	# Keep the crossing and its sightline through the foreground canopy open.
 	for point in [Vector2(-15, 7), Vector2(-19, -16), Vector2(7, -19), Vector2(18, -6),
 			Vector2(-7, -25), Vector2(-10, 19), Vector2(8, 28), Vector2(25, 8),
@@ -33,27 +30,11 @@ func _ready() -> void:
 		for i in range(-WALL_DISTANCE, WALL_DISTANCE + 1, 2):
 			_prop(WALL, Vector2(side * WALL_DISTANCE, i), Vector2(2, 1.2), PI / 2)
 
-	paint.shader = preload("res://assets/paint.gdshader")
-	paint.set_shader_parameter("lamps", PackedVector2Array(LAMPS))
-	var fabric := paint.duplicate()
-	fabric.set_shader_parameter("is_player", true)
-	for mesh in find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = fabric if $Player.is_ancestor_of(mesh) else paint
-
-	var shadow := MeshInstance3D.new()
-	shadow.mesh = CylinderMesh.new()
-	shadow.mesh.height = 0.01
-	shadow.position = Vector3(0.09, 0.1, 0.06)
-	shadow.scale = Vector3(1.21, 1, 0.9)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color("242043")
-	shadow.material_override = ink
-	$Player.add_child(shadow)
+	super()
 
 
-func _process(_delta: float) -> void:
-	paint.set_shader_parameter("traveler", $Player.global_position + Vector3.UP * 0.93)
+func _lamps() -> Array:
+	return LAMPS
 
 
 func _add_distant_trees() -> void:
@@ -89,13 +70,3 @@ func _prop(scene: PackedScene, point: Vector2, footprint: Vector2, yaw := 0.0, m
 		model.rotation.y = point.x * 1.75
 	body.add_child(model)
 	add_child(body)
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and not event.is_echo() and event.keycode == KEY_F2:
-		_toggle_diagnostics()
-
-
-func _toggle_diagnostics() -> void:
-	$Interface/Backdrop.visible = not $Interface/Backdrop.visible
-	$Player.controls_enabled = not $Interface/Backdrop.visible

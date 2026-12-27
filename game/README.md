@@ -1,6 +1,14 @@
 # World War Time — Godot client
 
-Open `project.godot` in the standard Godot 4.7 editor (tested with 4.7.2) and press **F5** to play the 3D courtyard. Move with **WASD** or **arrow keys**. **F2** toggles backend diagnostics. The courtyard runs locally without a server.
+Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5** to explore the world. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
+
+## Exploring the world
+
+Each launch starts six metres south of the landmark in sector (0, 0). The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. The client uses only local content when the neighborhood is already complete. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
+
+Recipes and the verified landmark live under `user://worlds/`, grouped by backend URL, world identity and schema. The current v1 reader accepts the pinned prototype landmark revision. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+
+The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Seeded scenery remains nonblocking under the v1 open-ground policy. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
 On Windows, install the standard editor with `winget install --id GodotEngine.GodotEngine --exact --source winget --scope user`. Restart your terminal after installation to pick up PATH changes; if command aliases are unavailable, run the executable from the installation directory.
 
@@ -8,7 +16,7 @@ On Windows, install the standard editor with `winget install --id GodotEngine.Go
 
 Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the largest integer scale that fits, with borders as needed. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
 
-The orthographic camera looks diagonally across the courtyard at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen, so holding two directions follows the diagonal paths.
+The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
 The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. At 30 fps this matches the traveler's horizontal speed of 2.5 m/s. At lower frame rates the camera can trail behind. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
 
@@ -35,6 +43,7 @@ Change `world_api/base_url` in `project.godot`, or launch Godot with the `WWT_AP
 The `WorldApi` autoload provides asynchronous methods:
 
 - `await WorldApi.get_asset_manifest()` — read available asset metadata.
+- `await WorldApi.get_world()` — check world identity before expanding an existing cache.
 - `await WorldApi.get_world_stats()` — read server-wide discovery totals.
 - `await WorldApi.get_world_diagnostics(center, radius)` — check existing terrain boundaries within a radius of 0–4 quadrants.
 - `await WorldApi.get_quadrant(Vector2i(x, y))` — read an existing recipe; a missing recipe returns 404.
@@ -42,7 +51,7 @@ The `WorldApi` autoload provides asynchronous methods:
 
 Each returns `{ok, status, data, error}`. Errors contain `code` and `message`; transport failures use status 0 when there is no HTTP response. There are no automatic retries or background refreshes. Native Godot HTTP requests do not require browser CORS configuration or an Origin header. See the [backend API contract](../backend/docs/api.md) and [Godot HTTPRequest reference](https://docs.godotengine.org/en/stable/classes/class_httprequest.html).
 
-The normal courtyard uses a fixed layout and makes no discovery requests. The exploration test below acquires 3×3 neighborhoods in memory. Asset downloading and verification, durable recipe caches, local timelines, recipe terrain and combat remain future work.
+`await WorldApi.get_asset_bytes(path, byte_count)` returns a bounded byte array for local verification. The client checks the exact size and SHA-256 before decoding the landmark.
 
 ## Validation
 
@@ -70,4 +79,4 @@ try {
 }
 ```
 
-The test maps the courtyard spawn to (794, 400) metres, acquires nine recipes and walks the player east across X = 800 using movement inputs. Entry into (1, 0) requests only (2, −1), (2, 0) and (2, 1). The player walks back without a third POST. The test reads all twelve stored recipes back and checks the boundary report. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
+The test starts the F5 scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.

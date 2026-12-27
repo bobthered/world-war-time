@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/stage.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/world.gd" id="2"]
+[ext_resource type="Material" path="res://assets/mist.tres" id="3"]
+
+[sub_resource type="PlaneMesh" id="MistPlane"]
+size = Vector2(160, 160)
+
+[node name="World" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Mist" type="MeshInstance3D" parent="."]
+position = Vector3(16, -0.1, -16)
+mesh = SubResource("MistPlane")
+material_override = ExtResource("3")
+
+[node name="Status" type="Label" parent="Interface" index="1"]
+offset_left = 10.0
+offset_top = 9.0
+offset_right = 630.0
+offset_bottom = 77.0
+theme_override_colors/font_color = Color(1, 0.94, 0.76, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.04, 0.15, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+text = "Opening world…"

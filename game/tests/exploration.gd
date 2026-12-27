@@ -1,17 +1,40 @@
-## Live integration test. Only run against the disposable backend demo.
+## Exercise the F5 scene against a fresh disposable demo only.
 extends SceneTree
 
-const Discovery := preload("res://scripts/quadrant_discovery.gd")
+const World := preload("res://scripts/world.gd")
+const Cache := preload("res://scripts/world_cache.gd")
+const Terrain := preload("res://scripts/terrain.gd")
 const DEMO := "http://127.0.0.1:43128"
-# Keep the normal courtyard and movement scale. Spawn six metres west of the edge.
-const ORIGIN := Vector2i(794, 400)
 const EAST_STRIP := [Vector2i(2, -1), Vector2i(2, 0), Vector2i(2, 1)]
 
+var directory := "user://tests/%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+var game: World
+var requests := []
 var api: Node
-var player: CharacterBody3D
-var recipes := {}
-var world_id := ""
-var requests := 0
+
+
+class Disconnected extends Node:
+	var calls := 0
+	var changed_world := false
+
+	func get_base_url() -> String:
+		return DEMO
+
+	func unavailable() -> Dictionary:
+		calls += 1
+		return {"ok": false, "error": {"message": "Offline"}}
+
+	func get_world() -> Dictionary:
+		if changed_world:
+			return {"ok": true, "data": {"worldId": "another-world"}}
+		return unavailable()
+
+	func acquire_quadrants(_points: Array) -> Dictionary:
+		return unavailable()
+
+	func get_asset_bytes(_path: String, _size: int) -> PackedByteArray:
+		unavailable()
+		return PackedByteArray()
 
 
 func _initialize() -> void:
@@ -23,87 +46,79 @@ func _fail(message: String) -> void:
 	quit(1)
 
 
-func _coordinate() -> Vector2i:
-	return Discovery.coordinate(player.global_position, ORIGIN)
+func _open(transport: Node, spawn: Vector2i) -> bool:
+	if game:
+		game.queue_free()
+		await process_frame
+	game = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	game.spawn = spawn
+	game.cache = Cache.new(transport, directory)
+	game.cache.requesting.connect(func(points): requests.append(points))
+	root.add_child(game)
+	for frame in 900:
+		await process_frame
+		if not game.busy and game.pending.is_empty():
+			return game.started
+	return false
 
 
-func _discover() -> bool:
-	var center := _coordinate()
-	var points := Discovery.missing(center, recipes)
-	print("Entered ", center, " at east ", ORIGIN.x + player.position.x, " m. Missing ", points)
-	if points.is_empty():
-		return true
-	if (requests == 0 and points.size() != 9) or (requests == 1 and points != EAST_STRIP) or requests > 1:
-		push_error("Unexpected acquisition request")
-		return false
-	requests += 1
-	var result: Dictionary = await api.acquire_quadrants(points)
-	if not result.ok:
-		push_error(str(result.error))
-		return false
-	var data: Dictionary = result.data
-	if data.get("schemaVersion") != 1 or data.get("recipes", []).size() != points.size():
-		return false
-	if requests == 1:
-		world_id = data.worldId
-	if world_id.is_empty() or data.worldId != world_id:
-		return false
-	for i in points.size():
-		var recipe: Dictionary = data.recipes[i]
-		var point := points[i]
-		if recipe.worldId != world_id or recipe.coordinate.x != point.x or recipe.coordinate.y != point.y:
-			return false
-		if recipe.dimensions.width != Discovery.METRES or recipe.dimensions.height != Discovery.METRES:
-			return false
-		recipes[point] = recipe
-	return true
-
-
-func _walk(horizontal: String, vertical: String) -> bool:
-	var start := _coordinate()
+func _walk(east: bool) -> bool:
+	var start := game.sector
+	var horizontal := "move_right" if east else "move_left"
+	var vertical := "move_down" if east else "move_up"
+	var camera := root.get_camera_3d()
+	var marker := game.origin + Vector2i(16, 16)
+	var last := camera.unproject_position(game._local(marker))
 	Input.action_press(horizontal)
 	Input.action_press(vertical)
 	for frame in 240:
-		await physics_frame
-		if _coordinate() != start:
+		await process_frame
+		var now := camera.unproject_position(game._local(marker))
+		var step := now - last
+		if step.distance_to(step.round()) > 0.002 or maxf(absf(step.x), absf(step.y)) > 1.002:
+			_fail("Camera jumped during streaming: %s" % step)
+			return false
+		last = now
+		if game.sector != start or game.blocked:
 			break
 	Input.action_release(horizontal)
 	Input.action_release(vertical)
-	if _coordinate() == start:
-		push_error("The player did not cross the sector boundary")
-		return false
-	return await _discover()
+	for frame in 900:
+		await process_frame
+		if not game.busy and game.pending.is_empty():
+			return game.sector != start
+	return false
 
 
 func _run() -> void:
 	api = root.get_node("WorldApi")
 	if api.get_base_url() != DEMO:
-		return _fail("Start the temporary demo and explicitly set WWT_API_BASE_URL to " + DEMO)
+		return _fail("Use the temporary demo and explicitly set WWT_API_BASE_URL to " + DEMO)
 	var before: Dictionary = await api.get_world_stats()
-	if not before.ok:
-		return _fail(str(before.error))
-	if before.data.recipes != 0:
+	if not before.ok or before.data.recipes != 0:
 		return _fail("This test requires a fresh empty demo. No coordinates requested.")
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	await scene_changed
-	player = current_scene.get_node("Player")
-	if _coordinate() != Vector2i.ZERO or not await _discover():
-		return _fail("Starting acquisition failed")
+	if not await _open(api, Vector2i(794, 400)):
+		return _fail("Starting acquisition failed: " + game.problem)
 	var initial: Dictionary = await api.get_world_stats()
-	if not initial.ok or initial.data.recipes != 9:
+	if not initial.ok or initial.data.recipes != 9 or requests.size() != 1 or requests[0].size() != 9:
 		return _fail("Expected exactly nine starting recipes")
-	print("Backend after spawn: ", initial.data.recipes, " recipes")
-	if not await _walk("move_right", "move_down") or _coordinate() != Vector2i.RIGHT:
+	var recipes := game.cache.recipes.duplicate(true)
+	var world_id := game.cache.world_id
+	var first := game.chunks[Vector2i(24, 12)] as Node3D
+	var layout := _layout(first)
+	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed")
+	recipes.merge(game.cache.recipes)
 	var east: Dictionary = await api.get_world_stats()
-	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68:
-		return _fail("Expected twelve recipes covering 7.68 km²")
-	print("Backend after crossing: ", east.data.recipes, " recipes, ", east.data.areaKm2, " km²")
-	if not await _walk("move_left", "move_up") or _coordinate() != Vector2i.ZERO:
+	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
+			or requests.size() != 2 or requests[1] != EAST_STRIP or game.chunks.size() != 25:
+		return _fail("Expected exactly three new sectors and a bounded chunk window")
+	print("Crossed east, requested ", requests[1], " for ", east.data.areaKm2, " km²")
+	if not await _walk(false) or game.sector != Vector2i.ZERO:
 		return _fail("Return trip failed")
 	var after: Dictionary = await api.get_world_stats()
-	if requests != 2 or recipes.size() != 12 or not after.ok or after.data != east.data:
-		return _fail("Backtracking should reuse the acquired recipes without generating more")
+	if requests.size() != 2 or recipes.size() != 12 or not after.ok or after.data != east.data:
+		return _fail("Backtracking should reuse the acquired recipes")
 	for point in recipes:
 		var stored: Dictionary = await api.get_quadrant(point)
 		if not stored.ok or stored.data != recipes[point]:
@@ -115,5 +130,68 @@ func _run() -> void:
 	if report.worldId != world_id or report.status != "passed" or report.generated != 12 \
 			or report.edges != 17 or report.corners != 12 or report.samples != 301:
 		return _fail("Unexpected seam report: " + str(report))
-	print("PASS: two POSTs, twelve unchanged recipes, ", report.samples, " seam samples")
+	if not _seams_match(recipes):
+		return _fail("Client terrain seam mismatch")
+
+	var offline := Disconnected.new()
+	root.add_child(offline)
+	if not await _open(offline, Vector2i(794, 400)) or _layout(game.chunks[Vector2i(24, 12)]) != layout:
+		return _fail("Cached layout did not survive a reload")
+	if not await _walk(true) or offline.calls != 0:
+		return _fail("Cached crossing should require no network calls")
+	if not await _open(offline, Vector2i(2399, 400)) or await _walk(true) or not game.blocked:
+		return _fail("Missing terrain should stop the player")
+	if not game.player.controls_enabled or game.sector != Vector2i(2, 0):
+		return _fail("Unavailable neighbors must leave existing terrain playable")
+	offline.changed_world = true
+	game._refresh()
+	if not game.problem.contains("world changed") or requests.size() != 2:
+		return _fail("A new server identity must stop further acquisition")
+	offline.changed_world = false
+	# Simulate damaged bytes only in this run's private cache.
+	var file := FileAccess.open(game.cache.marker_path(), FileAccess.WRITE)
+	file.store_buffer(PackedByteArray([0, 1, 2]))
+	file.close()
+	if await _open(offline, Vector2i(400, 394)) or game.cache.ready_at(Vector2i.ZERO) \
+			or game.player.controls_enabled:
+		return _fail("Unverified asset accepted")
+	game.cache.api = api
+	game._refresh()
+	for frame in 600:
+		await process_frame
+		if game.started:
+			break
+	if not game.started or requests.size() != 2:
+		return _fail("Asset retry should restore play without requesting recipes")
+	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
 	quit(0)
+
+
+func _layout(chunk: Node3D) -> Array:
+	var result := []
+	for child in chunk.get_children():
+		result.append(child.transform)
+		if child is MeshInstance3D:
+			result.append(child.mesh.get_aabb())
+	return result
+
+
+func _seams_match(recipes: Dictionary) -> bool:
+	var sample := Terrain.sample_field({"radius": 1000, "sites": [
+		{"x": 0, "y": 0, "biome": "meadow", "elevation": 2},
+		{"x": 600, "y": 0, "biome": "forest", "elevation": 6}
+	]}, 0, 0)
+	if not sample.is_equal_approx(Vector4(0.85633143, 0.14366857, 0, 2.57467429)):
+		return false
+	for point: Vector2i in recipes:
+		for direction in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var neighbor: Vector2i = point + direction
+			if not recipes.has(neighbor):
+				continue
+			for i in range(0, 801, 4):
+				var p := neighbor * 800 + Vector2i(direction.y, direction.x) * i
+				var a := Terrain.sample_field(recipes[point].terrain, p.x, p.y)
+				var b := Terrain.sample_field(recipes[neighbor].terrain, p.x, p.y)
+				if a != b:
+					return false
+	return true

@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[sub_resource type="Shader" id="Shader_Mist"]
+code = "shader_type spatial;
+render_mode unshaded;
+
+void fragment() {
+	vec2 p = UV * TAU * 5.0;
+	float cloud = sin(p.x + sin(p.y * 2.0)) + cos(p.y + cos(p.x * 3.0)) + 0.3 * cos(4.0 * (p.x + p.y));
+	float band = floor(cloud * 2.0) / 10.0 + 0.5;
+	ALBEDO = mix(vec3(0.07, 0.08, 0.18), vec3(0.25, 0.28, 0.44), band);
+}"
+
+[resource]
+shader = SubResource("Shader_Mist")

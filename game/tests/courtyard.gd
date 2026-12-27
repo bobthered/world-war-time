@@ -23,7 +23,7 @@ func _run() -> void:
 		"Incorrect quadrant at a signed boundary")
 	check(Discovery.missing(Vector2i(1000000, -1000000), {}).size() == 4,
 		"Out-of-range neighbors must be excluded")
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	change_scene_to_file("res://scenes/courtyard.tscn")
 	await scene_changed
 	var player := current_scene.get_node("Player") as CharacterBody3D
 	var camera := root.get_camera_3d()
