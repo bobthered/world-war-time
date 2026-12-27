@@ -12,6 +12,14 @@ The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 win
 
 The v1 landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. The prototype repeats a small village and ruined arch near each sector center. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play.
 
+### World map
+
+Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. **M** or **Esc** returns to play.
+
+Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. Zoom out to see the coordinates of sectors you have entered. The map records paths, water, biomes, houses, shrines and ruins as you discover them. Opening or panning the map never requests recipes.
+
+Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
+
 ## Your first playthrough
 
 Approach the red maple just above and left of the starting spot. Press **E** when the prompt appears to chop it for three wood. Open the gold chest to the right of the shrine for coins and healing herbs. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
@@ -24,6 +32,7 @@ Approach the red maple just above and left of the starting spot. Press **E** whe
 | Q | Switch between the faster sword and harder-hitting axe |
 | E | Chop, gather, open a chest or rest at the shrine until dusk or morning |
 | H | Consume an herb to restore up to 35 HP |
+| M | Open or close the world map |
 | I or Esc | Pause and open or close the inventory and playthrough menu |
 | C in inventory | Craft and equip the shell vest for five extra defense |
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
@@ -109,3 +118,5 @@ try {
 The test starts the F5 scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
 
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
+
+The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.

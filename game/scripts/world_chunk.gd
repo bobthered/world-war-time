@@ -10,6 +10,8 @@ const STUMP := preload("res://assets/stump.glb")
 const CHEST := preload("res://assets/chest.glb")
 const HERB := preload("res://assets/herb.glb")
 const Beetle := preload("res://scripts/beetle.gd")
+const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
+const RUIN := Vector2(11, 9)
 const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("67ffdf"), Color("ebabe7")]
 
 var field: Terrain
@@ -140,14 +142,13 @@ func _owns(p: Vector2) -> bool:
 
 
 func _village() -> void:
-	for point: Vector2 in [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]:
+	for point: Vector2 in HOUSES:
 		if _owns(point):
 			var house := _prop(COTTAGE, point - base, 1, 0)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
-	var ruin := Vector2(11, 9)
-	if _owns(ruin):
-		var arch := _prop(ARCH, ruin - base, 1, 0)
+	if _owns(RUIN):
+		var arch := _prop(ARCH, RUIN - base, 1, 0)
 		for side in [-1, 1]:
 			_solid(arch, Vector2(1.4, 1.4), Vector3(side * 2.12, 0, 0))
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],

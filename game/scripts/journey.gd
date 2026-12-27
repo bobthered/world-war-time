@@ -2,6 +2,7 @@ extends RefCounted
 ## A local playthrough owns its rewards and world changes. Two alternating
 ## snapshots allow recovery if a write is interrupted, including on Windows.
 const SLOTS := 3
+const Cartography := preload("res://scripts/cartography.gd")
 const VERSION := 1
 const WEAPONS := ["Sword", "Axe"]
 const ITEMS := ["Wood", "Herbs", "Shells", "Coins"]
@@ -18,6 +19,7 @@ var weapon := 0
 var armored := false
 var bag := {"Wood": 0, "Herbs": 0, "Shells": 0, "Coins": 0}
 var changes := {}
+var chart := Cartography.new()
 var hour := 9.0
 var anchor := Vector2i.ZERO
 var offset := Vector2.ZERO
@@ -87,6 +89,8 @@ func _read(number: int) -> Dictionary:
 			continue
 		if (data.weapon != 0 and data.weapon != 1) or data.health < 1 or data.level < 1:
 			continue
+		if not Cartography.valid(data.get("map", {})):
+			continue
 		if data.revision > latest.get("revision", 0):
 			latest = data
 	return latest
@@ -120,6 +124,7 @@ func open(directory: String, number: int) -> bool:
 	for item in ITEMS:
 		bag[item] = int(data.bag[item])
 	changes = data.changes
+	chart.restore(data.get("map", {}))
 	level = int(data.level)
 	xp = int(data.xp)
 	health = clampi(int(data.health), 1, max_health())
@@ -137,7 +142,7 @@ func save() -> bool:
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "bag": bag, "changes": changes,
 		"weapon": weapon, "armored": armored, "level": level, "xp": xp,
-		"health": health, "stamina": stamina
+		"health": health, "stamina": stamina, "map": chart.snapshot()
 	}
 	var payload := JSON.stringify(data, "", true, true)
 	var text := payload.sha256_text() + "\n" + payload

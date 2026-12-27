@@ -8,6 +8,8 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Press M to pause and view a north-up world map with terrain, landmarks, player position and facing. Pan, zoom, recenter and view coordinates for visited sectors.
+- Each playthrough saves its own explored ground offline. Earlier saves begin charting at the traveler's saved position. Tests cover map controls, independent slots, legacy saves, sector boundaries and negative coordinates.
 - Three independent local save slots track position, facing, time, stats, equipment, inventory and permanent object changes. Autosave, manual save, last-slot resume and alternating checksummed snapshots support offline play and recovery.
 - Added sprinting, idle and movement poses, collisions, interaction prompts, falling trees and stumps, herb gathering, chests, shrine rest and respawn.
 - The traveler can swing a sword or axe, dodge and fight patrolling ember beetles. The combat system tracks stamina, health, attack warnings, knockback, damage immunity, loot, XP and level bonuses.

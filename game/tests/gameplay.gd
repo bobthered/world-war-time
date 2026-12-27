@@ -74,6 +74,30 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	var initial_map := game.journey.chart.snapshot().duplicate()
+	var initial_hour := game.journey.hour
+	_key(KEY_M)
+	check(game.paused and game.atlas.visible and not game.player.controls_enabled, "Map must pause play")
+	var zoom: int = game.atlas.zoom
+	_key(KEY_MINUS)
+	check(game.atlas.zoom == zoom - 1, "Map zoom")
+	_key(KEY_EQUAL)
+	Input.action_press("move_up")
+	await _frames(10)
+	Input.action_release("move_up")
+	check(game.atlas.focus != game.atlas.traveler and game.atlas.zoom == zoom, "Map panning")
+	_key(KEY_SPACE)
+	_key(KEY_Q)
+	_key(KEY_I)
+	check(game.atlas.focus == game.atlas.traveler and not game.hud.menu and game.journey.weapon == 0,
+		"Map recenter or input isolation")
+	check(game.player.position == start and game.journey.hour == initial_hour and
+		game.journey.chart.snapshot() == initial_map, "Viewing the map advanced play or revealed terrain")
+	_key(KEY_ESCAPE)
+	check(not game.atlas.visible and game.player.controls_enabled, "Map should close with Escape")
+	_key(KEY_M)
+	_key(KEY_M)
+	check(not game.atlas.visible and game.atlas.journal == null, "Closing the map should release the chart")
 	var prefix := "12,12/"
 	var grove := _find("interactions", prefix + "grove")
 	if not grove:
@@ -91,6 +115,8 @@ func run(scene: World) -> bool:
 	check(game.journey.bag.Wood == 3 and not _find("interactions", prefix + "grove"), "Chop tree")
 	check(game.journey.reward(prefix + "grove", {"Wood": 3}, 5).is_empty(), "Duplicate reward")
 	var saved := game.player.position
+	var walked_map := game.journey.chart.snapshot().duplicate()
+	check(walked_map != initial_map, "Walking should reveal new ground")
 	var facing: Vector3 = game.player.direction
 	_key(KEY_I)
 	check(game.paused and game.hud.menu, "Inventory must pause the game")
@@ -99,6 +125,7 @@ func run(scene: World) -> bool:
 		return false
 	check(game.journey.slot == 2 and game.journey.bag.Wood == 0 and
 		_find("interactions", prefix + "grove") != null, "Second timeline lost its tree")
+	check(game.journey.chart.snapshot() == initial_map, "Another slot's map leaked into a new playthrough")
 	if not await _restart():
 		return false
 	check(game.journey.slot == 2 and game.journey.bag.Wood == 0, "Restart forgot active slot")
@@ -109,6 +136,7 @@ func run(scene: World) -> bool:
 	if game.journey.slot != 1:
 		push_error("Slot 1 could not be reopened: " + game.hud.info)
 		return false
+	check(game.journey.chart.snapshot() == walked_map, "Offline reload lost explored ground")
 	check(game.journey.slot == 1 and game.journey.bag.Wood == 3 and
 		not _find("interactions", prefix + "grove"), "First timeline lost wood or regrew tree")
 	check(game.player.position.is_equal_approx(saved) and game.player.direction.is_equal_approx(facing),
@@ -207,4 +235,14 @@ func run(scene: World) -> bool:
 	damaged.close()
 	var backup := Journey.new()
 	check(backup.open(test.folder, 3) and backup.bag.Wood == 9, "Save backup unavailable")
+	var original := test._path(3, 1)
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(original).substr(65))
+	legacy.erase("map")
+	var payload := JSON.stringify(legacy)
+	var file := FileAccess.open(original, FileAccess.WRITE)
+	file.store_string(payload.sha256_text() + "\n" + payload)
+	file.close()
+	var upgraded := Journey.new()
+	check(upgraded.open(test.folder, 3) and upgraded.bag.Wood == 9 and upgraded.chart.tiles.is_empty(),
+		"Pre-map saves must open without inheriting charted areas")
 	return not failed

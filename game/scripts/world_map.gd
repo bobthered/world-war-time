@@ -1,0 +1,252 @@
+extends Control
+## North is up. The only source of terrain here is the active slot's journal.
+const Chart := preload("res://scripts/cartography.gd")
+const Journey := preload("res://scripts/journey.gd")
+const HUD := preload("res://scripts/hud.gd")
+const CENTER := Vector2(320, 227)
+const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
+const COLORS := [
+	Color.TRANSPARENT, Color("81ac68"), Color("397660"), Color("986083"),
+	Color("227b9a"), Color("d8b67a"), Color("ab5740"), Color("f9d375"), Color("b3a9a2")
+]
+const FOG := Color("171d32")
+const GRID := Color("222c42")
+const AXES := Vector2(1, -1)
+const RES := 4
+var journal: Chart
+var sector: Vector2i
+var slot: int
+var anchor: Vector2i
+var traveler: Vector2
+var facing: Vector2
+var focus: Vector2
+var bounds: Rect2
+var zoom: int
+var textures := {}
+var symbols := {}
+
+
+func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3) -> void:
+	journal = data.chart
+	slot = data.slot
+	sector = current
+	anchor = origin / Chart.SIZE
+	traveler = Vector2(pos.x, pos.z)
+	facing = Vector2(direction.x, direction.z).normalized()
+	focus = traveler
+	bounds = Rect2(traveler, Vector2.ZERO)
+	for key: Vector2i in journal.tiles:
+		var corner := Vector2((key - anchor) * Chart.SIZE) * AXES
+		bounds = bounds.expand(corner).expand(corner + Vector2(Chart.SIZE, -Chart.SIZE))
+	zoom = 6
+	show()
+	queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		journal = null
+		textures.clear()
+		symbols.clear()
+
+
+func _scale() -> float:
+	return SCALES[zoom]
+
+
+func _pan(pixels: Vector2) -> void:
+	focus = (focus + pixels / _scale()).clamp(bounds.position, bounds.end)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if visible:
+		var move := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if move != Vector2.ZERO:
+			_pan(move * 260.0 * delta)
+
+
+func handle_key(code: Key) -> void:
+	match code:
+		KEY_SPACE, KEY_HOME:
+			focus = traveler
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+			zoom = mini(zoom + 1, SCALES.size() - 1)
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			zoom = maxi(zoom - 1, 0)
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_pan(-event.relative)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			handle_key(KEY_PLUS)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			handle_key(KEY_MINUS)
+	accept_event()
+
+
+func _tile(key: Vector2i) -> Texture2D:
+	if textures.has(key):
+		return textures[key]
+	var pixels := Chart.SIDE * RES
+	var image := Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var cells: PackedByteArray = journal.tiles[key]
+	var icons := []
+	for i in cells.size():
+		var kind := cells[i]
+		if kind == Chart.UNKNOWN:
+			continue
+		var x := i % Chart.SIDE
+		var y := i / Chart.SIDE
+		var px := x * RES
+		var py := (Chart.SIDE - 1 - y) * RES
+		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
+		var tone: Color = COLORS[kind].darkened((seed_value % 5) * 0.024)
+		image.fill_rect(Rect2i(px, py, RES, RES), tone)
+		if kind == Chart.SHRINE or kind == Chart.ARCH:
+			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
+			if kind == Chart.ARCH:
+				spot += Vector2(1, -1)
+			icons.append([spot, kind])
+		elif kind == Chart.HOUSE:
+			var north := y < Chart.SIDE - 1 and cells[i + Chart.SIDE] == Chart.HOUSE
+			var south := y > 0 and cells[i - Chart.SIDE] == Chart.HOUSE
+			if not north:
+				image.fill_rect(Rect2i(px, py, 4, 1), Color("ffb263"))
+			if not south:
+				image.fill_rect(Rect2i(px, py + 1, 4, 3), Color("673c42"))
+				image.fill_rect(Rect2i(px + 1, py + 2, 2, 1), Color("ffd485"))
+		elif kind == Chart.WATER:
+			image.fill_rect(Rect2i(px, py + seed_value % 4, 3, 1), Color("54b6bb"))
+		elif kind == Chart.TRAIL:
+			image.fill_rect(Rect2i(px, py + 3, 3, 1), tone.darkened(0.13))
+		elif seed_value % 3 == 0:
+			var tint := tone.lightened(0.24)
+			if kind == Chart.FOREST:
+				image.fill_rect(Rect2i(px, py + 2, 3, 1), tone.darkened(0.33))
+				image.set_pixel(px + 1, py + 1, tint)
+			else:
+				image.set_pixel(px + 2, py + 1, tint)
+				image.set_pixel(px, py + 2, tint)
+	textures[key] = ImageTexture.create_from_image(image)
+	symbols[key] = icons
+	return textures[key]
+
+
+func _text(x: int, y: int, label: String, color: Color, size := 13) -> void:
+	draw_string(ThemeDB.fallback_font, Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+func _box(x: int, y: int, w: int, h: int, color: Color) -> void:
+	draw_rect(Rect2i(x, y, w, h), color)
+
+
+func _diamond(p: Vector2, r: int, color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2.UP * r, p + Vector2.RIGHT * r,
+		p + Vector2.DOWN * r, p + Vector2.LEFT * r]), color)
+
+
+func _pointer(p: Vector2, axis: Vector2, size: float, color: Color) -> void:
+	var side := axis.orthogonal() * size * 0.58
+	var back := p - axis * size * 0.65
+	draw_colored_polygon(PackedVector2Array([p + axis * size, back + side,
+		p - axis * size * 0.33, back - side]), color)
+
+
+func _arch(p: Vector2) -> void:
+	_box(p.x - 6, p.y - 5, 13, 11, HUD.INK)
+	_box(p.x - 4, p.y - 3, 9, 9, HUD.PAPER)
+	_box(p.x - 2, p.y, 5, 6, HUD.INK)
+
+
+func _draw() -> void:
+	if journal == null:
+		return
+	_box(0, 0, 640, 480, FOG)
+	var center := CENTER - (focus * _scale()).round()
+	var size := int(_scale() * Chart.SIZE)
+	var grid := clampi(size, 32, 96)
+	for x in range(posmod(int(center.x), grid), 640, grid):
+		_box(x, 0, 1, 480, GRID)
+	for y in range(posmod(int(center.y), grid), 480, grid):
+		_box(0, y, 640, 1, GRID)
+	var icons := []
+	for key: Vector2i in journal.tiles:
+		var corner := center + Vector2(key - anchor) * AXES * size
+		var rect := Rect2(corner - Vector2(0, size), Vector2.ONE * size)
+		if not rect.intersects(Rect2(0, 50, 640, 355)):
+			continue
+		draw_texture_rect(_tile(key), rect, false)
+		for icon in symbols[key]:
+			icons.append([corner + icon[0] * _scale(), icon[1]])
+	# At regional scales label only sectors actually entered by this traveler.
+	if _scale() <= 0.5:
+		for point: Vector2i in journal.sectors:
+			var relative := point * Chart.Discovery.METRES - anchor * Chart.SIZE
+			var bottom := center + Vector2(relative) * AXES * _scale()
+			var span := Chart.Discovery.METRES * _scale()
+			var rect := Rect2(bottom - Vector2(0, span), Vector2.ONE * span)
+			if not rect.intersects(Rect2(0, 50, 640, 355)):
+				continue
+			draw_rect(rect, Color("56617c"), false, 1)
+			var caption := "%d, %d" % [point.x, point.y]
+			_text(rect.position.x + 6, rect.position.y + 16, caption, HUD.SOFT, 11)
+	for icon in icons:
+		var p: Vector2 = icon[0]
+		if icon[1] == Chart.SHRINE:
+			var radius := 10 if _scale() >= 1.0 else 5
+			_diamond(p, radius, HUD.INK)
+			_diamond(p, radius - 2, HUD.GOLD)
+			if radius >= 10:
+				_diamond(p, 4, HUD.INK)
+		elif _scale() >= 1.0:
+			_arch(p)
+	var player := center + (traveler * _scale()).round()
+	var factor := 1.0 if _scale() >= 1.0 else 0.62
+	_pointer(player, facing, 17 * factor, HUD.INK)
+	_pointer(player, facing, 12 * factor, HUD.PAPER)
+	_pointer(player, facing, 7 * factor, Color("168384"))
+	_frame()
+
+
+func _frame() -> void:
+	_box(0, 0, 640, 50, HUD.INK)
+	_box(0, 49, 640, 1, HUD.LINE)
+	_diamond(Vector2(25, 25), 10, HUD.GOLD)
+	_diamond(Vector2(25, 25), 6, HUD.INK)
+	_text(44, 33, "World map", HUD.PAPER, 22)
+	_text(209, 30, "Sector %d, %d" % [sector.x, sector.y], HUD.MINT, 14)
+	var count := journal.sectors.size()
+	_text(389, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
+	_text(578, 30, "Slot %d" % slot, HUD.GOLD)
+	_box(584, 63, 39, 60, HUD.INK)
+	_text(598, 80, "N", HUD.PAPER, 12)
+	_pointer(Vector2(603, 101), Vector2.UP, 15, HUD.GOLD)
+	var meters := 10
+	while meters * _scale() < 50:
+		meters *= 2
+	var width := int(meters * _scale())
+	_box(14, 369, width + 66, 24, HUD.INK)
+	_box(23, 382, width, 2, HUD.PAPER)
+	for i in [0, width / 2, width - 2]:
+		_box(23 + i, 378, 2, 6, HUD.PAPER)
+	_text(31 + width, 385, "%d m" % meters, HUD.PAPER, 12)
+	_box(0, 405, 640, 75, HUD.INK)
+	_box(0, 405, 640, 1, HUD.LINE)
+	_pointer(Vector2(24, 426), Vector2.UP, 8, HUD.PAPER)
+	_text(37, 431, "You", HUD.PAPER)
+	_diamond(Vector2(91, 426), 7, HUD.GOLD)
+	_diamond(Vector2(91, 426), 3, HUD.INK)
+	_text(105, 431, "Shrine", HUD.PAPER)
+	var names := ["Meadow", "Forest", "Heath", "Water", "Trail", "House"]
+	for i in names.size():
+		var x: int = [173, 264, 344, 420, 493, 561][i]
+		_box(x, 421, 10, 10, COLORS[i + 1])
+		_text(x + 15, 431, names[i], HUD.PAPER, 12)
+	_arch(Vector2(24, 458))
+	_text(37, 463, "Ruin", HUD.PAPER)
+	_text(85, 463, "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close", HUD.SOFT, 13)

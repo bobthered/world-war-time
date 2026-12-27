@@ -111,7 +111,7 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(110,data.fault,RED)
 	_box(0,451,640,29,INK)
-	_text(13,470,"Shift  Run     Space  Roll     J  " + data.WEAPONS[data.weapon] + "     E  Use     Q  Switch     H  Heal     I  Inventory",PAPER,12)
+	_text(13,470,"Shift  Run     Space  Roll     J  " + data.WEAPONS[data.weapon] + "     E  Use     Q  Switch     H  Heal     I  Inventory     M  Map",PAPER,12)
 	if menu:
 		_inventory(data)
 

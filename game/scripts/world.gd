@@ -33,6 +33,7 @@ var prompt_interval := 0.0
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud := $Interface/Hud
+@onready var atlas := $Interface/Map
 
 
 func _ready() -> void:
@@ -80,6 +81,7 @@ func _start(slot: int) -> void:
 	interaction = null
 	blocked = false
 	hud.menu = false
+	atlas.hide()
 	hud.remaining = 0
 	hud.prompt = ""
 	for chunk in chunks.values():
@@ -172,6 +174,7 @@ func _process(delta: float) -> void:
 			_follow_ground()
 			$Camera.snap_to_target()
 			journey.folder = _folder()
+			journey.chart.explore(origin, player.position, sector, chunks)
 			if not journey.folder.is_empty():
 				_save()
 			_status()
@@ -225,12 +228,14 @@ func _moved(previous: Vector3) -> void:
 		_refresh()
 		_status()
 	_follow_ground()
+	if journey.chart.explore(origin, player.position, sector, chunks):
+		_save()
 
 
 func _status() -> void:
 	visible = started
 	player.visible = started
-	paused = $Interface/Backdrop.visible or hud.menu or respawn
+	paused = $Interface/Backdrop.visible or hud.menu or atlas.visible or respawn
 	player.controls_enabled = started and not paused
 	var label := ""
 	if save_blocked:
@@ -248,7 +253,7 @@ func _status() -> void:
 
 
 func _toggle_diagnostics() -> void:
-	if hud.menu:
+	if hud.menu or atlas.visible:
 		return
 	super()
 	hud.visible = not $Interface/Backdrop.visible
@@ -258,6 +263,17 @@ func _toggle_diagnostics() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	super(event)
 	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
+		return
+	if atlas.visible:
+		if event.keycode in [KEY_M, KEY_ESCAPE]:
+			atlas.hide()
+			_status()
+		else:
+			atlas.handle_key(event.keycode)
+		return
+	if event.keycode == KEY_M and started and not hud.menu:
+		atlas.open(journey, sector, origin, player.position, player.direction)
+		_status()
 		return
 	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked:
 		blocked = false

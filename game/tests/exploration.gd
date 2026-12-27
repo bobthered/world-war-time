@@ -103,12 +103,19 @@ func _run() -> void:
 	var initial: Dictionary = await api.get_world_stats()
 	if not initial.ok or initial.data.recipes != 9 or requests.size() != 1 or requests[0].size() != 9:
 		return _fail("Expected exactly nine starting recipes")
+	var chart := game.journey.chart
+	if chart.sectors.keys() != [Vector2i.ZERO] or chart.tiles.has(Vector2i(25, 12)):
+		return _fail("Prefetched eastern sector leaked onto the map")
+	if chart.tiles.has(Vector2i(12, 12)) or not chart.tiles.has(Vector2i(24, 12)):
+		return _fail("The map must show only explored ground within the sector")
 	var recipes := game.cache.recipes.duplicate(true)
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(24, 12)] as Node3D
 	var layout := _layout(first)
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed")
+	if chart.sectors.size() != 2 or not chart.tiles.has(Vector2i(25, 12)):
+		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
 	var east: Dictionary = await api.get_world_stats()
 	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
@@ -117,6 +124,8 @@ func _run() -> void:
 	print("Crossed east, requested ", requests[1], " for ", east.data.areaKm2, " km²")
 	if not await _walk(false) or game.sector != Vector2i.ZERO:
 		return _fail("Return trip failed")
+	if chart.sectors.size() != 2 or not chart.tiles.has(Vector2i(25, 12)):
+		return _fail("Backtracking lost a previously visited sector")
 	var after: Dictionary = await api.get_world_stats()
 	if requests.size() != 2 or recipes.size() != 12 or not after.ok or after.data != east.data:
 		return _fail("Backtracking should reuse the acquired recipes")
@@ -144,11 +153,20 @@ func _run() -> void:
 		return _fail("Missing terrain should stop the player")
 	if not game.player.controls_enabled or game.sector != Vector2i(2, 0):
 		return _fail("Unavailable neighbors must leave existing terrain playable")
+	if game.journey.chart.sectors.keys() != [Vector2i(2, 0)] or game.journey.chart.tiles.has(Vector2i(75, 12)):
+		return _fail("Offline boundary revealed unavailable ground")
 	offline.changed_world = true
 	game._refresh()
 	if not game.problem.contains("world changed") or requests.size() != 2:
 		return _fail("A new server identity must stop further acquisition")
 	offline.changed_world = false
+	if not await _open(offline, Vector2i(-1, -1)):
+		return _fail("Could not load negative coordinates for map check")
+	var restored := World.Journey.Cartography.new()
+	restored.restore(game.journey.chart.snapshot())
+	if restored.sectors.keys() != [Vector2i(-1, -1)] or not restored.tiles.has(Vector2i(-1, -1)):
+		return _fail("Negative map coordinates did not round-trip")
+	print("PASS: map reveals only visited ground, including offline and negative coordinates")
 	# Simulate damaged bytes only in this run's private cache.
 	var file := FileAccess.open(game.cache.marker_path(), FileAccess.WRITE)
 	file.store_buffer(PackedByteArray([0, 1, 2]))

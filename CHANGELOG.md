@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Documented very hard gameplay as a core design requirement in `AGENTS.md`. The first discovering player's level determines a new sector's permanent difficulty. The rule applies to newly generated neighbors and is separate from personal map exploration.
+- Added an offline Godot world map for each playthrough. The traveler reveals nearby ground by walking, while prefetched areas stay hidden. Added map navigation, save compatibility and boundary tests.
 - The Godot adventure now supports three local playthroughs with autosave, offline resume and recovery from an interrupted write. Harvests, opened chests, defeated enemies, inventory and progression persist independently of server recipes.
 - Added sprinting, obstacle collisions, harvesting, sword and axe combat, dodge rolls, ember beetles, experience, equipment and crafting. The starter settlement includes a shrine, cottages, a ruined arch, winding paths, shallow water and a day/night cycle.
 - Expanded the Godot exploration test to cover the path from chopping a tree and defeating two beetles to crafting a shell vest, respawning and reloading offline.

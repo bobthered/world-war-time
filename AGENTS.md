@@ -22,6 +22,13 @@
 - Gameplay occurs on essentially one ground plane, with possible gentle hills. No overlapping floors, bridges with traversal underneath, cliffs, or second floors are currently planned.
 - The world expands indefinitely through discovery. Co-op is a future possibility, not initial scope.
 
+## Core difficulty and discovery
+
+- **World War Time should be very hard.** Keep exploration and combat demanding as the player levels up. Treat this as a core design requirement.
+- Base each new sector's difficulty on the level of the player whose exploration first causes the server to generate it. This includes newly seeded neighbors in that player's 3×3 acquisition. A later visitor or level increase must never rescale an existing sector.
+- Preserve the initial difficulty in the immutable shared recipe for all playthroughs. Keep combat and progression local. The exact level curve, bounds, neighboring difficulty rules and handling of simultaneous discoveries remain open. Preserve legacy recipes when adding support.
+- Track the player's map separately in each local playthrough. Reveal terrain through physical exploration. Fetching a neighborhood, generating a recipe, or exploring in another save must never reveal territory on the player's map. Keep discovered areas visible offline.
+
 ## World addressing and acquisition
 
 - Address quadrants using a uniform two-dimensional integer X/Y grid, including negative coordinates.
@@ -58,7 +65,6 @@
 - Visible biome boundaries should not expose the square storage grid. Regions can be designed independently of quadrant addressing.
 - New generation must honor previously established neighbor edges and corners without altering existing quadrants. Include connectivity and terrain continuity in validation.
 - Perlin noise, wave function collapse, and other algorithms are candidates, not mandated choices.
-- The user's intended difficulty model lets the discovering player's level influence harder newly generated areas, with that difficulty retained for subsequent players. Formula, neighbor constraints, and simultaneous-discovery rules remain undecided.
 
 ## Client/server responsibilities and anti-cheat
 
