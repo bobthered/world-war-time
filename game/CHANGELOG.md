@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Quadrant coordinate and missing-neighbor calculations, read-only world statistics and diagnostics, and a temporary-world integration test that crosses the 800-metre boundary, backtracks and verifies all twelve recipes and 301 boundary samples.
 - A playable 3D courtyard with eight-direction movement, collisions, an animated traveler, and a cutaway for foreground obstacles.
 - Blender source and six original low-poly GLBs with vertex colors and stepped lantern lighting.
 - Checks for viewport scaling, camera movement, wall collisions and the diagnostics overlay at 30 and 60 fps.

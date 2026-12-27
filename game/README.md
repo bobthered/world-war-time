@@ -35,12 +35,14 @@ Change `world_api/base_url` in `project.godot`, or launch Godot with the `WWT_AP
 The `WorldApi` autoload provides asynchronous methods:
 
 - `await WorldApi.get_asset_manifest()` — read available asset metadata.
+- `await WorldApi.get_world_stats()` — read server-wide discovery totals.
+- `await WorldApi.get_world_diagnostics(center, radius)` — check existing terrain boundaries within a radius of 0–4 quadrants.
 - `await WorldApi.get_quadrant(Vector2i(x, y))` — read an existing recipe; a missing recipe returns 404.
 - `await WorldApi.acquire_quadrants(missing_coordinates)` — POST only the supplied 1–9 unique `Vector2i` coordinates; this may permanently create server recipes. The caller must compute missing coordinates from local availability. Skip the call when none are missing.
 
 Each returns `{ok, status, data, error}`. Errors contain `code` and `message`; transport failures use status 0 when there is no HTTP response. There are no automatic retries or background refreshes. Native Godot HTTP requests do not require browser CORS configuration or an Origin header. See the [backend API contract](../backend/docs/api.md) and [Godot HTTPRequest reference](https://docs.godotengine.org/en/stable/classes/class_httprequest.html).
 
-The courtyard uses a fixed test layout. Asset downloading and verification, durable recipe caches, 3×3 acquisition, local timelines, recipe terrain and combat remain future work.
+The normal courtyard uses a fixed layout and makes no discovery requests. The exploration test below acquires 3×3 neighborhoods in memory. Asset downloading and verification, durable recipe caches, local timelines, recipe terrain and combat remain future work.
 
 ## Validation
 
@@ -53,3 +55,19 @@ godot --headless --path game --fixed-fps 30 --script res://tests/courtyard.gd
 ```
 
 Run the project and press **Test API connection** with the backend running; repeat with it stopped to check the recoverable error state. Generated `.godot/` files are ignored by the root Git configuration; keep script `.uid` files if your editor creates them.
+
+### Walk across a sector boundary
+
+Start a fresh [temporary backend](../backend/README.md#try-a-temporary-world-without-atlas) with `npm run demo` from `backend/`. Leave the demo empty. In a separate PowerShell terminal at the repository root, run the following after importing the project. Use real time for HTTP so the request timeout runs at normal speed.
+
+```powershell
+$previous = $env:WWT_API_BASE_URL
+try {
+    $env:WWT_API_BASE_URL = 'http://127.0.0.1:43128'
+    godot --headless --path game --max-fps 60 --script res://tests/exploration.gd
+} finally {
+    $env:WWT_API_BASE_URL = $previous
+}
+```
+
+The test maps the courtyard spawn to (794, 400) metres, acquires nine recipes and walks the player east across X = 800 using movement inputs. Entry into (1, 0) requests only (2, −1), (2, 0) and (2, 1). The player walks back without a third POST. The test reads all twelve stored recipes back and checks the boundary report. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.

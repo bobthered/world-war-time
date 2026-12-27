@@ -13,6 +13,16 @@ func get_asset_manifest() -> Dictionary:
 	return await _request_json("/api/assets")
 
 
+func get_world_stats() -> Dictionary:
+	return await _request_json("/api/world/stats")
+
+
+func get_world_diagnostics(center: Vector2i, radius: int) -> Dictionary:
+	return await _request_json("/api/world/diagnostics?x=%d&y=%d&radius=%d" % [
+		center.x, center.y, radius
+	])
+
+
 func get_quadrant(coordinate: Vector2i) -> Dictionary:
 	return await _request_json("/api/quadrants/%d/%d" % [coordinate.x, coordinate.y])
 

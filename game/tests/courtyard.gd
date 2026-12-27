@@ -1,6 +1,8 @@
 ## Run with --fixed-fps 60 or --fixed-fps 30 after importing the project.
 extends SceneTree
 
+const Discovery := preload("res://scripts/quadrant_discovery.gd")
+
 var failed := false
 
 
@@ -15,6 +17,12 @@ func check(ok: bool, detail: String) -> void:
 
 
 func _run() -> void:
+	check(Discovery.coordinate(Vector3(-0.1, 0, 0.1), Vector2i.ZERO) == Vector2i(-1, -1),
+		"Southwest coordinates must round down")
+	check(Discovery.coordinate(Vector3(-800, 0, -800), Vector2i.ZERO) == Vector2i(-1, 1),
+		"Incorrect quadrant at a signed boundary")
+	check(Discovery.missing(Vector2i(1000000, -1000000), {}).size() == 4,
+		"Out-of-range neighbors must be excluded")
 	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await scene_changed
 	var player := current_scene.get_node("Player") as CharacterBody3D

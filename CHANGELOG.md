@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- A live Godot exploration test walks the player east and back against a temporary MongoDB world, checking that discovery adds only three sectors and preserves the original nine.
 - Playable 3D Godot courtyard with original Blender assets, eight-direction movement, collisions and F2 API diagnostics. The game and UI render at 640×480 with integer scaling, antialiasing disabled and an orthographic camera that tracks in whole pixels.
 - A backend world atlas with zoom, drag navigation, biome and elevation views, placement details and an explicit preview of missing coordinates.
 - An optional temporary world for trying the backend locally without Atlas credentials or persistent world changes.
