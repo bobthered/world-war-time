@@ -14,6 +14,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Godot game project with a startup connection screen, configurable local backend URL (port 5175), and asynchronous JSON API access with request validation and recoverable errors.
+- Game setup documentation covering API usage and the remaining acquisition, persistence, and gameplay work.
 - Shared project instructions covering local gameplay, immutable world recipes, acquisition, offline availability, and component responsibilities.
 - Backend foundation using SvelteKit 3, Svelte 5, TypeScript, npm, Sveltewind, and MongoDB Atlas through Mongoose, with private environment configuration and an explicit connection test.
 - Backend acquisition API accepting only explicit missing coordinates, insert-only recipe and boundary-site storage, discovery-driven biome blending, stable landmark identities, and versioned fixture asset downloads.
