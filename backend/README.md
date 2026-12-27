@@ -16,7 +16,9 @@ Open the printed link in Safari. See [touch controls and browser saves](../game/
 
 The launch key and export live under the ignored `game/.godot/` directory. Keep `playtest-key` to reuse the same URL and save namespace. While running, the host watches the local Git tracking ref every 15 seconds. When a push updates it to match HEAD, the host exports the current working game again and swaps the in-memory files after a successful export. Save and reload on the phone to pick up changes. Restart the host after backend changes.
 
-`npm.cmd run test:playtest` builds the browser-test backend, exports Godot and exercises touch input and reload in Chrome with a temporary local MongoDB database on an isolated game origin. For WebKit, install the matching Playwright browser with `node node_modules/playwright-core/cli.js install webkit` and run `npm.cmd run test:playtest -- --webkit`. The tests use port 43130 and save screenshots under `game/.godot/`.
+`npm.cmd run test:playtest` builds the browser-test backend, exports Godot and exercises touch input and reload in Chrome with a temporary local MongoDB database on an isolated game origin. By default the test removes AudioWorklet to reproduce the phone's HTTP environment and checks that the game skips worklet downloads. Use `npm.cmd run test:playtest -- --normal-audio` to exercise the browser's default audio support on loopback.
+
+For WebKit, install the matching Playwright browser with `node node_modules/playwright-core/cli.js install webkit` and run `npm.cmd run test:playtest -- --webkit`. The tests use port 43130 and save screenshots under `game/.godot/`.
 
 ## Local development
 

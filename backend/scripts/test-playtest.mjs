@@ -25,6 +25,22 @@ try {
 	page.setDefaultTimeout(40000);
 	const errors = [];
 	const requests = [];
+	const worklets = [];
+	// Reproduce the missing AudioWorklet API of an HTTP LAN page on loopback.
+	// Keep AudioContext itself available so Godot would try to load the module.
+	const silent = !process.argv.includes('--normal-audio');
+	if (silent) {
+		await page.addInitScript(() => {
+			const audio = window.AudioContext || window.webkitAudioContext;
+			for (let p = audio?.prototype; p; p = Object.getPrototypeOf(p)) {
+				if (Object.hasOwn(p, 'audioWorklet')) delete p.audioWorklet;
+			}
+		});
+	}
+	// Worklet fetches can bypass Playwright's page request events.
+	app.server.on('request', req => {
+		if (req.url.endsWith('.worklet.js')) worklets.push(req.url);
+	});
 	page.on('pageerror',error => { errors.push(error.message); console.error(error.message); });
 	page.on('console',msg => {
 		if (msg.type() === 'error') errors.push(msg.text());
@@ -37,7 +53,11 @@ try {
 		}
 	});
 	const shot = name => page.screenshot({ path:'../game/.godot/phone-' + name + '.png',scale:'css' });
-	const mode = name => page.locator('main[data-mode="' + name + '"]').waitFor();
+	const mode = async name => {
+		await page.waitForFunction(expected => document.querySelector('main').dataset.mode === expected ||
+			document.querySelector('#loading span').textContent.includes('Could not start'), name);
+		assert.equal(await page.locator('main').getAttribute('data-mode'),name,await page.locator('#loading span').textContent());
+	};
 	const tap = action => page.locator('[data-action="' + action + '"]').tap();
 	const canvas = page.locator('canvas');
 	const canvasTap = async (x,y) => {
@@ -46,8 +66,16 @@ try {
 	};
 	await page.goto(base);
 	assert.ok(await page.evaluate(() => window.playtest.touch));
+	const supportsAudio = await page.evaluate(() => {
+		const audio = window.AudioContext || window.webkitAudioContext;
+		return window.isSecureContext && !!audio && 'audioWorklet' in audio.prototype;
+	});
+	if (silent) assert.equal(supportsAudio,false);
 	await mode('title');
 	await page.waitForTimeout(2600);
+	if (supportsAudio) assert.ok(worklets.length > 0, 'Expected normal Godot audio startup');
+	else assert.equal(worklets.length,0, 'The fallback must skip audio worklets');
+	console.log('Audio startup:',supportsAudio ? 'Web Audio' : 'silent fallback');
 	await shot('title');
 	await canvasTap(135,223);
 	await page.waitForTimeout(350);

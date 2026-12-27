@@ -8,6 +8,8 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
 
+The home-network HTTP version starts silently because the browser restricts AudioWorklet. The game uses normal web audio where the browser provides it on a secure origin such as HTTPS or localhost.
+
 Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. For a shortcut, use **Share → Add to Home Screen**. If offered, enable **Open as Web App**. Use the same launch method and address each time to keep your browser save available.
 
 - Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Hold **Guard** to block or tap **Roll** to dodge. Tap **Use** near a person or object.

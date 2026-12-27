@@ -28,6 +28,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- The phone playtest suite now checks startup without AudioWorklet, supports testing browser audio on loopback and reports startup errors directly.
 - `npm run dev` binds to `127.0.0.1:43126` and stops if the port is occupied.
 - Acquisition batches coordinate lookups and shared support cells, validates stored recipes and refuses inconsistent discovery without replacing existing records.
 - Mongoose now validates typed nested recipes, boundary sites and world identities on insert while preserving the stored v1 format.

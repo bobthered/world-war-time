@@ -54,7 +54,14 @@ function failed(error) {
 }
 if (typeof Engine === 'undefined') failed('Refresh while connected to the playtest PC.');
 else {
-	const engine = new Engine($GODOT_CONFIG);
+	const config = $GODOT_CONFIG;
+	// Godot loads a worklet during startup, even when the game has no sounds.
+	// HTTP on a LAN lacks this API, unlike the loopback development origin.
+	const audio = window.AudioContext || window.webkitAudioContext;
+	if (!window.isSecureContext || !audio || !('audioWorklet' in audio.prototype)) {
+		config.args = ['--audio-driver', 'Dummy', ...(config.args || [])];
+	}
+	const engine = new Engine(config);
 	engine.startGame({
 		canvas: document.querySelector('canvas'), canvasResizePolicy: 0,
 		onProgress(loaded,total) {

@@ -41,6 +41,8 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Fixed the web startup crash when AudioWorklet is unavailable. The game selects Godot's silent driver on home-network HTTP links and preserves normal audio on supported secure origins.
+
 - Death now restores level 1, zero XP and full health and stamina. Old level 0 saves advance to level 1 on load while retaining their items and any health or stamina deficit. Added checks for both recovery snapshots and old saves.
 
 - Updated the default API port to 43126. The F2 connection test checks world storage and displays sector count and area when connected.

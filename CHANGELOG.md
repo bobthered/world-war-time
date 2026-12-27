@@ -36,6 +36,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Fixed the iPhone playtest startup failure on home-network HTTP links. Godot starts silently when the browser restricts AudioWorklet. Added browser coverage for both startup paths.
+
 - Corrected the death reset to level 1 with zero XP. Existing level 0 characters resume at level 1 with their banked items intact.
 
 - Godot now connects to port 43126 and checks database access through world statistics in the F2 panel.
