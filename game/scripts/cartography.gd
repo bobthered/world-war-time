@@ -61,6 +61,12 @@ func snapshot() -> Dictionary:
 	return encoded
 
 
+func revealed(metres: Vector2i) -> bool:
+	var local := Vector2i(posmod(metres.x, SIZE), posmod(metres.y, SIZE))
+	var key := (metres - local) / SIZE
+	return tiles.has(key) and tiles[key][local.y / STEP * SIDE + local.x / STEP] != UNKNOWN
+
+
 static func _sample(chunk: Chunk, local: Vector2) -> int:
 	var p := chunk.base + local
 	if p == Vector2(1, 1):
@@ -71,12 +77,12 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 		var offset := (p - house).abs()
 		if offset.x <= 3 and offset.y <= 2:
 			return HOUSE
+	if chunk.water(p):
+		return WATER
 	if chunk._path(p) < 1.85 or p.length() < 5.6:
 		return TRAIL
 	if chunk.lane(p):
 		return TRAIL
-	if Chunk._wet(p):
-		return WATER
 	var s := chunk.field.at(local.x, local.y)
 	if Chunk.Terrain.is_fen(s):
 		return FEN

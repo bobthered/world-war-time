@@ -89,7 +89,8 @@ func _run() -> void:
 	last = camera.unproject_position(marker)
 	Input.action_press("move_right")
 	var lead := 0.0
-	for frame in 78:
+	# End the straight-line check before the faster walk reaches the north wall at 30 FPS.
+	for frame in 65:
 		await process_frame
 		var point := camera.unproject_position(marker)
 		check(absf(point.x - last.x) <= 1.001, "Horizontal camera jumped")
@@ -98,6 +99,7 @@ func _run() -> void:
 		last = point
 		lead = maxf(lead, absf(camera.unproject_position(player.position).x - 320.0))
 	Input.action_release("move_right")
+	check(player.position.length() > 4.5, "Walk speed did not increase")
 	check(last.x < start.x - 3.0 * pixels_per_metre, "Right input did not travel three metres")
 	check(lead < 100, "Player drifted too far from the camera")
 	# Screen down-right follows the world's positive X path to the east wall.

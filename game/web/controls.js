@@ -40,6 +40,81 @@
 	};
 	const held = new Set(['attack','guard','roll','interact']);
 	const pointers = new Map();
+	// A private HTTP origin has no AudioWorklet. Decode the packed MP3s
+	// with ordinary Web Audio nodes and resume only from user gestures.
+	const clips = new Map();
+	let context, music;
+	let sound = true;
+	function effect(name, pitch = 1) {
+		const clip = clips.get(name);
+		if (!sound || document.hidden || !clip) return;
+		if (context && clip.buffer) {
+			const node = context.createBufferSource();
+			node.buffer = clip.buffer;
+			node.playbackRate.value = pitch;
+			node.loop = name === 'vale';
+			const volume = context.createGain();
+			volume.gain.value = node.loop ? 0.63 : 1;
+			node.connect(volume).connect(context.destination);
+			node.start();
+			return node;
+		}
+		// Older browsers can still play a media element without Web Audio.
+		const node = new Audio(clip.url);
+		node.loop = name === 'vale';
+		node.volume = node.loop ? 0.63 : 1;
+		node.playbackRate = pitch;
+		node.play().catch(() => {
+			if (music === node) {
+				music = null;
+				stage.dataset.audio = 'waiting';
+			}
+		});
+		return node;
+	}
+	function startMusic() {
+		if (!sound || document.hidden || music || !clips.has('vale')) return;
+		if (context && !clips.get('vale').ready) return;
+		music = effect('vale');
+		if (music instanceof HTMLAudioElement) {
+			music.onplaying = () => { stage.dataset.audio = 'playing'; };
+		} else if (music && context.state === 'running') stage.dataset.audio = 'playing';
+	}
+	function unlock() {
+		if (!sound || document.hidden || !clips.size) return;
+		const AudioAPI = window.AudioContext || window.webkitAudioContext;
+		if (!context && AudioAPI) {
+			try { context = new AudioAPI(); } catch { /* use media playback */ }
+			if (context) {
+				context.onstatechange = () => {
+					if (sound && music) stage.dataset.audio = context.state === 'running' ? 'playing' : 'waiting';
+				};
+				for (const [name, clip] of clips) {
+					const bytes = Uint8Array.from(atob(clip.data), c => c.charCodeAt(0));
+					context.decodeAudioData(bytes.buffer, buffer => {
+						clip.buffer = buffer;
+						clip.ready = true;
+						if (name === 'vale') startMusic();
+					}, () => { clip.ready = true; });
+				}
+			}
+		}
+		if (context && context.state !== 'running') context.resume().catch(() => {});
+		startMusic();
+	}
+	for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
+		document.addEventListener(event, unlock, {capture:true, passive:true});
+	}
+	function stopMusic() {
+		if (music instanceof HTMLAudioElement) music.pause();
+		else music?.stop();
+		music = null;
+		stage.dataset.audio = sound ? 'waiting' : 'off';
+	}
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) stopMusic();
+		else if (context?.state === 'running') startMusic();
+	});
 	function fit() {
 		// Size in whole physical pixels. Keep room for two thumbs, including Safari's safe areas.
 		const ratio = window.devicePixelRatio || 1;
@@ -51,11 +126,17 @@
 		canvas.style.width = (640 * zoom) + 'px';
 		canvas.style.height = (480 * zoom) + 'px';
 	}
-	function cancel() {
+	function resetPointers() {
+		for (const [id, node] of pointers) {
+			if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
+		}
 		pointers.clear();
 		document.querySelectorAll('.held').forEach(button => button.classList.remove('held'));
 		const knob = document.querySelector('#knob');
 		if (knob) knob.style.transform = '';
+	}
+	function cancel() {
+		resetPointers();
 		send('cancel');
 	}
 	function stick(node, event) {
@@ -85,18 +166,19 @@
 		}
 		node.onpointerdown = event => {
 			event.preventDefault();
-			if ([...pointers.values()].includes(action)) return;
-			pointers.set(event.pointerId,action);
+			if ([...pointers.values()].includes(node)) return;
+			pointers.set(event.pointerId,node);
 			node.setPointerCapture(event.pointerId);
 			node.classList.add('held');
 			if (action === 'stick') stick(node,event);
 			else send(action,true);
 		};
 		node.onpointermove = event => {
-			if (action === 'stick' && pointers.get(event.pointerId) === action) stick(node,event);
+			if (action === 'stick' && pointers.get(event.pointerId) === node) stick(node,event);
 		};
 		node.onpointerup = node.onpointercancel = node.onlostpointercapture = event => {
-			if (!pointers.delete(event.pointerId)) return;
+			if (pointers.get(event.pointerId) !== node) return;
+			pointers.delete(event.pointerId);
 			node.classList.remove('held');
 			if (held.has(action)) send(action,false);
 			if (action === 'stick') {
@@ -108,19 +190,47 @@
 	}
 	window.playtest = {
 		touch,
+		prepareAudio(name, data) { clips.set(name, { data, url: 'data:audio/mpeg;base64,' + data }); },
+		setSound(enabled) {
+			sound = enabled;
+			if (!enabled) stopMusic();
+			else if (context) unlock();
+		},
+		effect,
 		connectGame(callback) { send = callback; },
+		setUnarmed(unarmed) {
+			names.attack = unarmed ? 'Punch' : 'Strike';
+			const attack = right.querySelector('[data-action="attack"]');
+			if (attack) attack.lastChild.textContent = names.attack;
+		},
 		showControls(next) {
-			cancel();
+			// Godot already released actions. Never call back into a scene
+			// being replaced or let a late pointerup clear a new press.
+			resetPointers();
 			mode = next;
 			stage.dataset.mode = mode;
 			left.replaceChildren(...modes[mode][0].map(control));
 			right.replaceChildren(...modes[mode][1].map(control));
+			fit();
 		}
 	};
+	if (touch) canvas.addEventListener('pointerdown', event => {
+		if (!['title','bag','bank','shop'].includes(mode) || !event.isPrimary) return;
+		event.preventDefault();
+		const rect = canvas.getBoundingClientRect();
+		send('tap', (event.clientX - rect.left) * 640 / rect.width,
+			(event.clientY - rect.top) * 480 / rect.height);
+	});
 	window.addEventListener('blur',cancel);
 	document.addEventListener('visibilitychange',cancel);
 	window.addEventListener('pagehide',cancel);
-	window.addEventListener('resize',() => { cancel(); fit(); });
+	function resize() {
+		cancel();
+		requestAnimationFrame(fit);
+	}
+	window.addEventListener('resize',resize);
+	window.addEventListener('pageshow',resize);
+	window.visualViewport?.addEventListener('resize',resize);
 	document.addEventListener('contextmenu',event => event.preventDefault());
 	new ResizeObserver(fit).observe(stage);
 	fit();

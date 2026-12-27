@@ -90,6 +90,35 @@ func _tag(y: int, text: String, color: Color) -> void:
 	_text(320,y,text,color,13,true)
 
 
+func _compass(goal: Dictionary) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var pos: Vector3 = world.player.global_position
+	var center := Vector2(239, 39)
+	_box(198,9,257,60,INK)
+	_box(279,16,1,46,LINE)
+	var labels := ["N", "E", "S", "W"]
+	var axes := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+	for i in 4:
+		var axis := (camera.unproject_position(pos + axes[i]) - camera.unproject_position(pos)).normalized()
+		var letter := center + (axis * 30).round()
+		_text(int(letter.x),int(letter.y)+5,labels[i],MINT if i == 0 else PAPER,13,true)
+		draw_line(center, (center + axis * 18).round(), LINE, 2)
+	if goal.is_empty():
+		return
+	var delta: Vector3 = goal.target - pos
+	delta.y = 0
+	var bearing := (camera.unproject_position(pos + delta) - camera.unproject_position(pos)).normalized()
+	var side := bearing.orthogonal()
+	if delta.length() < 1:
+		draw_circle(center, 5, GOLD)
+	else:
+		draw_colored_polygon(PackedVector2Array([(center + bearing * 17).round(),
+			(center - bearing * 6 + side * 6).round(), center - bearing * 2,
+			(center - bearing * 6 - side * 6).round()]), GOLD)
+	_text(292,34,goal.label,GOLD,15)
+	_text(292,54,"%d m" % roundi(delta.length()) if goal.local else "Toward sector",SOFT,13)
+
+
 func _draw() -> void:
 	if not active and not menu:
 		return
@@ -108,6 +137,12 @@ func _draw() -> void:
 	_box(51,41,roundi(98.0*data.xp/data.target_xp()),3,GOLD)
 	_text(154,23,str(data.health),PAPER,11)
 	_text(154,36,str(int(data.stamina)),MINT,11)
+	_box(9,51,179,18,INK)
+	var item: Dictionary = data.inventory.held()
+	if item.kind in Inventory.WEAPONS:
+		_text(17,64,"%s    %d / %d" % [item.kind,item.durability,Inventory.DURABILITY[item.kind]],RED if item.durability <= 10 else PAPER,12)
+	else:
+		_text(17,64,"Fists    •    Punch",PAPER,12)
 	_box(466,9,165,60,INK)
 	_text(476,26,biome,PAPER,13)
 	if not world.arena:
@@ -127,10 +162,7 @@ func _draw() -> void:
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
 		_text(476,60,"Danger   Lv %d" % level,RED if level > data.level else GOLD,12)
-		var stage: int = data.bounty(recipe.id)
-		if stage == 1 or stage == 2:
-			_box(9,58,179,24,INK)
-			_text(17,75,"Hunt the wolf west of town" if stage == 1 else "Return to Mira",MINT,12)
+		_compass(world.objective())
 	if world.player.guarding:
 		_tag(394,"PARRY" if world.player.parry_time > 0 else "GUARD",MINT)
 	elif world.player.chain_time > 0 and world.player.combo > 0:
@@ -259,8 +291,9 @@ func _inventory(data) -> void:
 	elif item and item.kind == "Shield":
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
-		detail = "%s %s     •     %d damage     %d stamina     %.2f s" % [
-			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms/1000.0]
+		detail = "%s %s   •   %d dmg   %d stamina   %.2f s   •   Durability %d/%d" % [
+			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms/1000.0,
+			item.durability,Inventory.DURABILITY[item.kind]]
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)
 		detail += "    •    %d×%d" % [footprint.x, footprint.y]

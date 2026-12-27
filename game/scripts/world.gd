@@ -8,6 +8,7 @@ const Beetle := preload("res://scripts/beetle.gd")
 const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
 const RADIUS := 2
+const TREE_STRENGTH := 18
 
 # Spawn south of the landmark. Positions are metres east and north.
 var spawn := Vector2i(400, 394)
@@ -27,6 +28,7 @@ var saves_enabled := true
 var save_timer := 0.0
 var respawn := false
 var interaction: Node3D
+var chop_target: Node3D
 var save_blocked := false
 var remember_slot := false
 var paused := false
@@ -38,6 +40,7 @@ var requested_slot := 0
 @onready var hud := $Interface/Hud
 @onready var atlas := $Interface/Map
 @onready var book := $Interface/Chronicle
+@onready var sound := get_node("/root/GameSound")
 
 
 func _ready() -> void:
@@ -92,6 +95,7 @@ func _enter(next: Journey) -> void:
 	remember_slot = true
 	started = false
 	interaction = null
+	chop_target = null
 	blocked = false
 	hud.menu = false
 	hud.banking = false
@@ -189,6 +193,7 @@ func _process(delta: float) -> void:
 		_build(pending.pop_front())
 		if not started and pending.is_empty() and cache.ready_at(sector):
 			started = true
+			_restore_dry_ground()
 			_follow_ground()
 			$Camera.snap_to_target()
 			journey.folder = _folder()
@@ -222,6 +227,32 @@ func _follow_ground() -> void:
 	player.position.y = chunk.field.at(offset.x, -offset.z).w
 
 
+func _water(pos: Vector3) -> bool:
+	var chunk: Chunk = chunks.get(_key(pos, origin))
+	if not chunk:
+		return false
+	var offset := pos - chunk.position
+	return chunk.water(chunk.base + Vector2(offset.x, -offset.z))
+
+
+func _restore_dry_ground() -> void:
+	# Older saves could stop midstream. Search locally before the first save.
+	if not _water(player.position):
+		return
+	for step in range(1, 49):
+		for i in 16:
+			var point := player.position + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16) * step * 0.5
+			if Discovery.coordinate(point, origin) != sector:
+				continue
+			var height := height_at(point)
+			if is_nan(height):
+				continue
+			point.y = height
+			if not player.test_move(Transform3D(player.basis, point), Vector3.ZERO, null, 0.01, true):
+				player.position = point
+				return
+
+
 func _moved(previous: Vector3) -> void:
 	if arena:
 		player.position = player.position.limit_length(Arena.RADIUS)
@@ -237,6 +268,12 @@ func _moved(previous: Vector3) -> void:
 	if blocked:
 		blocked = false
 		_status()
+	# Check the actual physics displacement, including rolls and knockback.
+	var steps := maxi(1, ceili(previous.distance_to(player.position) / 0.25))
+	for step in range(1, steps + 1):
+		if _water(previous.lerp(player.position, float(step) / steps)):
+			player.position = previous
+			return
 	var anchor := _key(player.position, origin) * SIZE
 	if anchor != origin:
 		# Recenter every chunk. Global metre and sector indices stay integers.
@@ -254,6 +291,34 @@ func _moved(previous: Vector3) -> void:
 	_follow_ground()
 	if journey.chart.explore(origin, player.position, sector, chunks):
 		_save()
+
+
+func objective() -> Dictionary:
+	var chunk: Chunk = chunks.get(_key(player.position, origin))
+	if arena or not chunk:
+		return {}
+	var stage := journey.bounty(chunk.settlement)
+	var label := "Talk to Mira"
+	var point := chunk.trader
+	var area := sector
+	if stage == 1:
+		point = chunk.wolf
+		label = "Wolf den"
+	elif stage == 2:
+		label = "Return to Mira"
+	elif journey.story.prize > 0:
+		label = "Claim shield"
+		point = chunk.ruin
+	elif journey.story.tier in journey.story.clues and cache.bosses.has(journey.story.tier):
+		var boss: Dictionary = cache.bosses[journey.story.tier]
+		area = Vector2i(boss.entrance.x, boss.entrance.y)
+		label = "Tier %d gate" % journey.story.tier
+		point = chunk.ruin if area == sector else Vector2.ZERO
+	elif stage == 3:
+		label = "Inspect arch"
+		point = chunk.ruin
+	var metres := area * Discovery.METRES + Vector2i(400, 400) + Vector2i(point)
+	return {"label": label, "target": _local(metres), "metres": metres, "local": area == sector}
 
 
 func _status() -> void:
@@ -326,7 +391,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if arena:
 			hud.notify("The arena lies outside the world map.")
 			return
-		atlas.open(journey, sector, origin, player.position, player.direction)
+		atlas.open(journey, sector, origin, player.position, player.direction, objective())
 		_status()
 		return
 	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked and not arena:
@@ -482,7 +547,7 @@ func height_at(pos: Vector3) -> float:
 	if arena:
 		return 0.0 if pos.length() <= Arena.RADIUS else NAN
 	var key := _key(pos, origin)
-	if not chunks.has(key):
+	if not chunks.has(key) or _water(pos):
 		return NAN
 	var chunk: Chunk = chunks[key]
 	var local := pos - chunk.position
@@ -529,6 +594,9 @@ func _nearest() -> void:
 			best = distance
 			interaction = obj
 	hud.prompt = interaction.get_meta("action") if interaction else ""
+	if hud.prompt == "Chop tree":
+		var cuts := int(journey.changes.get(interaction.get_meta("id") + "/cuts", 0))
+		hud.prompt = "Tree · Equip a blade or axe" if journey.weapon < 0 else "Chop tree · %d/%d" % [cuts, TREE_STRENGTH]
 
 
 func _interact() -> void:
@@ -587,10 +655,13 @@ func _interact() -> void:
 	var text := ""
 	match action:
 		"Chop tree":
-			if not player.swing(true):
+			if journey.weapon < 0:
+				hud.notify("You need a sword or axe to cut wood")
+			elif player.swing(true):
+				chop_target = interaction
+			else:
 				hud.notify("Recover stamina to chop")
-				return
-			text = journey.reward(id, {"Wood": 3}, 5)
+			return
 		"Gather herb":
 			text = journey.reward(id, {"Herbs": 1}, 3)
 		"Open chest":
@@ -627,16 +698,54 @@ func _claim(chunk: Chunk, id: String, wolf: bool) -> String:
 	return text
 
 
+func _cut(tree: Node3D) -> void:
+	if journey.weapon < 0 or not is_instance_valid(tree) or not tree.is_in_group("interactions") \
+			or player.position.distance_to(tree.global_position) > 3.0:
+		return
+	var id: String = tree.get_meta("id")
+	var key := id + "/cuts"
+	var axe: bool = journey.inventory.held().kind == "Axe"
+	var cuts := int(journey.changes.get(key, 0)) + (3 if axe else 1)
+	var text := ""
+	if cuts >= TREE_STRENGTH:
+		text = journey.reward(id, {"Wood": 3}, 5)
+		if not journey.changes.has(id):
+			hud.notify(text)
+			return
+		journey.changes.erase(key)
+		tree.get_parent().collect(tree)
+	else:
+		journey.changes[key] = cuts
+	sound.effect("chop", 0.75 if cuts >= TREE_STRENGTH else 1.0)
+	var broken := journey.inventory.wear(1 if axe else 3)
+	_nearest()
+	if not broken.is_empty() or not text.is_empty():
+		_feedback(broken if broken else text)
+	else:
+		_save()
+
+
 func _strike() -> void:
+	if player.chopping:
+		_cut(chop_target)
+		chop_target = null
+		return
+	var hit := false
+	var reach := 1.9 if journey.weapon < 0 else 3.0
+	var broken := ""
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id):
 			continue
 		var diff: Vector3 = enemy.global_position - player.position
 		diff.y = 0
-		if diff.length() > (1.9 if journey.weapon < 0 else 3.0) or player.direction.dot(diff.normalized()) < 0.18:
+		if diff.length() > reach or player.direction.dot(diff.normalized()) < 0.18:
 			continue
 		if not clear_path(player.position, enemy.global_position):
 			continue
+		if not hit:
+			hit = true
+			sound.effect("hit", 0.95 if journey.weapon < 0 else (1.1 if journey.weapon == 0 else 0.8))
+			broken = journey.inventory.wear(1)
 		if enemy.damage(player.swing_power, diff):
 			if arena:
 				var rank := journey.story.tier
@@ -654,6 +763,15 @@ func _strike() -> void:
 				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
 				loot = "Bag full. Loot left at the nest."
 			_feedback(loot + "   " + earned)
+	if broken:
+		player.chain_time = 0
+		_feedback(broken)
+	elif not hit and not arena and journey.weapon >= 0:
+		_nearest()
+		if interaction and interaction.get_meta("action") == "Chop tree":
+			var toward := interaction.global_position - player.position
+			if player.direction.dot(toward.normalized()) > 0.5:
+				_cut(interaction)
 
 
 func _shield() -> String:
@@ -685,6 +803,8 @@ func enter_arena(boss: Dictionary) -> void:
 
 func _fallen() -> void:
 	respawn = true
+	player.stop_action()
+	chop_target = null
 	_status()
 	hud.notify("Fallen    •    Carried items lost    •    Vault safe")
 	journey.restart_life()

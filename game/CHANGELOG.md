@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Added a compass and objective arrow with flags on explored terrain. Increased walking to 4.5 m/s and sprinting to 7.5 m/s. Aligned river and pond collision with visible water and paved crossings, including recovery for older saves in water.
+- Added durability to the HUD, bag and vault with migration for existing weapons. A tree takes six axe chops or eighteen sword cuts. Partial cuts persist. Broken weapons free their grid cells and switch to another weapon or fists. Added a punch animation and a touch label for unarmed attacks.
+- Added an original looping theme and combat and tree impacts. A saved setting controls audio. The web build starts playback on a gesture without requiring AudioWorklet. Updated touch coordinates and pointer release through respawn and viewport changes.
+
 - Added a single-threaded web export, landscape phone layout, hourglass shortcut icon, virtual stick and touch controls for combat, exploration, inventory, banks, maps, conversations and menus. The web client connects through the playtest URL and stores its own saves in the browser.
 
 - Added an animated hourglass splash, illustrated title, New game, Continue, saved display settings, How to play and a way to save and return to the title.

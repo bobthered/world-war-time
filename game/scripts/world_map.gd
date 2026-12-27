@@ -18,6 +18,7 @@ var sector: Vector2i
 var slot: int
 var anchor: Vector2i
 var traveler: Vector2
+var goal := {}
 var facing: Vector2
 var focus: Vector2
 var bounds: Rect2
@@ -26,8 +27,9 @@ var textures := {}
 var symbols := {}
 
 
-func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3) -> void:
+func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3, objective := {}) -> void:
 	journal = data.chart
+	goal = objective if objective and objective.local and journal.revealed(objective.metres) else {}
 	slot = data.slot
 	sector = current
 	anchor = origin / Chart.SIZE
@@ -205,6 +207,16 @@ func _draw() -> void:
 				_diamond(p, 4, HUD.INK)
 		elif _scale() >= 1.0:
 			_arch(p)
+	if goal:
+		var marker := center + (Vector2(goal.target.x, goal.target.z) * _scale()).round()
+		# A flag stays distinct from the shrine's gold diamond.
+		_box(marker.x-2,marker.y-15,4,18,HUD.INK)
+		_box(marker.x,marker.y-15,13,10,HUD.INK)
+		_box(marker.x,marker.y-14,11,8,HUD.GOLD)
+		_box(marker.x,marker.y-14,1,15,HUD.PAPER)
+		var width := ceili(ThemeDB.fallback_font.get_string_size(goal.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		_box(int(marker.x)-width/2-5,int(marker.y)-36,width+10,19,HUD.INK)
+		_text(int(marker.x)-width/2,int(marker.y)-22,goal.label,HUD.GOLD,12)
 	var player := center + (traveler * _scale()).round()
 	var factor := 1.0 if _scale() >= 1.0 else 0.62
 	_pointer(player, facing, 17 * factor, HUD.INK)

@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Extended the isolated phone playtest to check music startup and toggling, combat death with a held pointer, unarmed respawn and navigation after a resize.
+
 - Added a playtest launcher with a private per-installation path, local subnet checks, a limited game API, compressed exports and automatic Godot rebuilds after local pushes. Added isolated browser tests and host instructions.
 
 - Acquisition publishes each required asset once in MongoDB's `asset_revisions` collection. Downloads verify the stored media type, size and digest and support repairs for older worlds.

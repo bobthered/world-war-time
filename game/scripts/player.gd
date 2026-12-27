@@ -6,7 +6,8 @@ signal interact
 signal fallen
 signal defense_feedback(text: String)
 
-const SPEED := 2.5
+const SPEED := 4.5
+const SPRINT_SPEED := 7.5
 const Journey := preload("res://scripts/journey.gd")
 var stride := 0.0
 var controls_enabled := true
@@ -58,6 +59,15 @@ func equip(data: Journey, material: Material) -> void:
 				mesh.material_override = material
 			hand.add_child(tool)
 			tools.append(tool)
+		var fist := MeshInstance3D.new()
+		var glove := BoxMesh.new()
+		glove.size = Vector3(0.33, 0.4, 0.4)
+		fist.mesh = glove
+		var leather := StandardMaterial3D.new()
+		leather.albedo_color = Color("d58753")
+		fist.material_override = leather
+		hand.add_child(fist)
+		tools.append(fist)
 	model.rotation.y = journey.yaw
 	direction = Vector3(sin(journey.yaw), 0, cos(journey.yaw))
 	stop_action()
@@ -91,10 +101,10 @@ func _spend(cost: float) -> bool:
 
 func swing(chop := false) -> bool:
 	var weapon := journey.inventory.held()
-	if guarding or swing_time > 0 or roll_time > 0 or not _spend(14 if chop else weapon.cost):
+	if guarding or swing_time > 0 or roll_time > 0 or not _spend(weapon.cost):
 		return false
 	chopping = chop
-	swing_length = 0.52 if chop else weapon.ms / 1000.0
+	swing_length = weapon.ms / 1000.0
 	swing_time = swing_length
 	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
 	chain_time = swing_length + 0.45
@@ -141,7 +151,7 @@ func _actions(delta: float, walking: bool) -> float:
 	roll_time = maxf(0, roll_time - delta)
 	if swing_time > 0:
 		var contact := swing_length * 0.55
-		if swing_time > contact and swing_time - delta <= contact and not chopping:
+		if swing_time > contact and swing_time - delta <= contact:
 			strike.emit()
 		swing_time = maxf(0, swing_time - delta)
 		if swing_time == 0:
@@ -169,7 +179,7 @@ func _actions(delta: float, walking: bool) -> float:
 		exhausted = false
 	if walking and Input.is_action_pressed("sprint") and not exhausted and swing_time <= 0:
 		if _spend(16.0 * delta):
-			return 4.8
+			return SPRINT_SPEED
 		exhausted = true
 	if recovery <= 0:
 		journey.stamina = minf(journey.max_stamina(), journey.stamina + delta * 24)
@@ -187,7 +197,7 @@ func _physics_process(delta: float) -> void:
 		var right := camera.global_basis.x
 		var down := right.cross(Vector3.UP)
 		if input and roll_time == 0 and swing_time == 0:
-			direction = right * input.x + down * input.y
+			direction = (right * input.x + down * input.y).normalized()
 			model.rotation.y = atan2(direction.x, direction.z)
 		var speed := SPEED
 		if journey:
@@ -231,7 +241,7 @@ func _pose(delta: float, walking: bool) -> void:
 	if not journey:
 		return
 	var breath := sin(idle * 3.6)
-	var run := velocity.length() > 3.0
+	var run := velocity.length() > SPEED + 0.1
 	var progress := 1.0 - roll_time / 0.34
 	model.rotation.x = TAU * progress if roll_time > 0 else (0.21 if run else 0.0)
 	model.position.y += (1.0 - cos(TAU * progress)) * 0.94 if roll_time > 0 else 0.0
@@ -239,8 +249,9 @@ func _pose(delta: float, walking: bool) -> void:
 	model.visible = invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
 	cloak.rotation.x += 0.45 if run else 0.08 + breath * 0.07
 	hand.visible = roll_time <= 0
-	tools[0].visible = not chopping and journey.weapon == 0
-	tools[1].visible = chopping or journey.weapon == 1
+	tools[0].visible = journey.weapon == 0
+	tools[1].visible = journey.weapon == 1
+	tools[2].visible = journey.weapon < 0
 	if slash.get_surface_count() > 0:
 		slash.clear_surfaces()
 	hand.position = Vector3(-0.7, 0.92, 0.31 + sin(stride) * 0.27)
@@ -257,7 +268,9 @@ func _pose(delta: float, walking: bool) -> void:
 		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
 		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
 		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
-		if not chopping and t > 0.16 and t < 0.82:
+		if journey.weapon < 0:
+			hand.position = Vector3(0.42 if combo == 2 else -0.42, 1.25, 0.48 + sin(PI * t) * 0.92)
+		elif not chopping and t > 0.16 and t < 0.82:
 			_sweep(angle, t)
 	else:
 		model.rotation.y = atan2(direction.x, direction.z)
@@ -276,7 +289,7 @@ func _sweep(angle: float, t: float) -> void:
 		var f := i / 16.0
 		var a := end - span * (1.0 - f)
 		var radial := Vector3(sin(a), 0, cos(a))
-		var tip := radial * (1.5 if journey.weapon < 0 else 2.63) + Vector3.UP * (1.3 - t * 0.95)
+		var tip := radial * 2.63 + Vector3.UP * (1.3 - t * 0.95)
 		slash.surface_set_color(tint)
 		slash.surface_add_vertex(tip - radial * (0.55 * f))
 		slash.surface_set_color(Color("fffbd6"))

@@ -8,6 +8,7 @@ const VAULT_SIZE := VAULT_COLS * ROWS
 const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
 const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 99, "Fangs": 10, "Sunstones": 5}
 const WEAPONS := ["Sword", "Axe"]
+const DURABILITY := {"Sword": 80, "Axe": 100}
 const FISTS := {"kind": "Fists", "damage": 8, "cost": 6, "ms": 300, "rank": 0}
 var pack := []
 var vault := []
@@ -18,8 +19,8 @@ func _init(starter := true) -> void:
 	pack.resize(PACK_SIZE)
 	vault.resize(VAULT_SIZE)
 	if starter:
-		_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0})
-		_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0})
+		_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0, "durability": DURABILITY.Sword})
+		_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0, "durability": DURABILITY.Axe})
 		equipped = 0
 
 
@@ -90,12 +91,25 @@ static func roll(source: String, danger: int, guaranteed := false) -> Dictionary
 	var axe := rng.randi_range(0, 1)
 	var quality := rng.randf()
 	return {"kind": WEAPONS[axe], "rank": 2 if quality < 0.02 else (1 if quality < 0.15 else 0),
+		"durability": DURABILITY[WEAPONS[axe]],
 		"damage": rng.randi_range(14, 22) + 9 * axe + maxi(0, danger - 1) * 2,
 		"cost": rng.randi_range(7, 12) + 5 * axe, "ms": rng.randi_range(31, 43) * 10 + 160 * axe}
 
 
 func held() -> Dictionary:
 	return pack[equipped] if equipped >= 0 else FISTS
+
+
+func wear(amount: int) -> String:
+	if equipped < 0:
+		return ""
+	var item := held()
+	item.durability -= amount
+	if item.durability > 0:
+		return ""
+	discard(equipped)
+	cycle()
+	return "%s broke · %s ready" % [item.kind, held().kind]
 
 
 func cycle() -> void:
@@ -221,6 +235,11 @@ func restore(data: Dictionary) -> bool:
 					return false
 				item.defense = int(item.defense)
 			elif item.kind in WEAPONS:
+				if data.version < 4 and not item.has("durability"):
+					item.durability = DURABILITY[item.kind]
+				if not _integer(item.get("durability"), 1, DURABILITY[item.kind]):
+					return false
+				item.durability = int(item.durability)
 				for key in ["rank", "damage", "cost", "ms"]:
 					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else 1000):
 						return false

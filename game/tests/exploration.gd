@@ -270,6 +270,10 @@ func _launch(scene: World) -> bool:
 	_key(KEY_ENTER)
 	if title.screen != "settings" or title.motion or not FileAccess.file_exists(title.settings_file):
 		return false
+	_key(KEY_DOWN)
+	_key(KEY_ENTER)
+	if title.audio.enabled:
+		return false
 	_key(KEY_ESCAPE)
 	_key(KEY_UP)
 	_key(KEY_ENTER)
@@ -304,7 +308,7 @@ func _fresh_slot(gameplay) -> bool:
 	title.settings_file = directory + "/display.cfg"
 	change_scene_to_node(title)
 	await scene_changed
-	if title.last_slot or title.motion:
+	if title.last_slot or title.motion or title.audio.enabled:
 		return false
 	_key(KEY_SPACE)
 	_key(KEY_ENTER)

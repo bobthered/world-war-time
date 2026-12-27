@@ -8,6 +8,10 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Added a compass, quest bearings and explored map flags. Increased walk and sprint speeds and blocked water outside paved crossings.
+- Added weapon durability, saved tree damage, tool-specific chopping, automatic weapon switching on breakage and visible unarmed punches. Existing weapons start at full durability.
+- Added original music and impact sounds, a saved audio setting and browser playback on the Wi-Fi playtest. Updated touch handling across death, scene changes and resizes, with regression tests for audio, menus and gameplay.
+
 - Added an iPhone browser playtest with landscape controls, simultaneous movement and combat, a home screen icon and separate browser saves. A private home-network host serves the Godot export and the game API, and rebuilds the game after local pushes. Added mobile browser checks and setup instructions.
 
 - Expanded the bag to 64 cells and the bank to 96. Weapons and shields use contiguous cells in both grids. Old inventories migrate on load.

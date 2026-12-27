@@ -13,6 +13,7 @@ const WALK := ["move_left", "move_right", "move_up", "move_down", "sprint"]
 const Inventory := preload("res://scripts/inventory.gd")
 var touch := false
 var mode := ""
+var unarmed := false
 var bridge: JavaScriptObject
 var callback: JavaScriptObject
 
@@ -38,7 +39,12 @@ func _process(_delta: float) -> void:
 		return
 	var next := "title"
 	if scene.has_method("enter_arena"):
-		if scene.book.visible:
+		if unarmed != (scene.journey.weapon < 0):
+			unarmed = scene.journey.weapon < 0
+			bridge.setUnarmed(unarmed)
+		if scene.respawn:
+			next = "fallen"
+		elif scene.book.visible:
 			next = scene.book.mode
 		elif scene.atlas.visible:
 			next = "map"
@@ -48,8 +54,6 @@ func _process(_delta: float) -> void:
 			next = "shop"
 		elif not scene.started:
 			next = "loading"
-		elif scene.respawn:
-			next = "fallen"
 		elif scene.blocked or not scene.problem.is_empty():
 			next = "offline"
 		else:
@@ -70,6 +74,8 @@ func _command(args: Array) -> void:
 	var action := str(args[0])
 	if action == "cancel":
 		_release()
+	elif action == "tap":
+		_tap(Vector2(float(args[1]),float(args[2])))
 	elif action == "stick" and mode in ["play","offline"]:
 		var v := Vector2(float(args[1]),float(args[2])).limit_length()
 		var strengths := [maxf(-v.x,0),maxf(v.x,0),maxf(-v.y,0),maxf(v.y,0),1.0 if v.length() > 0.93 else 0.0]
@@ -84,12 +90,16 @@ func _command(args: Array) -> void:
 		else:
 			Input.action_release(action)
 	elif KEYS.has(action):
-		var key := InputEventKey.new()
-		key.keycode = KEYS[action]
-		key.pressed = true
-		get_tree().root.push_input(key)
-		key.pressed = false
-		get_tree().root.push_input(key)
+		_press(KEYS[action])
+
+
+func _press(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.pressed = true
+	get_tree().root.push_input(key)
+	key.pressed = false
+	get_tree().root.push_input(key)
 
 
 func _input(event: InputEvent) -> void:
@@ -100,10 +110,32 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenDrag and scene.atlas.visible:
 		scene.atlas._pan(-event.relative)
-	if not event is InputEventScreenTouch or not event.pressed or not scene.hud.menu:
+
+
+func _tap(point: Vector2) -> void:
+	var scene = get_tree().current_scene
+	if not scene or not scene.is_node_ready():
 		return
-	var point: Vector2 = event.position
+	if scene.has_method("tap"):
+		scene.tap(point)
+		return
+	if not scene.has_method("enter_arena") or scene.respawn:
+		return
 	var hud = scene.hud
+	if not (hud.menu or hud.shop):
+		return
+	if Rect2(450,35,140,56 if hud.shop else 33).has_point(point):
+		_press(KEY_ESCAPE)
+		return
+	if not hud.menu:
+		if Rect2(74,182,492,42).has_point(point):
+			_press(KEY_1)
+		elif Rect2(74,232,492,96).has_point(point):
+			_press(KEY_2 + floori((point.y - 232) / 32))
+		return
+	if not hud.banking and Rect2(273,231,305,69).has_point(point):
+		_press(KEY_1 + floori((point.y - 231) / 23))
+		return
 	var left := 282 if hud.banking and point.x >= 282 else 60
 	var columns := Inventory.VAULT_COLS if left == 282 else Inventory.PACK_COLS
 	if Rect2(left,113,columns * 25,Inventory.ROWS * 25).has_point(point):

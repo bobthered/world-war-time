@@ -15,12 +15,14 @@ var message := ""
 var config := ConfigFile.new()
 var settings_file := "user://display.cfg"
 var motion := true
+@onready var audio := get_node("/root/GameSound")
 
 
 func _ready() -> void:
 	if not OS.has_feature("web"):
 		get_window().min_size = Vector2i(640,480)
 	config.load(settings_file)
+	audio.set_enabled(config.get_value("audio","enabled",true))
 	motion = config.get_value("display","motion",true)
 	if config.has_section_key("display","fullscreen"):
 		_display(config.get_value("display","fullscreen",false))
@@ -62,10 +64,11 @@ func _rows() -> Array:
 				rows.append("Slot %d     %s" % [i+1,slots[i]])
 			return rows + ["Back"]
 		"settings":
+			var sound := "Music and effects     " + ("On" if audio.enabled else "Off")
 			if OS.has_feature("web"):
-				return ["Menu motion     " + ("On" if motion else "Off"), "Back"]
+				return ["Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
 			return ["Display     " + ("Fullscreen" if config.get_value("display","fullscreen",false) else "Windowed"),
-				"Menu motion     " + ("On" if motion else "Off"),"Back"]
+				"Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
 		"guide": return ["Back"]
 	return OPTIONS.slice(0,4) if OS.has_feature("web") else OPTIONS
 
@@ -83,19 +86,22 @@ func _back() -> void:
 	queue_redraw()
 
 
-func _input(event: InputEvent) -> void:
+func tap(point: Vector2) -> void:
 	if screen == "starting":
 		return
-	if PlaytestControls.touch and event is InputEventScreenTouch and event.pressed:
-		if screen == "splash":
-			_back()
-			return
-		for i in _rows().size():
-			if _rect(i).has_point(event.position):
-				cursor = i
-				_choose()
-				queue_redraw()
-				break
+	if screen == "splash":
+		_back()
+		return
+	for i in _rows().size():
+		if _rect(i).has_point(point):
+			cursor = i
+			_choose()
+			queue_redraw()
+			break
+
+
+func _input(event: InputEvent) -> void:
+	if screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	var press: bool = event is InputEventKey and event.pressed and not event.echo
@@ -142,7 +148,10 @@ func _choose() -> void:
 	elif cursor == _rows().size()-1:
 		_back()
 	elif screen == "settings":
-		if cursor == 0 and not OS.has_feature("web"):
+		if cursor == _rows().size()-2:
+			audio.set_enabled(not audio.enabled)
+			config.set_value("audio","enabled",audio.enabled)
+		elif cursor == 0 and not OS.has_feature("web"):
 			var full: bool = not config.get_value("display","fullscreen",false)
 			config.set_value("display","fullscreen",full)
 			_display(full)
@@ -150,7 +159,7 @@ func _choose() -> void:
 			motion = not motion
 			config.set_value("display","motion",motion)
 		if config.save(settings_file) != OK:
-			message = "Could not save display settings."
+			message = "Could not save settings."
 	else:
 		if screen == "new" and slots[cursor] != "New adventure":
 			message = "Choose an empty slot. Existing saves are protected."

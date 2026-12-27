@@ -49,7 +49,9 @@ void fragment() {
 	float river = abs(p.x - 19.0 - 4.0*sin(p.y*TAU/100.0) - 1.8*sin(p.y*TAU/40.0)) - 2.4;
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
 	pond = min(pond, length((mod(p,100.0) - vec2(55,56)) / vec2(8,6)));
-	float bank = min(river, (pond - 1.0) * 5.0) + (dapple - 0.5) * 1.8;
+	float bank = min(river, (pond - 1.0) * 5.0);
+	// Dapple the shallows without moving the collision boundary.
+	bank += (dapple - 0.5) * min(1.8, abs(bank) * 1.6);
 	if (bank < 0.63) {
 		float ripple = noise(floor(p * vec2(3,10)) / vec2(3,10) + vec2(0.0, floor(TIME*4.0)*0.25), 1.0);
 		tone = mix(vec3(0.05,0.21,0.37),vec3(0.11,0.63,0.69),floor(5.0*ripple)/6.0);
@@ -68,6 +70,7 @@ void fragment() {
 	}
 	if (lane + dapple * 0.55 < 0.4) { tone = mix(vec3(0.22,0.21,0.30),vec3(0.59,0.46,0.37), bands); }
 	float edge = min(dist - 1.55, r - 5.6) + (dapple - 0.5) * 2.8;
+	if (bank < 0.63) { edge = dist <= 1.55 ? -1.0 : 1.0; }
 	if (edge < 0.25) {
 		vec2 tile = p * vec2(0.80, 1.0);
 		tile.x += 0.5 * mod(floor(tile.y), 2.0);
@@ -76,7 +79,7 @@ void fragment() {
 		bool crack = max(corner.x, corner.y) > 0.471 || corner.x + corner.y > 0.865;
 		vec3 stone = mix(vec3(0.25,0.29,0.43), vec3(0.44,0.55,0.65), variation);
 		if (edge < -0.25 || variation > 0.55) {
-			if (bank > 0.0 || !crack) { tone = crack ? vec3(0.12,0.16,0.26) : stone; }
+			tone = crack ? vec3(0.12,0.16,0.26) : stone;
 			if (!crack && (abs(r - 4.28) < 0.10 || abs(r - 3.95) < 0.07)) {
 				tone = vec3(0.76,0.71,0.52);
 			}

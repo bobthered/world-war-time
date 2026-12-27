@@ -8,7 +8,7 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
 
-The home-network HTTP version starts silently because the browser restricts AudioWorklet. The game uses normal web audio where the browser provides it on a secure origin such as HTTPS or localhost.
+Tap the title screen to start the original music. **Settings → Music and effects** toggles the theme, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
 
 Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. For a shortcut, use **Share → Add to Home Screen**. If offered, enable **Open as Web App**. Use the same launch method and address each time to keep your browser save available.
 
@@ -35,13 +35,15 @@ The landmark stays passable. Godot adds local obstacles, pickups and wildlife us
 
 Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. **M** or **Esc** returns to play.
 
+In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for paved crossings to get past water.
+
 Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. Zoom out to see the coordinates of sectors you have entered. The map records paths, water, biomes, houses, shrines and ruins as you discover them. Opening or panning the map never requests recipes.
 
 Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
 
 ## Your first playthrough
 
-Approach the red maple just above and left of the starting spot. Press **E** when the prompt appears to chop it for three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **E** or tap **Use** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -78,6 +80,15 @@ Look for the **Bank** sign just southeast of each shrine. Press **E** nearby. Al
 
 Every chest rolls a weapon. Ordinary enemies have a 25% weapon chance. The sector seed and loot source determine sword or axe, damage, stamina cost, swing duration and rank. The roll survives reloads. Inspect each item before equipping it.
 
+Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. A broken weapon frees its grid cells and equips the next available weapon. With empty hands, use **J** or **Punch** at close range.
+
+| Weapon | Full durability | Hits to fell a tree | Wear per chop |
+| --- | ---: | ---: | ---: |
+| Axe | 100 | 6 | 1 |
+| Sword | 80 | 18 | 3 |
+
+Partial cuts survive saving and reloading. Striking a tree while facing it also works. An enemy in your swing takes priority. Fists cannot harvest wood.
+
 ### The Western Hunt
 
 Find Mira just west of the starting shrine. Press **E** and **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
@@ -112,7 +123,7 @@ Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the 
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
-The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. At 30 fps this matches the traveler's horizontal speed of 2.5 m/s. At lower frame rates the camera can trail behind. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
+The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. The traveler walks at 4.5 m/s and sprints at 7.5 m/s. The camera can trail behind during a sprint or at lower frame rates. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
 
 The courtyard measures 64 metres between opposing wall centers. The traveler stands about 1.86 metres tall, the stone lanterns reach 3 metres and the maples inside the walls range from roughly 11 to 17 metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 

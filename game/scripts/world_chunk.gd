@@ -340,8 +340,18 @@ func _wildlife() -> void:
 		p = Vector2(16, 16)
 	if not Rect2(Vector2.ZERO, Vector2.ONE * Terrain.SIZE).has_point(p):
 		return
+	# Choose the original species before moving a flooded nest so its save ID stays stable.
 	var predator := frontier and not in_village and not _owns(pond) \
 		and posmod(prefix.hash(), 5) == 0 and _path(base + p) > 9 and (base + p).length() > 35
+	if water(base + p):
+		for radius in range(1, 14):
+			for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var candidate: Vector2 = p + direction * radius
+				if _owns(base + candidate) and not _wet(base + candidate):
+					p = candidate
+					break
+			if not water(base + p):
+				break
 	_enemy(p, prefix + ("wolf" if predator else "ember"), predator)
 
 
@@ -363,11 +373,17 @@ func loot_chest(p: Vector2, id: String, is_wolf: bool) -> void:
 	model.set_meta("wolf", is_wolf)
 
 
-static func _wet(p: Vector2) -> bool:
+func water(p: Vector2) -> bool:
+	# Same shoreline and paved crossing as ground.gdshader. _wet uses
+	# wider margins for scenery so existing prop IDs do not change.
+	return _wet(p, 2.4, 1.0) and _path(p) > 1.55
+
+
+static func _wet(p: Vector2, half_width := 3.2, radius := 1.12) -> bool:
 	var brook := 19 + 4 * sin(p.y * TAU / 100) + 1.8 * sin(p.y * TAU / 40)
 	var pool := (p + Vector2(15, 10)) / Vector2(6.6, 4.8)
 	var pools := (p.posmod(100) - Vector2(55, 56)) / Vector2(8, 6)
-	return absf(p.x - brook) < 3.2 or pool.length() < 1.12 or pools.length() < 1.12
+	return absf(p.x - brook) < half_width or pool.length() < radius or pools.length() < radius
 
 
 func _path(p: Vector2) -> float:

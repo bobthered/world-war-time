@@ -77,10 +77,25 @@ func run(scene: World) -> bool:
 	var start := game.player.position
 	var initial_map := game.journey.chart.snapshot().duplicate()
 	var initial_hour := game.journey.hour
+	var river := game._local(Vector2i(415, 390))
+	var shore := river + Vector3.LEFT * 4
+	check(game._water(river) and game._water(game._local(Vector2i(385,390))), "River and pond must block walking")
+	check(not game._water(game._local(Vector2i(417,397))), "Paved crossing must remain dry")
+	game.player.position = river + Vector3.RIGHT * 4
+	game._moved(shore)
+	check(game.player.position == shore, "Knockback crossed water")
+	game.player.position = river
+	game._restore_dry_ground()
+	var landed := game.player.position
+	var displacement := Vector2(landed.x - river.x, landed.z - river.z)
+	check(not game._water(landed) and displacement.length() < 6 and is_equal_approx(landed.y, game.height_at(landed)),
+		"Expected a nearby shore at ground height, got %s from %s" % [landed,river])
+	_place(start)
 	game.journey.change_style()
 	check(game.journey.style == 0, "Styles unlock at level 2")
 	_key(KEY_M)
 	check(game.paused and game.atlas.visible and not game.player.controls_enabled, "Map must pause play")
+	check(game.atlas.goal.label == "Talk to Mira" and not game.journey.chart.revealed(Vector2i(-800,0)), "Explored goal marker")
 	var zoom: int = game.atlas.zoom
 	_key(KEY_MINUS)
 	check(game.atlas.zoom == zoom - 1, "Map zoom")
@@ -115,7 +130,20 @@ func run(scene: World) -> bool:
 	Input.action_release("move_up")
 	check(game.player.position.x - trunk.x > 0.76, "Tree should stop the player")
 	await _action("interact")
-	await _frames(42)
+	await _frames(25)
+	var cuts := prefix + "grove/cuts"
+	check(game.journey.changes.get(cuts) == 1 and game.journey.inventory.held().durability == 77
+		and game.journey.bag.Wood == 0, "The sword must wear faster and barely cut")
+	var partial := Journey.new()
+	check(partial.open(game.journey.folder, 1) and partial.changes.get(cuts) == 1
+		and partial.inventory.held().durability == 77, "Save lost tree progress or tool wear")
+	_key(KEY_Q)
+	for i in 6:
+		check(game.journey.bag.Wood == 0, "Tree fell early")
+		await _action("interact")
+		await _frames(34)
+	check(game.journey.inventory.held().durability == 94 and not game.journey.changes.has(cuts), "Axe wear or cut cleanup")
+	_key(KEY_Q)
 	check(game.journey.bag.Wood == 3 and not _find("interactions", prefix + "grove"), "Chop tree")
 	check(game.journey.reward(prefix + "grove", {"Wood": 3}, 5).is_empty(), "Duplicate reward")
 	var saved := game.player.position
@@ -156,7 +184,7 @@ func run(scene: World) -> bool:
 	await _frames(21)
 	Input.action_release("sprint")
 	Input.action_release("move_up")
-	check(game.player.position.distance_to(start) > 1.38 and game.journey.stamina < 99, "Sprint")
+	check(game.player.position.distance_to(start) > 2.1 and game.journey.stamina < 99, "Sprint")
 	await _action("roll")
 	game.player.hit(20, Vector3.RIGHT)
 	check(game.player.roll_time > 0 and game.journey.health == 100, "Dodge failed")
@@ -183,6 +211,7 @@ func run(scene: World) -> bool:
 	await _frames(14)
 	check(foe.health == foe.MAX_HP - 16 and game.player.slash.get_surface_count() == 0,
 		"One swing must only hit once")
+	check(game.journey.inventory.held().durability == 76, "One unit of wear per connected swing")
 	_key(KEY_Q)
 	check(game.journey.weapon == 1, "Weapon switch")
 	for i in 2:
@@ -286,7 +315,7 @@ func _hunt() -> bool:
 	await _action("interact")
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
 	_key(KEY_1)
-	check(game.journey.bounty(site) == 1, "Quest should be active")
+	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den", "Quest should point west")
 	_key(KEY_3)
 	check(game.journey.inventory.held().rank == 0, "Cannot forge without materials")
 	Input.action_press("interact")
@@ -321,7 +350,8 @@ func _hunt() -> bool:
 		await _action("attack")
 		check(game.player.combo == i + 1, "Combo sequence reset")
 		await _frames(32)
-	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1, "Wolf kill or fang missing")
+	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1
+		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
 	_place(stall)
 	await _action("interact")
 	_key(KEY_1)
@@ -393,11 +423,15 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_key(KEY_ENTER)
 	check(inv.equipped == index, "Cannot equip rolled weapon")
 	_key(KEY_I)
+	inv.wear(7)
+	blade.durability -= 7
+	var durability: int = blade.durability
 	var energy := game.journey.stamina
 	check(game.player.swing() and is_equal_approx(game.player.swing_length, blade.ms / 1000.0)
 		and game.journey.stamina == energy - blade.cost and game.player.swing_power == game.journey.power(),
 		"Rolled swing or stamina ignored")
 	await _frames(45)
+	check(inv.held().durability == durability, "A missed attack wore out the weapon")
 	await _action("interact")
 	check(game.hud.banking and game.paused, "Cannot open bank")
 	for i in index:
@@ -416,7 +450,8 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_key(KEY_I)
 	if not await _restart():
 		return false
-	check(game.journey.inventory.vault[0] == blade, "Offline vault did not persist")
+	check(game.journey.inventory.vault[0] == blade and game.journey.inventory.vault[0].durability == durability,
+		"Offline vault lost weapon stats or wear")
 	_place(start + Vector3.LEFT * 5)
 	game.player.hit(1000, Vector3.LEFT)
 	var immediate := Journey.new()
@@ -427,7 +462,16 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		check(data.level == 1 and data.xp == 0 and data.health == 100 and data.stamina == 100
 			and data.pack.count(null) == 64, "Backup did not capture the level 1 reset")
 	await _frames(90)
-	if not await _loaded() or not await _restart():
+	if not await _loaded():
+		return false
+	_key(KEY_I)
+	check(game.hud.menu and game.paused, "Cannot open bag after death")
+	_key(KEY_ESCAPE)
+	_key(KEY_M)
+	check(game.atlas.visible, "Cannot open map after death")
+	_key(KEY_ESCAPE)
+	check(game.player.controls_enabled, "Respawn left movement disabled")
+	if not await _restart():
 		return false
 	var fresh := game.journey
 	check(game.sector == Vector2i.ZERO and game.player.position.is_equal_approx(start)
@@ -439,6 +483,12 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		and _find("enemies", site + "/fang") != null, "Death failed to reset this life")
 	check(fresh.inventory.vault[0] == blade and game.cache.recipes[Vector2i.ZERO].id == site,
 		"Death lost banked items or changed recipe")
+	var foe := _find("enemies", "12,12/ember")
+	_place(foe.global_position + Vector3.LEFT * 1.35)
+	game.player.direction = Vector3.RIGHT
+	await _action("attack")
+	await _frames(20)
+	check(foe.health == foe.MAX_HP - 8, "Empty pack should allow punches")
 	_place(counter)
 	await _action("interact")
 	_key(KEY_TAB)
@@ -464,6 +514,16 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 
 
 func _full_bag() -> void:
+	var weapons := Journey.Inventory.new()
+	var old_save := {"version": 3, "pack": weapons.snapshot(weapons.pack), "vault": weapons.snapshot(weapons.vault), "equipped": 0}
+	old_save.pack[0].erase("durability")
+	check(weapons.restore(old_save) and weapons.held().durability == 80, "Legacy sword durability")
+	weapons.wear(80)
+	check(weapons.held().kind == "Axe" and weapons.pack.count(null) == 60, "Break must free the sword and switch")
+	weapons.wear(100)
+	check(weapons.held().kind == "Fists" and weapons.pack.count(null) == 64, "Broken axe should leave fists")
+	old_save.version = 4
+	check(not weapons.restore(old_save), "Reject broken weapons in a save")
 	var test := Journey.new()
 	var inv := test.inventory
 	var variants := {}

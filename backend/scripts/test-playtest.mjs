@@ -28,8 +28,8 @@ try {
 	const worklets = [];
 	// Reproduce the missing AudioWorklet API of an HTTP LAN page on loopback.
 	// Keep AudioContext itself available so Godot would try to load the module.
-	const silent = !process.argv.includes('--normal-audio');
-	if (silent) {
+	const noWorklet = !process.argv.includes('--normal-audio');
+	if (noWorklet) {
 		await page.addInitScript(() => {
 			const audio = window.AudioContext || window.webkitAudioContext;
 			for (let p = audio?.prototype; p; p = Object.getPrototypeOf(p)) {
@@ -70,13 +70,22 @@ try {
 		const audio = window.AudioContext || window.webkitAudioContext;
 		return window.isSecureContext && !!audio && 'audioWorklet' in audio.prototype;
 	});
-	if (silent) assert.equal(supportsAudio,false);
+	if (noWorklet) assert.equal(supportsAudio,false);
 	await mode('title');
 	await page.waitForTimeout(2600);
 	if (supportsAudio) assert.ok(worklets.length > 0, 'Expected normal Godot audio startup');
 	else assert.equal(worklets.length,0, 'The fallback must skip audio worklets');
-	console.log('Audio startup:',supportsAudio ? 'Web Audio' : 'silent fallback');
+	console.log('Audio startup:',supportsAudio ? 'Godot driver available' : 'No worklet');
 	await shot('title');
+	await canvasTap(135,303);
+	if (!safari) {
+		await page.locator('main[data-audio="playing"]').waitFor({timeout:6000});
+		console.log('PASS: music started from the first tap');
+	}
+	await canvasTap(240,225);
+	await page.locator('main[data-audio="off"]').waitFor({timeout:6000});
+	await canvasTap(240,225);
+	await tap('back');
 	await canvasTap(135,223);
 	await page.waitForTimeout(350);
 	await canvasTap(240,176);
@@ -115,6 +124,7 @@ try {
 	await tap('roll');
 	await tap('map');
 	await mode('map');
+	await shot('map');
 	await tap('plus');
 	await tap('back');
 	await mode('play');
@@ -139,6 +149,71 @@ try {
 	await canvasTap(240,176);
 	await mode('play');
 	await shot('resume');
+	// Start slot two at the known spawn. Slot one's position depends
+	// on how many frames the device rendered during the guard test.
+	await tap('bag');
+	await mode('bag');
+	await canvasTap(325,265);
+	await mode('play');
+	// Run southeast toward the stream beetle at (+10, -4). Leave a
+	// pointer down through death and release it on the new scene.
+	const move = await point(1,'stick');
+	const toward = {id:1, x:move.x+25, y:move.y+59};
+	let release;
+	if (!safari) {
+		const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints});
+		await touch('touchStart',move);
+		await touch('touchMove',toward);
+		await page.waitForTimeout(1800);
+		await touch('touchMove',move);
+		release = () => touch('touchEnd');
+	} else {
+		// WebKit has single taps but no CDP multi-touch drag.
+		await page.mouse.move(move.x,move.y);
+		await page.mouse.down();
+		await page.mouse.move(toward.x,toward.y);
+		await page.waitForTimeout(1800);
+		await page.mouse.move(move.x,move.y);
+		release = () => page.mouse.up();
+	}
+	await mode('fallen');
+	await mode('play');
+	await release();
+	await page.getByText('Punch',{exact:true}).waitFor();
+	await page.setViewportSize({width:780,height:360});
+	await tap('bag');
+	await mode('bag');
+	await canvasTap(245,299);
+	// Wait for Godot to draw the selection, then check the gold focus
+	// inside the last cell. A successful Back tap alone cannot verify it.
+	await page.waitForTimeout(600);
+	const bagImage = await shot('respawn');
+	const selected = await canvas.evaluate(async (node, png) => {
+		const img = new Image();
+		img.src = 'data:image/png;base64,' + png;
+		await img.decode();
+		const sample = document.createElement('canvas').getContext('2d');
+		const box = node.getBoundingClientRect();
+		sample.drawImage(img, box.x + 235 * box.width / 640, box.y + 288 * box.height / 480,
+			25 * box.width / 640, 25 * box.height / 480, 0, 0, 25, 25);
+		const pixels = sample.getImageData(0,0,25,25).data;
+		for (let i=0; i<pixels.length; i+=4) {
+			if (pixels[i] > 210 && pixels[i+1] > 150 && pixels[i+2] < 140) return true;
+		}
+		return false;
+	},bagImage.toString('base64'));
+	assert.ok(selected,'The bottom-right cell should have the gold highlight after respawn');
+	await canvasTap(515,52);
+	await mode('play');
+	await tap('map');
+	await mode('map');
+	await tap('back');
+	await mode('play');
+	await tap('bag');
+	await mode('bag');
+	await tap('title');
+	await mode('title');
+	console.log('PASS: held pointer through death, unarmed respawn, resized bag, map and title');
 	assert.equal(requests.filter(p => p === 'api/quadrants/acquire').length,1);
 	assert.deepEqual(errors,[]);
 	console.log('PASS: mobile WebGL, private routes, touch navigation, combat controls, map, journal, bag and reload.');

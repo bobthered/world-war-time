@@ -4,7 +4,7 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 3
+const VERSION := 4
 const Inventory := preload("res://scripts/inventory.gd")
 const Story := preload("res://scripts/story.gd")
 const RANKS := ["Common", "Tempered", "Sunforged"]

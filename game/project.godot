@@ -20,6 +20,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 WorldApi="*res://scripts/world_api.gd"
 PlaytestControls="*res://scripts/playtest_controls.gd"
+GameSound="*res://scripts/sound.gd"
 
 [display]
 
