@@ -24,7 +24,16 @@ var motion := true
 @onready var audio := get_node("/root/GameSound")
 
 
+func _layout() -> void:
+	position = ((get_viewport_rect().size-size)*0.5).floor()
+	queue_redraw()
+	if prologue:
+		prologue.queue_redraw()
+
+
 func _ready() -> void:
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	if not OS.has_feature("web"):
 		get_window().min_size = Vector2i(640,480)
 	PlaytestControls.display_changed.connect(_display_changed)
@@ -149,7 +158,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion or click:
 		for i in _rows().size():
-			if _rect(i).has_point(event.position):
+			if _rect(i).has_point(event.position-position):
 				cursor = i
 				if click:
 					_choose()
@@ -158,7 +167,7 @@ func _input(event: InputEvent) -> void:
 	if not press:
 		return
 	match event.keycode:
-		KEY_ESCAPE: _back()
+		KEY_ESCAPE, KEY_BACKSPACE: _back()
 		KEY_UP, KEY_W: cursor = posmod(cursor-1,_rows().size())
 		KEY_DOWN, KEY_S: cursor = (cursor+1)%_rows().size()
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: _choose()
@@ -250,7 +259,7 @@ func _launch(number: int, overwrite := false) -> void:
 
 
 func _draw() -> void:
-	rect(0,0,640,480,NIGHT)
+	draw_rect(Rect2(-position,get_viewport_rect().size),NIGHT)
 	if screen == "splash":
 		hourglass(320,211,4)
 		label(320,306,"W O R L D    W A R    T I M E",IVORY,16,true)
@@ -265,8 +274,8 @@ func _draw() -> void:
 		lettering(48,119,"WAR TIME",5)
 		rect(49,177,209,1,Color("ad6a4d"))
 		rect(262,175,5,5,GOLD)
-		var prompt := "Tap an option to begin" if PlaytestControls.touch else "↑ ↓   Choose      Enter   Select"
-		label(49,452 if PlaytestControls.touch else 467,message if message else prompt,MUTED,13)
+		if message:
+			label(49,452,message,MUTED,13)
 	else:
 		rect(58,58,524,364,Color("11152bf9"))
 		rect(58,58,524,3,GOLD)

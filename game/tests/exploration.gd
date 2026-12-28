@@ -78,7 +78,7 @@ func _walk(east: bool) -> bool:
 		await process_frame
 		var now := camera.unproject_position(game._local(marker))
 		var step := now - last
-		if step.distance_to(step.round()) > 0.002 or maxf(absf(step.x), absf(step.y)) > 1.002:
+		if step.distance_to(step.round()) > 0.002 or step.length() > 12:
 			_fail("Camera jumped during streaming: %s" % step)
 			return false
 		last = now

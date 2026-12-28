@@ -2,11 +2,13 @@
 
 [Title screen](docs/title.png) · [Prologue](docs/intro.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
-Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
+Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
 ## Playtesting on iPhone
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
+
+Tap **Menu** below the sector name to pause. Choose [Controls](docs/phone-controls.png) for the touch guide, **Back** to return to the menu, then **Resume** to play.
 
 Tap the title screen to start the music. Music changes overlap for 1.65 seconds as the new track comes in. **Settings → Music and effects** toggles the score, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
 
@@ -20,7 +22,7 @@ Use the [home-network playtest host](../backend/README.md#home-network-playtest)
 - Open **Map** to drag the map or use the zoom and center buttons. **Journal** opens collected clues. Use the numbered buttons for shops and riddles.
 - **Bag → Title** saves before you leave. Safari holds its own playthroughs and cached sectors in browser storage. Clearing site data or changing origin can make that progress unavailable. Keep the PC running to open or reload the game and discover new ground.
 
-Godot exports a single-threaded WebGL build. The game stays at 640×480 and the shell uses integer physical-pixel scaling when it fits. Touch controls occupy the side margins. The web build uses the page's own API base. Windows retains the existing keyboard, mouse and port 43126 defaults.
+Godot exports a single-threaded WebGL build. The world fills the canvas. Touch controls overlay the extra scenery at the sides, leaving room for the centered menus. The web build uses the page's own API base. Windows retains the existing keyboard, mouse and port 43126 defaults.
 
 ## Exploring the world
 
@@ -36,7 +38,7 @@ Lantern Vale at (0, 0) is guaranteed. Each other new recipe has a 10% chance of 
 
 ### World map
 
-Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. **M** or **Esc** returns to play.
+Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. Click **Back** or press **M** or **Backspace** to return to play.
 
 In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for paved crossings to get past water.
 
@@ -48,7 +50,7 @@ Map history lives in the playthrough's local saves and stays available offline, 
 
 Three strokes of the bell were supposed to end the war. Only two rang. In the [illustrated prologue](art/prologue.md), Orrin, Vale, Nell and Mira tell you what happened in Lantern Vale. Your first lead is Mira’s wolf bounty, west of the starting shrine.
 
-Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to advance. **Back** or **←** returns to the previous scene. **Skip intro** or **Esc** goes straight to play. The game waits for you on each scene. Turn off **Menu motion** to remove the animated effects.
+Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to advance. **Back** or **←** returns to the previous scene. **Skip intro** or **End** goes straight to play. The game waits for you on each scene. Turn off **Menu motion** to remove the animated effects.
 
 The prologue plays on a new adventure, including when you switch to an empty slot from the bag. Continuing or respawning skips it. Select **How to play → Watch intro** on the title screen to replay it without changing a save or contacting the server.
 
@@ -60,7 +62,7 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | --- | --- |
 | F11 or Alt+Enter | Toggle fullscreen from any screen. The desktop game remembers the setting |
 | WASD or arrows | Move |
-| Shift | Toggle sprint. The HUD shows **Run ON** while enabled |
+| Shift | Toggle sprint. The HUD shows **RUN** while enabled |
 | Space | Roll about 8 metres on open ground with brief damage immunity |
 | J or left click | Attack or perform the indicated action. Time follow-ups to the mint band |
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
@@ -81,7 +83,9 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | H / V | Use an herb for 35 HP or blue berries for 55 stamina |
 | P / R in the bag | Open Skills or Recipes |
 | M | Open or close the world map |
-| I or Esc | Pause and open or close the inventory and playthrough menu |
+| F1 | Pause or resume. Choose Controls for the keyboard and mouse guide |
+| Backspace | Go back without leaving fullscreen |
+| I | Pause and open or close the inventory and playthrough menu |
 | C in inventory | Craft and equip the shell vest for five extra defense |
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
 | F5 while playing | Save immediately |
@@ -90,7 +94,7 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 
 A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
-Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
+Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
 **Death returns you to sector (0, 0) at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
@@ -240,11 +244,11 @@ On Windows, install the standard editor with `winget install --id GodotEngine.Go
 
 ## Rendering and models
 
-Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the largest integer scale that fits, with borders as needed. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
+The window starts at 1280×960. The 640×480 design area stays centered. A widescreen display reveals more world on each side, about 853×480 logical pixels at 16:9. Nearest filtering and proportional scaling fill the display even when a whole-number scale would leave borders. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
-The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. The traveler walks at 5.35 m/s and sprints at 8.6 m/s. The camera can trail behind during a sprint or at lower frame rates. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
+At 480 logical pixels high the view spans 40 metres vertically in the image plane (12 pixels per metre). The camera tracks in whole pixels and takes larger steps as the traveler moves farther from center. After a stall it closes the gap to within 12% of each viewport dimension on the next rendered frame. The traveler walks at 5.35 m/s and sprints at 8.6 m/s regardless of camera lag.
 
 The courtyard measures 64 metres between opposing wall centers. The traveler stands about 1.86 metres tall, the stone lanterns reach 3 metres and the maples inside the walls range from roughly 11 to 17 metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 

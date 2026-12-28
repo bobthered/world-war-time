@@ -66,16 +66,16 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		get_viewport().set_input_as_handled()
 		match event.keycode:
-			KEY_ESCAPE: _show_card(CARDS.size())
+			KEY_ESCAPE, KEY_END: _show_card(CARDS.size())
 			KEY_LEFT, KEY_BACKSPACE: _show_card(card-1)
 			KEY_RIGHT, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER: _show_card(card+1)
 	elif not touch and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
-		tap(event.position)
+		tap(get_global_transform_with_canvas().affine_inverse()*event.position)
 
 
 func _draw() -> void:
-	rect(0,0,640,480,NIGHT)
+	draw_rect(Rect2(-get_global_transform_with_canvas().origin,get_viewport_rect().size),NIGHT)
 	var half := PLATES.get_size()*0.5
 	var cell := Rect2(Vector2(card%2,card/2)*half,half).grow_individual(-4,-14,-4,-14)
 	var view := Rect2(0,0,640,300)
@@ -103,7 +103,7 @@ func _draw() -> void:
 	if card == CARDS.size()-1:
 		label(26,402,"Find Mira west of the shrine. Take her wolf bounty.",Color("86e4cc"),17)
 	rect(24,414,592,1,Color("403b53"))
-	label(28,451,"Skip intro" if touch else "Esc   Skip intro",MIST,15)
+	label(28,451,"Skip intro",MIST,15)
 	if card > 0:
 		label(404,451,"‹   Back",IVORY,16,true)
 	draw_rect(NEXT.grow(-3),GOLD)

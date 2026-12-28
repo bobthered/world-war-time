@@ -5,6 +5,7 @@ const GOLD := Color("ffbf56")
 const PAPER := Color("fff1ce")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
+const BACK := Rect2(80,382,108,36)
 const People := preload("res://scripts/people.gd")
 const Errands := preload("res://scripts/errands.gd")
 var role := ""
@@ -214,7 +215,7 @@ func _journal() -> void:
 		else:
 			_line(188,"Reconnect and retry to read this account.",SOFT)
 	_line(371,"Left / Right    Routes and whispers" if pages.size() > 1 else "Accepted errands and whispers will appear here.",GOLD,14)
-	_line(406,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)
+	_back_button()
 
 
 static func requirement(boss: Dictionary) -> String:
@@ -225,18 +226,22 @@ static func requirement(boss: Dictionary) -> String:
 	return boss.hint
 
 
+func _back_button() -> void:
+	draw_rect(BACK,Color("282b47"))
+	draw_string(ThemeDB.fallback_font,BACK.position+Vector2(15,24),"‹   Back",HORIZONTAL_ALIGNMENT_LEFT,-1,15,MINT)
+
+
 func tap(point: Vector2) -> void:
-	if mode != "talk" or not visible:
+	if not visible:
+		return
+	if mode != "talk":
+		if BACK.has_point(point):
+			close()
 		return
 	for i in _choices().size():
 		if Rect2(62,252+i*46,516,41).has_point(point):
 			_answer(i)
 			return
-
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		tap(event.position)
 
 
 func _conversation() -> void:
@@ -255,7 +260,7 @@ func _conversation() -> void:
 				words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,requirement(boss)]
 	elif role == "scout" and world.cache.recipes[People.area(site)].get("npcs") == ["scout"]:
 		words = "I'm the only one left at this crossing. The road leads back to Lantern Vale at (0, 0). Rest at a lantern if you need to."
-	draw_rect(Rect2(0,0,640,480),Color("070921ae"))
+	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),Color("070921ae"))
 	draw_rect(Rect2(54,63,532,169),INK)
 	draw_rect(Rect2(54,63,532,3),GOLD)
 	draw_rect(Rect2(63,101,118,124),Color("333253"))
@@ -286,7 +291,7 @@ func _draw() -> void:
 		_conversation()
 		return
 	var story = world.journey.story
-	draw_rect(Rect2(0,0,640,480),Color("090b1bc9"))
+	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),Color("090b1bc9"))
 	draw_rect(Rect2(58,50,524,376),INK)
 	draw_rect(Rect2(58,50,524,3),GOLD)
 	if mode == "journal":
@@ -316,4 +321,4 @@ func _draw() -> void:
 			_line(289,"Sealed",GOLD,18)
 		var warning: String = "Dodge the two rushes and the leap. Strike on the mint ring." if tier == 1 else boss.warning
 		_line(351,note if note else warning,SOFT,13)
-	_line(405,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)
+	_back_button()

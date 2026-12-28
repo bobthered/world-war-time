@@ -73,8 +73,12 @@ try {
 	const screen = name => page.locator('main[data-screen="' + name + '"]').waitFor();
 	const canvas = page.locator('canvas');
 	const canvasTap = async (x,y) => {
-		const box = await canvas.boundingBox();
-		await page.touchscreen.tap(box.x+box.width*x/640,box.y+box.height*y/480);
+		const point = await canvas.evaluate((node,[x,y]) => {
+			const box = node.getBoundingClientRect();
+			return [box.x+(x+Math.floor((node.width-640)/2))*box.width/node.width,
+				box.y+(y+Math.floor((node.height-480)/2))*box.height/node.height];
+		},[x,y]);
+		await page.touchscreen.tap(...point);
 	};
 	await page.goto(base);
 	assert.ok(await page.evaluate(() => window.playtest.touch));
@@ -133,6 +137,22 @@ try {
 	await page.waitForTimeout(600);
 	assert.equal(await page.locator('main').getAttribute('data-score'),'vale');
 	await shot('game');
+	assert.ok(await canvas.evaluate(node => {
+		const box = node.getBoundingClientRect();
+		return box.width === innerWidth && box.height === innerHeight && node.width > 640 &&
+			Math.abs(node.width / node.height - innerWidth / innerHeight) < 0.005;
+	}), 'The world should use the entire widescreen canvas');
+	await canvasTap(578,93);
+	await mode('pause');
+	await canvasTap(303,204);
+	await mode('controls');
+	await page.waitForTimeout(400);
+	await shot('controls');
+	await canvasTap(510,75);
+	await mode('pause');
+	await canvasTap(305,163);
+	await mode('play');
+	console.log('PASS: edge-to-edge play, centered controls, Back and Resume');
 	await page.setViewportSize({width:390,height:844});
 	await page.locator('#rotate').waitFor();
 	await page.setViewportSize({width:844,height:390});
@@ -149,6 +169,9 @@ try {
 	};
 	const pad = await page.locator('#stick').boundingBox();
 	assert.ok(Math.abs(pad.width - pad.height) < 1 && pad.width >= 90);
+	// Use the primary action at spawn. After the drag it can open the bank.
+	await page.getByText('Gather',{exact:true}).waitFor();
+	await tap('attack');
 	if (session) {
 		const stick = await point(1,'stick');
 		const guard = await point(2,'guard');
@@ -164,7 +187,6 @@ try {
 	} else {
 		await tap('guard');
 	}
-	await tap('attack');
 	await tap('roll');
 	await tap('map');
 	await mode('map');
@@ -277,8 +299,9 @@ try {
 		await img.decode();
 		const sample = document.createElement('canvas').getContext('2d');
 		const box = node.getBoundingClientRect();
-		sample.drawImage(img, box.x + 235 * box.width / 640, box.y + 288 * box.height / 480,
-			25 * box.width / 640, 25 * box.height / 480, 0, 0, 25, 25);
+		const sx = box.width/node.width, sy = box.height/node.height;
+		sample.drawImage(img, box.x+(235+Math.floor((node.width-640)/2))*sx,
+			box.y+(288+Math.floor((node.height-480)/2))*sy,25*sx,25*sy,0,0,25,25);
 		const pixels = sample.getImageData(0,0,25,25).data;
 		for (let i=0; i<pixels.length; i+=4) {
 			if (pixels[i] > 210 && pixels[i+1] > 150 && pixels[i+2] < 140) return true;
@@ -334,7 +357,28 @@ try {
 	console.log('PASS: held pointer through death, unarmed respawn, resized bag, map and title');
 	// Remove slot two in the disposable browser profile, then prove it is
 	// still empty after a reload. A failed deletion would stop on Overwrite.
+	// Web saves sync asynchronously. Observe the persisted snapshot names
+	// before reloading, including on slow software-rendered test browsers.
+	const slotTwoStored = () => page.evaluate(() => new Promise((resolve,reject) => {
+		const open = indexedDB.open('/userfs');
+		open.onerror = () => reject(open.error);
+		open.onsuccess = () => {
+			const db = open.result;
+			const keys = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
+			keys.onsuccess = () => resolve(keys.result.some(path => /\/journeys\/slot-2-[01]\.json$/.test(path)));
+			keys.onerror = () => reject(keys.error);
+			db.close();
+		};
+	}));
+	async function waitForSlotTwo(expected) {
+		const deadline = Date.now() + 20000;
+		while (await slotTwoStored() !== expected) {
+			assert.ok(Date.now() < deadline, 'Timed out waiting for browser storage to ' + (expected ? 'save' : 'delete') + ' slot two');
+			await page.waitForTimeout(250);
+		}
+	}
 	await screen('title');
+	await waitForSlotTwo(true);
 	await canvasTap(128,380);
 	await screen('delete');
 	await canvasTap(240,225);
@@ -346,7 +390,7 @@ try {
 	await screen('erase');
 	await canvasTap(252,351);
 	await screen('delete');
-	await page.waitForTimeout(2400);
+	await waitForSlotTwo(false);
 	await page.reload();
 	await mode('title');
 	await screen('title');

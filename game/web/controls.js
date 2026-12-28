@@ -11,6 +11,8 @@
 	const modes = {
 		title: [[], ['up', 'confirm', 'down', 'back']],
 		prologue: [[], []],
+		pause: [[], ['up','confirm','down','back']],
+		controls: [[], ['back']],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],
 		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
@@ -217,21 +219,24 @@
 	for (const name of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(name,updateFull);
 	for (const name of ['fullscreenerror','webkitfullscreenerror']) document.addEventListener(name,showTip);
 	window.addEventListener('keydown',event => {
+		if (event.key === 'Backspace' || event.key === 'F1') event.preventDefault();
 		if (event.key !== 'F11' && !(event.altKey && event.key === 'Enter')) return;
 		event.preventDefault();
 		event.stopPropagation();
 		if (!event.repeat && !tip.open) toggleFull();
 	},true);
 	function fit() {
-		// Size in whole physical pixels. Keep room for two thumbs, including Safari's safe areas.
-		const ratio = window.devicePixelRatio || 1;
-		const width = stage.clientWidth;
-		const margin = touch ? Math.min(116, width * 0.16) : 0;
-		const scale = Math.min((width - margin * 2) / 640, stage.clientHeight / 480);
-		const pixels = Math.floor(scale * ratio);
-		const zoom = pixels >= 1 ? pixels / ratio : scale;
-		canvas.style.width = (640 * zoom) + 'px';
-		canvas.style.height = (480 * zoom) + 'px';
+		// The canvas fills the screen. Keep the original 640 × 480 interface
+		// centered between the thumb controls and render the world behind them.
+		const width = stage.clientWidth, height = stage.clientHeight;
+		if (!width || !height || (touch && width < height)) return;
+		const inset = Math.max(parseFloat(getComputedStyle(left).left),parseFloat(getComputedStyle(right).right));
+		const rail = touch ? Math.min(138,Math.max(96,(width - height*4/3)/2 - inset)) : 0;
+		stage.style.setProperty('--rail',rail+'px');
+		const scale = Math.min(height/480,Math.max(width/2,width-2*(rail+inset))/640);
+		const w = Math.round(width/scale), h = Math.round(height/scale);
+		if (canvas.width !== w) canvas.width = w;
+		if (canvas.height !== h) canvas.height = h;
 	}
 	function resetPointers() {
 		for (const [id, node] of pointers) {
@@ -339,11 +344,11 @@
 		}
 	};
 	if (touch) canvas.addEventListener('pointerdown', event => {
-		if (!['title','prologue','bag','bank','shop','counter','talk','skills','recipes'].includes(mode) || !event.isPrimary) return;
+		if (!event.isPrimary || ['loading','fallen'].includes(mode)) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
-		send('tap', (event.clientX - rect.left) * 640 / rect.width,
-			(event.clientY - rect.top) * 480 / rect.height);
+		send('tap', (event.clientX - rect.left) * canvas.width / rect.width,
+			(event.clientY - rect.top) * canvas.height / rect.height);
 	});
 	window.addEventListener('blur',cancel);
 	document.addEventListener('visibilitychange',cancel);

@@ -45,9 +45,9 @@ func _run() -> void:
 	check(tree != null and tree.global_basis.y.length() * tree.get_aabb().size.y > 5.0 * height,
 			"Maples should tower above the traveler")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT
-		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_INTEGER
-		and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_KEEP,
-		"Window must scale the entire viewport by an integer")
+		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+		and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND,
+		"Window must fill the display without stretching proportions")
 	check(root.msaa_3d == Viewport.MSAA_DISABLED and not root.use_taa
 		and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Antialiasing enabled")
 	var marker := Vector3(2.13, 0.57, -3.5)
@@ -60,8 +60,7 @@ func _run() -> void:
 		var point := camera.unproject_position(marker)
 		var shift := point - start
 		check(shift.distance_to(shift.round()) < 0.001, "Fractional shift: %s" % shift)
-		check(absf(point.x - last.x) <= 1.001 and absf(point.y - last.y) <= 1.001,
-			"Camera moved over one pixel: %s" % (point - last))
+		check((point-last).length() < 5.0,"Unexpected camera jump")
 		last = point
 	check(last.x > start.x + 10 and last.y > start.y + 10, "Diagonal camera did not track")
 	Input.action_release("move_up")
@@ -93,7 +92,8 @@ func _run() -> void:
 	for frame in 58:
 		await process_frame
 		var point := camera.unproject_position(marker)
-		check(absf(point.x - last.x) <= 1.001, "Horizontal camera jumped")
+		var step := point-last
+		check(step.distance_to(step.round()) < 0.001 and step.length() < 6.0, "Horizontal camera jumped")
 		var motion := camera.unproject_position(player.position) - camera.unproject_position(Vector3.ZERO)
 		check(absf(motion.y) < 0.001, "Right input drifted vertically")
 		last = point
@@ -101,7 +101,17 @@ func _run() -> void:
 	Input.action_release("move_right")
 	check(player.position.length() > 4.5, "Walk speed did not increase")
 	check(last.x < start.x - 3.0 * pixels_per_metre, "Right input did not travel three metres")
-	check(lead < 100, "Player drifted too far from the camera")
+	check(lead < 24, "Player drifted too far from the camera")
+	var follow := preload("res://scripts/pixel_camera.gd")
+	for extent in [480,640,854,1040]:
+		for sign_axis in [-1,1]:
+			var previous := 0
+			for gap in [1,3,16,48,96,270,800]:
+				var step := follow._advance(sign_axis*gap,extent,0.13)
+				check(signi(step)==sign_axis and absi(step)<=gap and absi(step)>=previous,"Invalid camera acceleration")
+				check(gap-absi(step)<=extent*0.12,"Camera lost the traveler")
+				previous = absi(step)
+			check(follow._advance(sign_axis*3,extent,0.13)==sign_axis and previous>1,"Missing pixel catch-up")
 	# Screen down-right follows the world's positive X path to the east wall.
 	player.position = Vector3.ZERO
 	for frame in 100:
@@ -115,4 +125,28 @@ func _run() -> void:
 	check(absf(player.position.x - 31.08) < 0.05 and absf(player.position.z) < 0.01,
 			"Missed perimeter wall or hit an obstacle on the road")
 	print("Player at wall: ", player.position, ", maximum horizontal lead in pixels: ", lead)
+	# Simulate a long rendering stall on clear ground. The old screen-space
+	# movement cutoff stopped both sprint and roll at this distance.
+	player.position = Vector3.ZERO
+	player.equip(preload("res://scripts/journey.gd").new(),current_scene.paint)
+	camera.set_process(false)
+	camera.snap_to_target()
+	camera._pixel.x += 230
+	camera._place_camera()
+	Input.action_press("sprint")
+	Input.action_press("move_left")
+	for frame in 8:
+		await physics_frame
+	Input.action_release("sprint")
+	check(player.velocity.length()>8 and player.position.length()>0.7,"Camera lag stopped sprint")
+	Input.action_press("roll")
+	for frame in 4:
+		await physics_frame
+	Input.action_release("roll")
+	Input.action_release("move_left")
+	check(player.velocity.length()>18 and player.position.length()>1.6,"Camera lag stopped roll")
+	camera.set_process(true)
+	for frame in 3:
+		await process_frame
+	check(absf(camera.unproject_position(player.position).x-320)<79,"Camera did not recover after a stall")
 	quit(1 if failed else 0)

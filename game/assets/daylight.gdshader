@@ -8,7 +8,7 @@ uniform float hurt;
 uniform sampler2D silhouettes : filter_nearest, repeat_disable;
 
 float outline(vec2 uv) {
-	vec2 px = vec2(1.0/640.0,1.0/480.0);
+	vec2 px = 1.0/vec2(textureSize(silhouettes,0));
 	vec2 self = texture(silhouettes,uv).rg;
 	if (max(self.r,self.g) > 0.5) { return 0.0; }
 	vec2 near_ring = vec2(0.0);
@@ -34,7 +34,7 @@ void fragment() {
 	tint += vec3(0.36,0.06,0.0)*twilight;
 	float light = 0.0;
 	for (int i=0;i<count;i++) {
-		vec2 delta = SCREEN_UV*vec2(640,480) - lights[i];
+		vec2 delta = SCREEN_UV/SCREEN_PIXEL_SIZE - lights[i];
 		float power = max(0.0,1.0-length(delta)/74.0);
 		light += power*power;
 	}

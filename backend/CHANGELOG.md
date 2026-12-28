@@ -6,6 +6,10 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ### 2026-12-28
 
+#### Changed
+
+- Updated the mobile browser test to check full canvas coverage and centered menu taps across resizes. Trigger the primary action at spawn before moving near the bank and check persisted save keys before reloading.
+
 #### Added
 
 - Made the browser test host select an available loopback port and validate the resulting host and origin. Kept the regular playtest port unchanged. Added checks for fullscreen controls, the reduced enemy downloads and touch navigation through save deletion.

@@ -6,6 +6,13 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ### 2026-12-28
 
+#### Changed
+
+- Extended the isometric world to fill widescreen windows and fullscreen on desktop and web. Kept the HUD centered and documented proportional scaling in the project instructions.
+- Removed the movement cutoff during camera lag. The camera now catches up in larger whole-pixel steps during sprints, rolls and frame stalls.
+- Replaced the bottom controls strip with a clickable Menu and a Controls page. Added Back buttons and Backspace for fullscreen navigation and refreshed the phone screenshots.
+- Expanded the phone playtest to check canvas coverage, menu hit targets and browser save persistence before reloading.
+
 #### Added
 
 - Added fullscreen controls, a Shift sprint toggle, and a timed slash, thrust and spin with on-screen cues. Right click still guards.

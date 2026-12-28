@@ -35,20 +35,10 @@ target = NodePath("../Player")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 
-[node name="Hint" type="Label" parent="Interface"]
-offset_left = 10.0
-offset_top = 451.0
-theme_override_colors/font_color = Color(1, 0.94, 0.76, 1)
-theme_override_colors/font_outline_color = Color(0.06, 0.04, 0.15, 1)
-theme_override_constants/outline_size = 5
-theme_override_font_sizes/font_size = 14
-text = "WASD / Arrows   Move       F2   API"
-
 [node name="Backdrop" type="ColorRect" parent="Interface"]
 visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+offset_right = 640.0
+offset_bottom = 480.0
 color = Color(0.04, 0.05, 0.1, 0.96)
 
 [node name="Diagnostics" parent="Interface/Backdrop" instance=ExtResource("6")]

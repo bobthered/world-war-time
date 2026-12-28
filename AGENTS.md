@@ -18,7 +18,7 @@
 - PC isometric action RPG with Zelda-like fighting mechanics; detailed combat design is still open.
 - Windows is the primary platform; macOS and Linux are desirable secondary targets.
 - The provided demo screenshots establish the elevated camera angle, not a required art style.
-- Render the 3D world and UI at 640×480 with antialiasing disabled. Scale up in whole pixels, preserve 4:3, and keep an isometric orthographic view with single screen-pixel camera steps. Use original low-poly assets with strong silhouettes and crisp color separation.
+- Use a 640×480 design area with antialiasing disabled. Fill widescreen displays by showing more world on the sides. Scale the world and UI proportionally with nearest filtering. Keep the isometric orthographic camera on whole pixels and accelerate its follow without limiting player movement. Use original low-poly assets with strong silhouettes and crisp color separation.
 - Gameplay occurs on essentially one ground plane, with possible gentle hills. No overlapping floors, bridges with traversal underneath, cliffs, or second floors are currently planned.
 - The world expands indefinitely through discovery. Co-op is a future possibility, not initial scope.
 

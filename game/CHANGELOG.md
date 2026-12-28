@@ -6,6 +6,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ### 2026-12-28
 
+#### Changed
+
+- Expanded the world and title landscape to fill the display while keeping the 640×480 interface centered. Adjusted terrain streaming, lighting, outlines, transitions and pointer coordinates for wider views.
+- Removed the camera-based movement limit. Added faster whole-pixel tracking and regression tests for sprinting and rolling during camera stalls.
+- Moved the control strip into Menu → Controls with separate touch and keyboard guides. Added F1, clickable Back buttons, Backspace navigation and protection against accidental strikes when resuming. Updated the phone screenshots.
+
 #### Added
 
 - Added F11 and Alt+Enter fullscreen shortcuts, browser controls and iPhone Home Screen guidance. Shift toggles sprint while right click still guards and the touch stick still sprints at its rim.

@@ -3,6 +3,7 @@ extends Control
 const Chart := preload("res://scripts/cartography.gd")
 const Journey := preload("res://scripts/journey.gd")
 const HUD := preload("res://scripts/hud.gd")
+const BACK := Rect2(533,8,98,34)
 const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
 const COLORS := [
@@ -177,7 +178,8 @@ func _arch(p: Vector2) -> void:
 func _draw() -> void:
 	if journal == null:
 		return
-	_box(0, 0, 640, 480, FOG)
+	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),FOG)
+	draw_rect(Rect2(0,0,640,480),HUD.LINE,false,2)
 	var center := CENTER - (focus * _scale()).round()
 	var size := int(_scale() * Chart.SIZE)
 	var icons := []
@@ -242,8 +244,9 @@ func _frame() -> void:
 	_text(44, 33, "World map", HUD.PAPER, 22)
 	_text(209, 30, "Sector %d, %d" % [sector.x, sector.y], HUD.MINT, 14)
 	var count := journal.sectors.size()
-	_text(389, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
-	_text(578, 30, "Slot %d" % slot, HUD.GOLD)
+	_text(366, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
+	draw_rect(BACK,HUD.PANEL)
+	_text(549,30,"‹   Back",HUD.MINT,15)
 	_box(584, 63, 39, 60, HUD.INK)
 	_text(598, 80, "N", HUD.PAPER, 12)
 	_pointer(Vector2(603, 101), Vector2.UP, 15, HUD.GOLD)
@@ -269,5 +272,4 @@ func _frame() -> void:
 		var x := 18+i*78
 		_box(x,451,10,10,regions.colors[i*8])
 		_text(x+14,461,regions.TYPES[i].capitalize(),HUD.PAPER,12)
-	var hint := "Drag to pan    •    + / − to zoom    •    Back to close" if PlaytestControls.touch else "WASD   Pan     + −   Zoom     Space   Center     M   Close"
-	_text(244,431,hint,HUD.SOFT,13)
+	_text(560,431,"Slot %d" % slot,HUD.GOLD,13)

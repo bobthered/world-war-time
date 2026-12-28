@@ -56,8 +56,9 @@ func arrive() -> void:
 
 
 func _draw() -> void:
+	var bounds := Rect2(-get_parent().offset,get_viewport_rect().size)
 	if shade > 0:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(0.055,0.03,0.1,shade))
+		draw_rect(bounds,Color(0.055,0.03,0.1,shade))
 	if fallen and words > 0:
 		var font := ThemeDB.fallback_font
 		draw_rect(Rect2(175,174,290,2),Color(0.83,0.4,0.28,words))
@@ -66,4 +67,4 @@ func _draw() -> void:
 		draw_string(font,Vector2(0,291),"Returning to Lantern Vale at level 1",HORIZONTAL_ALIGNMENT_CENTER,640,14,Color(0.93,0.72,0.42,words))
 		draw_rect(Rect2(175,317,290,2),Color(0.83,0.4,0.28,words))
 	if blackout > 0:
-		draw_rect(Rect2(Vector2.ZERO,size),Color(0.025,0.02,0.06,blackout))
+		draw_rect(bounds,Color(0.025,0.02,0.06,blackout))

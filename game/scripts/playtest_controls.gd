@@ -1,9 +1,9 @@
 extends Node
-## The web shell owns pointers outside the native viewport. The game owns all actions.
+## The web shell owns the touch overlay. The game owns all actions.
 signal display_changed(full: bool)
 const KEYS := {
 	"skills": KEY_P, "recipes": KEY_R, "berry": KEY_V, "bag": KEY_I, "map": KEY_M, "journal": KEY_L, "swap": KEY_Q, "heal": KEY_H,
-	"back": KEY_ESCAPE, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
+	"back": KEY_BACKSPACE, "menu": KEY_F1, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
 	"title": KEY_T, "craft": KEY_C, "style": KEY_B, "retry": KEY_R,
 	"one": KEY_1, "two": KEY_2, "three": KEY_3, "four": KEY_4,
 	"sell": KEY_5, "repair": KEY_6,
@@ -12,7 +12,6 @@ const KEYS := {
 }
 const HELD := ["attack", "guard", "roll"]
 const WALK := ["move_left", "move_right", "move_up", "move_down", "stick_sprint"]
-const Inventory := preload("res://scripts/inventory.gd")
 var touch := false
 var mode := ""
 var title_screen := ""
@@ -29,6 +28,9 @@ func _ready() -> void:
 	bridge = JavaScriptBridge.get_interface("playtest")
 	if bridge == null:
 		return
+	# The shell sets a native-pixel backing canvas with room for the thumb
+	# controls. A second stretch would change the coordinates of touch targets.
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	touch = bridge.touch
 	if touch:
 		Input.emulate_mouse_from_touch = false
@@ -50,6 +52,8 @@ func _process(_delta: float) -> void:
 			bridge.setPrimary(primary)
 		if scene.respawn:
 			next = "fallen"
+		elif scene.hud.pause_page:
+			next = scene.hud.pause_page
 		elif scene.book.visible:
 			next = scene.book.mode
 		elif scene.atlas.visible:
@@ -148,49 +152,6 @@ func _tap(point: Vector2) -> void:
 	if not scene or not scene.is_node_ready():
 		return
 	if scene.has_method("tap"):
-		scene.tap(point)
-		return
-	if not scene.has_method("enter_arena") or scene.respawn:
-		return
-	if scene.prologue:
-		scene.prologue.tap(point)
-		return
-	if scene.book.visible:
-		scene.book.tap(point)
-		return
-	var hud = scene.hud
-	if not (hud.menu or hud.shop):
-		return
-	if Rect2(450,35,140,56 if hud.shop else 33).has_point(point):
-		_press(KEY_ESCAPE)
-		return
-	if hud.page:
-		hud.page_tap(point)
-		return
-	if hud.service:
-		if Rect2(60,113,200,200).has_point(point):
-			hud.cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
-			hud.info = ""
-			hud.confirm_sale = false
-		return
-	if not hud.menu:
-		if Rect2(74,182,492,42).has_point(point):
-			_press(KEY_1)
-		elif Rect2(74,232,492,96).has_point(point):
-			_press(KEY_2 + floori((point.y - 232) / 32))
-		elif Rect2(74,334,492,37).has_point(point):
-			_press(KEY_5 if point.x < 324 else KEY_6)
-		return
-	if not hud.banking and Rect2(60,386,518,29).has_point(point):
-		_press(KEY_P if point.x < 330 else KEY_R)
-		return
-	if not hud.banking and Rect2(273,231,305,69).has_point(point):
-		_press(KEY_1 + floori((point.y - 231) / 23))
-		return
-	var left := 282 if hud.banking and point.x >= 282 else 60
-	var columns := Inventory.VAULT_COLS if left == 282 else Inventory.PACK_COLS
-	if Rect2(left,113,columns * 25,Inventory.ROWS * 25).has_point(point):
-		hud.withdraw = left == 282
-		hud.cell = floori((point.y-113)/25) * columns + floori((point.x-left)/25)
-		hud.discard_pending = false
-		hud.info = ""
+		scene.tap(point-scene.position)
+	elif scene.has_method("tap_game") and not scene.respawn:
+		scene.tap_game(point-scene.get_node("Interface").offset)

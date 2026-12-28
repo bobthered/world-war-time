@@ -3,7 +3,18 @@ extends Node3D
 var paint := ShaderMaterial.new()
 
 
+func _layout() -> void:
+	var viewport := get_viewport().get_visible_rect().size
+	$Interface.offset = ((viewport-Vector2(640,480))*0.5).floor()
+	$Interface/Backdrop.position = -$Interface.offset
+	$Interface/Backdrop.size = viewport
+	# Keep the scale and the phase of the pixel grid when extending either axis.
+	$Camera.size = viewport.y/$Camera.PIXELS_PER_METRE
+
+
 func _ready() -> void:
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	if not OS.has_feature("web"):
 		get_window().min_size = Vector2i(640, 480)
 	$Interface/Backdrop/Close.pressed.connect(_toggle_diagnostics)

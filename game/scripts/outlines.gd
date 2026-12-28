@@ -9,7 +9,7 @@ var copies := {}
 
 func initialize(daylight: ShaderMaterial) -> void:
 	own_world_3d = true
-	size = Vector2i(640,480)
+	size = get_parent().get_viewport().get_visible_rect().size
 	transparent_bg = true
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL

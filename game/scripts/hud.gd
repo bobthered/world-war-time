@@ -10,6 +10,24 @@ const SOFT := Color("bbc3d9")
 const RED := Color("f05c60")
 const Inventory := preload("res://scripts/inventory.gd")
 
+const MENU_BUTTON := Rect2(533,75,98,36)
+const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal"]
+const HELP_BACK := Rect2(449,56,116,36)
+const KEYS := [
+	["WASD / Arrows","Move"],["Shift","Toggle sprint"],["Space","Roll"],
+	["J / Left click","Attack or interact"],["K / Right click","Guard or parry"],
+	["Q   /   H   /   V","Swap weapon, heal, eat berry"],["I   /   M   /   L","Bag, map, journal"],
+	["F1   /   Backspace","Menu, go back"],["F11 / Alt+Enter","Toggle fullscreen"]
+]
+const TOUCH := [
+	["Stick","Move. Push to the rim to sprint."],["Roll","Dodge in the direction of travel"],
+	["Strike","Attack, talk, gather or chop"],["Guard","Hold to block. Tap late to parry."],
+	["Switch","Cycle weapons"],["Heal   /   Berry","Restore health or stamina"],
+	["Bag","Equipment, skills and crafting"],["Map   /   Journal","Explore and track quests"],
+	["Back","Return to the previous screen"]
+]
+var pause_page := ""
+var menu_row := 0
 var menu := false
 var page := ""
 var row := 0
@@ -52,7 +70,7 @@ func update_light() -> void:
 	var camera := get_viewport().get_camera_3d()
 	for source in get_tree().get_nodes_in_group("lights"):
 		var p := camera.unproject_position(source.global_position)
-		if Rect2(-74, -74, 788, 628).has_point(p) and lights.size() < 8:
+		if get_viewport_rect().grow(74).has_point(p) and lights.size() < 8:
 			lights.append(p)
 	daylight.set_shader_parameter("count", lights.size())
 	if not lights.is_empty():
@@ -64,7 +82,7 @@ func update_light() -> void:
 func _process(delta: float) -> void:
 	active = world.started
 	if active:
-		if not menu:
+		if not world.paused:
 			remaining = maxf(0, remaining - delta)
 		update_light()
 	queue_redraw()
@@ -139,8 +157,125 @@ func _compass(goal: Dictionary) -> void:
 	_text(292,54,"%d m" % roundi(delta.length()) if goal.local else "Sector %d, %d" % [goal.area.x,goal.area.y],SOFT,13)
 
 
+func _shade(color: Color) -> void:
+	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),color)
+
+
+func _button(box: Rect2, text: String, highlight := false) -> void:
+	draw_rect(box,Color("373047") if highlight else PANEL)
+	draw_rect(box,GOLD if highlight else LINE,false,1)
+	_text(int(box.get_center().x),int(box.get_center().y)+5,text,GOLD if highlight else MINT,15,true)
+
+
+func _back_rect() -> Rect2:
+	return Rect2(466,58,100,34) if shop and not service else Rect2(474,32,105,34)
+
+
+func _menu_rect(i: int) -> Rect2:
+	return Rect2(187,143+i*43,266,38)
+
+
+func open_menu() -> void:
+	menu_row = 0
+	pause_page = "pause"
+	world._status()
+
+
+func menu_key(key: Key) -> void:
+	if key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
+		pause_page = "pause" if pause_page == "controls" and key != KEY_F1 else ""
+	elif pause_page == "controls":
+		if key in [KEY_ENTER,KEY_KP_ENTER]:
+			pause_page = "pause"
+	elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
+		menu_row = posmod(menu_row + (1 if key in [KEY_DOWN,KEY_S] else -1),MENU_ITEMS.size())
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L]:
+		if key in [KEY_ENTER,KEY_KP_ENTER]:
+			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L][menu_row]
+		pause_page = "controls" if key == KEY_F1 else ""
+		if key in [KEY_I,KEY_M,KEY_L]:
+			world._status()
+			world._command(key)
+	world._status()
+
+
+func tap_menu(point: Vector2) -> void:
+	if pause_page == "controls":
+		if HELP_BACK.has_point(point):
+			menu_key(KEY_BACKSPACE)
+		return
+	for i in MENU_ITEMS.size():
+		if _menu_rect(i).has_point(point):
+			menu_row = i
+			menu_key(KEY_ENTER)
+			return
+
+
+func _pause_menu() -> void:
+	_shade(Color("08081baf"))
+	if pause_page == "pause":
+		_box(164,86,312,288,INK)
+		_box(164,86,312,3,GOLD)
+		_text(320,124,"Paused",PAPER,22,true)
+		for i in MENU_ITEMS.size():
+			_button(_menu_rect(i),MENU_ITEMS[i],i == menu_row)
+		return
+	_box(51,39,538,402,INK)
+	_box(51,39,538,3,GOLD)
+	_text(77,82,"Controls",PAPER,24)
+	_button(HELP_BACK,"‹   Back")
+	var rows := TOUCH if PlaytestControls.touch else KEYS
+	for i in rows.size():
+		var y := 125+i*30
+		if i%2 == 0:
+			_box(73,y-19,494,28,PANEL)
+		_text(85,y,rows[i][0],GOLD,14)
+		_text(272,y,rows[i][1],PAPER,14)
+	_box(73,383,494,1,LINE)
+	_text(320,413,"Combo    •    Land a hit, then tap on each NOW for thrust and spin.",MINT,14,true)
+
+
+func tap_panel(point: Vector2) -> void:
+	if _back_rect().has_point(point):
+		world._command(KEY_BACKSPACE)
+		return
+	if page:
+		page_tap(point)
+		return
+	if service:
+		if Rect2(60,113,200,200).has_point(point):
+			cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
+			info = ""
+			confirm_sale = false
+		return
+	if not menu:
+		if Rect2(74,182,492,42).has_point(point):
+			world._command(KEY_1)
+		elif Rect2(74,232,492,96).has_point(point):
+			world._command(KEY_2 + floori((point.y - 232) / 32))
+		elif Rect2(74,334,492,37).has_point(point):
+			world._command(KEY_5 if point.x < 324 else KEY_6)
+		return
+	if not banking and Rect2(60,386,518,29).has_point(point):
+		world._command(KEY_P if point.x < 330 else KEY_R)
+		return
+	if not banking and Rect2(273,231,305,69).has_point(point):
+		world._command(KEY_1 + floori((point.y - 231) / 23))
+		return
+	var left := 282 if banking and point.x >= 282 else 60
+	var columns := Inventory.VAULT_COLS if left == 282 else Inventory.PACK_COLS
+	if Rect2(left,113,columns * 25,Inventory.ROWS * 25).has_point(point):
+		withdraw = left == 282
+		cell = floori((point.y-113)/25) * columns + floori((point.x-left)/25)
+		discard_pending = false
+		info = ""
+
+
 func _draw() -> void:
 	if world.respawn or (not active and not menu):
+		return
+	if pause_page:
+		_pause_menu()
 		return
 	var data = world.journey
 	if not shop.is_empty():
@@ -218,16 +353,16 @@ func _draw() -> void:
 	if remaining > 0:
 		_tag(103,message,GOLD)
 	if not prompt.is_empty():
-		_tag(420,("" if PlaytestControls.touch else "J    ") + prompt,MINT)
+		_tag(420,prompt,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
-	_box(0,451,640,29,INK)
-	if PlaytestControls.touch:
-		_text(320,470,"Drag to walk   •   Push to the rim to sprint   •   Hold Guard to block",PAPER,14,true)
-	else:
-		_text(12,470,"Run ON" if world.player.auto_run else "Shift Run",MINT if world.player.auto_run else PAPER,12)
-		_text(86,470,"Space Roll   J " + world.primary_label + "   K Guard   Q Swap   H Heal   V Berry   I Bag   M Map   L Log",PAPER,12)
-		_text(552,470,"F11 Fullscreen",PAPER,11)
+	if not menu:
+		_button(MENU_BUTTON,"    Menu")
+		for y in [88,92,96]:
+			_box(548,y,12,2,MINT)
+		if world.player.auto_run:
+			_box(131,51,53,17,INK)
+			_text(157,64,"RUN",MINT,12,true)
 	if menu:
 		if page:
 			_training_page(data)
@@ -319,11 +454,11 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 
 func _inventory(data) -> void:
 	var inv = data.inventory
-	_box(0,0,640,480,Color(0.03,0.025,0.10,0.80))
+	_shade(Color(0.03,0.025,0.10,0.80))
 	_box(38,22,564,436,INK)
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
-	_text(472,56,"Back    Return" if PlaytestControls.touch else "I  or  Esc    Return",SOFT,13)
+	_button(_back_rect(),"‹   Back")
 	_text(60,81,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
 	_text(306,81,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
@@ -344,10 +479,10 @@ func _inventory(data) -> void:
 			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
 		_text(273,223,"1 / 2 / 3    SAVE AND SWITCH",MINT,12)
 		for i in 3:
-			var selected: bool = data.slot == i+1
-			_box(273,231+i*23,305,21,PANEL if selected else Color("191b32"))
-			_text(281,246+i*23,str(i+1),GOLD if selected else SOFT,12)
-			_text(306,246+i*23,saves[i],PAPER if selected else SOFT,12)
+			var active_slot: bool = data.slot == i+1
+			_box(273,231+i*23,305,21,PANEL if active_slot else Color("191b32"))
+			_text(281,246+i*23,str(i+1),GOLD if active_slot else SOFT,12)
+			_text(306,246+i*23,saves[i],PAPER if active_slot else SOFT,12)
 		var options := "Equip / use      •      Drop twice to discard" if PlaytestControls.touch else "Enter    Equip or use      •      Del    Discard"
 		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
 		_box(60,386,266,29,PANEL)
@@ -387,11 +522,11 @@ func _counter(data) -> void:
 	var repair := service == "repair"
 	var item: Variant = inv.pack[Inventory.anchor(inv.pack,cell)]
 	var amount := inv.quote(cell,repair)
-	_box(0,0,640,480,Color("08081bc7"))
+	_shade(Color("08081bc7"))
 	_box(38,22,564,436,INK)
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Weapon repair" if repair else "Sell from bag",GOLD,22)
-	_text(470,54,"Back    Shop" if PlaytestControls.touch else "Esc    Shop",SOFT)
+	_button(_back_rect(),"‹   Back")
 	_text(60,92,"PICK AN ITEM",MINT,13)
 	_grid(inv.pack,60,Inventory.PACK_COLS,true,inv.equipped)
 	_box(278,113,298,198,PANEL)
@@ -411,16 +546,16 @@ func _counter(data) -> void:
 	var hint := "A broken weapon is lost. Repair it before zero." if repair else "Sell one item at a time. Gear sales are permanent."
 	_text(60,351,hint,SOFT,14)
 	_text(60,385,"Confirm again to sell this item." if confirm_sale else info,GOLD,14)
-	_text(60,428,"Tap a cell, then Confirm." if PlaytestControls.touch else "Arrow keys    Select      Enter    Confirm      Esc    Return",MINT,14)
+	_text(60,428,"Tap a cell, then Confirm." if PlaytestControls.touch else "Arrow keys    Select      Enter    Confirm",MINT,14)
 
 
 func _merchant(data) -> void:
-	_box(0,0,640,480,Color(0.03,0.025,0.10,0.68))
+	_shade(Color(0.03,0.025,0.10,0.68))
 	_box(52,46,536,388,INK)
 	_box(52,46,536,3,GOLD)
 	var outfitter: String = world.People.profile(shop,"mira").first
 	_text(74,83,outfitter+"   /   Outfitter",GOLD,22)
-	_text(458,80,"Back   Leave" if PlaytestControls.touch else "E or Esc   Leave",SOFT)
+	_button(_back_rect(),"‹   Back")
 	_text(74,112,"%d coins     %d wood     %d fangs     %d sunstones" % [
 		data.bag.Coins,data.bag.Wood,data.bag.Fangs,data.bag.Sunstones],MINT,14)
 	_box(74,128,492,96,PANEL)
@@ -475,11 +610,11 @@ func page_tap(point: Vector2) -> void:
 func _training_page(data) -> void:
 	var skills := page == "skills"
 	var training = data.training
-	_box(0,0,640,480,Color("0b0c21cb"))
+	_shade(Color("0b0c21cb"))
 	_box(36,20,568,440,INK)
 	_box(36,20,568,3,GOLD)
 	_text(58,59,"Skills   /   Level %d" % data.level if skills else "Field recipes",PAPER,22)
-	_text(478,55,"Back    Bag" if PlaytestControls.touch else "Esc    Bag",SOFT,14)
+	_button(_back_rect(),"‹   Back")
 	if skills:
 		_text(58,87,"Stat points    %d" % training.available(data.level,false),GOLD,15)
 		_text(214,87,"Skill points    %d" % training.available(data.level,true),MINT,15)

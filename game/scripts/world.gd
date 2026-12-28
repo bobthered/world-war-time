@@ -9,7 +9,7 @@ const Journey := preload("res://scripts/journey.gd")
 const Beetle := preload("res://scripts/beetle.gd")
 const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
-const RADIUS := 2
+const MIN_RADIUS := 2
 const TREE_STRENGTH := 18
 const INTERACTION_RANGE := 4.2
 const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
@@ -27,6 +27,7 @@ var cache: Cache
 var origin: Vector2i
 var sector: Vector2i
 var chunks := {}
+var render_radius := MIN_RADIUS
 # One shared scenery material per palette keeps the cutaway in sync on WebGL.
 var palettes := {}
 var pending: Array[Vector2i] = []
@@ -60,6 +61,27 @@ var prologue: Prologue
 @onready var sound := get_node("/root/GameSound")
 
 
+func _layout() -> void:
+	super()
+	var extent := get_viewport().get_visible_rect().size
+	$Interface/Daylight.position = -$Interface.offset
+	$Interface/Daylight.size = extent
+	if outlines:
+		outlines.size = Vector2i(extent)
+	for control in [hud,atlas,book,curtain]:
+		control.queue_redraw()
+	if prologue:
+		prologue.queue_redraw()
+	# A 45-degree yaw and isometric tilt project each corner along both
+	# ground axes. Keep a little room for following a roll at chunk edges.
+	var reach: float = (extent.x + sqrt(3.0)*extent.y) / (2.0*sqrt(2.0)*$Camera.PIXELS_PER_METRE) + 3.0
+	var radius := clampi(ceili(reach/SIZE),MIN_RADIUS,4)
+	if radius != render_radius:
+		render_radius = radius
+		if started and not arena and not prologue:
+			_plan()
+
+
 func _ready() -> void:
 	super()
 	$Interface.add_child(curtain)
@@ -72,7 +94,6 @@ func _ready() -> void:
 	grass.vertex_color_is_srgb = true
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
-	$Interface/Hint.hide()
 	player.moved.connect(_moved)
 	player.strike.connect(_strike)
 	player.primary.connect(_primary)
@@ -213,14 +234,14 @@ func _plan() -> void:
 		var existing := chunks[key] as Chunk
 		var region_data := existing.field.regions
 		var newly_ready := region_data.missing.keys().any(func(p):return cache.ready_at(p))
-		if maxi(d.x, d.y) > RADIUS or newly_ready:
+		if maxi(d.x, d.y) > render_radius or newly_ready:
 			chunks[key].queue_free()
 			chunks.erase(key)
 	if not cache.ready_at(sector) or not cache.ready_at(Discovery.coordinate(player.position,origin)):
 		$Mist.visible = true
 		return
-	for y in range(-RADIUS, RADIUS + 1):
-		for x in range(-RADIUS, RADIUS + 1):
+	for y in range(-render_radius, render_radius + 1):
+		for x in range(-render_radius, render_radius + 1):
 			var key := center + Vector2i(x, y)
 			var point := Discovery.coordinate(Vector3.ZERO, key * SIZE)
 			if not cache.ready_at(point):
@@ -450,11 +471,13 @@ func _status() -> void:
 		# Show the retry controls if the starting sector is unavailable.
 		curtain.arrive()
 	var view: String = book.mode if book.visible else ("map" if atlas.visible else ("bag" if hud.menu else hud.shop))
+	if hud.pause_page:
+		view = hud.pause_page
 	if view != menu_state:
 		menu_state = view
 		if started:
 			curtain.menu(not view.is_empty())
-	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
+	paused = $Interface/Backdrop.visible or not hud.pause_page.is_empty() or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
 	if paused:
 		player.chain_time = 0
@@ -475,52 +498,106 @@ func _status() -> void:
 
 
 func _toggle_diagnostics() -> void:
-	if hud.menu or atlas.visible or book.visible or not hud.shop.is_empty():
+	if hud.pause_page or hud.menu or atlas.visible or book.visible or not hud.shop.is_empty():
 		return
 	super()
 	hud.visible = not $Interface/Backdrop.visible
 	_status()
 
 
+func _input(event: InputEvent) -> void:
+	if prologue or respawn or $Interface/Backdrop.visible:
+		return
+	if event is InputEventMouseMotion and hud.pause_page == "pause":
+		for i in hud.MENU_ITEMS.size():
+			if hud._menu_rect(i).has_point(event.position-$Interface.offset):
+				hud.menu_row = i
+				break
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if not get_node("/root/PlaytestControls").touch and tap_game(event.position-$Interface.offset):
+			get_viewport().set_input_as_handled()
+
+
+func tap_game(point: Vector2) -> bool:
+	if prologue:
+		prologue.tap(point)
+	elif book.visible:
+		book.tap(point)
+	elif atlas.visible:
+		if not atlas.BACK.has_point(point):
+			return false
+		_command(KEY_BACKSPACE)
+	elif hud.menu or hud.shop:
+		hud.tap_panel(point)
+	elif hud.pause_page:
+		hud.tap_menu(point)
+	elif started and hud.MENU_BUTTON.has_point(point):
+		_command(KEY_F1)
+	else:
+		return false
+	# A short click can end between physics ticks. Block its queued strike too.
+	player.wait_for_release = Input.is_action_pressed("attack") or Input.is_action_just_pressed("attack")
+	player.clear_buffer()
+	return true
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if prologue:
 		return
+	if not event.is_pressed() or event.is_echo() or respawn:
+		return
+	if event.keycode == KEY_BACKSPACE and $Interface/Backdrop.visible:
+		_toggle_diagnostics()
+		return
 	super(event)
-	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
+	if not $Interface/Backdrop.visible:
+		_command(event.keycode)
+
+
+func _command(key: Key) -> void:
+	if hud.pause_page:
+		hud.menu_key(key)
 		return
+	if key == KEY_F1 and started and not paused:
+		hud.open_menu()
+		return
+	if key == KEY_BACKSPACE:
+		if not paused:
+			return
+		key = KEY_ESCAPE
 	if book.visible:
-		book.handle(event.keycode)
+		book.handle(key)
 		return
-	if event.keycode == KEY_L and started and not paused:
+	if key == KEY_L and started and not paused:
 		book.open("journal")
 		return
 	if hud.menu and hud.page:
-		if event.keycode in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R]:
+		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R]:
 			hud.page = ""
 			hud.info = ""
-		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
 			if hud.page == "skills":
 				_feedback(journey.learn(hud.row,hud.col))
 			else:
 				_feedback(journey.craft(hud.row))
 		else:
-			hud.page_key(event.keycode)
+			hud.page_key(key)
 		return
-	if event.keycode == KEY_T and ((hud.menu and not hud.banking) or not started):
+	if key == KEY_T and ((hud.menu and not hud.banking) or not started):
 		if not busy and (not started or _save()):
 			get_tree().change_scene_to_file("res://scenes/title.tscn")
 		return
-	if event.keycode != KEY_DELETE:
+	if key != KEY_DELETE:
 		hud.discard_pending = false
 	if not hud.shop.is_empty():
 		if hud.service:
-			if event.keycode in [KEY_ESCAPE,KEY_E]:
+			if key in [KEY_ESCAPE,KEY_E]:
 				hud.service = ""
 				hud.confirm_sale = false
 				hud.info = ""
-			elif hud.navigate(event.keycode):
+			elif hud.navigate(key):
 				hud.confirm_sale = false
-			elif event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+			elif key in [KEY_ENTER,KEY_KP_ENTER]:
 				var repair: bool = hud.service == "repair"
 				if not repair and not hud.confirm_sale and journey.inventory.quote(hud.cell,false):
 					hud.confirm_sale = true
@@ -531,35 +608,35 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if not _save():
 					hud.info = journey.fault
 			return
-		if event.keycode in [KEY_5,KEY_6]:
-			hud.service = "sell" if event.keycode == KEY_5 else "repair"
+		if key in [KEY_5,KEY_6]:
+			hud.service = "sell" if key == KEY_5 else "repair"
 			hud.withdraw = false
 			hud.cell = maxi(journey.inventory.equipped,0)
 			hud.info = ""
 			return
-		if event.keycode == KEY_L:
+		if key == KEY_L:
 			var rank := int(journey.story.heard.get(hud.shop + "/mira", 0))
 			var site: String = hud.shop
 			hud.shop = ""
 			book.open("talk", "mira", rank, site)
 			return
-		if event.keycode in [KEY_ESCAPE, KEY_E]:
+		if key in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
-			player.wait_for_release = event.keycode == KEY_E
+			player.wait_for_release = key == KEY_E
 			_status()
-		elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
-			hud.info = journey.trade(hud.shop, event.keycode - KEY_1 + 1)
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+			hud.info = journey.trade(hud.shop, key - KEY_1 + 1)
 			if not _save():
 				hud.info = journey.fault
 		return
 	if atlas.visible:
-		if event.keycode in [KEY_M, KEY_ESCAPE]:
+		if key in [KEY_M, KEY_ESCAPE]:
 			atlas.hide()
 			_status()
 		else:
-			atlas.handle_key(event.keycode)
+			atlas.handle_key(key)
 		return
-	if event.keycode == KEY_M and started and not hud.menu:
+	if key == KEY_M and started and not hud.menu:
 		if arena:
 			hud.notify("The arena lies outside the world map.")
 			return
@@ -567,12 +644,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			cache.bosses.get(journey.story.tier,{}).get("entrance",{}))
 		_status()
 		return
-	if event.keycode == KEY_R and not busy and not hud.menu and not save_blocked and not arena:
+	if key == KEY_R and not busy and not hud.menu and not save_blocked and not arena:
 		blocked = false
 		_refresh()
 	if not started and (not save_blocked and (busy or _folder().is_empty())):
 		return
-	if event.keycode == KEY_I or event.keycode == KEY_ESCAPE:
+	if key == KEY_I or key == KEY_ESCAPE:
 		hud.info = ""
 		if hud.menu:
 			hud.menu = false
@@ -585,13 +662,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_status()
 		return
 	if started and hud.menu:
-		if event.keycode in [KEY_P,KEY_R] and not hud.banking:
-			hud.page = "skills" if event.keycode == KEY_P else "recipes"
+		if key in [KEY_P,KEY_R] and not hud.banking:
+			hud.page = "skills" if key == KEY_P else "recipes"
 			hud.row = 0
 			hud.col = 0
 			hud.info = ""
 			return
-		if event.keycode == KEY_DELETE and not hud.banking:
+		if key == KEY_DELETE and not hud.banking:
 			var storage := journey.inventory
 			if player.swing_time > 0 or storage.pack[hud.cell] == null:
 				return
@@ -603,16 +680,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else:
 				hud.discard_pending = true
 			return
-		if hud.navigate(event.keycode):
+		if hud.navigate(key):
 			return
-		if event.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER]:
-			player.wait_for_release = event.keycode == KEY_E
+		if key in [KEY_E, KEY_ENTER, KEY_KP_ENTER]:
+			player.wait_for_release = key == KEY_E
 			_use_cell()
 			return
 		if hud.banking:
 			return
-	if hud.menu and event.keycode in [KEY_1, KEY_2, KEY_3]:
-		var number: int = event.keycode - KEY_1 + 1
+	if hud.menu and key in [KEY_1, KEY_2, KEY_3]:
+		var number: int = key - KEY_1 + 1
 		if busy:
 			hud.info = "Finish discovery before switching."
 		elif not started or _save():
@@ -620,7 +697,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if not started:
 		return
-	match event.keycode:
+	match key:
 		KEY_B:
 			if hud.menu:
 				_feedback(journey.change_style())

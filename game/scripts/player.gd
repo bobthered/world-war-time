@@ -231,7 +231,7 @@ func _actions(delta: float, walking: bool) -> float:
 			scorched = 0
 		elif floori(previous) != floori(scorched):
 			journey.health = maxi(1,journey.health-6)
-	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack"):
+	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack") and not Input.is_action_just_pressed("attack"):
 		wait_for_release = false
 	counter_time = maxf(0,counter_time-delta)
 	buffer_time -= delta
@@ -330,16 +330,6 @@ func _physics_process(delta: float) -> void:
 				return
 			if roll_time > 0:
 				input = Vector2(direction.dot(right), direction.dot(down))
-		# At low FPS a one-pixel camera step can be slower than the player.
-		# Keep a margin on screen while still allowing immediate turns back.
-		var screen := get_viewport().get_visible_rect()
-		var projected := camera.unproject_position(global_position + direction * speed * delta)
-		var ahead := (projected - screen.get_center()) / screen.size
-		var margin := 0.34 if roll_time > 0 else 0.15
-		if absf(ahead.x) > margin and ahead.x * input.x > 0:
-			input.x = 0
-		if absf(ahead.y) > margin and ahead.y * input.y > 0:
-			input.y = 0
 		velocity = (right * input.x + down * input.y) * speed + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
 	var previous := position
