@@ -170,15 +170,17 @@
         {
           "required": ["features"],
           "properties": {
-            "contentVersion": { "enum": ["frontier-v1", "frontier-v2"] },
+            "contentVersion": { "enum": ["frontier-v1", "frontier-v2", "frontier-v3"] },
             "difficulty": {
               "type": "object",
               "properties": { "policy": { "const": "discoverer-v1" } }
             },
             "npcs": { "const": ["mira"] },
-            "enemies": { "const": ["ember", "fang"] },
             "quests": { "const": ["wolf-bounty"] }
-          }
+          },
+          "if": { "properties": { "contentVersion": { "const": "frontier-v3" } } },
+          "then": { "properties": { "enemies": { "const": ["ember", "fang", "rime"] } } },
+          "else": { "properties": { "enemies": { "const": ["ember", "fang"] } } }
         }
       ],
       "properties": {
@@ -241,7 +243,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1", "frontier-v2"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3"]
         },
         "createdAt": {
           "type": "string",
@@ -379,10 +381,10 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 4
+          "maxItems": 5
         }
       },
-      "if": { "properties": { "contentVersion": { "const": "frontier-v2" } } },
+      "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3"] } } },
       "then": {
         "properties": {
           "terrain": { "type": "object", "properties": { "mix": true }, "required": ["mix"] },

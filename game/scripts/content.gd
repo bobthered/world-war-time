@@ -1,6 +1,7 @@
 extends RefCounted
 ## Trusted decoder table only. Bytes stay on the server until a recipe needs them.
 const INDEX := {
+	"enemies": ["98083bbb8cbf07c13dd7eeb58b34397bc84c3c911463efc75f9491087aa39b5b", 374, ".json", "application/json"],
 	"prototype-landmark": ["115e34bb68193da3af00eb38a1df6f7176fa663a11d269200292208d3e298ba5", 220, ".svg", "image/svg+xml"],
 	"biomes": ["1c098ddd89e8c8cd3d5e2d1baa41593b8815762bf823750bfc616bc734a96598", 587, ".json", "application/json"],
 	"bank": ["28c4e6e13b228fe269ae267797fea337475df919a20003549254f82d1a51a2de", 24120, ".glb", "model/gltf-binary"],
@@ -19,7 +20,7 @@ static func matches(ref: Variant, id: String) -> bool:
 
 static func valid_recipe(recipe: Dictionary) -> bool:
 	var ids := ["prototype-landmark"]
-	if recipe.contentVersion == "frontier-v2":
+	if recipe.contentVersion in ["frontier-v2", "frontier-v3"]:
 		var mix: Variant = recipe.terrain.get("mix")
 		if not mix is Dictionary or mix.size() != 4:
 			return false
@@ -31,6 +32,8 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		if not is_equal_approx(total, 1.0):
 			return false
 		ids.append_array(["biomes", "bank"])
+		if recipe.contentVersion == "frontier-v3":
+			ids.append("enemies")
 		if recipe.features.any(func(f): return f.kind == "relic"):
 			ids.append("sun-dais")
 	elif recipe.terrain.has("mix"):
@@ -72,7 +75,10 @@ static func decode(id: String, bytes: PackedByteArray) -> Variant:
 			if image.load_svg_from_buffer(bytes) == OK:
 				return ImageTexture.create_from_image(image)
 		".json":
-			return JSON.parse_string(bytes.get_string_from_utf8())
+			var data: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+			if id == "enemies" and not valid_roster(data):
+				return null
+			return data
 		".glb":
 			# Extract only the reviewed static mesh. Never attach a downloaded scene.
 			var document := GLTFDocument.new()
@@ -87,3 +93,18 @@ static func decode(id: String, bytes: PackedByteArray) -> Variant:
 					root.free()
 					return mesh
 	return null
+
+
+static func valid_roster(data: Variant) -> bool:
+	if not data is Dictionary or not data.has_all(["ember", "fang", "rime"]):
+		return false
+	for key in data:
+		var row: Variant = data[key]
+		if not row is Dictionary or row.get("model") not in ["beetle", "wolf"] \
+				or row.get("behavior") not in ["bite", "charge", "volley"]:
+			return false
+		for field in ["hp", "attack", "speed", "notice", "windup", "recovery"]:
+			var value: Variant = row.get(field)
+			if not value is float or not is_finite(value) or value < 0.2 or value > 100:
+				return false
+	return true

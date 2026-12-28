@@ -8,6 +8,11 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Shortened player attacks by a third, extended rolls to about eight metres and combined striking and nearby interactions on one button. Added white outlines and increased interaction range to 4.2 metres while keeping melee reach unchanged.
+- Published a versioned enemy catalog for new frontier-v3 sectors. Added ranged rime beetles alongside biting beetles and charging wolves. Existing sectors keep their encounters.
+- Added portrait conversations with selectable replies, menu fades and a death screen before returning to Lantern Vale. Added original exploration, battle and boss music with crossfades and tier-specific arrangements.
+- Updated content and playtest guides and expanded backend, Godot and mobile browser tests for the new encounters, audio and controls.
+
 - Added a compass, quest bearings and explored map flags. Increased walk and sprint speeds and blocked water outside paved crossings.
 - Added weapon durability, saved tree damage, tool-specific chopping, automatic weapon switching on breakage and visible unarmed punches. Existing weapons start at full durability.
 - Added original music and impact sounds, a saved audio setting and browser playback on the Wi-Fi playtest. Updated touch handling across death, scene changes and resizes, with regression tests for audio, menus and gameplay.

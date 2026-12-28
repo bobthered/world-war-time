@@ -3,11 +3,15 @@ extends CharacterBody3D
 signal moved(previous: Vector3)
 signal strike
 signal interact
+signal primary
 signal fallen
 signal defense_feedback(text: String)
 
 const SPEED := 4.5
 const SPRINT_SPEED := 7.5
+const SWING_SCALE := 0.67
+const ROLL_DURATION := 0.42
+const ROLL_SPEED := 19.0
 const Journey := preload("res://scripts/journey.gd")
 var stride := 0.0
 var controls_enabled := true
@@ -104,7 +108,7 @@ func swing(chop := false) -> bool:
 	if guarding or swing_time > 0 or roll_time > 0 or not _spend(weapon.cost):
 		return false
 	chopping = chop
-	swing_length = weapon.ms / 1000.0
+	swing_length = weapon.ms * SWING_SCALE / 1000.0
 	swing_time = swing_length
 	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
 	chain_time = swing_length + 0.45
@@ -141,7 +145,7 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null) -> void:
 
 
 func _actions(delta: float, walking: bool) -> float:
-	if not Input.is_action_pressed("interact"):
+	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack"):
 		wait_for_release = false
 	invulnerable = maxf(0, invulnerable - delta)
 	recovery = maxf(0, recovery - delta)
@@ -165,16 +169,18 @@ func _actions(delta: float, walking: bool) -> float:
 	parry_time = 0
 	if roll_time == 0 and swing_time == 0:
 		if Input.is_action_just_pressed("roll") and _spend(26):
-			roll_time = 0.34
-			invulnerable = maxf(invulnerable, 0.32)
+			roll_time = ROLL_DURATION
+			invulnerable = maxf(invulnerable, 0.38)
 		elif Input.is_action_just_pressed("interact") and not wait_for_release:
 			interact.emit()
 			if not controls_enabled:
 				return 0
-		elif Input.is_action_just_pressed("attack"):
-			swing()
+		elif Input.is_action_just_pressed("attack") and not wait_for_release:
+			primary.emit()
+			if not controls_enabled:
+				return 0
 	if roll_time > 0:
-		return 8.0
+		return ROLL_SPEED
 	if journey.stamina >= 25:
 		exhausted = false
 	if walking and Input.is_action_pressed("sprint") and not exhausted and swing_time <= 0:
@@ -213,9 +219,10 @@ func _physics_process(delta: float) -> void:
 		var screen := get_viewport().get_visible_rect()
 		var projected := camera.unproject_position(global_position + direction * speed * delta)
 		var ahead := (projected - screen.get_center()) / screen.size
-		if absf(ahead.x) > 0.15 and ahead.x * input.x > 0:
+		var margin := 0.34 if roll_time > 0 else 0.15
+		if absf(ahead.x) > margin and ahead.x * input.x > 0:
 			input.x = 0
-		if absf(ahead.y) > 0.15 and ahead.y * input.y > 0:
+		if absf(ahead.y) > margin and ahead.y * input.y > 0:
 			input.y = 0
 		velocity = (right * input.x + down * input.y) * speed + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
@@ -242,7 +249,7 @@ func _pose(delta: float, walking: bool) -> void:
 		return
 	var breath := sin(idle * 3.6)
 	var run := velocity.length() > SPEED + 0.1
-	var progress := 1.0 - roll_time / 0.34
+	var progress := 1.0 - roll_time / ROLL_DURATION
 	model.rotation.x = TAU * progress if roll_time > 0 else (0.21 if run else 0.0)
 	model.position.y += (1.0 - cos(TAU * progress)) * 0.94 if roll_time > 0 else 0.0
 	model.scale.y = 0.74 + (0.0 if walking else breath * 0.018)

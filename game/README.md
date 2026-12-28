@@ -1,6 +1,6 @@
 # World War Time — Godot client
 
-[Title screen](docs/title.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
+[Title screen](docs/title.png) · [Talking to Mira](docs/talk.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** and an empty slot, or **Continue** to resume a saved adventure. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
@@ -8,11 +8,14 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
 
-Tap the title screen to start the original music. **Settings → Music and effects** toggles the theme, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
+Tap the title screen to start the music. **Settings → Music and effects** toggles the score, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
+
+The town theme gives way to exploration music outside the village. Alerted enemies bring in battle music, with a short delay before it fades back. The first four wardens each have an original theme. Later tiers combine parts of those recordings in a sequence determined by the tier.
 
 Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. For a shortcut, use **Share → Add to Home Screen**. If offered, enable **Open as Web App**. Use the same launch method and address each time to keep your browser save available.
 
-- Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Hold **Guard** to block or tap **Roll** to dodge. Tap **Use** near a person or object.
+- Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Hold **Guard** to block or tap **Roll** to evade.
+- The main button changes to **Talk**, **Chop**, **Gather**, **Open** and other actions as you approach. An enemy in your swing takes priority. In a conversation, tap the reply you want or use the arrows and **Select**.
 - Touch a cell to select gear or use the side arrows. **Equip / use** activates it. At a bank, select a cell in either grid and tap **Move**. **Drop** asks for a second tap.
 - Open **Map** to drag the map or use the zoom and center buttons. **Journal** opens collected clues. Use the numbered buttons for shops and riddles.
 - **Bag → Title** saves before you leave. Safari holds its own playthroughs and cached sectors in browser storage. Clearing site data or changing origin can make that progress unavailable. Keep the PC running to open or reload the game and discover new ground.
@@ -23,7 +26,7 @@ Godot exports a single-threaded WebGL build. The game stays at 640×480 and the 
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1, frontier-v1 and frontier-v2. New sectors use server-authored biome definitions and bank meshes. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v3. New sectors use server-authored biome and enemy definitions and bank meshes. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
@@ -43,13 +46,15 @@ Map history lives in the playthrough's local saves and stays available offline, 
 
 ## Your first playthrough
 
-Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **E** or tap **Use** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a weapon or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
+
+Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
 | WASD or arrows, hold Shift | Walk or sprint |
-| Space | Roll in the movement or facing direction with brief damage immunity |
-| J or left click | Swing in the direction the traveler faces. Chain up to three strikes |
+| Space | Roll about 8 metres on open ground with brief damage immunity |
+| J or left click | Attack or perform the indicated action. Chain up to three strikes |
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Cycle through weapons in the bag |
 | WASD or arrows in a grid | Select a cell |
@@ -57,8 +62,9 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | Delete twice in the bag | Discard the selected stack. Another key cancels. |
 | Tab at a bank | Switch between bag and vault |
 | Enter or E at a bank | Deposit or withdraw the selected item or stack |
-| E | Chop, gather, open a chest, speak with villagers, inspect an arch or rest at a shrine |
-| L | Read the field journal, or hear Mira's story at her stall |
+| E | Optional shortcut for the nearest interaction |
+| Arrows and Enter, 1–4 or click | Choose a reply in a conversation |
+| L | Read the field journal, or talk to Mira at her stall |
 | Left or Right in journal | Turn the page |
 | T in inventory | Save and return to the title |
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
@@ -87,11 +93,13 @@ Each swing that hits an enemy costs one durability, even if it hits multiple ene
 | Axe | 100 | 6 | 1 |
 | Sword | 80 | 18 | 3 |
 
-Partial cuts survive saving and reloading. Striking a tree while facing it also works. An enemy in your swing takes priority. Fists cannot harvest wood.
+Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Press **E** and **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+
+In the wilderness of newly generated frontier-v3 sectors, watch for blue rime beetles. They fire three ice shards in a fan and back away while recovering. Close in during the warning to interrupt the shot, or roll sideways to evade it.
 
 Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 

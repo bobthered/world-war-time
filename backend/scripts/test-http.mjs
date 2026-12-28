@@ -103,7 +103,7 @@ try {
 	assert.equal((await request('/api/quadrants?radius=5')).status, 400);
 	const inspect = await (await request('/api/quadrants?x=0&y=0&radius=2')).json();
 	assert.equal(inspect.quadrants.length, 12);
-	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v2' && r.terrain.mix));
+	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v3' && r.terrain.mix && r.enemies.includes('rime')));
 	assert.deepEqual(initial.assets.slice(0, 3).map((a) => a.id), ['prototype-landmark', 'biomes', 'bank']);
 	for (const asset of initial.assets) {
 		const stored = await connection.collection('asset_revisions').findOne({ _id: asset.id + '/' + asset.revision });

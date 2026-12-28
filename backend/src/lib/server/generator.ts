@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
 	type Coordinate, type Feature, type Mix, type Recipe, type Site } from '../world.js';
 import definitions from '../../../content/biomes-1.json';
+import enemies from '../../../content/enemies-1.json';
 import { assetReference, frontierAssets } from './assets.js';
 
 export const random = () => randomBytes(4).readUInt32BE() / 0x1_0000_0000;
@@ -67,13 +68,13 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 	return {
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
-		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v2',
+		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v3',
 		createdAt: new Date().toISOString(), difficulty: { level, policy: 'discoverer-v1' },
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, mix: sectorMix(known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
 		traversal: { policy: 'open-ground-v1', obstacles: [] },
 		features: frontierFeatures(plan, rare),
-		npcs: ['mira'], enemies: ['ember', 'fang'], quests: ['wolf-bounty'], assets: frontierAssets(rare)
+		npcs: ['mira'], enemies: Object.keys(enemies), quests: ['wolf-bounty'], assets: frontierAssets(rare)
 	};
 }

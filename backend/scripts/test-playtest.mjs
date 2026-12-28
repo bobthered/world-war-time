@@ -91,6 +91,7 @@ try {
 	await canvasTap(240,176);
 	await mode('play');
 	await page.waitForTimeout(600);
+	assert.equal(await page.locator('main').getAttribute('data-score'),'vale');
 	await shot('game');
 	await page.setViewportSize({width:390,height:844});
 	await page.locator('#rotate').waitFor();
@@ -98,6 +99,7 @@ try {
 	await page.locator('#rotate').waitFor({state:'hidden'});
 	assert.equal(requests.filter(p => p === 'api/quadrants/acquire').length,1);
 	assert.ok(requests.includes('api/assets/bank/1'));
+	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();
@@ -124,6 +126,7 @@ try {
 	await tap('roll');
 	await tap('map');
 	await mode('map');
+	await page.waitForTimeout(350);
 	await shot('map');
 	await tap('plus');
 	await tap('back');
@@ -176,10 +179,18 @@ try {
 		await page.mouse.move(move.x,move.y);
 		release = () => page.mouse.up();
 	}
+	await page.locator('main[data-score="battle"]').waitFor();
+	if (!safari) await page.locator('main[data-score="battle"][data-audio="playing"]').waitFor();
 	await mode('fallen');
+	await page.waitForTimeout(850);
+	await shot('death');
 	await mode('play');
 	await release();
+	await page.getByText('Gather',{exact:true}).waitFor();
+	assert.equal(await page.locator('[data-action="interact"]').count(),0);
+	await tap('attack');
 	await page.getByText('Punch',{exact:true}).waitFor();
+	await page.waitForTimeout(550);
 	await page.setViewportSize({width:780,height:360});
 	await tap('bag');
 	await mode('bag');
@@ -204,6 +215,26 @@ try {
 	},bagImage.toString('base64'));
 	assert.ok(selected,'The bottom-right cell should have the gold highlight after respawn');
 	await canvasTap(515,52);
+	await mode('play');
+	// The isometric camera projects the walk from spawn towards Mira almost straight up.
+	const walk = await point(1,'stick');
+	await page.mouse.move(walk.x,walk.y);
+	await page.mouse.down();
+	await page.mouse.move(walk.x,walk.y-53);
+	await page.getByText('Talk',{exact:true}).waitFor({timeout:12000});
+	await page.mouse.up();
+	await tap('attack');
+	await mode('talk');
+	await page.waitForTimeout(500);
+	await shot('talk');
+	await canvasTap(270,317);
+	await page.waitForTimeout(400);
+	await shot('story');
+	await canvasTap(260,272);
+	await canvasTap(260,272);
+	await mode('shop');
+	console.log('PASS: contextual Talk, touch replies and merchant access');
+	await tap('back');
 	await mode('play');
 	await tap('map');
 	await mode('map');

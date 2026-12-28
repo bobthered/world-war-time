@@ -125,13 +125,14 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") == "frontier-v2" else 1) or d.level > 100:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3"] else 1) or d.level > 100:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
 			and recipe.get("npcs") == [] and recipe.get("enemies") == [] and recipe.get("quests") == []
-	if recipe.get("contentVersion") not in ["frontier-v1", "frontier-v2"] or d.get("policy") != "discoverer-v1" \
-			or recipe.get("npcs") != ["mira"] or recipe.get("enemies") != ["ember", "fang"] \
+	var enemies := ["ember", "fang", "rime"] if recipe.get("contentVersion") == "frontier-v3" else ["ember", "fang"]
+	if recipe.get("contentVersion") not in ["frontier-v1", "frontier-v2", "frontier-v3"] or d.get("policy") != "discoverer-v1" \
+			or recipe.get("npcs") != ["mira"] or recipe.get("enemies") != enemies \
 			or recipe.get("quests") != ["wolf-bounty"] or not recipe.get("features") is Array:
 		return false
 	var known := {
@@ -158,7 +159,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 			return false
 		seen[obj.key] = true
 	seen.erase("sunstone")
-	if seen.erase("bank") != (recipe.contentVersion == "frontier-v2"):
+	if seen.erase("bank") != (recipe.contentVersion in ["frontier-v2","frontier-v3"]):
 		return false
 	return seen.has_all(["gate", "mira", "fang"] + layout) and seen.size() == layout.size() + 3
 

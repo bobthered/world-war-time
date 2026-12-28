@@ -8,6 +8,7 @@ uniform vec3 traveler;
 uniform vec2 lamps[4];
 uniform int lamp_count;
 uniform bool is_player = false;
+uniform bool frost = false;
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -18,6 +19,7 @@ void vertex() {
 
 void fragment() {
 	vec3 paint = COLOR.rgb;
+	if (frost) { paint = vec3(0.04, 0.39, 0.85) * (0.15 + 1.6 * max(paint.r, paint.b)); }
 	if (foliage > 0.0 && paint.r > 0.12) {
 		if (foliage > 0.82) {
 			paint = vec3(paint.r * 0.61, paint.g * 0.55, paint.b + paint.r * 0.19);

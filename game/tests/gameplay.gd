@@ -75,6 +75,11 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	if not await _encounters(start):
+		return false
+	game._start(1)
+	if not await _loaded():
+		return false
 	var initial_map := game.journey.chart.snapshot().duplicate()
 	var initial_hour := game.journey.hour
 	var river := game._local(Vector2i(415, 390))
@@ -129,7 +134,7 @@ func run(scene: World) -> bool:
 	Input.action_release("move_left")
 	Input.action_release("move_up")
 	check(game.player.position.x - trunk.x > 0.76, "Tree should stop the player")
-	await _action("interact")
+	await _action("attack")
 	await _frames(25)
 	var cuts := prefix + "grove/cuts"
 	check(game.journey.changes.get(cuts) == 1 and game.journey.inventory.held().durability == 77
@@ -175,7 +180,7 @@ func run(scene: World) -> bool:
 		"Saved position or facing changed")
 	var chest := _find("interactions", prefix + "cache")
 	_place(chest.global_position + Vector3.BACK * 1.5)
-	await _action("interact")
+	await _action("attack")
 	check(game.journey.bag.Coins == 12 and game.journey.bag.Herbs == 2, "Chest loot")
 	_place(start)
 	game.journey.stamina = 100
@@ -205,7 +210,7 @@ func run(scene: World) -> bool:
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	await _action("attack")
-	await _frames(10)
+	await _frames(8)
 	check(foe.health == foe.MAX_HP - 16 and game.player.slash.get_surface_count() == 1,
 		"Sword contact or slash missing")
 	await _frames(14)
@@ -303,6 +308,48 @@ func run(scene: World) -> bool:
 	return not failed
 
 
+func _encounters(start: Vector3) -> bool:
+	var roster: Dictionary = game.cache.content.enemies
+	var bad := roster.duplicate(true)
+	bad.rime.behavior = "unknown"
+	check(not World.Cache.Content.valid_roster(bad), "Unrecognized attack accepted")
+	game._nearest()
+	check(game.primary_label == "Gather", "Herb should be usable at three metres")
+	var foe := World.Beetle.new()
+	foe.setup("volley-test",start + Vector3.RIGHT * 5.0,game.paint.duplicate(),1,false,roster.rime)
+	game.add_child(foe)
+	game.player.direction = Vector3.RIGHT
+	check(not game._can_hit(foe) and foe.behavior == "volley", "Melee range or enemy profile changed")
+	await _frames(12)
+	check(foe.windup > 0 and game.sound.current == "battle", "Missing ranged tell or battle music")
+	await _frames(43)
+	check(foe.shards.size() == 3, "Rime should launch three projectiles")
+	await _frames(30)
+	check(game.journey.health == 76, "A projectile should hit once")
+	foe.queue_free()
+	await _frames(1)
+	var arrangements := {}
+	for tier in range(1,257):
+		var signature := str(game.sound.arrangement(tier))
+		check(not arrangements.has(signature), "Repeated boss arrangement")
+		arrangements[signature] = true
+	game.player.stop_action()
+	_place(start)
+	game.player.direction = Vector3.BACK
+	await _action("roll")
+	await _frames(28)
+	check(game.player.position.distance_to(start) > 7.0, "Roll did not clear seven metres on open ground")
+	# Restore the pre-test state before gameplay save assertions.
+	_place(start)
+	game.journey.health = 100
+	game.journey.stamina = 100
+	game.journey.chart = Journey.Cartography.new()
+	game.journey.chart.explore(game.origin, start, game.sector, game.chunks)
+	game._save()
+	print("Checked contextual gathering, ranged volley, roll distance and 256 boss arrangements")
+	return not failed
+
+
 func _hunt() -> bool:
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	var merchant := _find("interactions", site + "/mira")
@@ -312,7 +359,9 @@ func _hunt() -> bool:
 		return false
 	var stall := merchant.global_position + Vector3.BACK * 1.3
 	_place(stall)
-	await _action("interact")
+	await _action("attack")
+	check(game.book.visible and game.book.speaker == "Mira", "Primary action should start a conversation")
+	_key(KEY_1)
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
 	_key(KEY_1)
 	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den", "Quest should point west")
@@ -354,6 +403,7 @@ func _hunt() -> bool:
 		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
 	_place(stall)
 	await _action("interact")
+	_key(KEY_1)
 	_key(KEY_1)
 	var coins: int = game.journey.bag.Coins
 	_key(KEY_1)
@@ -427,7 +477,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	blade.durability -= 7
 	var durability: int = blade.durability
 	var energy := game.journey.stamina
-	check(game.player.swing() and is_equal_approx(game.player.swing_length, blade.ms / 1000.0)
+	check(game.player.swing() and is_equal_approx(game.player.swing_length, blade.ms * game.player.SWING_SCALE / 1000.0)
 		and game.journey.stamina == energy - blade.cost and game.player.swing_power == game.journey.power(),
 		"Rolled swing or stamina ignored")
 	await _frames(45)
@@ -462,6 +512,8 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		check(data.level == 1 and data.xp == 0 and data.health == 100 and data.stamina == 100
 			and data.pack.count(null) == 64, "Backup did not capture the level 1 reset")
 	await _frames(90)
+	check(game.curtain.fallen and game.respawn and not game.player.controls_enabled, "Death screen skipped")
+	await _frames(101)
 	if not await _loaded():
 		return false
 	_key(KEY_I)
@@ -612,6 +664,11 @@ func wardens() -> bool:
 	_place(npc.global_position + Vector3.BACK)
 	await _action("interact")
 	check(game.book.visible and game.paused and game.book.tier == 1, "NPC did not share a clue")
+	_key(KEY_2)
+	check(game.book.reply == "clue", "Missing dialogue reply")
+	_key(KEY_1)
+	_key(KEY_1)
+	check(game.book.reply == "tale", "Missing story branch")
 	_key(KEY_ESCAPE)
 	_key(KEY_L)
 	check(game.book.visible and game.book.tier == 1, "Missing journal entry")
@@ -631,6 +688,7 @@ func wardens() -> bool:
 	if not game.arena:
 		push_error("Could not enter arena")
 		return false
+	check(game.sound.current == "boss1", "Arena must use this warden's score")
 	_key(KEY_M)
 	check(not game.atlas.visible and game.chunks.is_empty(), "Arena exposed world map")
 	game._moved(game.player.position)
@@ -697,7 +755,7 @@ func riddle() -> bool:
 	if not game.arena:
 		return false
 	game.player.hit(9999,Vector3.LEFT)
-	await tree.create_timer(1.4).timeout
+	await tree.create_timer(3.2).timeout
 	if not await _loaded() or not await _restart():
 		return false
 	player = game.journey

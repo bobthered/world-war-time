@@ -1,0 +1,5 @@
+{
+  "ember": {"model":"beetle","behavior":"bite","hp":44,"attack":32,"speed":2.65,"notice":7.5,"windup":0.51,"recovery":0.85},
+  "fang": {"model":"wolf","behavior":"charge","hp":84,"attack":46,"speed":3.9,"notice":10,"windup":0.62,"recovery":1.38},
+  "rime": {"model":"beetle","behavior":"volley","hp":50,"attack":24,"speed":3.1,"notice":11,"windup":0.82,"recovery":1.65}
+}

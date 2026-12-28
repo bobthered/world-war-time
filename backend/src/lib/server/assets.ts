@@ -59,9 +59,12 @@ function published(id: string, revision: number, extension: 'glb' | 'json', sha2
 const biomes = published('biomes', 1, 'json', '1c098ddd89e8c8cd3d5e2d1baa41593b8815762bf823750bfc616bc734a96598');
 const bank = published('bank', 1, 'glb', '28c4e6e13b228fe269ae267797fea337475df919a20003549254f82d1a51a2de');
 const dais = published('sun-dais', 1, 'glb', '2005dcd2799ecb03adc2fb24b6815ce7d8e200dc3e21c9bc1be03dc7789cf0c1');
-export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, dais]);
+const enemies = published('enemies', 1, 'json', '98083bbb8cbf07c13dd7eeb58b34397bc84c3c911463efc75f9491087aa39b5b');
+export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, dais]);
 
-export function frontierAssets(rare: boolean): AssetRef[] {
-	const entries = rare ? [biomes, bank, dais] : [biomes, bank];
+export function frontierAssets(rare: boolean, includeEnemies = true): AssetRef[] {
+	const entries = [biomes, bank];
+	if (includeEnemies) entries.push(enemies);
+	if (rare) entries.push(dais);
 	return [assetReference, ...entries.map(({ manifest: { id, revision, sha256 } }) => ({ id, revision, sha256 }))];
 }

@@ -23,6 +23,7 @@ func _ready() -> void:
 		get_window().min_size = Vector2i(640,480)
 	config.load(settings_file)
 	audio.set_enabled(config.get_value("audio","enabled",true))
+	audio.score("vale")
 	motion = config.get_value("display","motion",true)
 	if config.has_section_key("display","fullscreen"):
 		_display(config.get_value("display","fullscreen",false))
@@ -199,8 +200,8 @@ func _draw() -> void:
 		label(88,385 if screen != "guide" else 343,message,GOLD,13)
 		if screen == "guide":
 			var lines := ["WASD / arrows    Walk      Shift    Sprint      Space    Dodge",
-				"J    Strike      K    Guard or parry      Q    Switch      H    Heal",
-				"E    Interact     I    Inventory     M    Map     L    Journal",
+				"J or click    Attack, gather, chop or talk     K    Guard",
+				"Q    Switch    H    Heal    I    Bag    M    Map    L    Journal",
 				"Use arrows and Enter in your bag. Tab switches bank grids.",
 				"Speak with villagers. Inspect the arch beyond each shrine.",
 				"Death resets you to level 1. Only banked items survive.",
@@ -208,7 +209,7 @@ func _draw() -> void:
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Face a foe and tap Strike. Hold Guard or tap Roll.",
-					"Tap Use near villagers, banks, chests and arches.",
+					"Strike changes to Talk, Gather, Chop or Open nearby.",
 					"Tap a cell, then use Equip or Move. Drop asks twice.",
 					"Read clues in Journal. Drag the map to pan.",
 					"Death resets you to level 1. Banked items survive.",

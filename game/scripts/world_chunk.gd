@@ -36,6 +36,7 @@ var has_relic := false
 var bank_mesh: Mesh
 var counter := Vector2(6, -3)
 var biomes := {}
+var roster := {}
 var tints := [Color("61a078"), Color("1c6671"), Color("c4709b"), Color("70c3ac")]
 var dais: Mesh
 
@@ -68,7 +69,9 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground = ground.duplicate()
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
-		if recipe.contentVersion == "frontier-v2":
+		if recipe.contentVersion == "frontier-v3":
+			roster = content.enemies
+		if recipe.contentVersion in ["frontier-v2", "frontier-v3"]:
 			bank_mesh = content.bank
 			if has_relic:
 				dais = content["sun-dais"]
@@ -306,7 +309,7 @@ func _village() -> void:
 		tag.outline_size = 5
 		mira.add_child(tag)
 	if _owns(wolf):
-		_enemy(wolf - base, settlement + "/fang", true)
+		_enemy(wolf - base, settlement + "/fang", "fang")
 	if has_relic and _owns(Vector2(11, 25)):
 		if dais:
 			_downloaded(dais, Vector2(11, 25) - base)
@@ -352,18 +355,20 @@ func _wildlife() -> void:
 					break
 			if not water(base + p):
 				break
-	_enemy(p, prefix + ("wolf" if predator else "ember"), predator)
+	var ranged := not roster.is_empty() and not in_village and not _owns(pond) and posmod((prefix + sector_seed).hash(), 3) == 0
+	var kind := "fang" if predator else ("rime" if ranged else "ember")
+	_enemy(p, prefix + ("wolf" if predator else kind), kind)
 
 
-func _enemy(p: Vector2, id: String, is_wolf: bool) -> void:
+func _enemy(p: Vector2, id: String, kind: String) -> void:
 	if changes.has(id + "/unclaimed"):
-		loot_chest(p, id, is_wolf)
+		loot_chest(p, id, kind == "fang")
 	elif not changes.has(id):
 		var foe := Beetle.new()
 		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
-		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell, danger, is_wolf)
+		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell, danger, kind == "fang", roster.get(kind, {}))
 		add_child(foe)
 
 

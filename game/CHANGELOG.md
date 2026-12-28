@@ -8,6 +8,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Shortened swing times by 33% and extended the roll to about eight metres with 0.38 seconds of damage immunity. The main button now attacks or performs the nearby action. Increased interaction range to 4.2 metres and kept weapon and fist reach unchanged.
+- Added two-pixel white outlines to the traveler, villagers and enemies, with four-pixel highlights for nearby interactions and enemies in striking range.
+- Loaded verified enemy profiles for frontier-v3 sectors and added rime beetles that retreat and fire three ice shards. Existing sectors retain their original encounters.
+- Added blinking portraits, speech bubbles and selectable replies for the four villagers, including story, warden clues and Mira's shop. Menus fade between states. A death screen explains the loss of carried gear and return to level 1.
+- Added crossfades between the town, wilderness, fight and warden scores for desktop and web. Four original boss themes supply distinct arrangements for later tiers. Updated gameplay tests, playtest screenshots and the content guide.
+
 - Added a compass and objective arrow with flags on explored terrain. Increased walking to 4.5 m/s and sprinting to 7.5 m/s. Aligned river and pond collision with visible water and paved crossings, including recovery for older saves in water.
 - Added durability to the HUD, bag and vault with migration for existing weapons. A tree takes six axe chops or eighteen sword cuts. Partial cuts persist. Broken weapons free their grid cells and switch to another weapon or fists. Added a punch animation and a touch label for unarmed attacks.
 - Added an original looping theme and combat and tree impacts. A saved setting controls audio. The web build starts playback on a gesture without requiring AudioWorklet. Updated touch coordinates and pointer release through respawn and viewport changes.

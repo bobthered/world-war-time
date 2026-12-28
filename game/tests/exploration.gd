@@ -106,6 +106,8 @@ func _run() -> void:
 	if not initial.ok or initial.data.recipes != 9 or requests.size() != 1 or requests[0].size() != 9:
 		return _fail("Expected exactly nine starting recipes")
 	var chart := game.journey.chart
+	if game.sound.current != "field":
+		return _fail("Exploration away from town should use field music")
 	if chart.sectors.keys() != [Vector2i.ZERO] or chart.tiles.has(Vector2i(25, 12)):
 		return _fail("Prefetched eastern sector leaked onto the map")
 	if chart.tiles.has(Vector2i(12, 12)) or not chart.tiles.has(Vector2i(24, 12)):
@@ -114,15 +116,15 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(24, 12)] as Node3D
 	var layout := _layout(first)
-	var expected := ["prototype-landmark", "biomes", "bank"]
+	var expected := ["prototype-landmark", "biomes", "bank", "enemies"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v2":
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v3":
 			return _fail("Unexpected initial difficulty or content")
 		var mix: Dictionary = recipe.terrain.mix
 		var sample := Terrain.sample_field(recipe.terrain, recipe.coordinate.x * 800 + 400, recipe.coordinate.y * 800 + 400)
 		if not Vector3(sample.x, sample.y, sample.z).is_equal_approx(Vector3(mix.meadow, mix.forest, mix.heath)):
 			return _fail("Wrong biome mix at center")
-		if recipe.assets.size() == 4 and not expected.has("sun-dais"):
+		if recipe.assets.size() == 5 and not expected.has("sun-dais"):
 			expected.append("sun-dais")
 	if downloads != expected or not game.cache.content.bank is Mesh:
 		return _fail("Did not download exactly the required content once " + str(downloads))

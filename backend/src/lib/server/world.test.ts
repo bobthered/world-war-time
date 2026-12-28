@@ -68,6 +68,7 @@ describe('missing-coordinate acquisition', () => {
 		const store = memoryStore();
 		const [old, far] = await acquire(store, [{ x: -1, y: -1 }, { x: 2, y: 2 }], 23);
 		old.contentVersion = 'frontier-v1';
+		old.enemies = ['ember', 'fang'];
 		old.assets = [assetReference];
 		old.features = frontierFeatures(0, true, false);
 		delete old.terrain.mix;
@@ -106,6 +107,18 @@ describe('missing-coordinate acquisition', () => {
 		}
 		expect(await acquire(store, points, 100)).toEqual(result);
 		assertSeams(result);
+	});
+	it('pins the roster for fresh sectors and accepts original v2 encounters unchanged', async () => {
+		const [recipe] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);
+		expect(recipe.enemies).toEqual(['ember', 'fang', 'rime']);
+		expect(recipe.assets[3].id).toBe('enemies');
+		const old = structuredClone(recipe);
+		old.contentVersion = 'frontier-v2';
+		old.enemies.pop();
+		old.assets.splice(3, 1);
+		checkRecipe(old, old.worldId, old.coordinate);
+		recipe.assets.splice(3, 1);
+		expect(() => checkRecipe(recipe, recipe.worldId, recipe.coordinate)).toThrow(IntegrityError);
 	});
 	it('validates every settlement variant and refuses a moved building on the shrine', async () => {
 		const [r] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);

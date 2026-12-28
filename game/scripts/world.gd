@@ -9,6 +9,14 @@ const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
 const RADIUS := 2
 const TREE_STRENGTH := 18
+const INTERACTION_RANGE := 4.2
+const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
+	"Inspect arch":"Inspect", "Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave"}
+var primary_label := "Strike"
+var battle_hold := 0.0
+var curtain := preload("res://scripts/transition.gd").new()
+var menu_state := ""
+var outlines: SubViewport
 
 # Spawn south of the landmark. Positions are metres east and north.
 var spawn := Vector2i(400, 394)
@@ -45,6 +53,7 @@ var requested_slot := 0
 
 func _ready() -> void:
 	super()
+	$Interface.add_child(curtain)
 	visible = false
 	$Mist.visible = false
 	ground.shader = preload("res://assets/ground.gdshader")
@@ -57,9 +66,14 @@ func _ready() -> void:
 	$Interface/Hint.hide()
 	player.moved.connect(_moved)
 	player.strike.connect(_strike)
+	player.primary.connect(_primary)
 	player.interact.connect(_interact)
 	player.fallen.connect(_fallen)
 	player.defense_feedback.connect(hud.notify)
+	if DisplayServer.get_name() != "headless":
+		outlines = preload("res://scripts/outlines.gd").new()
+		add_child(outlines)
+		outlines.initialize($Interface/Daylight.material)
 	var slot := 1
 	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
 		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
@@ -96,6 +110,10 @@ func _enter(next: Journey) -> void:
 	started = false
 	interaction = null
 	chop_target = null
+	battle_hold = 0.0
+	prompt_interval = 0
+	if outlines:
+		outlines.refresh({})
 	blocked = false
 	hud.menu = false
 	hud.banking = false
@@ -193,6 +211,7 @@ func _process(delta: float) -> void:
 		_build(pending.pop_front())
 		if not started and pending.is_empty() and cache.ready_at(sector):
 			started = true
+			curtain.arrive()
 			_restore_dry_ground()
 			_follow_ground()
 			$Camera.snap_to_target()
@@ -210,11 +229,18 @@ func _process(delta: float) -> void:
 	if save_timer >= 10:
 		_save()
 	prompt_interval -= delta
+	battle_hold = maxf(0.0, battle_hold - delta)
 	if prompt_interval <= 0:
-		prompt_interval = 0.12
-		_nearest()
+		prompt_interval = 0.08
 		if not arena:
 			_region()
+		_nearest()
+		if arena and is_instance_valid(arena.guardian):
+			sound.score("boss", int(arena.definition.tier))
+		elif battle_hold > 0 and not arena:
+			sound.score("battle")
+		else:
+			sound.score("vale" if hud.biome == "Lantern Vale" else "field")
 
 
 func _follow_ground() -> void:
@@ -282,6 +308,11 @@ func _moved(previous: Vector3) -> void:
 		player.position += delta
 		for chunk in chunks.values():
 			chunk.position += delta
+		# Flying shards are independent of the shooter's motion.
+		for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
+			if is_ancestor_of(enemy):
+				for shard in enemy.shards:
+					shard.global_position += delta
 		$Camera.shift_origin(delta)
 		_plan()
 	if next != sector:
@@ -324,6 +355,14 @@ func objective() -> Dictionary:
 func _status() -> void:
 	visible = started
 	player.visible = started
+	if curtain.fallen and not respawn and not busy and not started and not problem.is_empty():
+		# Show the retry controls if the starting sector is unavailable.
+		curtain.arrive()
+	var view: String = book.mode if book.visible else ("map" if atlas.visible else ("bag" if hud.menu else hud.shop))
+	if view != menu_state:
+		menu_state = view
+		if started:
+			curtain.menu(not view.is_empty())
 	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
 	var label := ""
@@ -368,8 +407,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not hud.shop.is_empty():
 		if event.keycode == KEY_L:
 			var rank := int(journey.story.heard.get(hud.shop + "/mira", 0))
+			var site: String = hud.shop
 			hud.shop = ""
-			book.open("talk", "Mira", rank)
+			book.open("talk", "Mira", rank, site)
 			return
 		if event.keycode in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
@@ -579,9 +619,36 @@ func _region() -> void:
 		("Cypress Fen" if key_name == "fen" else key_name.capitalize())
 
 
+func _can_hit(enemy: Beetle) -> bool:
+	var diff := enemy.global_position - player.position
+	diff.y = 0
+	return diff.length() <= (1.9 if journey.weapon < 0 else 3.0) \
+		and player.direction.dot(diff.normalized()) >= 0.18 and clear_path(player.position, enemy.global_position)
+
+
+func _primary() -> void:
+	_nearest()
+	if primary_label in ["Strike","Punch"]:
+		if not player.swing():
+			hud.notify("Recover stamina")
+	else:
+		_use_target()
+
+
 func _nearest() -> void:
 	interaction = null
-	var best := 2.55
+	var best := INTERACTION_RANGE
+	var targets := {player.model: false}
+	var attack := false
+	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
+		if not is_ancestor_of(enemy) or enemy.is_queued_for_deletion():
+			continue
+		if enemy.alerted:
+			battle_hold = 2.8
+		if player.position.distance_squared_to(enemy.global_position) < 2500:
+			var close := _can_hit(enemy)
+			targets[enemy.body] = close
+			attack = attack or close
 	var boss: Dictionary = cache.bosses.get(journey.story.tier, {})
 	for obj: Node3D in get_tree().get_nodes_in_group("interactions"):
 		if not is_ancestor_of(obj):
@@ -590,17 +657,32 @@ func _nearest() -> void:
 			if obj.get_meta("id") == "%s:%d,%d/gate" % [boss.worldId,boss.entrance.x,boss.entrance.y]:
 				Chunk.light_gate(obj, boss)
 		var distance := obj.global_position.distance_to(player.position)
+		var action: String = obj.get_meta("action")
+		var npc := action.begins_with("Speak to ") or action == "Talk to Mira"
+		if distance < INTERACTION_RANGE or (npc and distance < 50):
+			targets[obj] = distance < INTERACTION_RANGE
 		if distance < best:
 			best = distance
 			interaction = obj
-	hud.prompt = interaction.get_meta("action") if interaction else ""
+	if outlines:
+		outlines.refresh(targets)
+	primary_label = "Punch" if journey.weapon < 0 else "Strike"
+	hud.prompt = interaction.get_meta("action") if interaction and not attack else ""
+	if hud.prompt:
+		primary_label = ACTIONS.get(hud.prompt,"Talk")
 	if hud.prompt == "Chop tree":
 		var cuts := int(journey.changes.get(interaction.get_meta("id") + "/cuts", 0))
 		hud.prompt = "Tree · Equip a blade or axe" if journey.weapon < 0 else "Chop tree · %d/%d" % [cuts, TREE_STRENGTH]
+		if journey.weapon < 0:
+			primary_label = "Punch"
 
 
 func _interact() -> void:
 	_nearest()
+	_use_target()
+
+
+func _use_target() -> void:
 	if not interaction:
 		hud.notify("Move closer to interact")
 		return
@@ -632,17 +714,7 @@ func _interact() -> void:
 	if action.begins_with("Speak to ") or action == "Talk to Mira":
 		var rank := journey.story.speak(id, randf())
 		_save()
-		if action == "Talk to Mira":
-			if rank > 0:
-				cache.fetch_boss(rank)
-				hud.info = "Mira has a tier %d lead. Press L to hear it." % rank
-			else:
-				hud.info = "We lost an hour when the war began. Press L for my story."
-		else:
-			book.open("talk", id.get_file(), rank)
-			return
-		hud.shop = chunk.settlement
-		_status()
+		book.open("talk", "Mira" if action == "Talk to Mira" else id.get_file(), rank, chunk.settlement)
 		return
 	if action == "Rest":
 		journey.health = journey.max_health()
@@ -700,7 +772,7 @@ func _claim(chunk: Chunk, id: String, wolf: bool) -> String:
 
 func _cut(tree: Node3D) -> void:
 	if journey.weapon < 0 or not is_instance_valid(tree) or not tree.is_in_group("interactions") \
-			or player.position.distance_to(tree.global_position) > 3.0:
+			or player.position.distance_to(tree.global_position) > INTERACTION_RANGE + 0.3:
 		return
 	var id: String = tree.get_meta("id")
 	var key := id + "/cuts"
@@ -731,17 +803,16 @@ func _strike() -> void:
 		chop_target = null
 		return
 	var hit := false
-	var reach := 1.9 if journey.weapon < 0 else 3.0
+	var contacts: Array[Beetle] = []
 	var broken := ""
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id):
 			continue
-		var diff: Vector3 = enemy.global_position - player.position
+		if _can_hit(enemy):
+			contacts.append(enemy)
+	for enemy in contacts:
+		var diff := enemy.global_position - player.position
 		diff.y = 0
-		if diff.length() > reach or player.direction.dot(diff.normalized()) < 0.18:
-			continue
-		if not clear_path(player.position, enemy.global_position):
-			continue
 		if not hit:
 			hit = true
 			sound.effect("hit", 0.95 if journey.weapon < 0 else (1.1 if journey.weapon == 0 else 0.8))
@@ -766,12 +837,6 @@ func _strike() -> void:
 	if broken:
 		player.chain_time = 0
 		_feedback(broken)
-	elif not hit and not arena and journey.weapon >= 0:
-		_nearest()
-		if interaction and interaction.get_meta("action") == "Chop tree":
-			var toward := interaction.global_position - player.position
-			if player.direction.dot(toward.normalized()) > 0.5:
-				_cut(interaction)
 
 
 func _shield() -> String:
@@ -791,6 +856,7 @@ func enter_arena(boss: Dictionary) -> void:
 	arena = Arena.new()
 	add_child(arena)
 	arena.build(boss,paint)
+	sound.score("boss", int(boss.tier))
 	player.stop_action()
 	player.position = Arena.START
 	$Camera.snap_to_target()
@@ -798,22 +864,26 @@ func enter_arena(boss: Dictionary) -> void:
 	hud.prompt = ""
 	hud.biome = boss.arena
 	hud.notify("Evade the red circle    •    Use the arch to leave")
+	prompt_interval = 0
 	_status()
 
 
 func _fallen() -> void:
 	respawn = true
+	curtain.death()
+	sound.score("vale")
 	player.stop_action()
 	chop_target = null
 	_status()
-	hud.notify("Fallen    •    Carried items lost    •    Vault safe")
+	hud.remaining = 0
+	hud.prompt = ""
 	journey.restart_life()
 	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE
 	journey.offset = Vector2(spawn.x - journey.anchor.x, journey.anchor.y - spawn.y)
 	# Replace both recovery snapshots before the fade. The vault survives.
 	if journey.save():
 		journey.save()
-	await get_tree().create_timer(1.3).timeout
+	await get_tree().create_timer(3.05).timeout
 	while busy:
 		await get_tree().process_frame
 	respawn = false

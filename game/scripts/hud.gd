@@ -120,7 +120,7 @@ func _compass(goal: Dictionary) -> void:
 
 
 func _draw() -> void:
-	if not active and not menu:
+	if world.respawn or (not active and not menu):
 		return
 	var data = world.journey
 	if not shop.is_empty():
@@ -170,14 +170,14 @@ func _draw() -> void:
 	if remaining > 0:
 		_tag(103,message,GOLD)
 	if not prompt.is_empty():
-		_tag(420,("Use    " if PlaytestControls.touch else "E    ") + prompt,MINT)
+		_tag(420,("" if PlaytestControls.touch else "J    ") + prompt,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	_box(0,451,640,29,INK)
 	if PlaytestControls.touch:
 		_text(320,470,"Drag to walk   •   Push to the rim to sprint   •   Hold Guard to block",PAPER,14,true)
 	else:
-		_text(13,470,"Shift Run   Space Roll   J " + str(data.inventory.held().kind) + "   K Guard   E Use   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
+		_text(13,470,"Shift Run   Space Roll   J " + world.primary_label + "   K Guard   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
 	if menu:
 		_inventory(data)
 
@@ -292,7 +292,7 @@ func _inventory(data) -> void:
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
 		detail = "%s %s   •   %d dmg   %d stamina   %.2f s   •   Durability %d/%d" % [
-			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms/1000.0,
+			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms*world.player.SWING_SCALE/1000.0,
 			item.durability,Inventory.DURABILITY[item.kind]]
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)

@@ -5,6 +5,25 @@ uniform vec2 lights[8];
 uniform int count;
 uniform float hour;
 uniform float hurt;
+uniform sampler2D silhouettes : filter_nearest, repeat_disable;
+
+float outline(vec2 uv) {
+	vec2 px = vec2(1.0/640.0,1.0/480.0);
+	vec2 self = texture(silhouettes,uv).rg;
+	if (max(self.r,self.g) > 0.5) { return 0.0; }
+	vec2 near_ring = vec2(0.0);
+	float far_ring = 0.0;
+	for (int i=0; i<4; i++) {
+		vec2 a = vec2(float(i==0)-float(i==2),float(i==1)-float(i==3));
+		vec2 b = vec2(-a.y,a.x);
+		near_ring = max(near_ring,texture(silhouettes,uv+px*a*2.0).rg);
+		near_ring = max(near_ring,texture(silhouettes,uv+px*(a+b)).rg);
+		far_ring = max(far_ring,texture(silhouettes,uv+px*a*4.0).r);
+		far_ring = max(far_ring,texture(silhouettes,uv+px*(a*3.0+b*2.0)).r);
+		far_ring = max(far_ring,texture(silhouettes,uv+px*(a*3.0-b*2.0)).r);
+	}
+	return step(0.5,max(max(near_ring.r,near_ring.g),far_ring));
+}
 
 void fragment() {
 	vec3 base = texture(frame, SCREEN_UV).rgb;
@@ -26,4 +45,5 @@ void fragment() {
 	shade = mix(shade,max(shade,base),amber*0.88);
 	float rim = smoothstep(0.32,0.68,length(SCREEN_UV-0.5));
 	COLOR = vec4(shade*(1.0-rim*0.15)+vec3(0.55,0.025,0.08)*hurt*rim,1.0);
+	COLOR.rgb = mix(COLOR.rgb,vec3(1.0),outline(SCREEN_UV));
 }

@@ -6,6 +6,14 @@ The backend selects and stores terrain samples and significant features once. It
 
 The [API contract](../backend/docs/api.md) describes the content versions. `prototype-v1` retains its original level, three biome types, landmark and settlement layout. Godot supplies a local merchant and wolf encounter in those villages so existing saves can access the quest. `frontier-v1` adds the fen biome, three settlement plans, per-sector roads, wilderness wolves and a possible relic. `frontier-v2` adds a bank, floating-point biome shares and downloadable dependencies. Player actions stay local.
 
+## Adding an enemy
+
+Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors keep their built-in encounters. Ember beetles have an interruptible bite. Wolves commit to a charge. Rime beetles retreat and fire a spread of ice shards.
+
+1. Create a new catalog revision. Keep existing IDs and use a permanent key for each new enemy. Choose a reviewed model and attack behavior, then set the [combat parameters](../backend/docs/api.md#enemy-definitions). New behavior code and models must ship with Godot first.
+2. Pin the new revision and hash on both sides using the downloadable asset steps below. Add a content version with the new roster in the generator, validator, schema and client reader. Keep the older catalogs available by revision.
+3. In [world_chunk.gd](scripts/world_chunk.gd), assign stable spawn and loot keys for that version. Check attacks, tells, evasion, defeat and saved drops in a temporary world. Return to an older sector offline and verify its encounters are unchanged.
+
 ## Adding a biome
 
 Use Cypress Fen as a worked example.

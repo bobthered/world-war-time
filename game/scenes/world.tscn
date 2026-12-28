@@ -58,5 +58,5 @@ script = ExtResource("6")
 visible = false
 offset_right = 640.0
 offset_bottom = 480.0
-mouse_filter = 2
+mouse_filter = 1
 script = ExtResource("7")

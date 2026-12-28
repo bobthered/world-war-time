@@ -72,7 +72,7 @@ The download route checks the media type, size and digest against the approved [
 
 ## Recipe structure
 
-All three content versions use the schema v1 envelope. Both frontier versions include `features`. Only `frontier-v2` includes `terrain.mix` and a bank feature.
+All four content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 and v3 include `terrain.mix` and a bank. Frontier v3 also pins the enemy catalog.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -83,19 +83,23 @@ All three content versions use the schema v1 envelope. Both frontier versions in
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v2"` on new inserts. Existing `"prototype-v1"` and `"frontier-v1"` records stay unchanged. |
+| `contentVersion` | `"frontier-v3"` on new inserts. Existing `"prototype-v1"`, `"frontier-v1"` and `"frontier-v2"` records stay unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
 | `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 and v3 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
 | `features` | Stored local `{key,kind,x,y}` entries for cottages, a ruined arch, merchant, wolf and optional sunstone. Frontier v2 adds a bank at local (406, 397). Keys are scoped to the recipe ID. |
-| `npcs`, `enemies`, `quests` | `["mira"]`, `["ember","fang"]`, `["wolf-bounty"]` for frontier. Legacy lists remain empty. |
+| `npcs`, `enemies`, `quests` | `["mira"]`, `["ember","fang","rime"]`, `["wolf-bounty"]` for frontier v3. Frontier v1 and v2 omit rime. Prototype lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
-Both older versions require only `prototype-landmark/1`. Frontier v2 also requires `biomes/1` (JSON ground colors, vegetation, display names and generation weights) and `bank/1` (GLB). Only sectors with a relic require the `sun-dais/1` GLB. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 and v3 also require `biomes/1` (JSON ground colors, vegetation, display names and generation weights) and `bank/1` (GLB). Frontier v3 requires `enemies/1` (JSON). Only sectors with a relic in v2 or v3 require the `sun-dais/1` GLB. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+
+### Enemy definitions
+
+`GET /api/assets/enemies/1` returns the [published catalog](../content/enemies-1.json) keyed by enemy ID. Each record selects a bundled `model` (beetle or wolf) and a local `behavior` (bite, charge or volley). It sets base `hp`, `attack`, movement `speed` in metres per second, `notice` in metres and `windup` and `recovery` in seconds. Godot applies sector difficulty, chooses stable spawns and runs combat locally. No scripts are downloaded. See [adding an enemy](../../game/CONTENT.md#adding-an-enemy) for publication steps.
 
 ## Branching, persistence and offline use
 
@@ -124,7 +128,7 @@ Iterate sites in ascending string-ID order, as stored. Blend independent categor
 
 All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. The map's thin grid lines are inspection overlays.
 
-### Frontier v2 biome shares
+### Frontier v2 and v3 biome shares
 
 For the first insert, take the arithmetic mean of each named share across known neighbors one sector away, including diagonals and winners of earlier inserts in this batch. Use the center sample for a neighbor that predates mixtures. With no neighbors, use the published weights. Add independent uniform variation in [−0.20, +0.20) to each share, floor at zero and divide by their sum. The stored `terrain.mix` contains meadow, forest, heath and fen floats summing to one. Existing sectors never recalculate their mix.
 

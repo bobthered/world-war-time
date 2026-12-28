@@ -12,18 +12,18 @@
 		title: [[], ['up', 'confirm', 'down', 'back']],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],
-		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'interact', 'guard', 'roll', 'attack']],
-		offline: [['bag', 'map', 'retry', 'stick'], ['swap', 'heal', 'interact', 'guard', 'roll', 'attack']],
+		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'guard', 'roll', 'attack']],
+		offline: [['bag', 'map', 'retry', 'stick'], ['swap', 'heal', 'guard', 'roll', 'attack']],
 		bag: [['craft', 'style', 'swap', 'heal', 'title'], ['up', 'left', 'right', 'down', 'confirm', 'drop', 'back']],
 		bank: [['tab'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		map: [['minus', 'plus'], ['center', 'back']],
 		shop: [['journal'], ['one', 'two', 'three', 'four', 'back']],
 		journal: [['left'], ['right', 'retry', 'back']],
-		talk: [[], ['retry', 'back']],
+		talk: [[], ['up', 'confirm', 'down', 'back']],
 		gate: [['one', 'two', 'three'], ['confirm', 'retry', 'back']]
 	};
 	const names = {
-		attack: 'Strike', interact: 'Use', roll: 'Roll', guard: 'Guard', swap: 'Switch', heal: 'Heal',
+		attack: 'Strike', roll: 'Roll', guard: 'Guard', swap: 'Switch', heal: 'Heal',
 		one: '1', two: '2', three: '3', four: '4', minus: '− Zoom', plus: '+ Zoom',
 		left: '←', right: '→', up: '↑', down: '↓', tab: 'Switch grid', confirm: 'Select'
 	};
@@ -31,37 +31,48 @@
 		attack:'M5 19 18 6l2-2-1 6-9 9M4 13l7 7M4 20l3-3',
 		guard:'M12 3 4 6v6q1 6 8 9 7-3 8-9V6ZM12 4v16',
 		roll:'M4 12a8 8 0 1 1 3 6M3 7l1 6 6-2',
-		interact:'M12 2l9 10-9 10L3 12ZM12 9v6M9 12h6',
+		action:'M12 2l9 10-9 10L3 12ZM12 9v6M9 12h6',
+		punch:'M5 13V7h3V4h3v3-4h3v4-2h3v6-3h3v7l-4 6H8l-5-7v-3l5 2',
 		bag:'M4 8h16v13H4ZM8 8V4h8v4M4 14h16M12 12v4',
 		map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15',
 		journal:'M5 3h14v18H5ZM9 3v18M12 8h4M12 12h4',
 		heal:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
 		swap:'M4 8h16l-4-4M20 16H4l4 4'
 	};
-	const held = new Set(['attack','guard','roll','interact']);
+	const held = new Set(['attack','guard','roll']);
+	function primaryButton(node) {
+		const label = names.attack;
+		node.dataset.kind = label === 'Punch' ? 'punch' : label === 'Strike' ? 'attack' : 'action';
+		node.querySelector('path').setAttribute('d', icons[node.dataset.kind]);
+		node.lastChild.textContent = label;
+	}
 	const pointers = new Map();
 	// A private HTTP origin has no AudioWorklet. Decode the packed MP3s
 	// with ordinary Web Audio nodes and resume only from user gestures.
 	const clips = new Map();
 	let context, music;
+	let track = 'vale', offset = 0;
 	let sound = true;
-	function effect(name, pitch = 1) {
+	function effect(name, pitch = 1, loop = false) {
 		const clip = clips.get(name);
 		if (!sound || document.hidden || !clip) return;
 		if (context && clip.buffer) {
 			const node = context.createBufferSource();
 			node.buffer = clip.buffer;
 			node.playbackRate.value = pitch;
-			node.loop = name === 'vale';
+			node.loop = loop;
 			const volume = context.createGain();
-			volume.gain.value = node.loop ? 0.63 : 1;
+			node.volumeNode = volume;
+			volume.gain.value = loop ? 0 : 1;
+			if (loop) volume.gain.linearRampToValueAtTime(0.63, context.currentTime + 0.38);
 			node.connect(volume).connect(context.destination);
-			node.start();
+			node.start(0, loop ? offset : 0);
 			return node;
 		}
 		// Older browsers can still play a media element without Web Audio.
 		const node = new Audio(clip.url);
-		node.loop = name === 'vale';
+		node.loop = loop;
+		if (loop) node.currentTime = offset;
 		node.volume = node.loop ? 0.63 : 1;
 		node.playbackRate = pitch;
 		node.play().catch(() => {
@@ -73,9 +84,9 @@
 		return node;
 	}
 	function startMusic() {
-		if (!sound || document.hidden || music || !clips.has('vale')) return;
-		if (context && !clips.get('vale').ready) return;
-		music = effect('vale');
+		if (!sound || document.hidden || music || !clips.has(track)) return;
+		if (context && !clips.get(track).ready) return;
+		music = effect(track, 1, true);
 		if (music instanceof HTMLAudioElement) {
 			music.onplaying = () => { stage.dataset.audio = 'playing'; };
 		} else if (music && context.state === 'running') stage.dataset.audio = 'playing';
@@ -89,24 +100,32 @@
 				context.onstatechange = () => {
 					if (sound && music) stage.dataset.audio = context.state === 'running' ? 'playing' : 'waiting';
 				};
-				for (const [name, clip] of clips) {
-					const bytes = Uint8Array.from(atob(clip.data), c => c.charCodeAt(0));
-					context.decodeAudioData(bytes.buffer, buffer => {
-						clip.buffer = buffer;
-						clip.ready = true;
-						if (name === 'vale') startMusic();
-					}, () => { clip.ready = true; });
-				}
+				for (const [name, clip] of clips) decode(name,clip);
 			}
 		}
 		if (context && context.state !== 'running') context.resume().catch(() => {});
 		startMusic();
 	}
+	function decode(name,clip) {
+		const bytes = Uint8Array.from(atob(clip.data), c => c.charCodeAt(0));
+		context.decodeAudioData(bytes.buffer, buffer => {
+			clip.buffer = buffer;
+			clip.ready = true;
+			if (name === track) startMusic();
+		}, () => { clip.ready = true; });
+	}
 	for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
 		document.addEventListener(event, unlock, {capture:true, passive:true});
 	}
-	function stopMusic() {
+	function stopMusic(fade = false) {
 		if (music instanceof HTMLAudioElement) music.pause();
+		else if (music && fade) {
+			const gain = music.volumeNode.gain;
+			gain.cancelScheduledValues(context.currentTime);
+			gain.setValueAtTime(gain.value, context.currentTime);
+			gain.linearRampToValueAtTime(0, context.currentTime + 0.38);
+			music.stop(context.currentTime + 0.39);
+		}
 		else music?.stop();
 		music = null;
 		stage.dataset.audio = sound ? 'waiting' : 'off';
@@ -163,6 +182,7 @@
 				: names[action] || action[0].toUpperCase() + action.slice(1);
 			if (icons[action]) node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[action] + '"/></svg>';
 			node.append(label);
+			if (action === 'attack') primaryButton(node);
 		}
 		node.onpointerdown = event => {
 			event.preventDefault();
@@ -190,7 +210,19 @@
 	}
 	window.playtest = {
 		touch,
-		prepareAudio(name, data) { clips.set(name, { data, url: 'data:audio/mpeg;base64,' + data }); },
+		prepareAudio(name, data) {
+			const clip = { data, url: 'data:audio/mpeg;base64,' + data };
+			clips.set(name, clip);
+			if (context) decode(name,clip);
+		},
+		score(name, start, label) {
+			const playing = !!music;
+			stopMusic(true);
+			track = name;
+			offset = start;
+			stage.dataset.score = label;
+			if (playing || context) startMusic();
+		},
 		setSound(enabled) {
 			sound = enabled;
 			if (!enabled) stopMusic();
@@ -198,10 +230,10 @@
 		},
 		effect,
 		connectGame(callback) { send = callback; },
-		setUnarmed(unarmed) {
-			names.attack = unarmed ? 'Punch' : 'Strike';
+		setPrimary(label) {
+			names.attack = label;
 			const attack = right.querySelector('[data-action="attack"]');
-			if (attack) attack.lastChild.textContent = names.attack;
+			if (attack) primaryButton(attack);
 		},
 		showControls(next) {
 			// Godot already released actions. Never call back into a scene
@@ -215,7 +247,7 @@
 		}
 	};
 	if (touch) canvas.addEventListener('pointerdown', event => {
-		if (!['title','bag','bank','shop'].includes(mode) || !event.isPrimary) return;
+		if (!['title','bag','bank','shop','talk'].includes(mode) || !event.isPrimary) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
 		send('tap', (event.clientX - rect.left) * 640 / rect.width,

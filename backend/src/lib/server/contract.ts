@@ -30,11 +30,12 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
-	const modern = recipe.contentVersion === 'frontier-v2';
+	const roster = recipe.contentVersion === 'frontier-v3';
+	const modern = roster || recipe.contentVersion === 'frontier-v2';
 	const mix = recipe.terrain.mix;
 	ensure(modern ? mix && Math.abs(Object.values(mix).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
 		!mix && recipe.difficulty.level >= 1, 'Invalid sector mix or difficulty.');
-	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic')) : [assetReference];
+	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic'), roster) : [assetReference];
 	ensure(recipe.assets.length === expectedAssets.length && expectedAssets.every(({ id, revision, sha256 }, i) =>
 		recipe.assets[i].id === id && recipe.assets[i].revision === revision && recipe.assets[i].sha256 === sha256),
 		'Incompatible sector content.');

@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Added the versioned `enemies/1` catalog to the asset store and frontier-v3 recipes. Profiles select local bite, charge and volley attacks with authored stats and timings. Updated the acquisition schema and API guide and preserved all earlier recipe versions.
+- Extended recipe and HTTP tests for the new dependency and prior encounters. The mobile playtest now checks battle music, the single action button, conversation replies and shop access after death.
+
 - Extended the isolated phone playtest to check music startup and toggling, combat death with a held pointer, unarmed respawn and navigation after a resize.
 
 - Added a playtest launcher with a private per-installation path, local subnet checks, a limited game API, compressed exports and automatic Godot rebuilds after local pushes. Added isolated browser tests and host instructions.

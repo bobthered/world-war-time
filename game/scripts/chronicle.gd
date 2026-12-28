@@ -37,6 +37,9 @@ var tier := 0
 var page := 0
 var site := ""
 var note := ""
+var selected := 0
+var reply := ""
+var elapsed := 0.0
 @onready var world := get_parent().get_parent()
 
 
@@ -46,6 +49,9 @@ func open(view: String, who := "", rank := 0, settlement := "") -> void:
 	tier = rank
 	site = settlement
 	note = ""
+	selected = 0
+	reply = ""
+	elapsed = 0
 	if view == "journal":
 		page = world.journey.story.clues.size() - 1
 		_page()
@@ -64,7 +70,8 @@ func _page() -> void:
 
 func close() -> void:
 	hide()
-	world.player.wait_for_release = Input.is_action_pressed("interact")
+	# A click on Farewell must not immediately talk to the same villager again.
+	world.player.wait_for_release = Input.is_action_pressed("interact") or Input.is_action_pressed("attack")
 	world._status()
 
 
@@ -72,6 +79,17 @@ func handle(key: Key) -> void:
 	var story = world.journey.story
 	if key in [KEY_ESCAPE, KEY_L] or (key == KEY_E and mode != "gate"):
 		close()
+		return
+	if mode == "talk":
+		var choices := _choices()
+		if key in [KEY_UP, KEY_DOWN, KEY_W, KEY_S]:
+			selected = posmod(selected + (1 if key in [KEY_DOWN,KEY_S] else -1),choices.size())
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			_answer(selected)
+		elif key in [KEY_1,KEY_2,KEY_3,KEY_4] and key-KEY_1 < choices.size():
+			_answer(key-KEY_1)
+		elif key == KEY_R and tier:
+			world.cache.fetch_boss(tier)
 		return
 	if mode == "journal" and page >= 0 and key in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
 		page = posmod(page + (1 if key in [KEY_RIGHT,KEY_D] else -1), story.clues.size())
@@ -111,9 +129,89 @@ func _here(boss: Dictionary) -> bool:
 	return site == "%s:%d,%d" % [boss.worldId,boss.entrance.x,boss.entrance.y]
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if visible:
+		elapsed += delta
 		queue_redraw()
+
+
+func _choices() -> Array:
+	if reply:
+		return ["I have another question.", "Farewell."]
+	var result := []
+	if speaker == "Mira":
+		result.append("Show me your wares and bounties.")
+	result.append("What do you remember about the war?")
+	if tier:
+		result.append("What have you heard about the warden?")
+	result.append("Farewell.")
+	return result
+
+
+func _answer(index: int) -> void:
+	selected = 0
+	if index == _choices().size()-1:
+		close()
+	elif reply:
+		reply = ""
+	elif speaker == "Mira" and index == 0:
+		world.hud.shop = site
+		world.hud.info = ""
+		close()
+	elif index == (1 if speaker == "Mira" else 0):
+		reply = "tale"
+	else:
+		reply = "clue"
+
+
+func tap(point: Vector2) -> void:
+	if mode != "talk" or not visible:
+		return
+	for i in _choices().size():
+		if Rect2(62,252+i*46,516,41).has_point(point):
+			_answer(i)
+			return
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tap(event.position)
+
+
+func _conversation() -> void:
+	var words: String = {
+		"Mira":"Need supplies? I pay well for wolf fangs. Ask me about the western road.",
+		"Nell":"A letter came for me this morning. The date on it can’t be right.",
+		"Orrin":"Keep your voice down. Sound travels a long way on this road.",
+		"Vale":"I’ve been watching the lamps. They burn a different color each dawn."
+	}[speaker]
+	if tier:
+		words += " I have news of a warden."
+	if reply == "tale":
+		var chapters: Array = TALES[speaker]
+		words = chapters[mini(world.journey.story.tier-1, chapters.size()-1)]
+	elif reply == "clue":
+		var boss: Dictionary = world.cache.boss(tier)
+		words = "This memory is fading. Try the journal when you reconnect."
+		if boss:
+			words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,boss.hint]
+	draw_rect(Rect2(0,0,640,480),Color("070921ae"))
+	draw_rect(Rect2(54,63,532,169),INK)
+	draw_rect(Rect2(54,63,532,3),GOLD)
+	draw_rect(Rect2(63,101,118,124),Color("333253"))
+	draw_string(ThemeDB.fallback_font,Vector2(67,91),speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,19,GOLD)
+	preload("res://scripts/portrait.gd").draw(self,speaker,fmod(elapsed,3.8)>3.65)
+	draw_rect(Rect2(205,79,368,138),PAPER)
+	draw_colored_polygon(PackedVector2Array([Vector2(185,166),Vector2(206,144),Vector2(206,166)]),PAPER)
+	draw_multiline_string(ThemeDB.fallback_font,Vector2(220,104),words,HORIZONTAL_ALIGNMENT_LEFT,
+		337,14 if reply == "clue" else 16,-1,INK,TextServer.AUTOWRAP_WORD_SMART)
+	var choices := _choices()
+	for i in choices.size():
+		var y := 252+i*46
+		draw_rect(Rect2(62,y,516,41),Color("443452") if selected == i else INK)
+		draw_rect(Rect2(62,y,4,41),GOLD if selected == i else Color("544866"))
+		draw_string(ThemeDB.fallback_font,Vector2(78,y+26),"%d    %s" % [i+1,choices[i]],
+			HORIZONTAL_ALIGNMENT_LEFT,-1,16,GOLD if selected == i else PAPER)
 
 
 func _line(y: int, text: String, color := PAPER, size := 15) -> void:
@@ -122,6 +220,9 @@ func _line(y: int, text: String, color := PAPER, size := 15) -> void:
 
 
 func _draw() -> void:
+	if mode == "talk":
+		_conversation()
+		return
 	var story = world.journey.story
 	draw_rect(Rect2(0,0,640,480),Color("090b1bc9"))
 	draw_rect(Rect2(58,50,524,376),INK)

@@ -8,12 +8,12 @@ const KEYS := {
 	"left": KEY_LEFT, "right": KEY_RIGHT, "up": KEY_UP, "down": KEY_DOWN,
 	"plus": KEY_EQUAL, "minus": KEY_MINUS, "center": KEY_SPACE
 }
-const HELD := ["attack", "guard", "interact", "roll"]
+const HELD := ["attack", "guard", "roll"]
 const WALK := ["move_left", "move_right", "move_up", "move_down", "sprint"]
 const Inventory := preload("res://scripts/inventory.gd")
 var touch := false
 var mode := ""
-var unarmed := false
+var primary := ""
 var bridge: JavaScriptObject
 var callback: JavaScriptObject
 
@@ -39,9 +39,9 @@ func _process(_delta: float) -> void:
 		return
 	var next := "title"
 	if scene.has_method("enter_arena"):
-		if unarmed != (scene.journey.weapon < 0):
-			unarmed = scene.journey.weapon < 0
-			bridge.setUnarmed(unarmed)
+		if primary != scene.primary_label:
+			primary = scene.primary_label
+			bridge.setPrimary(primary)
 		if scene.respawn:
 			next = "fallen"
 		elif scene.book.visible:
@@ -120,6 +120,9 @@ func _tap(point: Vector2) -> void:
 		scene.tap(point)
 		return
 	if not scene.has_method("enter_arena") or scene.respawn:
+		return
+	if scene.book.visible:
+		scene.book.tap(point)
 		return
 	var hud = scene.hud
 	if not (hud.menu or hud.shop):
