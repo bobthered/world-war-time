@@ -161,6 +161,8 @@ func run(scene: World) -> bool:
 	_key(KEY_I)
 	check(game.paused and game.hud.menu, "Inventory must pause the game")
 	_key(KEY_2)
+	check(game.prologue != null and game.paused and not game.player.controls_enabled,"Bag skipped the new slot prologue")
+	_key(KEY_ESCAPE)
 	if not await _loaded():
 		return false
 	check(game.journey.slot == 2 and game.journey.bag.Wood == 0 and

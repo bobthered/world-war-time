@@ -48,6 +48,10 @@ var paused := false
 var prompt_interval := 0.0
 var arena: Arena
 var requested_slot := 0
+var overwrite_slot := false
+var menu_motion := true
+const Prologue := preload("res://scripts/prologue.gd")
+var prologue: Prologue
 
 @onready var player: CharacterBody3D = $Player
 @onready var hud := $Interface/Hud
@@ -82,7 +86,7 @@ func _ready() -> void:
 	var slot := 1
 	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
 		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
-	_start(requested_slot if requested_slot > 0 else slot)
+	_start(requested_slot if requested_slot > 0 else slot,requested_slot > 0,overwrite_slot)
 
 
 func _folder() -> String:
@@ -91,9 +95,9 @@ func _folder() -> String:
 	return cache.root.path_join(cache.world_id).path_join("journeys")
 
 
-func _start(slot: int) -> void:
+func _start(slot: int, introduce := false, overwrite := false) -> void:
 	var next := Journey.new()
-	if not next.open(_folder(), slot):
+	if not next.open(_folder(), slot, overwrite):
 		hud.info = next.fault
 		if not started:
 			journey = next
@@ -101,6 +105,20 @@ func _start(slot: int) -> void:
 			player.controls_enabled = false
 			$Interface/Status.text = next.fault + "    I   Slots"
 		return
+	if introduce and next.revision == 0:
+		# No discovery, simulation or autosave while the player reads.
+		started = false
+		paused = true
+		player.controls_enabled = false
+		player.clear_buffer()
+		hud.menu = false
+		pending.clear()
+		prologue = Prologue.new()
+		prologue.motion = menu_motion
+		$Interface.add_child(prologue)
+		await prologue.finished
+		prologue.queue_free()
+		prologue = null
 	_enter(next)
 
 
@@ -226,6 +244,8 @@ func _build(key: Vector2i) -> void:
 
 
 func _process(delta: float) -> void:
+	if prologue:
+		return
 	# Stream the fringe over successive frames. Never hold up walking for HTTP.
 	if not pending.is_empty():
 		_build(pending.pop_front())
@@ -463,6 +483,8 @@ func _toggle_diagnostics() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if prologue:
+		return
 	super(event)
 	if not event.is_pressed() or event.is_echo() or $Interface/Backdrop.visible or respawn:
 		return
@@ -594,7 +616,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if busy:
 			hud.info = "Finish discovery before switching."
 		elif not started or _save():
-			_start(number)
+			_start(number,true)
 		return
 	if not started:
 		return

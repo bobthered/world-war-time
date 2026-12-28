@@ -290,7 +290,10 @@ func _launch(scene: World) -> bool:
 	_key(KEY_UP)
 	_key(KEY_ENTER)
 	_key(KEY_ENTER)
-	if title.screen != "new" or title.message.is_empty():
+	if title.screen != "overwrite" or title.cursor != 0:
+		return false
+	_key(KEY_ESCAPE)
+	if title.screen != "new":
 		return false
 	_key(KEY_ESCAPE)
 	_key(KEY_ENTER)
@@ -329,10 +332,58 @@ func _fresh_slot(gameplay) -> bool:
 	_key(KEY_ENTER)
 	await scene_changed
 	gameplay.game = current_scene as World
+	var opening = gameplay.game.prologue
+	if not opening or opening.card != 0 or opening.motion or gameplay.game.started:
+		return false
+	_key(KEY_ENTER)
+	_key(KEY_LEFT)
+	if opening.card != 0:
+		return false
+	for i in 4:
+		if opening.card != i:
+			return false
+		_key(KEY_SPACE)
+	if gameplay.game.prologue:
+		return false
 	if not await gameplay._loaded() or gameplay.game.journey.slot != 3:
 		return false
 	print("PASS: new game in slot 3 and saved menu settings")
-	return await gameplay.riddle()
+	if not await gameplay.riddle():
+		return false
+	# Slot 3 now has post-death gear in its vault. Replace it with a clean
+	# timeline through the real title menu, sharing the same offline cache.
+	var cache: Cache = gameplay.game.cache
+	var prior: int = gameplay.game.journey.revision
+	current_scene = gameplay.game
+	var menu = load("res://scenes/title.tscn").instantiate()
+	menu.cache = cache
+	menu.settings_file = directory + "/display.cfg"
+	change_scene_to_node(menu)
+	await scene_changed
+	menu.tap(Vector2(120,220))
+	menu.tap(Vector2(120,220))
+	menu.tap(Vector2(228,275))
+	if menu.screen != "overwrite" or menu.selected_slot != 3:
+		return false
+	menu.tap(Vector2(252,351))
+	await scene_changed
+	var replacement := current_scene as World
+	if not replacement or not replacement.prologue or replacement.started:
+		return false
+	var disk := World.Journey.new()
+	if not disk.open(replacement._folder(),3) or disk.inventory.vault.count(null) != 94:
+		return false
+	_key(KEY_ESCAPE)
+	gameplay.game = replacement
+	if not await gameplay._loaded():
+		return false
+	var data := replacement.journey
+	if data.revision < prior+2 or data.slot != 3 or data.weapon < 0 or data.inventory.vault.count(null) != 96:
+		return false
+	if replacement.sector != Vector2i.ZERO or replacement.player.position.distance_to(replacement._local(replacement.spawn)) > 10:
+		return false
+	print("PASS: overwrite held during intro, both snapshots reset at the shrine with a clean vault")
+	return true
 
 
 func _layout(chunk: Node3D) -> Array:

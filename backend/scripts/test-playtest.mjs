@@ -97,10 +97,26 @@ try {
 	await page.locator('main[data-audio="off"]').waitFor({timeout:6000});
 	await canvasTap(240,225);
 	await tap('back');
+	await canvasTap(135,343);
+	await canvasTap(201,352);
+	await mode('prologue');
+	await canvasTap(80,445);
+	await mode('title');
+	await tap('back');
+	assert.ok(!requests.includes('api/quadrants/acquire'), 'Intro preview must never discover land');
 	await canvasTap(135,223);
 	await page.waitForTimeout(350);
 	await canvasTap(240,176);
+	await mode('prologue');
+	await page.waitForTimeout(550);
+	await shot('opening');
+	await canvasTap(550,445);
+	await page.waitForTimeout(500);
+	await shot('hound');
+	await canvasTap(405,445);
+	for (let i = 0; i < 4; i++) await canvasTap(550,445);
 	await mode('play');
+	console.log('PASS: new game, illustrated prologue, previous card and entry to the Vale');
 	await page.waitForTimeout(600);
 	assert.equal(await page.locator('main').getAttribute('data-score'),'vale');
 	await shot('game');
@@ -190,6 +206,8 @@ try {
 	await tap('bag');
 	await mode('bag');
 	await canvasTap(325,265);
+	await mode('prologue');
+	await canvasTap(78,446);
 	await mode('play');
 	// Run southeast toward the stream beetle at (+10, -4). Leave a
 	// pointer down through death and release it on the new scene.
@@ -303,6 +321,39 @@ try {
 	await tap('title');
 	await mode('title');
 	console.log('PASS: held pointer through death, unarmed respawn, resized bag, map and title');
+	// Remove slot two in the disposable browser profile, then prove it is
+	// still empty after a reload. A failed deletion would stop on Overwrite.
+	await page.waitForTimeout(2400);
+	await canvasTap(128,380);
+	await canvasTap(240,225);
+	await page.waitForTimeout(300);
+	await shot('delete');
+	await canvasTap(261,297);
+	await canvasTap(240,225);
+	await canvasTap(252,351);
+	await page.waitForTimeout(2400);
+	await page.reload();
+	await mode('title');
+	await page.waitForTimeout(2500);
+	await canvasTap(128,223);
+	await canvasTap(240,225);
+	await mode('prologue');
+	await canvasTap(80,445);
+	await mode('play');
+	await tap('bag');
+	await mode('bag');
+	await tap('title');
+	await mode('title');
+	await page.waitForTimeout(2400);
+	await canvasTap(128,223);
+	await canvasTap(240,176);
+	await page.waitForTimeout(330);
+	await shot('replace');
+	await canvasTap(252,351);
+	await mode('prologue');
+	await canvasTap(80,445);
+	await mode('play');
+	console.log('PASS: cancel deletion, delete, reload, reuse a slot and confirm overwrite by touch');
 	assert.equal(requests.filter(p => p === 'api/quadrants/acquire').length,1);
 	assert.deepEqual(errors,[]);
 	console.log('PASS: mobile WebGL, private routes, touch navigation, combat controls, map, journal, bag and reload.');

@@ -1,8 +1,8 @@
 # World War Time — Godot client
 
-[Title screen](docs/title.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
+[Title screen](docs/title.png) · [Prologue](docs/intro.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
-Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** and an empty slot, or **Continue** to resume a saved adventure. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
+Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
 ## Playtesting on iPhone
 
@@ -45,6 +45,12 @@ Each slot charts terrain within roughly 26 metres of the traveler in two-metre c
 Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
 
 ## Your first playthrough
+
+Three strokes of the bell were supposed to end the war. Only two rang. In the [illustrated prologue](art/prologue.md), Orrin, Vale, Nell and Mira tell you what happened in Lantern Vale. Your first lead is Mira’s wolf bounty, west of the starting shrine.
+
+Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to advance. **Back** or **←** returns to the previous scene. **Skip intro** or **Esc** goes straight to play. The game waits for you on each scene. Turn off **Menu motion** to remove the animated effects.
+
+The prologue plays on a new adventure, including when you switch to an empty slot from the bag. Continuing or respawning skips it. Select **How to play → Watch intro** on the title screen to replay it without changing a save or contacting the server.
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a common weapon (up to 3.98 metres with rarer drops) or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
 
@@ -209,6 +215,12 @@ Rewards increase with sector danger. A full bag leaves the payment available. Qu
 
 ### Local saves
 
+From the bag, use **Title** or **T** to save and return to the title screen.
+
+- **Delete save** lets you choose a slot, check its details and confirm deletion. Continue highlights a remaining readable slot.
+- **New game** highlights an empty slot when one is available. Select an occupied slot and [confirm Overwrite](docs/overwrite.png) to start fresh. The old save stays on disk through the prologue and initial loading. The first successful save writes the new adventure to both recovery copies.
+- Both actions default to **Cancel** and work on damaged slots. Confirming permanently clears that slot’s map, quests, progress, carried items and **bank vault**. Other slots, settings and downloaded world content stay intact.
+
 Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and the starter weapons. Switch back to see the stump and your own inventory.
 
 Saves live in `user://worlds/<backend hash>/<world ID>/journeys/`, alongside the immutable `v1/` cache. Godot saves every ten seconds of play, on rewards, rest, equipment or inventory changes, slot switches, loss of focus and normal exit. Each slot alternates between two checksummed snapshots. The newest readable revision wins. If both are damaged, choose another slot while preserving the affected files. Back up the entire world directory to keep both progress and offline content.
@@ -263,6 +275,7 @@ With the Godot executable on PATH, from the repository root:
 
 ```powershell
 godot --headless --path game --import
+godot --headless --path game --script res://tests/save_slots.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/courtyard.gd
 godot --headless --path game --fixed-fps 30 --script res://tests/courtyard.gd
 ```
@@ -291,4 +304,4 @@ The map checks cover hidden prefetched terrain, sector entry and backtracking, b
 
 The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
 
-The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover New game, Continue, saved settings and occupied-slot protection.
+The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover preview, prologue navigation, Continue, saved settings, cancellation, delete, overwrite, damaged copies and recovery.

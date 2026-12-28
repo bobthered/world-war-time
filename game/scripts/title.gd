@@ -1,10 +1,16 @@
 extends "res://scripts/title_art.gd"
 
+const Prologue := preload("res://scripts/prologue.gd")
 const Cache := preload("res://scripts/world_cache.gd")
 const Journey := preload("res://scripts/journey.gd")
 const MINT := Color("86e4cc")
 const MUTED := Color("acb2ce")
-const OPTIONS := ["New game","Continue","Settings","How to play","Quit"]
+const OPTIONS := ["New game","Continue","Settings","How to play","Delete save","Quit"]
+const DANGER := Color("ff937e")
+const SLOT_MENUS := ["new","load","delete"]
+const CONFIRM := ["overwrite","erase"]
+var prologue: Prologue
+var selected_slot := 0
 var screen := "splash"
 var cursor := 0
 var cache: Cache
@@ -29,6 +35,13 @@ func _ready() -> void:
 		_display(config.get_value("display","fullscreen",false))
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
+	_scan_slots()
+	cursor = 1 if last_slot else 0
+
+
+func _scan_slots() -> void:
+	slots.clear()
+	last_slot = 0
 	var reader := Journey.new()
 	if Cache._valid_id(cache.world_id):
 		folder = cache.root.path_join(cache.world_id).path_join("journeys")
@@ -41,7 +54,6 @@ func _ready() -> void:
 		slots.append(description)
 		if description.begins_with("Lv ") and (last_slot == 0 or slot == active):
 			last_slot = slot
-	cursor = 1 if last_slot else 0
 
 
 func _display(full: bool) -> void:
@@ -53,34 +65,47 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	if screen == "splash" and elapsed > 2.1:
 		_back()
-	if motion or screen == "splash":
+	if not prologue and (motion or screen == "splash"):
 		queue_redraw()
 
 
 func _rows() -> Array:
 	match screen:
-		"new","load":
+		"new","load","delete":
 			var rows := []
 			for i in slots.size():
-				rows.append("Slot %d     %s" % [i+1,slots[i]])
+				var detail: String = slots[i]
+				if screen == "new" and detail != "New adventure":
+					detail = "Overwrite     •     " + detail.get_slice("    •",0)
+				rows.append("Slot %d     %s" % [i+1,detail])
 			return rows + ["Back"]
+		"overwrite","erase":
+			return ["Cancel",("Overwrite" if screen == "overwrite" else "Delete") + " slot %d" % selected_slot]
 		"settings":
 			var sound := "Music and effects     " + ("On" if audio.enabled else "Off")
 			if OS.has_feature("web"):
 				return ["Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
 			return ["Display     " + ("Fullscreen" if config.get_value("display","fullscreen",false) else "Windowed"),
 				"Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
-		"guide": return ["Back"]
-	return OPTIONS.slice(0,4) if OS.has_feature("web") else OPTIONS
+		"guide": return ["Watch intro","Back"]
+	return OPTIONS.slice(0,5) if OS.has_feature("web") else OPTIONS
 
 
 func _rect(i: int) -> Rect2:
 	if screen == "title":
 		return Rect2(47,207+i*40,226,34)
-	return Rect2(88,356 if screen == "guide" else 158+i*49,464,39)
+	if screen in CONFIRM:
+		return Rect2(88,274+i*54,464,44)
+	return Rect2(88,331+i*42 if screen == "guide" else 158+i*49,464,39)
 
 
 func _back() -> void:
+	if screen in CONFIRM:
+		screen = "new" if screen == "overwrite" else "delete"
+		cursor = selected_slot-1
+		message = ""
+		queue_redraw()
+		return
 	screen = "title"
 	cursor = 1 if last_slot else 0
 	message = ""
@@ -88,6 +113,9 @@ func _back() -> void:
 
 
 func tap(point: Vector2) -> void:
+	if prologue:
+		prologue.tap(point)
+		return
 	if screen == "starting":
 		return
 	if screen == "splash":
@@ -102,7 +130,7 @@ func tap(point: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
+	if prologue or screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	var press: bool = event is InputEventKey and event.pressed and not event.echo
@@ -140,14 +168,36 @@ func _choose() -> void:
 				screen = "load"
 			2: screen = "settings"
 			3: screen = "guide"
-			4:
+			4: screen = "delete"
+			5:
 				get_tree().quit()
 				return
 		cursor = last_slot - 1 if screen == "load" else 0
 		if screen == "new":
 			cursor = maxi(0,slots.find("New adventure"))
+	elif screen in CONFIRM:
+		if cursor == 0:
+			_back()
+		elif screen == "overwrite":
+			_launch(selected_slot,true)
+		else:
+			var storage := Journey.new()
+			storage.folder = folder
+			var deleted := storage.delete_slot(selected_slot)
+			_scan_slots()
+			_back()
+			message = ("Slot %d deleted." if deleted else "Could not delete slot %d. Check local storage.") % selected_slot
 	elif cursor == _rows().size()-1:
 		_back()
+	elif screen == "guide":
+		prologue = Prologue.new()
+		prologue.replay = true
+		prologue.motion = motion
+		add_child(prologue)
+		await prologue.finished
+		prologue.queue_free()
+		prologue = null
+		queue_redraw()
 	elif screen == "settings":
 		if cursor == _rows().size()-2:
 			audio.set_enabled(not audio.enabled)
@@ -162,17 +212,29 @@ func _choose() -> void:
 		if config.save(settings_file) != OK:
 			message = "Could not save settings."
 	else:
-		if screen == "new" and slots[cursor] != "New adventure":
-			message = "Choose an empty slot. Existing saves are protected."
+		var occupied: bool = slots[cursor] != "New adventure"
+		if screen == "delete" and not occupied:
+			message = "This slot is already empty."
+			return
+		if screen == "delete" or (screen == "new" and occupied):
+			selected_slot = cursor+1
+			screen = "erase" if screen == "delete" else "overwrite"
+			cursor = 0
 			return
 		if screen == "load" and not slots[cursor].begins_with("Lv "):
 			message = "Choose a readable save."
 			return
-		var world = load("res://scenes/world.tscn").instantiate()
-		world.requested_slot = cursor+1
-		world.cache = cache
-		screen = "starting"
-		get_tree().change_scene_to_node(world)
+		_launch(cursor+1)
+
+
+func _launch(number: int, overwrite := false) -> void:
+	var world = load("res://scenes/world.tscn").instantiate()
+	world.requested_slot = number
+	world.overwrite_slot = overwrite
+	world.cache = cache
+	world.menu_motion = motion
+	screen = "starting"
+	get_tree().change_scene_to_node(world)
 
 
 func _draw() -> void:
@@ -192,12 +254,26 @@ func _draw() -> void:
 		rect(49,177,209,1,Color("ad6a4d"))
 		rect(262,175,5,5,GOLD)
 		var prompt := "Tap an option to begin" if PlaytestControls.touch else "↑ ↓   Choose      Enter   Select"
-		label(49,437,message if message else prompt,MUTED,13)
+		label(49,452 if PlaytestControls.touch else 467,message if message else prompt,MUTED,13)
 	else:
 		rect(58,58,524,364,Color("11152bf9"))
 		rect(58,58,524,3,GOLD)
-		label(88,109,{"settings":"Settings","new":"New game","load":"Continue","guide":"How to play"}[screen],IVORY,25)
-		label(88,385 if screen != "guide" else 343,message,GOLD,13)
+		if screen in CONFIRM:
+			var verb := "Overwrite" if screen == "overwrite" else "Delete"
+			label(88,109,"%s slot %d?" % [verb,selected_slot],IVORY,25)
+			label(88,153,slots[selected_slot-1],GOLD,16)
+			label(88,192,"All progress, gear and banked items in this slot",IVORY,16)
+			label(88,215,"will be lost permanently. Other slots are safe.",IVORY,16)
+			if screen == "overwrite":
+				label(88,248,"You’ll start a new adventure at level 1.",MINT,15)
+		else:
+			label(88,109,{"settings":"Settings","new":"New game","load":"Continue","delete":"Delete save","guide":"How to play"}[screen],IVORY,25)
+		if screen in SLOT_MENUS:
+			var info := {"new":"Choose a slot to begin or replace an adventure.",
+				"load":"Choose an adventure to resume.","delete":"Choose a slot to review before deleting it."}
+			label(88,136,info[screen],MUTED,14)
+		if message:
+			label(88,385,message,GOLD,13)
 		if screen == "guide":
 			var lines := ["WASD / arrows    Walk      Shift    Sprint      Space    Dodge",
 				"J or click    Attack, gather, chop or talk     K    Guard",
@@ -215,17 +291,20 @@ func _draw() -> void:
 					"Death resets you to level 1. Banked items survive.",
 					"Sell or repair at a shop. Bag → Title saves before exit."]
 			for i in lines.size():
-				label(88,149+27*i,lines[i],MINT if i in [2,5] else IVORY,14)
+				label(88,143+27*i,lines[i],MINT if i in [2,5] else IVORY,14)
 	var rows := _rows()
 	for i in rows.size():
 		var box := _rect(i)
 		var selected := cursor == i
 		var enabled := not (screen == "title" and i == 1 and last_slot == 0)
-		if screen in ["new","load"] and i < slots.size():
-			enabled = slots[i] == "New adventure" if screen == "new" else slots[i].begins_with("Lv ")
+		if screen in ["delete","load"] and i < slots.size():
+			enabled = slots[i] != "New adventure" if screen == "delete" else slots[i].begins_with("Lv ")
+		var danger := (screen in CONFIRM and i == 1) or (screen == "title" and i == 4)
+		if screen in CONFIRM:
+			draw_rect(box,Color("362032") if danger else Color("1b283c"))
 		if selected:
 			draw_rect(box,Color("38304a"))
 			draw_rect(Rect2(box.position,Vector2(3,box.size.y)),GOLD)
 			label(int(box.position.x)+13,int(box.position.y)+22,"◆",GOLD,11)
 		label(int(box.position.x)+35,int(box.position.y)+23,rows[i],
-			(GOLD if selected else IVORY) if enabled else Color("81819a"),16 if screen == "title" else 15)
+			(DANGER if danger else (GOLD if selected else IVORY)) if enabled else Color("81819a"),16 if screen == "title" else 15)

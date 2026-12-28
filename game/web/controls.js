@@ -10,6 +10,7 @@
 	let mode = 'title';
 	const modes = {
 		title: [[], ['up', 'confirm', 'down', 'back']],
+		prologue: [[], []],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],
 		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
@@ -292,7 +293,7 @@
 		}
 	};
 	if (touch) canvas.addEventListener('pointerdown', event => {
-		if (!['title','bag','bank','shop','counter','talk','skills','recipes'].includes(mode) || !event.isPrimary) return;
+		if (!['title','prologue','bag','bank','shop','counter','talk','skills','recipes'].includes(mode) || !event.isPrimary) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
 		send('tap', (event.clientX - rect.left) * 640 / rect.width,

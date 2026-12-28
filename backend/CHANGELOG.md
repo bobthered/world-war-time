@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Extended the mobile playtest suite to cover opening previews without sector acquisition, prologue navigation, skipping, cancellation, slot deletion across reloads, slot reuse and overwrite confirmation in disposable browser storage.
+
 - Added frontier-v6 generation, persistence and validation for a single biome value per sector, derived from neighboring values with signed variation. Kept previous recipes intact. Updated the management atlas, inspector and API documentation to show the resulting habitat proportions.
 - Published a 256-entry enemy catalog and eight versioned Blender GLB packs. Each new recipe lists only the roaming species and mesh packs for its one or two habitats. Extended contract, generation, HTTP and mobile download tests.
 

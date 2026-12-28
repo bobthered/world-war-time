@@ -1,0 +1,140 @@
+extends SceneTree
+## Desktop inputs and snapshot recovery, confined to a fresh test directory.
+const Journey := preload("res://scripts/journey.gd")
+const Cache := preload("res://scripts/world_cache.gd")
+var failed := false
+var title
+var cache: Cache
+var folder: String
+
+
+class Local extends Node:
+	func get_base_url() -> String:
+		return "test://slots"
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, detail: String) -> void:
+	if not ok:
+		push_error(detail)
+		failed = true
+
+
+func press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	root.push_input(event)
+	event.pressed = false
+	root.push_input(event)
+
+
+func capture(name: String) -> void:
+	if DisplayServer.get_name() == "headless" or "--capture" not in OS.get_cmdline_user_args():
+		return
+	await create_timer(0.52).timeout
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://.godot/"+name+".png")
+
+
+func run() -> void:
+	var local := Local.new()
+	root.add_child(local)
+	cache = Cache.new(local,"user://tests/slots-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
+	cache.world_id = "c5c7aea2-10fc-44fb-a127-15226c0bb14f"
+	folder = cache.root.path_join(cache.world_id).path_join("journeys")
+	var active := folder.path_join("active")
+	var recipe := cache.recipe_path(Vector2i.ZERO)
+	var asset := cache.asset_path("bank")
+	for name in [recipe,asset]:
+		check(cache._write(name,"fixture".to_utf8_buffer()),"Cache fixture")
+	var old := Journey.new()
+	check(old.open(folder,1),"Open empty slot")
+	old.inventory.transfer(0,false)
+	old.changes["oak"] = true
+	old.story.tier = 3
+	old.anchor = Vector2i(64,32)
+	check(old.save() and old.save() and old.save(),"Create both backups")
+	var other := Journey.new()
+	check(other.open(folder,2) and other.save() and other.save(),"Second save")
+	var safe := FileAccess.get_file_as_bytes(other._path(2,1))
+	for i in 2:
+		check(cache._write(old._path(3,i),"broken".to_utf8_buffer()),"Damaged save fixture")
+	check(cache._write(active,"1".to_utf8_buffer()),"Write active marker")
+	check(not old.delete_slot(0) and not old.delete_slot(4) and not Journey.new().delete_slot(1),"Invalid deletion")
+	title = load("res://scenes/title.tscn").instantiate()
+	title.cache = cache
+	title.settings_file = folder.path_join("display.cfg")
+	root.add_child(title)
+	current_scene = title
+	press(KEY_SPACE)
+	await capture("title-full")
+	check(title.last_slot == 1 and title.slots[2] == "Unreadable save","Slot list")
+	press(KEY_DOWN)
+	press(KEY_DOWN)
+	press(KEY_ENTER)
+	check(title.screen == "guide","Open guide")
+	press(KEY_ENTER)
+	for i in 4:
+		check(title.prologue and title.prologue.card == i,"Replay card %d" % i)
+		await capture("story%d" % i)
+		press(KEY_ENTER)
+	check(not title.prologue and title.screen == "guide","Preview should return to guide")
+	press(KEY_ESCAPE)
+	title.tap(Vector2(132,380))
+	title.tap(Vector2(230,174))
+	check(title.screen == "erase" and title.cursor == 0,"Delete should default to cancel")
+	await capture("delete-slot")
+	press(KEY_ENTER)
+	check(title.screen == "delete" and old._read(1).history.tier == 3,"Cancel lost progress")
+	title.tap(Vector2(202,272))
+	press(KEY_DOWN)
+	press(KEY_ENTER)
+	check(title.slots[2] == "New adventure" and title.last_slot == 1,"Delete unreadable slot")
+	check(FileAccess.get_file_as_string(active) == "1","Inactive deletion changed active marker")
+	for i in 2:
+		check(not FileAccess.file_exists(old._path(3,i)),"Deleted snapshot still present")
+	press(KEY_ESCAPE)
+	title.tap(Vector2(122,223))
+	await capture("choose-slot")
+	title.tap(Vector2(212,174))
+	check(title.screen == "overwrite" and title.cursor == 0,"Overwrite should default to cancel")
+	await capture("overwrite-slot")
+	press(KEY_ESCAPE)
+	press(KEY_ESCAPE)
+	var reset := Journey.new()
+	check(reset.open(folder,1,true) and reset.revision == 0,"Prepare overwrite")
+	check(old._read(1).history.tier == 3,"Replaced before first save")
+	reset.anchor = Vector2i(384,384)
+	reset.offset = Vector2(16,-10)
+	check(reset.save() and reset.revision == 5,"Replace both copies")
+	# Lose the newest copy. Recovery must still be a fresh adventure.
+	check(cache._write(reset._path(1,1),"broken".to_utf8_buffer()),"Damage newest snapshot")
+	var recovered := Journey.new()
+	check(recovered.open(folder,1) and recovered.revision == 4,"Fallback revision")
+	check(recovered.changes.is_empty() and recovered.story.tier == 1 and recovered.level == 1 and recovered.inventory.vault.count(null) == 96 and recovered.anchor == reset.anchor,"Recovered old contents")
+	title.tap(Vector2(132,380))
+	title.tap(Vector2(240,174))
+	title.tap(Vector2(240,350))
+	check(title.last_slot == 2 and title.slots[0] == "New adventure" and not FileAccess.file_exists(active),"Deleted active slot")
+	check(FileAccess.get_file_as_bytes(other._path(2,1)) == safe and other._read(2).revision == 2,"Modified second timeline")
+	press(KEY_ESCAPE)
+	press(KEY_ENTER)
+	check(title.cursor == 1 and title.screen == "load","Continue did not select remaining slot")
+	press(KEY_ESCAPE)
+	title.tap(Vector2(132,380))
+	title.tap(Vector2(204,221))
+	title.tap(Vector2(240,350))
+	check(title.last_slot == 0 and title.slots.count("New adventure") == 3,"Delete last save")
+	for name in [recipe,asset]:
+		check(FileAccess.get_file_as_string(name) == "fixture","Shared file changed")
+	if not failed:
+		print("PASS: intro replay, slot isolation, damaged saves, cancel, dual-copy replacement, recovery, active fallback and last deletion")
+	title.queue_free()
+	for voice in root.get_node("GameSound").music:
+		voice.stop()
+	await process_frame
+	quit(1 if failed else 0)

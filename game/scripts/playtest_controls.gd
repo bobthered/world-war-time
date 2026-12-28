@@ -39,7 +39,9 @@ func _process(_delta: float) -> void:
 	if not scene or not scene.is_node_ready():
 		return
 	var next := "title"
-	if scene.has_method("enter_arena"):
+	if scene.get("prologue"):
+		next = "prologue"
+	elif scene.has_method("enter_arena"):
 		if primary != scene.primary_label:
 			primary = scene.primary_label
 			bridge.setPrimary(primary)
@@ -121,6 +123,9 @@ func _tap(point: Vector2) -> void:
 		scene.tap(point)
 		return
 	if not scene.has_method("enter_arena") or scene.respawn:
+		return
+	if scene.prologue:
+		scene.prologue.tap(point)
 		return
 	if scene.book.visible:
 		scene.book.tap(point)

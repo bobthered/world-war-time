@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Added Delete save and confirmed overwrites from New game. Both protect unrelated slots and cached content. An overwrite keeps the old save through the prologue and loading, then replaces both recovery copies.
+- Added a four-scene illustrated account of the missing truce bell and Mira’s wolf bounty. New adventures include the opening. Existing players can replay it from How to play. Added desktop and mobile tests for these flows.
+
 - Added 256 biome-exclusive roaming enemies built in Blender. Each has a four-move sequence and a distinctive timed ground attack. Added downloadable model packs, an illustrated field guide and automated checks across the full roster.
 - Replaced small habitat patches with a single floating-point value per new sector. The game and management atlas now agree on one or two contiguous habitats per sector. Updated the project rules and preserved older recipes. Existing maps recolor explored land without revealing any new ground.
 

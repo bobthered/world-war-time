@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Added title-screen deletion and overwriting for occupied and unreadable slots, with Cancel selected by default and an explicit warning about the vault. Refreshed Continue after deletion and verified both replacement copies, interrupted recovery and isolation in disposable slots.
+- Added four illustrated scenes with accounts from Orrin, Vale, Nell and Mira, existing music cues and optional animation. Added keyboard, mouse and touch navigation, skip and replay from How to play. Continued saves and respawns bypass the opening. Updated the play guide and screenshots.
+
 - Built 256 original roaming models in Blender across 32 body plans, with 32 species per biome. Added verified mesh loading, local habitat checks for spawning and pursuit, four-move sequences, timed impact warnings, eight hit effects and an [illustrated field guide](BESTIARY.md). Tested each model, attack sequence, hit area and dodge.
 - Added frontier-v6 support and one area-based split per mixed Voronoi sector. Ground, scenery, wildlife and map now use the same habitat. Continuing older saves recolors only known land and can download matching wildlife without replacing existing recipes. Added coverage for four-sector routes, mixed-version seams and offline play.
 

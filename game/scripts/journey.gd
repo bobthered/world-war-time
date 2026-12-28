@@ -6,6 +6,7 @@ const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
 const VERSION := 6
 var old_chart := false
+var replacing := false
 const Training := preload("res://scripts/training.gd")
 var training := Training.new()
 const Inventory := preload("res://scripts/inventory.gd")
@@ -268,6 +269,8 @@ func _read(number: int) -> Dictionary:
 		if not data.has_all(["revision", "anchor", "offset", "yaw", "hour", "changes",
 				"armored", "level", "xp", "health", "stamina"]):
 			continue
+		if not Inventory._integer(data.revision,1,9007199254740991):
+			continue
 		if not data.changes is Dictionary or not data.get("reinforced", false) is bool:
 			continue
 		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, 1000000) \
@@ -297,6 +300,23 @@ func _read(number: int) -> Dictionary:
 	return latest
 
 
+# Delete the older copy first. A failed removal must never silently roll a
+# readable slot back to an earlier state.
+func delete_slot(number: int) -> bool:
+	if folder.is_empty() or number < 1 or number > SLOTS:
+		return false
+	var active := folder.path_join("active")
+	if FileAccess.file_exists(active) and FileAccess.get_file_as_string(active).to_int() == number:
+		if DirAccess.remove_absolute(active) != OK:
+			return false
+	var newest := int(_read(number).get("revision",0)) % 2
+	for index in [1-newest,newest]:
+		var path := _path(number,index)
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+			return false
+	return true
+
+
 func summary(number: int) -> String:
 	var data := _read(number)
 	if not data.is_empty():
@@ -307,9 +327,17 @@ func summary(number: int) -> String:
 	return "New adventure"
 
 
-func open(directory: String, number: int) -> bool:
+func open(directory: String, number: int, overwrite := false) -> bool:
 	folder = directory
 	slot = number
+	if slot < 1 or slot > SLOTS:
+		fault = "Invalid save slot."
+		return false
+	if overwrite:
+		# Start at the usual spawn. Leave the old save intact until the new
+		# game has loaded enough terrain to save a valid starting position.
+		replacing = true
+		return true
 	if folder.is_empty():
 		return true
 	var data := _read(slot)
@@ -342,6 +370,17 @@ func open(directory: String, number: int) -> bool:
 func save() -> bool:
 	if folder.is_empty():
 		return true
+	if replacing:
+		# Keep the last good copy until we verify a newer one, then retire it
+		# too so a recovery cannot resurrect the previous adventure.
+		revision = int(_read(slot).get("revision",0))
+		if not _write_snapshot():
+			return false
+		replacing = false
+	return _write_snapshot()
+
+
+func _write_snapshot() -> bool:
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
 		"story": story.snapshot(),
