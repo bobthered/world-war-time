@@ -73,8 +73,8 @@ static func destinations(data, origin: Vector2i) -> Array:
 		var area := Vector2i(coords[0].to_int(),coords[1].to_int())
 		if area==origin or not known(data,area):
 			continue
-		var label := People.town(area) if links[name].town else "Wild shrine"
-		list.append({"area":area,"label":label,"danger":int(links[name].danger),"fare":fare(origin,area)})
+		var shrine := People.town(area) if links[name].town else "Wild shrine"
+		list.append({"area":area,"label":Discovery.Names.at(area),"shrine":shrine,"danger":int(links[name].danger),"fare":fare(origin,area)})
 	list.sort_custom(func(a,b): return a.fare<b.fare if a.fare!=b.fare else a.area<b.area)
 	return list
 

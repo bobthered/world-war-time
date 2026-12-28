@@ -1,5 +1,6 @@
 extends SceneTree
 ## Offline checks across the complete commission book, forage table and trail passes.
+const Names := preload("res://scripts/sector_names.gd")
 const Journey := preload("res://scripts/journey.gd")
 const Inventory := Journey.Inventory
 const Errands := preload("res://scripts/errands.gd")
@@ -20,6 +21,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_sector_names()
 	_market()
 	_rolls()
 	_return_visit()
@@ -29,6 +31,31 @@ func _run() -> void:
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
+
+
+func _sector_names() -> void:
+	var hud := load("res://scripts/hud.gd")
+	var wide_name := "Wumuwuwumum Heights"
+	for dimensions in [Vector2i(148,13),Vector2i(155,13),Vector2i(176,14),Vector2i(165,15)]:
+		var fitted: int = hud.fitted_size(wide_name, dimensions.x, dimensions.y)
+		check(ThemeDB.fallback_font.get_string_size(wide_name, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x <= dimensions.x, "Place name runs past HUD")
+	check(Names.at(Vector2i.ZERO) == "Bellmarch", "Changed the home sector")
+	check(Names.from_site({"x":3.0, "y":0.0}) == "Cinderwake", "Campaign destination")
+	check(Names.at(Vector2i(-1, 0)) == "Flint Edge", "Changed the west road")
+	var seen := {}
+	# Include the full local vocabulary, the transition to distant names, and
+	# opposite corners beyond the range of 32-bit multiplication.
+	var points := range(-100, 101)
+	points.append_array([-1000000, -999999, 999999, 1000000])
+	for y in points:
+		for x in points:
+			var point := Vector2i(x, y)
+			var label := Names.at(point)
+			check(label != "" and not label.contains(",") and label == Names.at(point), "Unstable sector name")
+			check(not seen.has(label), "Duplicate sector name " + label)
+			seen[label] = true
+	if not failed:
+		print("PASS: %d stable, unique sector names including world limits" % seen.size())
 
 
 func _market() -> void:

@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Added a live FPS counter to the lower-right corner during play. The location panel now shows the sector name above its town or biome.
+- Replaced grid labels with stable place names on the map, compass, travel screen, waypoint notifications, journal, boss gates, NPC clues and terrain error messages. Added names for the early story route and a deterministic naming system for the rest of the world. Existing saves, map discovery and server recipes keep their addresses.
+- Added checks for unique sector names, long labels and offline destinations. Isolated the fare checks from random wildlife near the eastern shrine while retaining the combat restriction test.
 - Added fast travel between lantern shrines visited during the current life. The map marks linked shrines and lists fares and destination levels. Travel checks combat and local terrain before saving the charge and arrival together. Unexplored ground stays hidden.
 - Added zero to five sockets by weapon rarity, five craftable crystals, colored swing trails, poison, cold and branching lightning. Crystals work alongside rolled elements and upgrades. Players can extract, refit, sell and bank them.
 - Added keyboard, mouse and touch controls for both menus. Expanded gameplay checks for offline travel, payment failures, death, vaults, old saves, crystal effects and kill rewards.

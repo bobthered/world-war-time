@@ -171,6 +171,24 @@ func _arch(p: Vector2) -> void:
 	_box(p.x - 2, p.y, 5, 6, HUD.INK)
 
 
+func _region_label(point: Vector2i, center: Vector2) -> void:
+	# Center each name below its lantern to leave space for quest flags.
+	# The lanterns are evenly spaced even where Voronoi sites cluster.
+	var caption := Chart.Discovery.Names.at(point)
+	var font := ThemeDB.fallback_font
+	var size := 11 if _scale() < 0.25 else 13
+	var lines := PackedStringArray([caption])
+	if font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > Chart.Discovery.METRES * _scale() - 10:
+		lines = caption.split(" ")
+	var y := int(center.y) + 22
+	for line in lines:
+		var width := ceili(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+		var x := int(center.x) - width / 2
+		_box(x - 3, y - size, width + 6, size + 4, HUD.INK)
+		_text(x, y, line, HUD.MINT if point == sector else HUD.PAPER, size)
+		y += size + 3
+
+
 func _draw() -> void:
 	if journal == null:
 		return
@@ -201,9 +219,7 @@ func _draw() -> void:
 				border[i] = (bottom + border[i] * AXES * _scale()).round()
 			border.append(border[0])
 			draw_polyline(border,Color("697594"),1)
-			var label := bottom + Vector2(Chart.Discovery.site(point)) * AXES * _scale()
-			var caption := "%d, %d" % [point.x, point.y]
-			_text(label.x - 14, label.y - 12, caption, HUD.PAPER, 11)
+			_region_label(point, bottom + Vector2(span, -span) * 0.5)
 	for icon in icons:
 		var p: Vector2 = icon[0]
 		if icon[1] == Chart.SHRINE:
@@ -238,9 +254,10 @@ func _frame() -> void:
 	_diamond(Vector2(25, 25), 10, HUD.GOLD)
 	_diamond(Vector2(25, 25), 6, HUD.INK)
 	_text(44, 33, "World map", HUD.PAPER, 22)
-	_text(209, 30, "Sector %d, %d" % [sector.x, sector.y], HUD.MINT, 14)
+	var place := Chart.Discovery.Names.at(sector)
+	_text(188, 30, place, HUD.MINT, HUD.fitted_size(place, 176, 14))
 	var count := journal.sectors.size()
-	_text(366, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
+	_text(374, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
 	draw_rect(BACK,HUD.PANEL)
 	_text(549,30,"‹   Back",HUD.MINT,15)
 	_box(584, 63, 39, 60, HUD.INK)

@@ -6,6 +6,7 @@ const PAPER := Color("fff1ce")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
 const BACK := Rect2(80,382,108,36)
+const Names := preload("res://scripts/sector_names.gd")
 const People := preload("res://scripts/people.gd")
 const Errands := preload("res://scripts/errands.gd")
 var role := ""
@@ -189,7 +190,7 @@ func _journal() -> void:
 		_line(132,title,GOLD,17)
 		if goal:
 			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
-			_line(170,"%s    /    Sector (%d, %d)" % [goal.label,sector.x,sector.y],MINT,16)
+			_line(170,"%s    /    %s" % [goal.label,Names.at(sector)],MINT,16)
 			_line(205,goal.detail,PAPER,16)
 			if task:
 				var danger_level := int(data.changes[id])
@@ -211,7 +212,7 @@ func _journal() -> void:
 		if boss:
 			_line(165,boss.name,GOLD,18)
 			_line(198,boss.lore,PAPER,15)
-			_line(260,"%s in sector (%d, %d)" % [boss.gate.capitalize(),boss.entrance.x,boss.entrance.y],MINT)
+			_line(260,"%s in %s" % [boss.gate.capitalize(),Names.from_site(boss.entrance)],MINT)
 			_line(286,requirement(boss),PAPER,14)
 			_line(316,boss.warning,SOFT,14)
 		else:
@@ -259,9 +260,9 @@ func _conversation() -> void:
 			if tier < world.journey.story.tier:
 				words = "You defeated %s. %s" % [boss.name,boss.lore]
 			else:
-				words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,requirement(boss)]
+				words = "%s waits in %s. %s %s" % [boss.name,Names.from_site(boss.entrance),boss.lore,requirement(boss)]
 	elif role == "scout" and world.cache.recipes[People.area(site)].get("npcs") == ["scout"]:
-		words = "I'm the only one left at this crossing. The road leads back to Lantern Vale at (0, 0). Rest at a lantern if you need to."
+		words = "I'm the only one left at this crossing. The road leads back to Lantern Vale in %s. Rest at a lantern if you need to." % Names.at(Vector2i.ZERO)
 	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),Color("070921ae"))
 	draw_rect(Rect2(54,63,532,169),INK)
 	draw_rect(Rect2(54,63,532,3),GOLD)
@@ -306,7 +307,7 @@ func _draw() -> void:
 		_line(175,"Tier %d    •    " % tier + ("Listening…" if world.cache.fetching.has(tier) else "Reconnect and press R to recover this account."),PAPER)
 	elif not _here(boss):
 		_line(171,"The trail leads elsewhere.",PAPER,19)
-		_line(210,"The next gate is the %s in sector (%d, %d)." % [boss.gate,boss.entrance.x,boss.entrance.y],MINT,16)
+		_line(210,"The next gate is the %s in %s." % [boss.gate,Names.from_site(boss.entrance)],MINT,16)
 		_line(260,requirement(boss),PAPER)
 		_line(325,"Open the journal and select The stolen hours to track it.",SOFT,14)
 	else:
@@ -315,7 +316,7 @@ func _draw() -> void:
 		var locked: bool = story.blocked(boss,world.journey,site)
 		var stop: Dictionary = story.objective(boss,world.journey)
 		if stop:
-			_line(223,"Sealed    •    %s in (%d, %d)" % [stop.label,stop.x,stop.y],GOLD,16)
+			_line(223,"Sealed    •    %s in %s" % [stop.label,Names.from_site(stop)],GOLD,16)
 			_line(258,stop.detail,PAPER,14)
 			_back_button()
 			return

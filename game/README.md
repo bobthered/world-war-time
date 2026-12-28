@@ -26,13 +26,15 @@ Godot exports a single-threaded WebGL build. The world fills the canvas. Touch c
 
 ## Exploring the world
 
-A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
+A new playthrough starts six metres south of the lantern in Lantern Vale, a town in **Bellmarch**. Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into **Orchard End** with the first nine sectors cached requests only the three new sectors along the eastern edge.
 
 Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v6. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. On the first visit after the wildlife update, connect to fetch any missing habitat packs. Fully cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-Lantern Vale at (0, 0) is guaranteed. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for paved crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for paved crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+
+The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
 **Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–1,000,000. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
 
@@ -42,9 +44,9 @@ Press **M** during play to pause and open the north-up map. The arrow shows the 
 
 In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for paved crossings to get past water.
 
-Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. Zoom out to see the coordinates of sectors you have entered. The map records paths, water, biomes, houses, shrines and the current boss entrance as you discover them. Opening or panning the map never requests recipes.
+Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. [Zoom out to see the names of sectors you have entered](docs/sectors.png). Your current sector appears in mint. A quest can mention a distant place without revealing it on the map. The map records paths, water, biomes, houses, shrines and the current boss entrance as you discover them. Opening or panning the map never requests recipes.
 
-Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
+[Sector names](scripts/sector_names.gd) stay the same across slots, deaths and offline visits. Their internal addresses still identify cached terrain, quests and discoveries. Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
 
 ### Fast travel
 
@@ -121,7 +123,7 @@ Use **Sort bag** or **Sort vault** to pack large gear first and merge partial st
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
-**Death returns you to sector (0, 0) at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
+**Death returns you to Lantern Vale in Bellmarch at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
 Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. A broken weapon frees its grid cells and equips the next available weapon. With empty hands, use **J** or **Punch** at close range.
 
@@ -296,9 +298,9 @@ Roll out of the red circle before it flashes. Winning unlocks the next tier and 
 
 After victory, open **Journal → Main story** to follow the next stop. The four warden stories repeat with harder fights, longer journeys and more tasks, up to nine stops before the gate. The compass guides you without revealing unvisited terrain.
 
-- **Tier 2** travels east. Read the Ash register in (1, 0), leave a bandage for a witness in (2, 0) and kill the Firebreak guard in (3, 0). Take a sunstone to the grove 250 metres east of the (3, 0) shrine.
-- **Tier 3** heads four sectors north. Read the shift card, break the patrol, repair the winch and punch in after dark. Look for the lift north of the (3, 4) shrine and solve the riddle.
-- **Tier 4** takes five sectors east to the well in (8, 4). Watch the shadows, fight a sentry, bring tonics and reset the dial. Rest at a lantern to change the hour.
+- **Tier 2** travels east. Read the Ash register in Orchard End, leave a bandage for a witness in Mercy Ford and kill the Firebreak guard in Cinderwake. Take a sunstone to the grove 250 metres east of the Cinderwake shrine.
+- **Tier 3** heads four sectors north. Read the shift card in Shifters' Rest, break the patrol in Ironrail, repair the winch in Winch Hollow and punch in after dark in Morrowdeep. Look for the lift north of the Morrowdeep shrine and solve the riddle.
+- **Tier 4** takes five sectors east to the well in Stillnoon. Watch the shadows, fight a sentry, bring tonics and reset the dial. Rest at a lantern to change the hour.
 
 | Warden | Watch for |
 | --- | --- |
@@ -414,7 +416,7 @@ The test starts the world scene at (794, 400) metres using an isolated test cach
 
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two meadow encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
-The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
+The expedition checks cover 42,025 sector names, signed world limits and the available space for long labels. The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 
 The gameplay checks also visit two lanterns, travel in both directions offline and verify fare rollback, hidden terrain and death resets. They exercise all socket counts, removal with a full bag, vault persistence, malformed saves and kill rewards from lightning and poison.
 

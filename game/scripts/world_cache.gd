@@ -271,7 +271,7 @@ func load_local(center: Vector2i) -> void:
 			continue
 		var json := JSON.new()
 		if json.parse(FileAccess.get_file_as_string(path)) != OK or not _valid(json.data, point):
-			error = "Unreadable or unsupported local recipe at %s." % point
+			error = "Cannot read local terrain for %s." % Discovery.Names.at(point)
 			continue
 		recipes[point] = json.data
 	_restore_assets(center)
@@ -312,7 +312,7 @@ func acquire(center: Vector2i, level := 1) -> String:
 			var point := points[i]
 			var recipe: Variant = data.recipes[i]
 			if not _valid(recipe, point):
-				return "Invalid recipe at %s." % point
+				return "Invalid terrain for %s." % Discovery.Names.at(point)
 		if not Content.manifest_valid(data.assets, data.recipes):
 			return "Invalid asset manifest."
 		for i in points.size():
@@ -320,7 +320,7 @@ func acquire(center: Vector2i, level := 1) -> String:
 			var recipe: Dictionary = data.recipes[i]
 			var bytes := JSON.stringify(recipe, "", true, true).to_utf8_buffer()
 			if FileAccess.file_exists(recipe_path(point)) or not _write(recipe_path(point), bytes):
-				return "Cannot save sector %s." % point
+				return "Cannot save %s." % Discovery.Names.at(point)
 			recipes[point] = recipe
 	_restore_assets(center)
 	return await _fetch_assets(center)

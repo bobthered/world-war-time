@@ -404,11 +404,19 @@ func _fast_travel() -> bool:
 	data.offset = Vector2(16,-14)
 	game._enter(data)
 	if not await _loaded(): return false
+	# A randomly rolled predator can notice the traveler from the eastern
+	# lantern. Isolate the fare checks from the explicit combat check below.
+	for enemy in tree.get_nodes_in_group("enemies"):
+		if game.is_ancestor_of(enemy):
+			enemy.notice = 0
+			enemy.alerted = false
+	game.battle_hold = 0
 	await _frames(8)
 	var folder := original.folder.path_join("travel")
 	data.folder = folder
 	check(game.sector==east and W.known(data,east) and W.destinations(data,east).size()==1,"Did not link east")
-	check(W.travel(game,home).contains("more coins"),"Unpaid journey")
+	var refusal := W.travel(game,home)
+	check(refusal.contains("more coins"),"Expected an unpaid journey refusal, got " + refusal)
 	data.inventory.exchange({},{"Coins":14})
 	game.battle_hold = 1
 	check(W.travel(game,home).contains("combat") and data.bag.Coins==14,"Combat escape")
@@ -416,13 +424,14 @@ func _fast_travel() -> bool:
 	var old_anchor := data.anchor
 	var old_offset := data.offset
 	data.folder = original._path(1,original.revision%2)
-	check(W.travel(game,home)!="" and data.bag.Coins==14 and data.anchor==old_anchor and data.offset==old_offset,"Failed save charged fare or moved traveler")
+	check(W.travel(game,home).contains("Save failed") and data.bag.Coins==14 and data.anchor==old_anchor and data.offset==old_offset,"Failed save charged fare or moved traveler")
 	data.folder = folder
 	check(data.save(),"Failed to save visited shrines")
 	_key(KEY_M)
 	await _frames(2)
 	game.tap_game(game.atlas.ROUTES.get_center())
 	check(game.paused and not game.atlas.visible and game.hud.page=="travel","Map routes did not open")
+	check(game.hud.routes.size()==1 and game.hud.routes[0].label=="Bellmarch" and game.hud.routes[0].shrine=="Lantern Vale","Waypoint confused the sector with its town")
 	game.tap_game(game.hud._route_rect(0).get_center())
 	game.tap_game(game.hud.BUY.get_center())
 	if not await _loaded(): return false
@@ -430,6 +439,7 @@ func _fast_travel() -> bool:
 	check(restored.open(folder,1) and restored.bag.Coins==9 and W.known(restored,home) and W.known(restored,east),"Travel snapshot lost fare or destinations")
 	check(game.sector==home and W.nearby(game) and data.bag.Coins==9 and not data.chart.revealed(Vector2i(800,400)),"Travel revealed route or failed")
 	_key(KEY_F)
+	check(game.hud.routes.size()==1 and game.hud.routes[0].label=="Orchard End","Offline return lost the named destination")
 	_key(KEY_ENTER)
 	if not await _loaded(): return false
 	check(game.sector==east and data.bag.Coins==4 and not game._water(game.player.position),"Round trip or charge")

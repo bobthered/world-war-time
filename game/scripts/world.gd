@@ -313,7 +313,7 @@ func _process(delta: float) -> void:
 		if not arena and not room:
 			_region()
 			if Waypoints.discover(self):
-				_feedback("Waypoint linked   •   Shrine "+Waypoints.key(sector))
+				_feedback("Waypoint linked   •   " + Discovery.Names.at(sector))
 		_nearest()
 		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			sound.score("boss", int(arena.definition.tier))
@@ -439,7 +439,7 @@ func main_goal() -> Dictionary:
 	if needs_stone:
 		var town := chunk.area if chunk.town else Vector2i.ZERO
 		if journey.inventory.vault.any(func(item): return item is Dictionary and item.get("kind") == "Sunstones"):
-			return _goal("Open vault",town,chunk.counter,"Retrieve a banked sunstone for the grove in sector (%d, %d)." % [area.x,area.y])
+			return _goal("Open vault",town,chunk.counter,"Retrieve a banked sunstone for the grove in %s." % Discovery.Names.at(area))
 		var contact := "%s:%d,%d" % [cache.world_id,town.x,town.y]
 		if journey.barters(contact):
 			return _goal("Trade for stone",town,chunk.trader,"Trade two fangs and a shell at the outfitter for a sunstone.")
@@ -473,7 +473,7 @@ func main_goal() -> Dictionary:
 	if boss.is_empty():
 		return {"label":"Reconnect","detail":"Retry in the journal to locate the gate."}
 	var label := "Tier %d %s" % [rank,boss.gate]
-	var detail := "%s awaits at the %s in sector (%d, %d). " % [boss.name,boss.gate,area.x,area.y]
+	var detail := "%s awaits at the %s in %s. " % [boss.name,boss.gate,Discovery.Names.at(area)]
 	if boss.requirement in ["fangs","hunt"] and not hunt and journey.bag.Fangs < 2:
 		label = "Gather fangs"
 		detail += "Carry two fangs from forest wolves or meadow rams."

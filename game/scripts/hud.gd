@@ -12,6 +12,7 @@ const Market := preload("res://scripts/market.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
 const Crystals := Inventory.Crystals
+const Names := preload("res://scripts/sector_names.gd")
 const Waypoints := preload("res://scripts/waypoints.gd")
 const TRAVEL := Rect2(476,119,155,38)
 const ENHANCE := Rect2(407,94,171,45)
@@ -109,6 +110,13 @@ func _text(x: int, y: int, text: String, color := PAPER, size := 13, centered :=
 	draw_string(font, Vector2(x,y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
+static func fitted_size(label: String, width: int, size: int) -> int:
+	var font := ThemeDB.fallback_font
+	while size > 10 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	return size
+
+
 func _bar(x: int, y: int, w: int, value: float, total: float, color: Color) -> void:
 	var pixels := roundi(w * clampf(value / total, 0, 1))
 	_box(x,y,w,7,LINE)
@@ -164,7 +172,8 @@ func _compass(goal: Dictionary) -> void:
 			(center - bearing * 6 + side * 6).round(), center - bearing * 2,
 			(center - bearing * 6 - side * 6).round()]), GOLD)
 	_text(292,34,goal.label,GOLD,15)
-	_text(292,54,"%d m" % roundi(delta.length()) if goal.local else "Sector %d, %d" % [goal.area.x,goal.area.y],SOFT,13)
+	var destination := "%d m" % roundi(delta.length()) if goal.local else Names.at(goal.area)
+	_text(292,54,destination,SOFT,fitted_size(destination,155,13))
 
 
 func _shade(color: Color) -> void:
@@ -325,14 +334,20 @@ func _draw() -> void:
 	else:
 		_text(17,64,"Fists    •    Punch",PAPER,12)
 	_box(466,9,165,60,INK)
-	_text(476,26,biome,PAPER,12)
+	var off_map: bool = world.arena != null or world.room != null
+	var place := biome if off_map else Names.at(world.sector)
+	_text(476,26,place,MINT,fitted_size(place,148,13))
+	_text(476,43,"Off map" if off_map else biome,PAPER,11)
 	if not world.arena:
-		_text(599,26,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
-	_text(476,43,"Off map" if world.arena or world.room else "Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
-	_text(599,43,"Slot %d" % data.slot,SOFT,11,true)
+		_text(599,43,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
+	_text(602,43 if world.arena else 60,"Slot %d" % data.slot,SOFT,11,true)
+	if not world.paused:
+		_box(564,448,67,23,INK)
+		_text(597,464,"%d FPS" % Engine.get_frames_per_second(),MINT,12,true)
 	if world.arena:
 		var arena = world.arena
-		_text(476,60,"Tier %d    •    Lv %d" % [arena.definition.tier,arena.definition.level],GOLD,12)
+		var tier := "Tier %d   •   Lv %d" % [arena.definition.tier,arena.definition.level]
+		_text(476,60,tier,GOLD,fitted_size(tier,150,12))
 		_box(193,9,265,42,INK)
 		if is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			_text(325,27,arena.definition.name,GOLD,14,true)
@@ -343,7 +358,7 @@ func _draw() -> void:
 			if next.get("trials",[]):
 				_tag(77,"%s    •    First lead    /    %s" % [next.name,next.trials[0].label],MINT)
 			elif next:
-				_tag(77,"Next   •   %s   /   %s in sector (%d, %d)" % [next.name,next.gate,next.entrance.x,next.entrance.y],MINT)
+				_tag(77,"Next   •   %s   /   %s in %s" % [next.name,next.gate,Names.from_site(next.entrance)],MINT)
 			var ending: String = [
 				"The third bell rings. The guns stop. Then the orchard catches fire.",
 				"The fire dies. A child's hand grips a veteran's medal by the lift.",
@@ -356,7 +371,7 @@ func _draw() -> void:
 	elif world.cache.recipes.has(world.sector):
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
-		_text(476,60,"Danger   Lv %d" % level,RED if level > data.level else GOLD,12)
+		_text(476,60,"Danger  Lv %d" % level,RED if level > data.level else GOLD,11)
 		_compass(world.objective())
 		if world.opponent:
 			_tag(82,world.opponent,PAPER)
@@ -855,7 +870,7 @@ func _route_rect(i: int) -> Rect2:
 func _waypoints(data) -> void:
 	var reason := Waypoints.blocked(world)
 	_text(49,54,"Fast travel",PAPER,23)
-	_text(212,52,"Sector %d, %d" % [world.sector.x,world.sector.y],MINT,15)
+	_text(212,52,Names.at(world.sector),MINT,15)
 	_text(455,94,"%d coins" % data.bag.Coins,GOLD,16)
 	if routes.is_empty():
 		_text(320,211,"No other shrines linked",GOLD,19,true)
@@ -874,8 +889,8 @@ func _waypoints(data) -> void:
 			draw_rect(rect,Color("403144") if index==row else PANEL)
 			draw_rect(rect,GOLD if index==row else LINE,false,2 if index==row else 1)
 			var y := int(rect.get_center().y)+5
-			_text(65,y,entry.label,PAPER,15)
-			_text(212,y,Waypoints.key(entry.area),MINT,14)
+			_text(65,y,entry.label,PAPER,fitted_size(entry.label,165,15))
+			_text(240,y,entry.shrine,MINT,14)
 			_text(359,y,"Lv %d"%entry.danger,SOFT,14)
 			_text(518,y,"%d coins"%entry.fare,GOLD if data.bag.Coins>=entry.fare else RED,14,true)
 		_button(BUY,"Travel",data.bag.Coins>=routes[row].fare and reason.is_empty())
