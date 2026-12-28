@@ -628,8 +628,8 @@ func _command(key: Key) -> void:
 				hud.confirm_sale = false
 				hud.info = ""
 			elif hud.service=="materials":
-				if key in [KEY_ENTER,KEY_KP_ENTER]:
-					hud.info = journey.order(hud.row)
+				if key in [KEY_ENTER,KEY_KP_ENTER,KEY_T]:
+					hud.info = journey.barter(hud.row) if key==KEY_T else journey.order(hud.row)
 					if not _save():
 						hud.info = journey.fault
 				else:
@@ -1035,7 +1035,7 @@ func _use_target() -> void:
 			text = journey.reward(id, {resource:1}, 3+Journey.Inventory.FORAGE.find(resource))
 		"Open chest":
 			var drop := Journey.Inventory.roll(chunk.sector_seed + id, chunk.danger, true)
-			text = journey.reward(id, {"Coins": 12, "Herbs": 2, "Berries":2}, 10, drop)
+			text = journey.reward(id, {"Coins":Journey.Inventory.Market.chest_coins(chunk.sector_seed+id), "Herbs": 2, "Berries":2}, 10, drop)
 		"Collect loot":
 			var source := id.trim_suffix("/loot")
 			text = _claim(chunk, source, interaction.get_meta("wolf"))

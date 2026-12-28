@@ -6,8 +6,9 @@ const ROWS := 8
 const PACK_SIZE := PACK_COLS * ROWS
 const VAULT_SIZE := VAULT_COLS * ROWS
 const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
+const Market := preload("res://scripts/market.gd")
 const Catalog := preload("res://scripts/commissions.gd")
-const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 99, "Fangs": 10, "Sunstones": 5,
+const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 50000, "Fangs": 10, "Sunstones": 5,
 	"Berries": 15, "Flax": 20, "Iron": 12, "Resin": 10, "Salt": 10, "Quartz": 8, "Moonstone": 5,
 	"Tonic": 5, "Bandage": 8, "Repair kit": 5, "Lamp wick": 10}
 static var FORAGE := ["Herbs","Berries","Flax","Iron","Resin","Salt","Quartz","Moonstone"]
@@ -44,7 +45,7 @@ static func capacity(kind: String) -> int:
 
 static func use_text(kind: String) -> String:
 	if materials.has(kind):
-		return "Craft " + Catalog.product(materials[kind]) + "  •  1/2^%d" % (materials[kind]+9)
+		return "Craft " + Catalog.product(materials[kind]) + "  •  " + Market.odds(FORAGE.size(),materials[kind]+8)
 	if products.has(kind):
 		return Catalog.effect(products[kind])+"  •  Commission"
 	return USES.get(kind,"Stack limit %d" % capacity(kind))
@@ -122,31 +123,10 @@ static func snapshot(slots: Array) -> Array:
 	return slots.map(func(item): return item if item is Dictionary else null)
 
 
-# Each trial stops at the first one bit. One more zero halves the odds.
-static func tier(bits: int) -> int:
-	var value := 1
-	while value <= 32 and (bits & 1) == 0:
-		value += 1
-		bits >>= 1
-	return value
-
-
 static func forage(source: String) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = source.hash()
-	var quality := tier(rng.randi())
-	# Preserve the first eight historical rolls. Continue only at a formerly
-	# empty site. The full stable site ID supplies a fresh 248-bit tail.
-	if quality<=8:
-		return FORAGE[quality-1]
-	return rare_forage(("forage-v2/"+source).sha256_buffer())
-
-
-static func rare_forage(bits: PackedByteArray) -> String:
-	for i in 31:
-		if bits[i]:
-			return FORAGE[8+i*8+tier(bits[i])-1]
-	return ""
+	return FORAGE[Market.draw(FORAGE.size(),rng)]
 
 
 static func rarity(item: Dictionary) -> String:
@@ -165,12 +145,7 @@ static func roll(source: String, danger: int, guaranteed := false) -> Dictionary
 	if not guaranteed and rng.randf() >= 0.25:
 		return {}
 	var axe := rng.randi_range(0, 1)
-	var grade := 1
-	var bits := rng.randi()
-	while bits == 0:
-		grade += 32
-		bits = rng.randi()
-	grade += tier(bits)-1
+	var grade := Market.draw(QUALITY.size(),rng)+1
 	var bonus := mini(grade-1,12)
 	var element: String = ELEMENTS[rng.randi_range(1,3)] if grade >= 4 else ""
 	return {"kind": WEAPONS[axe], "rank": 0, "grade": grade, "element":element,
@@ -204,8 +179,7 @@ func cycle() -> void:
 			return
 
 
-const VALUES := {"Wood":1,"Herbs":2,"Shells":3,"Fangs":6,"Sunstones":15,
-	"Berries":2,"Flax":3,"Iron":5,"Resin":7,"Salt":10,"Quartz":18,"Moonstone":32,
+const VALUES := {"Wood":1,"Shells":3,"Fangs":6,"Sunstones":15,
 	"Tonic":11,"Bandage":6,"Repair kit":14,"Lamp wick":11}
 
 
@@ -217,12 +191,14 @@ func quote(index: int, repair: bool) -> int:
 		var max_wear: int = DURABILITY[item.kind]
 		if repair:
 			return ceili((max_wear-item.durability) / 5.0)
-		var value: float = item.damage*0.5 + item.rank*5 + (item.get("grade",1)-1)*4
-		return clampi(floori(value*item.durability/max_wear),1,999)
+		var grade := mini(QUALITY.size(),int(item.get("grade",1)))
+		var base := maxi(1,floori((item.damage*0.5+item.rank*5)*item.durability/max_wear))
+		return base + Market.value(QUALITY.size(),grade-1,2)-2
 	if repair:
 		return 0
-	if materials.has(item.kind):
-		return Catalog.discount(materials[item.kind])
+	var rank := FORAGE.find(item.kind)
+	if rank>=0:
+		return Market.material_price(rank,true)
 	if products.has(item.kind):
 		return Catalog.cost(products[item.kind])+2
 	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
@@ -413,7 +389,7 @@ func _legacy(data: Dictionary) -> bool:
 		var count: Variant = data.bag.get(kind, 0)
 		if not _integer(count, 0, 2147483647):
 			return false
-		var carried := mini(int(count), pack.count(null) * capacity(kind))
+		var carried := mini(int(count), pack.count(null) * (99 if kind=="Coins" else capacity(kind)))
 		_put(pack, kind, carried)
 		if count > carried:
 			# Pre-grid saves may have huge totals. Withdraw one capped stack per action.

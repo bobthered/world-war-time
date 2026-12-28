@@ -287,8 +287,11 @@ static func potency(index: int) -> int:
 	return base+index/8
 
 
-static func discount(index: int) -> int:
-	return 2+index/16
+static func barter(index: int) -> Dictionary:
+	var supplies := payment(index)
+	supplies.erase(LIST[index][MATERIAL])
+	supplies.Coins = cost(index)+4
+	return supplies
 
 
 static func recipes() -> Array:

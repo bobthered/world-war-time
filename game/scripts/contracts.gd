@@ -91,7 +91,7 @@ static func next(data, site: String, id: String, job: int, index: int) -> Dictio
 			var held: bool = data.bag.get(title,0)>0
 			detail = "Take %s to %s." % [title,name]
 			if not held:
-				detail += " Buy %s at the outfitter. Open Bag → Recipes to make it." % row[Catalog.MATERIAL]
+				detail += " At Materials select %s and trade for the finished item, or craft it in Recipes." % row[Catalog.MATERIAL]
 			action = "Deliver " + title + "."
 		else:
 			var job_text: String = {"runner":"trace the shipment","scout":"check the road","miner":"inspect the damage","medic":"identify the casualties"}[role]

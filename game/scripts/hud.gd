@@ -8,6 +8,7 @@ const GOLD := Color("ffc462")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
 const RED := Color("f05c60")
+const Market := preload("res://scripts/market.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
 const MENU_BUTTON := Rect2(533,75,98,36)
@@ -766,6 +767,7 @@ const PREV := Rect2(57,71,66,34)
 const NEXT := Rect2(183,71,66,34)
 const TRACKED := Rect2(260,71,181,34)
 const MAKE := Rect2(448,71,134,34)
+const TRADE := Rect2(444,348,138,34)
 const ROWS := 7
 
 
@@ -796,6 +798,8 @@ func _catalog_tap(point: Vector2, stock: bool) -> void:
 		catalog_key(KEY_RIGHT,stock)
 	elif TRACKED.has_point(point):
 		catalog_key(KEY_TAB,stock)
+	elif stock and row>=8 and TRADE.has_point(point):
+		world._command(KEY_T)
 	elif MAKE.has_point(point):
 		world._command(KEY_ENTER)
 	elif Rect2(58,112,524,231).has_point(point):
@@ -828,7 +832,7 @@ func _catalog(data, stock: bool) -> void:
 		if stock:
 			var name: String = Inventory.FORAGE[i]
 			_text(70,y+21,name,GOLD if row==i else PAPER,14)
-			_text(242,y+21,"1/2^%d" % (i+1),SOFT,13)
+			_text(242,y+21,Market.odds(count,i),SOFT,13)
 			_text(352,y+21,"%d held" % bag.get(name,0),SOFT,13)
 			_text(463,y+21,"%d coins" % data.price(i),MINT if bag.Coins>=data.price(i) else SOFT,14)
 		else:
@@ -840,7 +844,18 @@ func _catalog(data, stock: bool) -> void:
 				var have := int(bag.get(kind,0))
 				_text(x,y+21,"%d/%d %s" % [have,cost,kind],MINT if have>=cost else SOFT,13)
 				x += 178 if recipe[1].size()<3 else 122
-	var use := Inventory.use_text(Inventory.FORAGE[row]) if stock else str(data.RECIPES[row][2])
+	var use := ""
+	if stock:
+		use = "Sell for %s coins" % Market.material_price(row,true)
+		if row>=8:
+			var supplies := Inventory.Catalog.barter(row-8)
+			var kind: String = Inventory.Catalog.LIST[row-8][Inventory.Catalog.SUPPLY]
+			use = "%s   •   %d coins + %d %s" % [Inventory.Catalog.product(row-8),supplies.Coins,supplies[kind],kind]
+			_button(TRADE,"T   Trade")
+			if not info:
+				_text(58,407,"Raw material sells for %s coins" % Market.material_price(row,true),SOFT,14)
+	else:
+		use = str(data.RECIPES[row][2])
 	_text(58,371,use,PAPER,14)
 	_text(58,407,info,GOLD,14)
 	_text(58,437,("%d coins    •    " % bag.Coins if stock else "")+("Tap an item to preview" if PlaytestControls.touch else "← / →  Page    •    Tab  Tracked    •    Enter  Confirm"),MINT,13)

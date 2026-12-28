@@ -147,7 +147,18 @@ func order(index: int) -> String:
 
 
 static func price(index: int) -> int:
-	return [6,5,6,9,11,13,22,38][index] if index<8 else Inventory.Catalog.cost(index-8)
+	return Inventory.Market.material_price(index)
+
+
+# Trade directly for finished goods. Cheap substitutes cannot be resold
+# as full-value raw materials. The normal recipe still uses found resources.
+func barter(index: int) -> String:
+	if index<8 or index>=Inventory.FORAGE.size():
+		return "Choose a commission material."
+	var goods := Inventory.Catalog.product(index-8)
+	if not inventory.exchange(Inventory.Catalog.barter(index-8),{goods:1}):
+		return "Check trade supplies and bag space."
+	return "Traded for " + goods + "."
 
 
 func craft(index: int) -> String:
@@ -229,9 +240,9 @@ func trade(site: String, choice: int) -> String:
 					return result
 				3: return "This bounty has been paid."
 		2:
-			if bag.Coins < 6:
+			if bag.Coins < price(0):
 				return "You need 6 coins."
-			if not inventory.exchange({"Coins": 6}, {"Herbs": 1}):
+			if not inventory.exchange({"Coins":price(0)}, {"Herbs":1}):
 				return "Bag full. Store something at the bank."
 			return "Bought one herb."
 		3:

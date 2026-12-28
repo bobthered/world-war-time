@@ -20,6 +20,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_market()
 	_rolls()
 	_return_visit()
 	_contracts()
@@ -30,17 +31,57 @@ func _run() -> void:
 	quit(int(failed))
 
 
+func _market() -> void:
+	var market := Inventory.Market
+	for size in [8,256]:
+		var ends := market.table(size)
+		check(ends[0]==50000000 and ends[-1]==100000000 and ends[-1]-ends[-2]==10000,"Rarity endpoints")
+		for i in size:
+			var w := market.weight(size,i)
+			check(w>0 and (i==0 or w<market.weight(size,i-1)),"Rarity order")
+			check(ends.bsearch(ends[i])==i and ends.bsearch(ends[i]-w+1)==i,"Ticket boundary")
+	var data := Journey.new()
+	data.open("user://test-expeditions/market",1,true)
+	for i in 256:
+		var stock := Journey.new()
+		var name: String = Inventory.FORAGE[i]
+		if i:
+			check(stock.price(i)>stock.price(i-1) and market.material_price(i,true)>market.material_price(i-1,true),"Price inversion")
+		check(stock.price(i)==roundi(300000000.0/market.weight(256,i)),"Wrong buy price")
+		stock.inventory.exchange({},{"Coins":stock.price(i)})
+		stock.order(i)
+		check(stock.bag.get(name)==1 and stock.bag.Coins==0,"Bad purchase")
+		var cell := stock.inventory.pack.find({"kind":name,"count":1})
+		stock.inventory.service(cell,false)
+		check(stock.bag.Coins==market.material_price(i,true),"Bad payout "+name)
+		stock.order(i)
+		check(not stock.bag.get(name) and stock.bag.Coins==market.material_price(i,true),"Short payment")
+		if i>=8:
+			var shop := Journey.new()
+			var terms := Catalog.barter(i-8)
+			shop.inventory.exchange({},terms)
+			shop.barter(i)
+			check(shop.bag.get(Catalog.product(i-8))==1 and not shop.bag.get(name) and shop.bag.Coins==0,"Bad barter")
+	data.inventory.exchange({},{"Coins":data.price(255)})
+	data.inventory.exchange({"Coins":1})
+	var purse := data.inventory.pack.find_custom(func(slot):return slot is Dictionary and slot.kind=="Coins")
+	data.inventory.transfer(purse,false)
+	var restored := Journey.new()
+	check(data.save() and restored.open(data.folder,1),"Coin purse failed reload")
+	restored.inventory.transfer(0,true)
+	restored.order(255)
+	check(not restored.bag.get("Dawn crystal"),"One short accepted")
+	restored.inventory.exchange({},{"Coins":1})
+	restored.order(255)
+	check(restored.bag.get("Dawn crystal")==1 and restored.bag.Coins==0,"Lost a coin on reload")
+	print("Checked 256 buy and resale prices, trades and exact vault balances")
+
+
 func _rolls() -> void:
 	var inv := Inventory.new()
 	check(inv.FORAGE.size()==256 and inv.materials.size()==248 and inv.products.size()==248,"Duplicate items")
-	var bits := PackedByteArray()
-	bits.resize(31)
-	check(inv.rare_forage(bits)=="","A miss must stay empty")
-	for i in 248:
-		bits[i/8] = 1<<(i%8)
-		var kind: String = inv.rare_forage(bits)
-		check(kind==inv.FORAGE[i+8] and kind==Catalog.LIST[i][0],"Wrong probability at rank %d" % (i+9))
-		bits[i/8] = 0
+	for i in [0,1,2,3,4,5,6,7,118,255]:
+		print(inv.FORAGE[i]," ",inv.Market.odds(256,i)," ",Journey.price(i)," / ",inv.Market.material_price(i,true))
 	var old := Journey.new()
 	old.changes["old:2,3/errand-0"] = 1
 	check(Book.assign(old,"old:2,3",0)==-1 and Errands.task(old,"old:2,3",0).role=="runner","Changed accepted legacy job")
@@ -110,7 +151,7 @@ func _contracts() -> void:
 				if objective.delivery:
 					Errands.advance(data,site,person,2)
 					check(Errands.tracked(data).step==objective.step,"Skipped delivery")
-					data.inventory.exchange({},{"Coins":Catalog.cost(n)})
+					data.inventory.exchange({},{"Coins":Journey.price(n+8)})
 					data.order(n+8)
 					check(data.bag.Coins==0 and data.bag.get(row[0])==1,"Purchase failed "+str(n))
 					var other: Dictionary = Catalog.payment(n)

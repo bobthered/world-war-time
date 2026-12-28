@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Replaced doubling odds with one rarity curve for 256 gathering materials, eight weapon grades and eight chest coin payouts. Each table ranges from 50% to 0.01%. Existing equipment keeps its rolls.
+- Scaled material buy and sell prices by inverse drop probability, added weapon rarity premiums and raised coin stacks to 50,000. The outfitter shows gathering odds, buy and sale prices and offers a separate trade for each finished commission item.
+- Updated the guide and added checks for every rarity boundary, purchase, sale, barter and large vault payment.
+
 - Gave trees three analogous canopy tones per palette while keeping bark and shadows distinct. Blended ground, grass and surface effects at habitat and Voronoi edges without changing saved sector ownership or explored areas.
 - Extended ordinary weapon reach to 3.45 metres and tested each swing against enemy bodies along the blade's path. Added distinct flashes for damage and guarded blows. Multiple contacts cost one durability point per swing.
 - Added ice momentum and a slippery ground indicator. Glowing lava patches warn for a second before dealing repeated damage. Dark rock, main paths and town centers stay safe.

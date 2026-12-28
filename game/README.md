@@ -92,7 +92,7 @@ Approach the maple just above and left of the starting spot. Press **Q** to equi
 
 ### Inventory, banks and death
 
-A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
@@ -169,22 +169,22 @@ Open **Bag → Recipes** (**I**, then **R**). Highlight a recipe to see your sup
 
 ### Gathering and weapon rarity
 
-Each wild gathering spot and each dropped weapon rolls a tier with probability 1/2ⁿ for tier n. A town chest always rolls a weapon. An ordinary enemy has a 25% chance to drop one. For example, the chance of an Epic weapon from an ordinary enemy is 1/4 × 1/16, or **1 in 64**. Starter supplies, quest rewards, wood from trees and species-specific materials have their own sources.
+Gathering spots, weapon grades and chest coin rewards use the [same rarity curve](scripts/market.gd). Each list starts at 50%, ends at 0.01% (one in 10,000) and sums to 100%. The curve adapts to the list length. A spot selects one of 256 materials. A chest awards 12, 18, 30, 60, 120, 240, 480 or 960 coins and always rolls a weapon. An ordinary enemy has a separate 25% chance to drop a weapon, so an Eternal weapon drops from about one in 40,000 ordinary enemies. Existing carried and banked weapons retain their rolls, including legacy Eternal + grades.
 
-| Chance | Wild resource | Weapon quality |
-| --- | --- | --- |
-| 1/2 | Herbs | Common |
-| 1/4 | Blue berries | Fine |
-| 1/8 | Flax | Rare |
-| 1/16 | Iron | Epic |
-| 1/32 | Resin | Legendary |
-| 1/64 | Salt | Mythic |
-| 1/128 | Quartz | Astral |
-| 1/256 | Moonstone | Eternal |
+| Gathering material | Chance per spot | Buy | Sell |
+| --- | ---: | ---: | ---: |
+| Herbs | 50% | 6 | 2 |
+| Berries | 5.94488% | 50 | 17 |
+| Flax | 3.97226% | 76 | 25 |
+| Moonstone | 1.56387% | 192 | 64 |
+| Lambswool | 0.04452% | 6,739 | 2,246 |
+| Dawn crystal | 0.01% | 30,000 | 10,000 |
 
-The same global roll continues past Moonstone through 248 more materials. Yarrow has probability 1/512 and Dawn crystal has probability 1/2²⁵⁶. Only the all-zero result (1/2²⁵⁶) leaves the site empty. Each new material costs 5–35 coins at **Outfitter → Materials** (**7**). Weapon rolls continue into Eternal +1, +2 and beyond. The source determines each roll, so reloading or freeing bag space preserves the result. Forging and honing are independent of quality.
+Prices scale with the inverse of the chance per spot. The outfitter multiplies the herb prices by 50% divided by the material's chance and rounds to the nearest coin. Fixed supplies, species drops, quest rewards and finished goods have their own values. Weapon resale adds a rarity premium to the value of its damage, upgrades and remaining durability.
 
-Every tier above Common adds 4 damage up to +48. Every two tiers reduce the stamina cost by one, down to a minimum cost of 5 and a maximum discount of 6. The first seven increases also add 0.14 metres of reach and subtract 16 ms from base swing time each, before the combat speed multiplier. Inspect the actual swing time, reach and damage in the bag.
+**Outfitter → Materials** (**7**) shows the chance and purchase price. Select a row for the resale value. For commission goods, **Trade** (**T**) takes coins and a second ingredient in exchange for the finished product. For example, select Lambswool to trade 22 coins and 2 Wood for Boot liners. You can still craft them from 1 Lambswool and 2 Wood.
+
+Every tier above Common adds 4 damage up to +28 for new weapons. Every two tiers reduce the stamina cost by one, down to a minimum cost of 5 and a maximum discount of 6. The first seven increases also add 0.14 metres of reach and subtract 16 ms from base swing time each, before the combat speed multiplier. Inspect the actual swing time, reach and damage in the bag.
 
 Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plus the target's level. **Frost** slows pursuit for 1.5 seconds. **Storm** recovers 5 stamina per enemy damaged.
 
