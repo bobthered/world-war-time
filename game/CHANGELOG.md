@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Applied the shared 50% to 0.01% rarity curve to eight roaming species per habitat. The game loads the seven non-forest rosters from verified catalog packs and keeps nest, loot and sector difficulty keys stable.
+- Built six articulated Blender animals with distinct pursuit, attack, evasion and recovery patterns. Added a woodland field guide, combat checks and a 100,000-nest distribution test.
+- Moved Mira's gold-collared wolf to the woods 132 metres west of the shrine. Updated quest guidance, species-specific contracts, starter shell encounters and explored map colors while preserving the shared recipes.
+
 - Replaced doubling odds with one rarity curve for 256 gathering materials, eight weapon grades and eight chest coin payouts. Each table ranges from 50% to 0.01%. Existing equipment keeps its rolls.
 - Scaled material buy and sell prices by inverse drop probability, added weapon rarity premiums and raised coin stacks to 50,000. The outfitter shows gathering odds, buy and sale prices and offers a separate trade for each finished commission item.
 - Updated the guide and added checks for every rarity boundary, purchase, sale, barter and large vault payment.

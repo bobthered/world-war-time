@@ -5,7 +5,9 @@ const World := preload("res://scripts/world.gd")
 const Content := World.Cache.Content
 const Player := preload("res://scripts/player.gd")
 var arena := PlaneWorld.new()
+const Wildlife := World.Chunk.Wildlife
 var identities := {}
+var active := {}
 var shapes := {}
 var motions := {}
 var failed := false
@@ -70,8 +72,16 @@ func run() -> void:
 		arena.climate = family
 		var pack: Dictionary = asset("fauna-"+family)
 		var content := {"bestiary":book,"fauna-"+family:pack}
+		for rank in 8:
+			var row := Wildlife.pick(content,family,rank)
+			check(row.habitat==family and not active.has(row.model),"Incorrect habitat or repeated species")
+			active[row.model] = family
+			if family=="forest" and rank>=2:
+				await woodland(row,paint)
 		for i in 32:
-			var profile := World.Chunk.species_at(content,family,i)
+			var profile: Dictionary = book[family][i].duplicate()
+			profile.mesh = pack[profile.model]
+			profile.habitat = family
 			var model: Mesh = profile.mesh
 			var points: PackedVector3Array = model.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 			var geometry := points.to_byte_array()
@@ -94,6 +104,15 @@ func run() -> void:
 				quit(1)
 				return
 		print("PASS: ",family," (32 unique meshes, complete chains, shapes, hits, evasions and effects)")
+	check(active.size()==64 and active.wolf=="forest" and active.beetle=="forest","Incomplete active roster")
+	var rolls := {}
+	for i in 100000:
+		var key := str(i)+",3/"
+		var rank := Wildlife.rank_for("sample",key)
+		rolls[rank] = rolls.get(rank,0)+1
+		check(rank==Wildlife.rank_for("sample",key),"Nest rerolled")
+	check(rolls.size()==8 and absf(rolls[0]-50000)<700 and rolls[7]<30,"Invalid habitat draw frequencies")
+	print("PASS: 64 habitat entries, 100000 repeat draws ",rolls)
 	check(shapes.size()==256 and identities.size()==256 and motions.size()==256,"Incomplete roster")
 	print("Checked ",motions.size()," distinct signature footprints and timings")
 	arena.queue_free()
@@ -164,3 +183,56 @@ func test_signature(enemy: World.Beetle, profile: Dictionary) -> void:
 		"rupture": check(player.guard_delay>1,"No guard disruption")
 	enemy.parried()
 	check(ability.discs.is_empty(),"Parry left active hitboxes")
+
+
+func woodland(row: Dictionary, paint: ShaderMaterial) -> void:
+	var enemy := World.Beetle.new()
+	enemy.setup("forest-test",Vector3.ZERO,paint.duplicate(),1,row.fanged,row)
+	arena.add_child(enemy)
+	await physics_frame
+	var player := arena.player
+	player.position = Vector3.RIGHT*(enemy.notice-0.5)
+	player.invulnerable = 0
+	player.journey.health = 100
+	var observed := []
+	var animated := false
+	var evaded := false
+	var reached := false
+	var attack_frames := 0
+	var moving := false
+	var missed := false
+	for frame in 480:
+		enemy.tick(1.0/60,arena)
+		if enemy.index==observed.size() and enemy.windup>0:
+			observed.append(enemy.move)
+		if enemy.charge>0:
+			attack_frames += 1
+			if not enemy.reachable():
+				var hp := enemy.health
+				enemy.damage(90,Vector3.LEFT)
+				missed = enemy.health==hp
+			evaded = evaded or not enemy.reachable()
+			for part in enemy.woods.parts:
+				if not enemy.woods.parts[part].transform.is_equal_approx(enemy.woods.rest[part]):
+					animated = true
+		if observed.is_empty() and enemy.velocity.length()>0.1:
+			moving = moving or enemy.woods.gait>0.1 or row.model=="hawk"
+		if player.journey.health<100:
+			reached = true
+		if enemy.opening():
+			break
+	check(reached and observed==enemy.Woodland.CHAINS[row.model],row.name+" missed a stationary player or lost its chain "+str(observed))
+	check(moving and missed and attack_frames>15 and evaded and animated and enemy.opening() and enemy.reachable(),row.name+" lost evasion, animation or recovery")
+	check(not enemy.marker or not enemy.marker.visible,"Stale target circle")
+	check(not enemy.lane or not enemy.lane.visible,"Stale charge lane")
+	var before := enemy.health
+	enemy.damage(10,Vector3.LEFT)
+	check(enemy.health==before-10,"Recovery refused damage "+row.name)
+	enemy.cooldown = 0
+	enemy.position = Vector3.ZERO
+	arena.edge = 0.0
+	enemy.tick(1.0/60,arena)
+	check(not enemy.alerted and enemy.position.x<=0,"Leash failed "+row.name)
+	arena.edge = INF
+	print(row.name, " ",observed," hit=",reached," evade=",evaded)
+	enemy.free()

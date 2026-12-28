@@ -1,5 +1,7 @@
 extends Node3D
 ## Stable local prop identities are independent of load order and save slot.
+const Wildlife := preload("res://scripts/wildlife.gd")
+const DEN := Vector2(-132,0)
 const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const FEATURES := {
@@ -46,7 +48,9 @@ var frontier := false
 var settlement: String
 var area: Vector2i
 var sector_seed: String
+var fauna: Dictionary
 var wolf := Vector2(-22, 2)
+var old_den: Vector2
 var trader := Vector2(-5, 0)
 var has_relic := false
 var bank_mesh: Mesh
@@ -66,6 +70,7 @@ var dais: Mesh
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
 		history: Dictionary, neighborhood := {}, materials := {}) -> void:
+	fauna = content
 	palettes = materials
 	nearby = neighborhood
 	changes = history
@@ -107,6 +112,9 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 			if has_relic:
 				dais = content["sun-dais"]
 			biomes = content.biomes
+	old_den = wolf
+	if area == Vector2i.ZERO:
+		wolf = DEN
 	fallback_ruin = ruin
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 	_mesh(field.mesh(), ground)
@@ -318,7 +326,9 @@ func reveal_trial(stop: Dictionary) -> void:
 		var guard := Beetle.new()
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player",true)
-		guard.setup(stop.id,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger,stop.guard in ["cave","lift","arch"])
+		var heavy: bool = stop.guard in ["cave","lift","arch"]
+		var profile := {"model":"hart","hp":84,"attack":46} if heavy else {"model":"toad"}
+		guard.setup(stop.id,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger,heavy,profile)
 		guard.elite(stop.guard,false)
 		guard.species = stop.label + " guard"
 		guard.set_meta("trial",true)
@@ -429,11 +439,12 @@ func _village() -> void:
 		var beast := Beetle.new()
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player",true)
-		beast.setup(nest,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger)
+		beast.setup(nest,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger,false,{"model":"kite"})
 		beast.elite("ashwing")
 		add_child(beast)
-	if _owns(wolf):
-		_enemy(wolf - base, settlement + "/fang", "fang")
+	if _owns(wolf) and (area==Vector2i.ZERO or changes.has(settlement+"/hunt") or changes.has(settlement+"/fang/unclaimed")):
+		# Old outlying towns can still settle an accepted bounty with a local predator.
+		_enemy(wolf - base, settlement + "/fang", 1)
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
 		if _owns(entry[1]):
@@ -495,7 +506,7 @@ func _forage(p: Vector2, key: String) -> void:
 
 
 func _wildlife() -> void:
-	# The two beetles by the stream and pond supply the first shell vest.
+	# The two mantises by the stream and pond supply the first shell vest.
 	var pond := Vector2(-12, -17)
 	var p := (pond if _owns(pond) else Vector2(10, -10)) - base
 	var in_village := base.length() < 45
@@ -545,26 +556,14 @@ func _wildlife() -> void:
 	var id: String = prefix + ("wolf" if predator else kind)
 	if water(base+p) or passes.obstructed(base+p,1.5):
 		return
-	# Keep existing nest and loot keys, even when a retired species occupied the site.
-	var roaming := (base+p).length() > 40
-	var family := field.regions.habitat(p) if roaming else ""
-	var selection := RandomNumberGenerator.new()
-	selection.seed = (sector_seed+prefix+"/hunt").hash()
-	var hunt := roaming and selection.randf() < (0.60 if family in ["forest","ice","rocky"] else 0.32)
-	_enemy(p,id,"fang" if hunt else "ember",family)
+	# A slain nest or an overflow chest keeps its original key regardless of the roll.
+	var tutorial := area==Vector2i.ZERO and (in_village or _owns(pond))
+	if area==Vector2i.ZERO and (base+p).distance_to(DEN)<22 and not changes.has(id+"/unclaimed"):
+		return
+	_enemy(p,id,0 if tutorial else Wildlife.rank_for(sector_seed,id),tutorial)
 
 
-# Used by the archived catalog checks, independent of live spawns.
-static func species_at(content: Dictionary, family: String, roll: int) -> Dictionary:
-	var group: Array = content.bestiary[family]
-	var profile: Dictionary = group[posmod(roll,group.size())].duplicate()
-	profile.mesh = content["fauna-"+family][profile.model]
-	profile.habitat = family
-	return profile
-
-
-func _enemy(p: Vector2, id: String, kind: String, family := "") -> void:
-	var fanged := kind == "fang"
+func _enemy(p: Vector2, id: String, rank: int, tutorial := false) -> void:
 	if changes.has(id + "/unclaimed"):
 		loot_chest(p, id, changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang")))
 	elif not changes.has(id):
@@ -575,9 +574,23 @@ func _enemy(p: Vector2, id: String, kind: String, family := "") -> void:
 		var owner := preload("res://scripts/quadrant_discovery.gd").region(point,field.start)
 		if not nearby.is_empty() and not nearby.has(owner):
 			return
+		var family := field.regions.habitat(p)
+		if family!="forest" and not fauna.has_all(["bestiary","fauna-"+family]):
+			field.regions.missing[owner] = true
+			return
+		var profile := Wildlife.pick(fauna,family,rank)
+		if tutorial and family=="meadow":
+			# A short readable two-beat lesson before the wild four-move chains.
+			profile = {"appearance":profile.mesh,"name":profile.name,"behavior":"bite","fanged":false}
 		var foe := Beetle.new()
 		var level := int(nearby[owner].difficulty.level) if nearby.has(owner) else danger
-		foe.setup(id, point, shell, level, fanged, roster.get(kind,{}))
+		foe.setup(id, point, shell, level, profile.fanged, profile)
+		if id.ends_with("/fang") and area==Vector2i.ZERO:
+			foe.species = "Road wolf"
+			var collar := TorusMesh.new()
+			collar.inner_radius = 0.58
+			collar.outer_radius = 0.73
+			_gate_piece(foe.body,collar,Vector3(0,1.16,0.71),Color("ffcf4a")).rotation.x = 1.13
 		foe.habitat = family
 		add_child(foe)
 
@@ -675,9 +688,10 @@ func _scatter_props() -> void:
 			var biome := field.at(p.x, p.y, not modern)
 			var habitat := field.regions.habitat(p)
 			var roll := rng.randf()
+			var west_woods := habitat=="forest" and field.regions.starter_woods(p)
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
 			if regional:
-				chance = {"forest":0.78,"meadow":0.17,"marsh":0.53}.get(habitat,0.22)
+				chance = 0.17 if west_woods else {"forest":0.78,"meadow":0.17,"marsh":0.53}.get(habitat,0.22)
 			elif not biomes.is_empty():
 				chance = biome.x * biomes.meadow.trees + biome.y * biomes.forest.trees \
 					+ biome.z * biomes.heath.trees + Terrain.fen_weight(biome) * biomes.fen.trees
@@ -689,9 +703,11 @@ func _scatter_props() -> void:
 				or Rect2(4, 2, 11, 11).has_point(offset) or offset.distance_to(Vector2(-6, -5)) < 3 \
 				or offset.distance_to(Vector2(10, -10)) < 3 or offset.distance_to(Vector2(-12, -17)) < 3 \
 				or p.distance_to(Vector2(16, 16)) < 2
+			if area==Vector2i.ZERO:
+				reserved = reserved or offset.distance_to(DEN)<7
 			if frontier:
 				reserved = reserved or Rect2(-29, 4, 28, 21).has_point(offset) \
-					or Rect2(5, 3, 11, 26).has_point(offset) or offset.distance_to(wolf) < 4
+					or Rect2(5, 3, 11, 26).has_point(offset) or offset.distance_to(old_den) < 4
 			var key := "tree%d" % (i*4+j)
 			var partial := changes.has(prefix + key + "/cuts")
 			if FEATURES.has(habitat) and not partial and not reserved and not in_front and roll < (0.36 if regional else minf(chance+0.14,0.36)):
@@ -714,6 +730,9 @@ func _scatter_props() -> void:
 				if not reserved:
 					var rock := _prop(CRYSTAL if habitat in ["ruins","rocky"] else ROCK, p, size, yaw)
 					_solid(rock, Vector2(size, 0))
+			elif west_woods and not reserved and roll<0.92:
+				# Fill previously empty points without advancing the saved prop RNG stream.
+				_gatherable(FIR,p,0.75+roll*0.4,roll*19.0,key)
 
 
 func _scatter_grass(material: StandardMaterial3D) -> void:

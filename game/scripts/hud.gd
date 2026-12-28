@@ -591,17 +591,17 @@ func _bounty(data, outfitter: String) -> void:
 	var opening: bool = data.story.tier == 1 and world.People.area(shop) == Vector2i.ZERO
 	_text(88,151,"THE BELL HOUND    /    Retrieve the keeper's key" if opening else "THE WESTERN HUNT",GOLD)
 	var bounty: Array = ["A wolf stalks the road west of the shrine. Will you hunt it?",
-		"Go west past the pond. Watch for its charge and parry late.",
+		"Follow the west road to the marked beast.",
 		"The road is safe again. You earned this sunstone.",
 		"Thanks to you, the western road is open."]
 	if opening:
 		bounty = ["The west road wolf took the key. Bring it back to open the cave.",
-			"Hunt the road wolf west of the shrine. Watch for two rushes.",
+			"Find the gold collar in the pines 132 m west of the shrine.",
 			"That's the keeper's key. Claim it with your pay.",
 			"Enter the cave northeast of the shrine. Bring back the third bell."]
 	_text(88,176,bounty[stage],PAPER)
 	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and 30 XP",
-		"Bounty active     •     Defeat the wolf and return to "+outfitter,
+		"Bounty active     •     Defeat the beast and return to "+outfitter,
 		"1    Claim bounty     •     20 coins, 1 sunstone and 30 XP",
 		"Bounty complete"][stage],MINT)
 

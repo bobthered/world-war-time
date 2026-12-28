@@ -227,8 +227,8 @@ func run(scene: World) -> bool:
 	check(game.journey.health == 100 and game.journey.bag.Herbs == 1, "Herb use")
 	await _frames(60)
 	var foe := _find("enemies", prefix + "ember")
-	if not foe:
-		push_error("Missing beetle")
+	if not foe or foe.species!="Straw mantis" or foe.habitat!="meadow":
+		push_error("Missing mantis")
 		return false
 	_place(foe.global_position + Vector3.LEFT * 1.45)
 	await _frames(53)
@@ -265,7 +265,7 @@ func run(scene: World) -> bool:
 	check(game.journey.level == 2 and game.journey.max_health() == 100, "Level up")
 	var pond := _find("enemies", "12,11/ember")
 	if not pond:
-		push_error("Missing pond beetle")
+		push_error("Missing pond mantis")
 		return false
 	await _frames(34)
 	_place(pond.global_position + Vector3.LEFT * 1.6)
@@ -277,7 +277,7 @@ func run(scene: World) -> bool:
 	Input.action_press("guard")
 	await _frames(10)
 	Input.action_release("guard")
-	check(pond.stagger > 0, "Parry the pond beetle before counterattacking")
+	check(pond.stagger > 0, "Parry the pond mantis before counterattacking")
 	for i in 2:
 		if not is_instance_valid(pond) or pond.health == 0:
 			break
@@ -285,7 +285,7 @@ func run(scene: World) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
 		await _frames(34)
-	check(game.journey.bag.Shells == 2, "The pond beetle must drop the second shell")
+	check(game.journey.bag.Shells == 2, "The pond mantis must drop the second shell")
 	_key(KEY_I)
 	_key(KEY_C)
 	_key(KEY_C)
@@ -543,14 +543,21 @@ func _encounters(start: Vector3) -> bool:
 	return not failed
 
 
+func _den(site: String) -> Node3D:
+	var metres := Vector2i(400,400) + Vector2i(World.Chunk.DEN)
+	game._build(World._key(Vector3.ZERO,metres))
+	return _find("enemies", site + "/fang")
+
+
 func _hunt() -> bool:
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	var merchant := _find("interactions", site + "/mira")
-	var wolf := _find("enemies", site + "/fang")
-	if not merchant or not wolf or not wolf.wolf:
+	var wolf := _den(site)
+	if not merchant or not wolf or not wolf.wolf or wolf.species!="Road wolf" or game.habitat_at(wolf.global_position)!="forest" or game._water(wolf.global_position):
 		push_error("Missing outfitter or wolf")
 		return false
 	var stall := merchant.global_position + Vector3.BACK * 1.3
+	var stall_origin := game.origin
 	_place(stall)
 	await _action("attack")
 	check(game.book.visible and game.book.speaker == "Mira", "Primary action should start a conversation")
@@ -567,7 +574,7 @@ func _hunt() -> bool:
 	_key(KEY_ESCAPE)
 	check(game.hud.shop == site and not game.hud.service,"Back should return to shop")
 	_key(KEY_1)
-	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den", "Quest should point west")
+	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den" and game.objective().metres==Vector2i(268,400), "Quest should point west")
 	_key(KEY_3)
 	check(game.journey.inventory.held().rank == 0, "Cannot forge without materials")
 	Input.action_press("interact")
@@ -583,6 +590,11 @@ func _hunt() -> bool:
 		"Front block must spend stamina")
 	Input.action_release("guard")
 	await _frames(62)
+	var den := game._local(game.objective().metres)
+	var prior: Vector3 = game.player.position
+	game.player.position = den + Vector3.LEFT * 2.6
+	game._moved(prior)
+	await _frames(1)
 	_place(wolf.global_position + Vector3.LEFT * 2.6)
 	game.player.direction = Vector3.RIGHT
 	for i in 90:
@@ -617,6 +629,11 @@ func _hunt() -> bool:
 			check(not game.player.link_ready(), "Finisher should end the chain")
 	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1
 		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
+	prior = game.player.position
+	game.player.position = game._local(stall_origin)+stall
+	game._moved(prior)
+	if not await _loaded():
+		return false
 	_place(stall)
 	await _action("interact")
 	_key(KEY_1)
@@ -667,13 +684,13 @@ func _hunt() -> bool:
 	check(game.journey.max_health()==118 and game.journey.training.learned(Journey.Training.AID),
 		"Stat and skill purchases did not persist")
 	check(game.journey.style == 3 and game.journey.bounty(site) == 3 and game.journey.reinforced and game.journey.inventory.held().rank == 2
-		and not _find("enemies", site + "/fang"), "Offline quest and equipment persistence")
+		and not _den(site), "Offline quest and equipment persistence")
 	_key(KEY_I)
 	_key(KEY_2)
 	if not await _loaded():
 		return false
 	check(game.journey.bounty(site) == 0 and game.journey.inventory.held().rank == 0 and
-		_find("enemies", site + "/fang") != null, "Bounty or equipment leaked into another slot")
+		_den(site) != null, "Bounty or equipment leaked into another slot")
 	print("PASS: block, wolf parry, combo, merchant, bounty and gear persistence")
 	return not failed
 
@@ -761,7 +778,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		and fresh.inventory.pack.count(null) == 64 and fresh.weapon == -1 and not fresh.armored
 		and not fresh.reinforced and fresh.style == 0 and fresh.changes.is_empty()
 		and fresh.chart.snapshot() == initial_map and _find("interactions", "12,12/cache") != null
-		and _find("enemies", site + "/fang") != null, "Death failed to reset this life")
+		and _den(site) != null, "Death failed to reset this life")
 	check(fresh.inventory.vault[0] == blade and game.cache.recipes[Vector2i.ZERO].id == site,
 		"Death lost banked items or changed recipe")
 	var foe := _find("enemies", "12,12/ember")

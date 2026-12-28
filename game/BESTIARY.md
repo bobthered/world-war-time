@@ -1,8 +1,25 @@
-# Archived field guide
+# Wildlife field guide
 
-The [current encounters](README.md#biomes-and-wildlife) use the wolf and Ember beetle. These plates document the previous catalog for asset review.
+Each nest draws one of eight species from its habitat. Each row below runs from most common to rarest. All rows use the probabilities on the woodland plate. Named encounters and the two starter mantises have fixed opponents.
 
-Each of the eight habitats has 32 species. Read the plates from left to right, top to bottom. The tables list the moves in that order. The bold move is the species’ signature. Watch for the warning rings on the ground. Each circle flashes when it strikes. Get clear or time a roll through the impact. Guarding alone leaves you exposed to a signature.
+![The eight active forest species and their chances at a wild nest](docs/woods.png)
+
+| Habitat | Active roaming species in order |
+| --- | --- |
+| Forest | Ember beetle, Wolf, Fox, Deer, Hawk, Bobcat, Bear, Wolverine |
+| Meadow | Straw mantis, Pasture ram, Skylark, Burdock mole, Barley bison, Buttercup, Clover knight, Poppy moth |
+| Desert | Dune driller, Fennec, Sidewinder, Dune scorpion, Dust vulture, Aloe maw, Sickle priest, Glass kiln |
+| Ice | Rime tick, Glacier ibex, Snow petrel, Woolly yak, Ice narwhal, Crown penguin, Drift giant, North wind |
+| Marsh | Pond skater, Cane toad, Raft spider, Marsh cobra, Spore bell, Fiddler, Mire ray, Bog witch |
+| Lava | Basalt shell, Soot cougar, Firebird, Fire sprite, Boiler ox, Mortar, Iron smith, Cinder devil |
+| Ruins | Gear walker, Courtyard dog, Gargoyle, Cogwheel, War engine, Warden pawn, Astrolabe, Time keeper |
+| Rocky | Flint drill, Crag goat, Gravel snake, Quartz spider, Crystal bat, Rock troll, Pick bearer, Quarry gun |
+
+See [combat advice](README.md#biomes-and-wildlife) for the West Woods.
+
+## Complete server catalog
+
+The following reference plates show all 32 published models per habitat, including inactive entries. The original forest pack is archived. Read the plates from left to right, top to bottom. The tables list the moves in that order. The bold move is the species’ signature. Watch for the warning rings on the ground. Each circle flashes when it strikes. Get clear or time a roll through the impact. Guarding alone leaves you exposed to a signature.
 
 ![Tomb spider and its warning circles on the road in Jade Desert](docs/wilderness.png)
 

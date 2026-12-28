@@ -2,7 +2,12 @@ extends CharacterBody3D
 ## Local attack patterns for both bundled encounters and reviewed enemy profiles.
 const MODEL := preload("res://assets/beetle.glb")
 const WOLF := preload("res://assets/wolf.glb")
-const FORMS := {"beetle":MODEL,"wolf":WOLF,"jack":preload("res://assets/jack.glb"),
+const Woodland := preload("res://scripts/woodland_moves.gd")
+var woods: Woodland
+const FORMS := {"fox":preload("res://assets/fox.glb"),"bear":preload("res://assets/bear.glb"),
+	"deer":preload("res://assets/deer.glb"),"hawk":preload("res://assets/hawk.glb"),
+	"bobcat":preload("res://assets/bobcat.glb"),"wolverine":preload("res://assets/wolverine.glb"),
+	"beetle":MODEL,"wolf":WOLF,"jack":preload("res://assets/jack.glb"),
 	"hart":preload("res://assets/hart.glb"),"kite":preload("res://assets/kite.glb"),
 	"toad":preload("res://assets/toad.glb")}
 var species := ""
@@ -25,6 +30,7 @@ var body: Node3D
 var health := MAX_HP
 var max_hp := MAX_HP
 var attack := 32
+var fanged := false
 var wolf := false
 var level := 1
 var charge := 0.0
@@ -88,10 +94,11 @@ var warden := false
 var punished := 0
 
 
-func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_wolf := false, profile := {}) -> void:
+func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drops_fangs := false, profile := {}) -> void:
 	id = key
 	body_paint = paint
-	wolf = is_wolf
+	fanged = drops_fangs
+	wolf = profile.get("model","wolf" if drops_fangs else "beetle") == "wolf"
 	level = danger
 	# Recipes predating the catalog keep their original stats and attacks.
 	behavior = profile.get("behavior", "charge" if wolf else "bite")
@@ -100,8 +107,8 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	notice = profile.get("notice", 10.0 if wolf else 7.5)
 	preparation = profile.get("windup", 0.62 if wolf else 0.51)
 	recovery = profile.get("recovery", 1.38 if wolf else 0.85)
-	max_hp = int(profile.get("hp", 84 if wolf else MAX_HP)) + (level - 1) * (21 if wolf else 14)
-	attack = int(profile.get("attack", 46 if wolf else 32)) + (level - 1) * (6 if wolf else 5)
+	max_hp = int(profile.get("hp", 84 if wolf else MAX_HP)) + (level - 1) * (21 if fanged else 14)
+	attack = int(profile.get("attack", 46 if wolf else 32)) + (level - 1) * (6 if fanged else 5)
 	health = max_hp
 	position = start
 	home = start
@@ -113,17 +120,18 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	collision_layer = 2
 	collision_mask = 1
 	species = profile.get("name","Wolf" if wolf else ("Rime beetle" if behavior == "volley" else "Ember beetle"))
+	habitat = profile.get("habitat","")
 	if profile.has("mesh"):
-		habitat = profile.habitat
 		effect = profile.effect
 		hue = Color(profile.color)
 		pattern = profile.model
 		moves = profile.sequence
 		signature_name = moves[1]
 		hovering = signature_name in ["flight","spiral","swarm","wake","eclipse","orbit","lance","hex","flutter"]
+	if profile.has("mesh") or profile.has("appearance"):
 		body = Node3D.new()
 		var shell := MeshInstance3D.new()
-		shell.mesh = profile.mesh
+		shell.mesh = profile.get("mesh",profile.get("appearance"))
 		body.add_child(shell)
 	else:
 		body = FORMS[profile.get("model", "wolf" if wolf else "beetle")].instantiate()
@@ -132,7 +140,11 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = paint
 	add_child(body)
-	pose.bind(body)
+	if behavior in Woodland.CHAINS:
+		woods = Woodland.new()
+		woods.bind(body)
+	else:
+		pose.bind(body)
 	var shape := CollisionShape3D.new()
 	shape.shape = SphereShape3D.new()
 	shape.shape.radius = BODY_RADIUS
@@ -153,6 +165,8 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	add_child(signal_ring)
 	bar = Sprite3D.new()
 	bar.position.y = 3.1 if habitat else (2.32 if wolf else 2.0)
+	if behavior=="deer":
+		bar.position.y = 3.95
 	bar.pixel_size = 1.0 / 12.0
 	bar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -196,7 +210,7 @@ func _fly(delta: float, world: Node3D) -> void:
 		var diff: Vector3 = next - world.player.global_position
 		var hit := Vector2(diff.x,diff.z).length() < 0.78 and absf(diff.y-0.9) < 1.35
 		var ray := PhysicsRayQueryParameters3D.create(shard.global_position, next, 1)
-		if next.distance_to(global_position) < (30 if warden else 18) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		if (habitat.is_empty() or world.habitat_at(next)==habitat) and next.distance_to(global_position) < (30 if warden else 18) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			if not hit:
 				shard.global_position = next
 				continue
@@ -244,6 +258,8 @@ func opening() -> bool:
 func reachable() -> bool:
 	if health <= 0:
 		return false
+	if woods and woods.evading(self):
+		return false
 	if move in ["burrow","dive"] and (windup > 0 or charge > 0):
 		return false
 	return not (move == "jump" and charge > 0.08)
@@ -264,6 +280,8 @@ func _signal() -> void:
 
 
 func _length() -> int:
+	if woods:
+		return Woodland.CHAINS[behavior].size()
 	return (moves.size() if moves else CHAINS[pattern].size()) + (1 if tough and health * 2 <= max_hp else 0)
 
 
@@ -381,13 +399,12 @@ func _animal() -> bool:
 
 
 # Show where the wolf has committed. The lane stays fixed while the player dodges.
-func _show_lane() -> void:
+func _show_lane(length: float) -> void:
 	if not lane:
 		lane = MeshInstance3D.new()
 		lane.mesh = BoxMesh.new()
 		lane.material_override = ring_paint
 		add_child(lane)
-	var length := 17.0*duration
 	lane.position = aim*length*0.5 + Vector3.UP*0.15
 	lane.rotation.y = atan2(aim.x,aim.z)
 	lane.scale = Vector3(0.19,0.08,length)
@@ -395,6 +412,9 @@ func _show_lane() -> void:
 
 
 func _windup(to_player: Vector3, world: Node3D) -> void:
+	if woods:
+		woods.prepare(self,to_player,world)
+		return
 	var sequence: Array = moves if moves else CHAINS[pattern]
 	move = sequence[index] if index < sequence.size() else ("rush" if wolf else "dive")
 	if _animal() and cycle%2 == 1:
@@ -426,7 +446,7 @@ func _windup(to_player: Vector3, world: Node3D) -> void:
 				duration = clampf((to_player.length()+2.3)/23.0,0.22,1.22)
 			elif _animal():
 				duration = clampf((to_player.length()+2.1)/17.0,0.25,0.55)
-				_show_lane()
+				_show_lane(17.0*duration)
 		"jump","burrow","dive":
 			windup = maxf(windup,0.44 if move == "jump" else 0.59)
 			var limit := 28.0 if warden else 11.0
@@ -441,6 +461,8 @@ func _windup(to_player: Vector3, world: Node3D) -> void:
 
 
 func impact_radius() -> float:
+	if move=="crush":
+		return 3.85
 	return 3.3 if tough else 2.45
 
 
@@ -469,11 +491,14 @@ func _finish() -> void:
 	move = ""
 	index += 1
 	if index >= _length():
-		_expose(1.05 if tough else clampf(recovery,0.78,1.15))
+		_expose(recovery if woods else (1.05 if tough else clampf(recovery,0.78,1.15)))
 
 
 func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
 	var target: CharacterBody3D = world.player
+	if woods:
+		woods.perform(self,delta,world,offset)
+		return
 	var fraction := minf(1.0,1.0 - (charge-delta)/duration)
 	var distance := offset.length()
 	var hit := false
@@ -527,7 +552,7 @@ func _patrol(delta: float, homeward: Vector3) -> Vector3:
 	if rest > 0:
 		rest -= delta
 		if rest <= 0:
-			var reach := patrol.randf_range(2.4,4.8) if wolf else patrol.randf_range(0.9,2.6)
+			var reach := patrol.randf_range(2.4,4.8) if wolf or woods else patrol.randf_range(0.9,2.6)
 			waypoint = home + Vector3.RIGHT.rotated(Vector3.UP,patrol.randf()*TAU)*reach
 		return Vector3.ZERO
 	var path := waypoint-position
@@ -607,6 +632,8 @@ func tick(delta: float, world: Node3D) -> void:
 			velocity = -offset.normalized()*speed
 	elif alerted:
 		var range_limit := 10.0 if behavior in ["volley","swoop","ambush","bound"] else (6.5 if wolf else 2.0)
+		if woods:
+			range_limit = Woodland.RANGE[behavior]
 		if _animal() and not wolf and cycle%2 == 1:
 			range_limit = 5.0
 		if moves:
@@ -615,6 +642,8 @@ func tick(delta: float, world: Node3D) -> void:
 		if not approach and (tough or index > 0 or distance <= range_limit):
 			_windup(offset,world)
 			burst = 0
+		elif woods:
+			velocity = woods.approach(self,delta,offset)
 		elif _animal():
 			velocity = _pursue(delta,offset)
 		else:
@@ -627,8 +656,9 @@ func tick(delta: float, world: Node3D) -> void:
 		body.rotation.y = facing if charge > 0 else lerp_angle(body.rotation.y,facing,minf(1,delta*15))
 	if hovering and windup == 0 and charge == 0:
 		body.position.y = sin(phase*4)*0.14
-	body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06*sin(phase*5)
-	body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
+	if not woods:
+		body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06*sin(phase*5)
+		body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
 	for wing in wings:
 		wing.rotation.z = signf(wing.position.x)*sin(phase*30)*0.65
 	if chilled > 0 and not tough and charge == 0:
@@ -643,9 +673,12 @@ func tick(delta: float, world: Node3D) -> void:
 	var travel := Vector2(global_position.x-previous.x,global_position.z-previous.z).length()
 	if not alerted and velocity.length_squared() > 0.1 and travel < delta*0.08:
 		rest = 0.25
-	if move in ["jump","burrow","dive"] and windup == 0 and charge == 0:
+	if move in ["jump","burrow","dive","stoop","crush"] and windup == 0 and charge == 0:
 		_land(world)
 	_signal()
-	pose.animate(delta,travel,phase,move,windup > 0,alerted)
+	if woods:
+		woods.animate(self,delta,travel)
+	else:
+		pose.animate(delta,travel,phase,move,windup > 0,alerted)
 	if marker and marker.visible:
 		marker.position = (destination-position+Vector3.UP*0.18)/scale.x

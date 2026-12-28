@@ -32,6 +32,7 @@ var codes := PackedByteArray()
 var interior := false
 var cell_owner := Vector2i.ZERO
 const BORDER := 16.0
+const WOODS_EDGE := 310.0
 var sites: Array[Vector2i] = []
 var effects := PackedVector2Array()
 var colors := PackedColorArray()
@@ -106,6 +107,10 @@ static func _area(polygon: PackedVector2Array, normal: Vector2, cut: float) -> f
 
 
 static func layout(owner: Vector2i, number: float) -> Dictionary:
+	# The immutable starter recipe is meadow. Its west road has a fixed
+	# wooded fringe for the den, shared by map, mesh, HUD and inhabitants.
+	if owner == Vector2i.ZERO and number == 0.0:
+		return {"low":0,"high":8,"normal":Vector2.LEFT,"cut":-WOODS_EDGE}
 	var palette := 0 if owner == Vector2i.ZERO else posmod(hash(owner),8)
 	var low := floori(number)*8+palette
 	var high := ceili(number)*8+palette
@@ -217,6 +222,12 @@ static func canopy(ground: Color, variant: int) -> Color:
 func code_at(p: Vector2) -> int:
 	var owner := cell_owner if interior and p.x>=0 and p.y>=0 and p.x<=32 and p.y<=32 else Discovery.region(Vector3(p.x,0,-p.y),start)
 	return classify(_at(owner),Vector2(start-owner*800)+p)
+
+
+func starter_woods(p: Vector2) -> bool:
+	if start.x+p.x>WOODS_EDGE:
+		return false
+	return (cell_owner if interior else Discovery.region(Vector3(p.x,0,-p.y),start))==Vector2i.ZERO
 
 
 static func classify(cell: Dictionary, local: Vector2) -> int:

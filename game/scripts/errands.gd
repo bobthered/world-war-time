@@ -152,7 +152,7 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 	data.changes[TRACK] = id
 	var next := task(data,site,job)
 	var line: String = {"runner":"I'll seal these up. ", "medic":"Just in time. Here's my receipt. ",
-		"miner":"A great winged beetle took them. " if next.role == "nest" else "You killed it already? Good. ",
+		"miner":"The Ashwing took them. " if next.role == "nest" else "You killed it already? Good. ",
 		"scout":"The carts are moving. Here's my report. "}.get(role,"")
 	return line + next.detail
 

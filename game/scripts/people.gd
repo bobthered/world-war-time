@@ -73,7 +73,7 @@ static func introduction(data, site: String, role: String) -> String:
 				plea = "Our supply wagons are stranded outside %s. Can you clear the road?" % town(area(site))
 			elif data.story.tier == 1:
 				return [plea,
-					"The road wolf has the key on its collar. It's smaller than the Bell Hound. Wait for the second rush, then strike.",
+					"Follow the west road past the first ridge. Look for a gold collar in the pines beyond Flint. Strike after its second rush.",
 					"You found the key! Claim the bounty at my counter and I'll show you the cave.",
 					"Take the key northeast of the shrine. The Bell Hound guards the belfry under the rocks. Kill it before we lose the hospital."][stage]
 			return [plea,

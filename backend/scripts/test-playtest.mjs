@@ -161,7 +161,8 @@ try {
 	assert.ok(requests.includes('api/assets/bank/1'));
 	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
 	assert.equal(requests.filter(p => p === 'api/assets/regions/1').length,1);
-	assert.ok(!requests.some(p => /^api\/assets\/(wildlife|bestiary|fauna-)/.test(p)));
+	for (const id of ['bestiary','fauna-meadow']) assert.equal(requests.filter(p => p === 'api/assets/'+id+'/1').length,1);
+	assert.ok(!requests.some(p => /^api\/assets\/(wildlife|fauna-forest)/.test(p)));
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();
@@ -242,7 +243,7 @@ try {
 	await mode('prologue');
 	await canvasTap(78,446);
 	await mode('play');
-	// Run southeast toward the stream beetle at (+10, -4). Leave a
+	// Run southeast toward the stream mantis at (+10, -4). Leave a
 	// pointer down through death and release it on the new scene.
 	const move = await point(1,'stick');
 	const toward = {id:1, x:move.x+25, y:move.y+59};

@@ -174,7 +174,7 @@ func prepare(actor: Node3D, move: String, aim: Vector3, distance: float, tint: C
 	for disc in discs:
 		var point: Vector3 = disc.node.global_position
 		var y: float = world.height_at(point)
-		disc.node.visible = not is_nan(y)
+		disc.node.visible = not is_nan(y) and world.habitat_at(point)==actor.habitat
 		if disc.node.visible:
 			disc.node.global_position.y = y+0.14
 	return length

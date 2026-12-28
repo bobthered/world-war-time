@@ -10,6 +10,7 @@ var root: String
 var world_id := ""
 var recipes := {}
 var content := {}
+var required := {}
 var bosses := {}
 var fetching := {}
 var error := ""
@@ -194,17 +195,28 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	return seen.has_all(["gate", "mira", "fang"] + layout) and seen.size() == layout.size() + 3
 
 
-# Keep validating the original recipe and pinned asset identities. The active
-# pair uses bundled models and the enemies roster, even on pre-existing saves.
-static func _required(id: String) -> bool:
-	return id not in ["wildlife","bestiary"] and not id.begins_with("fauna-")
+# Keep the immutable declarations intact. The starter woodland set replaces
+# fauna-forest. Pre-v6 areas can use the same verified optional habitat packs.
+static func _active(recipe: Dictionary) -> Array:
+	var ids := []
+	for ref in recipe.assets:
+		if ref.id not in ["wildlife","bestiary"] and not ref.id.begins_with("fauna-"):
+			ids.append(ref.id)
+	for family in Content.Regions.families(Content.Regions.value(recipe)):
+		if family != "forest":
+			if not ids.has("bestiary"):
+				ids.append("bestiary")
+			ids.append("fauna-"+family)
+	return ids
 
 
 func ready_at(point: Vector2i) -> bool:
 	if not recipes.has(point):
 		return false
-	for ref in recipes[point].assets:
-		if _required(ref.id) and not content.has(ref.id):
+	if not required.has(point):
+		required[point] = _active(recipes[point])
+	for id in required[point]:
+		if not content.has(id):
 			return false
 	return true
 
@@ -213,9 +225,9 @@ func _dependencies(center: Vector2i) -> Array:
 	var needed := {}
 	for point in [center] + Discovery.missing(center, {}):
 		if recipes.has(point):
-			for ref in recipes[point].assets:
-				if _required(ref.id) and not content.has(ref.id):
-					needed[ref.id] = true
+			for id in _active(recipes[point]):
+				if not content.has(id):
+					needed[id] = true
 	return needed.keys()
 
 
@@ -249,6 +261,7 @@ func load_local(center: Vector2i) -> void:
 	for key in recipes.keys():
 		if key not in nearby:
 			recipes.erase(key)
+			required.erase(key)
 	if not _valid_id(world_id):
 		return
 	error = ""

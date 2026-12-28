@@ -4,7 +4,7 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 7
+const VERSION := 8
 const MAX_LEVEL := preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL
 var old_chart := false
 var replacing := false
@@ -231,8 +231,8 @@ func trade(site: String, choice: int) -> String:
 			match bounty(site):
 				0:
 					changes[site + "/hunt"] = true
-					return "Follow the western road. Look near the pond."
-				1: return "Hunt the wolf west of this shrine."
+					return "Follow the west road past the ridge into the woods."
+				1: return "Hunt the wolf in the woods 132 m west of the shrine."
 				2:
 					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, 30)
 					if bounty(site) == 3 and story.tier == 1 and site.ends_with(":0,0"):
@@ -435,7 +435,7 @@ func open(directory: String, number: int, overwrite := false) -> bool:
 	reinforced = data.get("reinforced", false)
 	style = int(data.get("style", 0))
 	changes = data.changes
-	old_chart = data.version < 6
+	old_chart = data.version < 8
 	chart.restore(data.get("map", {}))
 	level = int(data.level)
 	xp = int(data.xp)

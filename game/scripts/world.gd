@@ -434,29 +434,35 @@ func main_goal() -> Dictionary:
 			if patrol >= 0:
 				var task := Errands.task(journey,contact,1)
 				return _goal(task.label,town,task.point,task.detail)
-			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt wild wolves or trade at another town.")
+			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt fanged beasts or trade at another town.")
 		area = town
 	var site := "%s:%d,%d" % [cache.world_id,area.x,area.y]
 	var stage := journey.bounty(site)
 	var trader: String = People.profile(site,"mira").first
 	if (hunt or needs_stone) and stage < 3:
 		var position_on_road: Vector2 = chunk.wolf if stage == 1 else chunk.trader
+		if chunk.area != area:
+			position_on_road = Vector2.ZERO
+		if area == Vector2i.ZERO and stage == 1:
+			position_on_road = Chunk.DEN
 		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
 		var detail: String = ["Speak to %s west of the shrine. Take the wolf bounty to recover the bell keeper's key." % trader,
-			"Kill the wolf on the west road. The messenger it took was carrying the bell keeper's key.",
+			"Follow the west road past the first ridge. Find the gold-collared wolf 132 m west of the shrine.",
 			"Report to %s at the shop. She can open the way to the Sunken Belfry." % trader][stage]
 		if needs_stone:
-			detail = ["Take %s's wolf bounty to earn a sunstone." % trader,"Kill the wolf west of the shrine.","Claim the sunstone from %s." % trader][stage]
-		return _goal(label,area,position_on_road if chunk.area == area else Vector2.ZERO,detail)
+			detail = ["Take %s's bounty to earn a sunstone." % trader,"Defeat the marked beast west of the shrine.","Claim the sunstone from %s." % trader][stage]
+			if area != Vector2i.ZERO:
+				label = "Road hunt" if stage==1 else label
+		return _goal(label,area,position_on_road,detail)
 	if boss.is_empty():
 		return {"label":"Reconnect","detail":"Retry in the journal to locate the gate."}
 	var label := "Tier %d %s" % [rank,boss.gate]
 	var detail := "%s awaits at the %s in sector (%d, %d). " % [boss.name,boss.gate,area.x,area.y]
 	if boss.requirement in ["fangs","hunt"] and not hunt and journey.bag.Fangs < 2:
 		label = "Gather fangs"
-		detail += "Carry two fangs from forest wolves or Thornharts."
+		detail += "Carry two fangs from forest wolves or meadow rams."
 	elif boss.requirement == "shells" and journey.bag.Shells < 2:
-		detail += "Collect two shells from beetles or Miretoads."
+		detail += "Collect two shells from forest beetles or meadow mantises."
 		label = "Gather shells"
 	else:
 		if hunt:
@@ -1151,7 +1157,8 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 			if weapon<0: events.append("U")
 			if player.combo==2: events.append("L")
 			if player.combo==3: events.append("C")
-			if killed: events.append("F" if enemy.wolf else "B")
+			if killed and enemy.habitat=="forest" and enemy.behavior in ["charge","bite"]:
+				events.append("F" if enemy.wolf else "B")
 			if Errands.Contracts.record(journey,Errands.TRACK,events):
 				_feedback("Field task complete    •    Journal updated")
 		if before > enemy.health and player.element == "Storm":
@@ -1177,11 +1184,11 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 				var report := journey.reward(enemy.id,{},45 + 8*enemy.level)
 				_feedback("Ashwing defeated    " + report)
 				continue
-			var xp := (38 if enemy.wolf else 25) + (enemy.level - 1) * 6
+			var xp := (38 if enemy.fanged else 25) + (enemy.level - 1) * 6
 			var earned := journey.reward(enemy.id, {}, xp)
-			var loot := _claim(chunk,enemy.id,enemy.wolf,enemy.level)
+			var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level)
 			if journey.changes.has(enemy.id + "/unclaimed"):
-				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
+				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.fanged)
 				loot = "Bag full. Loot left at the nest."
 			_feedback(loot + "   " + earned)
 	if broken:

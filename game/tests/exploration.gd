@@ -127,6 +127,9 @@ func _run() -> void:
 			return _fail("Multiple sources of habitat")
 		if recipe.assets.any(func(a):return a.id == "sun-dais") and not expected.has("sun-dais"):
 			expected.append("sun-dais")
+		for ref in recipe.assets:
+			if (ref.id=="bestiary" or ref.id.begins_with("fauna-")) and ref.id!="fauna-forest" and not expected.has(ref.id):
+				expected.append(ref.id)
 	expected.sort()
 	downloads.sort()
 	if downloads != expected or not game.cache.content.bank is Mesh:
@@ -398,7 +401,7 @@ func _layout(chunk: Node3D) -> Array:
 	for child in chunk.get_children():
 		if child is World.Beetle:
 			# Live patrols can move between the last mesh load and this check.
-			result.append([child.id, child.home])
+			result.append([child.id, child.home, child.species, child.habitat])
 			continue
 		result.append(child.transform)
 		if child is MeshInstance3D:
@@ -444,7 +447,7 @@ func _regions(recipes: Dictionary) -> bool:
 			var owner := World.Discovery.region(Vector3(pos.x,0,-pos.y),Vector2i.ZERO)
 			var code := field.code_at(pos)
 			counts[owner][code] = true
-			if counts[owner].size()>2 or field.habitat(pos) not in Terrain.Regions.families(simulated[owner].terrain.biome):
+			if counts[owner].size()>2 or field.habitat(pos) not in (["forest","meadow"] if owner==Vector2i.ZERO else Terrain.Regions.families(simulated[owner].terrain.biome)):
 				return false
 	for point: Vector2i in simulated:
 		var cell := Terrain.Regions.layout(point,1.25)
@@ -481,9 +484,11 @@ func _regions(recipes: Dictionary) -> bool:
 	cells[1] = chart.LAND + 35
 	cells[2] = chart.WATER
 	cells[3] = chart.SHRINE
-	chart.restore({"12,12":Marshalls.raw_to_base64(cells)})
+	chart.restore({"12,12":Marshalls.raw_to_base64(cells),"8,12":Marshalls.raw_to_base64(cells)})
 	chart.recolor(game.cache)
 	var saved: PackedByteArray = chart.tiles[Vector2i(12,12)]
+	if chart.tiles[Vector2i(8,12)][0]!=chart.LAND+8 or chart.tiles[Vector2i(8,12)].count(0)!=252:
+		return false
 	if saved[0]!=chart.LAND or saved[1]!=chart.LAND or saved[2]!=chart.WATER or saved[3]!=chart.SHRINE or saved.count(0)!=252:
 		return false
 	var wild := recipes[Vector2i.RIGHT].duplicate(true) as Dictionary
@@ -502,7 +507,7 @@ func _regions(recipes: Dictionary) -> bool:
 	block.free()
 	wild.coordinate = {"x":0.0,"y":0.0}
 	for foe in get_nodes_in_group("enemies"):
-		if game.is_ancestor_of(foe) and not foe.tough and (foe.moves or foe.pattern not in ["bite","charge"]):
+		if game.is_ancestor_of(foe) and not foe.tough and foe.habitat != game.habitat_at(foe.global_position):
 			return false
 	if not clear or Cache._content_valid(wild):
 		return false

@@ -6,8 +6,8 @@ const People := preload("res://scripts/people.gd")
 const POSTS := {"R":"runner","S":"scout","W":"miner","M":"medic","K":"nest","D":"day","N":"night"}
 # Field actions can be performed anywhere while tracking a commission.
 const ACTIONS := {
-	"B":["Hunt beetle","Kill a wild beetle to secure the work site."],
-	"F":["Hunt wolf","Hunt a wolf before the next shipment leaves."],
+	"B":["Hunt beetle","Kill a forest beetle to secure the work site."],
+	"F":["Hunt wolf","Hunt a forest wolf before the next shipment leaves."],
 	"G":["Gather supplies","Gather a wild resource to sample the local soil."],
 	"T":["Cut timber","Fell a tree to provide a fresh length of timber."],
 	"H":["Gather herbs","Pick wild herbs for the field team."],

@@ -72,6 +72,12 @@ static func objective(boss: Dictionary, journey) -> Dictionary:
 		var id := trial_key(boss,i)
 		if not journey.changes.has(id):
 			var stop: Dictionary = trials[i].duplicate()
+			# Older trial descriptions assume wolf guards even outside forests.
+			if stop.kind=="hunt":
+				if stop.label=="Second shadow":
+					stop.detail = "Kill the beast that followed the keeper out."
+				elif stop.label=="Rail patrol":
+					stop.detail = "Break the patrol guarding the return line."
 			stop.id = id
 			stop.step = i+1
 			stop.total = trials.size()

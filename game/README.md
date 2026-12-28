@@ -28,7 +28,7 @@ Godot exports a single-threaded WebGL build. The world fills the canvas. Touch c
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v6. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v6. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. On the first visit after the wildlife update, connect to fetch any missing habitat packs. Fully cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
@@ -56,7 +56,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -118,7 +118,7 @@ Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road around the first ridge, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
 Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
@@ -130,7 +130,7 @@ Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seco
 
 Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
-Return to Mira for 20 coins, a sunstone and 30 XP. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 30 XP. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Forest wolves and meadow rams provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
@@ -169,7 +169,7 @@ Open **Bag → Recipes** (**I**, then **R**). Highlight a recipe to see your sup
 
 ### Gathering and weapon rarity
 
-Gathering spots, weapon grades and chest coin rewards use the [same rarity curve](scripts/market.gd). Each list starts at 50%, ends at 0.01% (one in 10,000) and sums to 100%. The curve adapts to the list length. A spot selects one of 256 materials. A chest awards 12, 18, 30, 60, 120, 240, 480 or 960 coins and always rolls a weapon. An ordinary enemy has a separate 25% chance to drop a weapon, so an Eternal weapon drops from about one in 40,000 ordinary enemies. Existing carried and banked weapons retain their rolls, including legacy Eternal + grades.
+Roaming enemies, gathering spots, weapon grades and chest coin rewards use the [same rarity curve](scripts/market.gd). Each list starts at 50%, ends at 0.01% (one in 10,000) and sums to 100%. The curve adapts to the list length. A spot selects one of 256 materials. A chest awards 12, 18, 30, 60, 120, 240, 480 or 960 coins and always rolls a weapon. An ordinary enemy has a separate 25% chance to drop a weapon, so an Eternal weapon drops from about one in 40,000 ordinary enemies. Existing carried and banked weapons retain their rolls, including legacy Eternal + grades.
 
 | Gathering material | Chance per spot | Buy | Sell |
 | --- | ---: | ---: | ---: |
@@ -216,12 +216,18 @@ Each sector has one biome or a single split between two. A value of 1.25 means 7
 
 This test traced a synthetic loop through an older world. Both eastern sectors show desert. The return leg passes through rocky terrain before reaching meadow.
 
-Only two animals roam the current build. Both pause between patrol destinations. Roaming nests keep their biome, difficulty and saved loot. Wolves appear more often in forests, ice and rocky terrain. The stream and pond beetles, bounty wolf, quest fights and wardens retain their roles.
+Every habitat has [eight roaming species](BESTIARY.md). The roll is per nest, so returning to the same spot or reloading a save keeps the same opponent. Wolves and Ember beetles live only in forests. The west side of Lantern Vale becomes forest 90 metres west of the shrine. The gold-collared quest wolf always appears at its den until defeated. The two Straw mantises near town always drop shells.
+
+![Eight forest animals and their chances per roaming nest](docs/woods.png)
 
 - **Ember beetle** scuttles in bursts, opens its jaws to bite, then spreads its shell plates to leap. Get clear of the marked landing circle. Next time it leaps first.
 - **Wolf** runs across your approach. Dodge across the charge line or parry head-on. Watch for a second line or a landing circle after it sidesteps.
-
-The [archived field guide](BESTIARY.md) preserves the older roster. Play no longer requires those packs.
+- **Fox** cuts from side to side. Let it make the first feint, then parry the nip. Expect a second bite after its backward spring.
+- **Deer** lowers its antlers before a straight charge. Move sideways and keep away from its rear hooves until it bounds away.
+- **Hawk** banks and folds its wings. Leave the landing circle, then turn to face the talons. Counter when it drops low.
+- **Bobcat** stalks in short bursts and vaults over you. Turn around to parry its alternating claws.
+- **Bear** sweeps one paw across the path, rocks back and rears up. Roll beyond the slam circle before its paws come down.
+- **Wolverine** lunges, rolls sideways and spins with both claws extended. Save stamina to dodge the last lunge.
 
 ### The Stolen Hours
 
@@ -288,7 +294,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle.
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, or `-- --woods` to rebuild the six other woodland species.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
@@ -349,7 +355,7 @@ try {
 
 The test starts the world scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the initial two POSTs and twelve stored recipes before acquiring additional neighborhoods for the boss routes. It also checks terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
 
-The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
+The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two meadow encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 

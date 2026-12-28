@@ -10,9 +10,11 @@ Frontier v4 through v6 roll for a settlement once per new recipe. Only town reci
 
 ## Active enemies
 
-The [nest selector](scripts/world_chunk.gd) uses only `ember` and `fang` in ordinary encounters. Their GLBs have named leg pivots for [distance-driven animation](scripts/animal_pose.gd). Rebuild the pair with `blender --background --factory-startup --python game/art/build_models.py -- --duo`. Quest elites and wardens retain their encounter definitions.
+[Wildlife](scripts/wildlife.gd) uses the same eight-rank distribution as weapons and treasure. A dedicated seed combines the recipe seed with the original nest ID. The resolved Voronoi habitat chooses the roster. Each non-forest list selects eight indices from the immutable server book. Keep the old key suffixes for slain enemies and overflow loot. Tutorial fights, bounties, trial guards, Ashwing and wardens have fixed encounters. Only forest wolves and Ember beetles count for species-specific contracts.
 
-The client still validates immutable recipe lists and manifests, including historical species. It skips downloading `wildlife`, `bestiary` and `fauna-*` for play and leaves cached files alone. Nest identifiers retain the original selector so dead enemies and dropped loot stay tied to the same sites.
+The eight forest models ship with the starter set. Run `blender --background --factory-startup --python game/art/build_models.py -- --woods` for [six new models](art/woods.py) or use `--duo` for the original wolf and beetle. Keep the joint names and pivots aligned with [woodland moves](scripts/woodland_moves.gd) and [animal poses](scripts/animal_pose.gd). Run `godot --path game --script res://tests/woodland_gallery.gd` to render the forest plate.
+
+Keep validating the original manifest. Download and verify the bestiary and only the non-forest packs represented in the neighborhood, including equivalent packs for older projected habitats. The original forest and wildlife files remain available to older readers. A client moving up from the two-enemy build needs an online visit to acquire previously unused packs. The server's starter recipe stays unchanged. The client reserves the west side of the origin cell for forest, using the same split for ground, map and encounters. Version 8 recolors explored pixels on load from earlier saves.
 
 ## Catalog history
 
