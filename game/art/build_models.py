@@ -263,6 +263,11 @@ def wall(m,x,y):
 
 
 import sys
+if "--people" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("people.py")), init_globals=globals())
+    sys.exit(0)
+
 if "--woods" in sys.argv:
     import runpy
     runpy.run_path(str(Path(__file__).with_name("woods.py")), init_globals=globals())

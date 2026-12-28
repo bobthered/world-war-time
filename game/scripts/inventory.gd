@@ -6,6 +6,7 @@ const ROWS := 8
 const PACK_SIZE := PACK_COLS * ROWS
 const VAULT_SIZE := VAULT_COLS * ROWS
 const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
+const Goods := preload("res://scripts/field_goods.gd")
 const Market := preload("res://scripts/market.gd")
 const Catalog := preload("res://scripts/commissions.gd")
 const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 50000, "Fangs": 10, "Sunstones": 5,
@@ -40,10 +41,12 @@ static func _static_init() -> void:
 
 
 static func capacity(kind: String) -> int:
-	return LIMIT.get(kind, 10 if materials.has(kind) else (5 if products.has(kind) else 0))
+	return LIMIT.get(kind, 10 if materials.has(kind) or Goods.prices.has(kind) else (5 if products.has(kind) else 0))
 
 
 static func use_text(kind: String) -> String:
+	if Goods.prices.has(kind):
+		return Goods.hint(kind)
 	if materials.has(kind):
 		return "Craft " + Catalog.product(materials[kind]) + "  •  " + Market.odds(FORAGE.size(),materials[kind]+8)
 	if products.has(kind):
@@ -199,6 +202,8 @@ func quote(index: int, repair: bool) -> int:
 	var rank := FORAGE.find(item.kind)
 	if rank>=0:
 		return Market.material_price(rank,true)
+	if Goods.prices.has(item.kind):
+		return Goods.prices[item.kind]
 	if products.has(item.kind):
 		return Catalog.cost(products[item.kind])+2
 	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
@@ -280,6 +285,51 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 			return false
 	pack = next
 	return true
+
+
+# Fill the widest shapes first so no single-cell stack fragments a footprint.
+# Keep the actual equipped object, including when two rolls have identical stats.
+func organize(bank: bool) -> String:
+	var slots := vault if bank else pack
+	var next := []
+	next.resize(slots.size())
+	var gear := []
+	var stacks := {}
+	var legacy := []
+	for item in slots:
+		if not item is Dictionary:
+			continue
+		if item.kind in SHAPES:
+			gear.append(item)
+		elif bank and item.count > capacity(item.kind):
+			# Leave migrated oversized stacks intact without creating new ones.
+			legacy.append(item)
+		else:
+			stacks[item.kind] = stacks.get(item.kind,0)+item.count
+	gear.sort_custom(func(a,b):
+		if shape(a).x != shape(b).x: return shape(a).x > shape(b).x
+		if a.kind != b.kind: return a.kind < b.kind
+		return a.get("damage",a.get("defense",0)) > b.get("damage",b.get("defense",0)))
+	var selected := -1
+	for item in gear:
+		if not _place(next,-1,item):
+			return "No room to rearrange."
+		if not bank and equipped >= 0 and is_same(pack[equipped],item):
+			selected = next.find_custom(func(entry): return is_same(entry,item))
+	for stack in legacy:
+		if not _place(next,-1,stack):
+			return "No room to rearrange."
+	var kinds := stacks.keys()
+	kinds.sort()
+	for kind in kinds:
+		if not _put(next,kind,stacks[kind]):
+			return "No room to rearrange."
+	if bank:
+		vault = next
+	else:
+		pack = next
+		equipped = selected
+	return "Vault sorted." if bank else "Bag sorted."
 
 
 func transfer(index: int, withdraw: bool) -> String:

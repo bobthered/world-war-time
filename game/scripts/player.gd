@@ -9,7 +9,7 @@ signal defense_feedback(text: String)
 signal parry_landed
 
 const SPEED := 5.35
-const SPRINT_SPEED := 8.6
+const SPRINT_SPEED := 15.5
 const SWING_SCALE := 0.60
 const ROLL_DURATION := 0.42
 const ROLL_SPEED := 19.0
@@ -66,6 +66,16 @@ var edge := StandardMaterial3D.new()
 @onready var cloak: Node3D = $Traveler/Cloak
 
 
+var armor_parts := []
+var fishing := false
+
+
+func refresh_armor() -> void:
+	for i in armor_parts.size():
+		for part in armor_parts[i]:
+			part.visible = journey.wearing(i)
+
+
 func equip(data: Journey, material: Material) -> void:
 	journey = data
 	if tools.is_empty():
@@ -94,6 +104,14 @@ func equip(data: Journey, material: Material) -> void:
 		fist.material_override = leather
 		hand.add_child(fist)
 		tools.append(fist)
+		for piece in ["Hat","Vest","Gloves","Leg","Shoe"]:
+			var pieces := []
+			for joint in ([left_leg,right_leg] if piece in ["Leg","Shoe"] else [model]):
+				var part := preload("res://scripts/people.gd").part(piece,material)
+				joint.add_child(part)
+				pieces.append(part)
+			armor_parts.append(pieces)
+	refresh_armor()
 	model.rotation.y = journey.yaw
 	direction = Vector3(sin(journey.yaw), 0, cos(journey.yaw))
 	stop_action()
@@ -105,6 +123,7 @@ func clear_buffer() -> void:
 
 
 func stop_action() -> void:
+	fishing = false
 	clear_buffer()
 	counter_time = 0
 	wait_for_release = false
@@ -457,7 +476,7 @@ func _physics_process(delta: float) -> void:
 
 	var distance := get_position_delta().length()
 	if distance > 0.0001:
-		stride = fmod(stride + distance * 5.0, TAU)
+		stride = fmod(stride + distance * (2.25 if velocity.length()>SPEED and roll_time<=0 else 5.0), TAU)
 	elif not input or is_on_wall():
 		stride = 0.0
 	_pose(delta, distance > 0.0001)
@@ -479,7 +498,7 @@ func _pose(delta: float, walking: bool) -> void:
 	model.scale.y = 0.74 + (0.0 if walking else breath * 0.018)
 	model.visible = invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
 	cloak.rotation.x += 0.45 if run else 0.08 + breath * 0.07
-	hand.visible = roll_time <= 0
+	hand.visible = roll_time <= 0 and not fishing
 	tools[0].visible = journey.weapon == 0
 	tools[1].visible = journey.weapon == 1
 	tools[2].visible = journey.weapon < 0

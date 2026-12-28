@@ -209,6 +209,16 @@ try {
 	await tap('confirm');
 	await page.waitForTimeout(350);
 	await shot('bag');
+	await tap('sort');
+	for (const panel of ['stats','armor']) {
+		await tap(panel);
+		await mode(panel);
+		await tap('down');
+		await tap('confirm');
+		await shot(panel);
+		await tap('back');
+		await mode('bag');
+	}
 	await tap('skills');
 	await mode('skills');
 	await canvasTap(249,190);
@@ -223,7 +233,7 @@ try {
 	await shot('recipes');
 	await tap('back');
 	await mode('bag');
-	console.log('PASS: Skills and Recipes touch selection and return to bag');
+	console.log('PASS: Sorting, Stats, Armor, Skills and Recipes touch selection and return to bag');
 	await tap('title');
 	await mode('title');
 	await page.waitForTimeout(2100);
@@ -252,7 +262,7 @@ try {
 		const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints});
 		await touch('touchStart',move);
 		await touch('touchMove',toward);
-		await page.waitForTimeout(1800);
+		await page.waitForTimeout(1000);
 		await touch('touchMove',move);
 		release = () => touch('touchEnd');
 	} else {
@@ -260,7 +270,7 @@ try {
 		await page.mouse.move(move.x,move.y);
 		await page.mouse.down();
 		await page.mouse.move(toward.x,toward.y);
-		await page.waitForTimeout(1800);
+		await page.waitForTimeout(1000);
 		await page.mouse.move(move.x,move.y);
 		release = () => page.mouse.up();
 	}
@@ -316,7 +326,7 @@ try {
 	const walk = await point(1,'stick');
 	await page.mouse.move(walk.x,walk.y);
 	await page.mouse.down();
-	await page.mouse.move(walk.x,walk.y-53);
+	await page.mouse.move(walk.x,walk.y-30);
 	await page.getByText('Talk',{exact:true}).waitFor({timeout:12000});
 	await page.mouse.up();
 	await tap('attack');

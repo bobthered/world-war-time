@@ -14,7 +14,6 @@ const FIR := preload("res://assets/fir.glb")
 const CRYSTAL := preload("res://assets/amethyst.glb")
 const TREES := [MAPLE, FIR, preload("res://assets/cypress.glb")]
 const CYPRESS := preload("res://assets/cypress.glb")
-const MERCHANT := preload("res://assets/merchant.glb")
 const RELIC := preload("res://assets/relic.glb")
 const ROCK := preload("res://assets/rock.glb")
 const LANTERN := preload("res://assets/lantern.glb")
@@ -423,11 +422,19 @@ func _village() -> void:
 		sign.modulate = Color("74e5ca")
 		sign.outline_size = 5
 		bank.add_child(sign)
-	for point: Vector2 in houses:
+	for i in houses.size():
+		var point: Vector2 = houses[i]
 		if _owns(point):
 			var house := _prop(COTTAGE, point - base, 1, 0)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
+			var door := Node3D.new()
+			door.position = house.position + Vector3(0,0,2.9)
+			add_child(door)
+			var panel := BoxMesh.new()
+			panel.size = Vector3(1.4,2.3,0.08)
+			_gate_piece(door,panel,Vector3(0,1.16,-0.29),Color("754039"))
+			_interactive(door,"Enter house",settlement+"/home%d"%i)
 	for role: String in People.ROLES:
 		var post := trader if role == "mira" else People.post(settlement,role)
 		if _owns(post):
@@ -452,28 +459,12 @@ func _village() -> void:
 
 
 func _resident(role: String, point: Vector2) -> void:
-	var person := People.profile(settlement,role)
-	var npc := _prop(MERCHANT,point-base,1.0 if role == "mira" else 0.94,PI/4)
-	var fabric := paint.duplicate()
-	fabric.set_shader_parameter("cloth",Color.from_hsv(posmod((settlement+role).hash(),360)/360.0,0.7,0.9))
-	for part in npc.find_children("*","MeshInstance3D",true,false):
-		part.material_override = fabric
-	_interactive(npc,"Speak to " + person.name,settlement + "/" + role)
-	if role == "mira":
+	var p := point-base
+	var npc := People.resident(settlement,role,paint)
+	npc.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+	add_child(npc)
+	if role=="mira":
 		_glow(npc,Vector3.UP*1.7)
-	var tag := Label3D.new()
-	tag.text = person.first
-	if role in ["Nell","Orrin","Vale"]:
-		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
-		npc.set_meta("nameplate",tag)
-		npc.set_meta("first",person.first)
-	tag.font_size = 16
-	tag.pixel_size = 0.058
-	tag.position.y = 3.15
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.modulate = Color("ffe49d")
-	tag.outline_size = 5
-	npc.add_child(tag)
 
 
 func _glow(node: Node3D, offset: Vector3) -> void:

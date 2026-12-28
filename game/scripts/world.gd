@@ -13,7 +13,7 @@ const MIN_RADIUS := 2
 const TREE_STRENGTH := 18
 const INTERACTION_RANGE := 4.2
 const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
-	"Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave"}
+	"Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave", "Leave house":"Leave"}
 var primary_label := "Strike"
 var battle_hold := 0.0
 var opponent := ""
@@ -47,6 +47,9 @@ var save_blocked := false
 var remember_slot := false
 var paused := false
 var prompt_interval := 0.0
+const Interior := preload("res://scripts/interior.gd")
+var fishing := preload("res://scripts/fishing.gd").new()
+var room: Interior
 var arena: Arena
 var requested_slot := 0
 var overwrite_slot := false
@@ -145,6 +148,11 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 
 
 func _enter(next: Journey) -> void:
+	fishing.cancel()
+	if room:
+		room.queue_free()
+		room = null
+		$Camera.set_indoor(false)
 	if arena:
 		arena.queue_free()
 		arena = null
@@ -227,6 +235,8 @@ func _refresh() -> void:
 
 
 func _plan() -> void:
+	if room or arena:
+		return
 	var center := _key(player.position, origin)
 	pending.clear()
 	$Mist.visible = false
@@ -299,7 +309,7 @@ func _process(delta: float) -> void:
 	battle_hold = maxf(0.0, battle_hold - delta)
 	if prompt_interval <= 0:
 		prompt_interval = 0.08
-		if not arena:
+		if not arena and not room:
 			_region()
 		_nearest()
 		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
@@ -307,7 +317,7 @@ func _process(delta: float) -> void:
 		elif battle_hold > 0 and not arena:
 			sound.score("battle")
 		else:
-			sound.score("vale" if hud.biome == People.town(sector) else "field")
+			sound.score("vale" if room or hud.biome == People.town(sector) else "field")
 
 
 func _follow_ground() -> void:
@@ -355,6 +365,9 @@ func _restore_dry_ground() -> void:
 
 
 func _moved(previous: Vector3) -> void:
+	if room:
+		player.position = player.position.clamp(Vector3(-6.4,0,-5.4),Vector3(6.4,0,5.6))
+		return
 	if arena:
 		player.position = player.position.limit_length(Arena.RADIUS)
 		player.position.y = 0
@@ -487,7 +500,7 @@ func _parried() -> void:
 
 
 func objective() -> Dictionary:
-	if arena:
+	if arena or room:
 		return {}
 	var job := Errands.tracked(journey)
 	if job and not journey.story.prize:
@@ -605,14 +618,20 @@ func _command(key: Key) -> void:
 		book.open("journal")
 		return
 	if hud.menu and hud.page:
-		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R]:
+		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R,KEY_U,KEY_G]:
 			hud.page = ""
 			hud.info = ""
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
-			if hud.page == "skills":
-				_feedback(journey.learn(hud.row,hud.col,hud.BATCHES[hud.batch] if hud.col==0 else 1))
+			if hud.page == "stats":
+				_feedback(journey.learn(hud.row,0,hud.BATCHES[hud.batch]))
+			elif hud.page == "skills":
+				_feedback(journey.learn(hud.row,hud.col))
+			elif hud.page == "armor":
+				_feedback(journey.tailor(hud.row))
+				player.refresh_armor()
 			else:
 				_feedback(journey.craft(hud.row))
+				player.refresh_armor()
 		else:
 			hud.page_key(key)
 		return
@@ -682,14 +701,14 @@ func _command(key: Key) -> void:
 			atlas.handle_key(key)
 		return
 	if key == KEY_M and started and not hud.menu:
-		if arena:
-			hud.notify("The arena lies outside the world map.")
+		if arena or room:
+			hud.notify("Step outside to open the map." if room else "The arena lies outside the world map.")
 			return
 		atlas.open(journey,sector,origin,player.position,player.direction,objective(),
 			cache.bosses.get(journey.story.tier,{}).get("entrance",{}))
 		_status()
 		return
-	if key == KEY_R and not busy and not hud.menu and not save_blocked and not arena:
+	if key == KEY_R and not busy and not hud.menu and not save_blocked and not arena and not room:
 		blocked = false
 		_refresh()
 	if not started and (not save_blocked and (busy or _folder().is_empty())):
@@ -707,10 +726,16 @@ func _command(key: Key) -> void:
 		_status()
 		return
 	if started and hud.menu:
-		if key in [KEY_P,KEY_R] and not hud.banking:
-			hud.page = "skills" if key == KEY_P else "recipes"
-			hud.row = 0 if key==KEY_P else hud.first_entry(false)
-			hud.col = 0
+		if key == KEY_O:
+			hud.cell = 0
+			_feedback(journey.inventory.organize(hud.withdraw))
+			if not hud.withdraw:
+				hud.cell = maxi(0,journey.inventory.equipped)
+			return
+		if key in [KEY_U,KEY_P,KEY_G,KEY_R] and not hud.banking:
+			hud.page = {KEY_U:"stats",KEY_P:"skills",KEY_G:"armor",KEY_R:"recipes"}[key]
+			hud.row = hud.first_entry(false) if key==KEY_R else 0
+			hud.col = 1 if key==KEY_P else 0
 			hud.batch = 0
 			hud.info = ""
 			return
@@ -758,6 +783,7 @@ func _command(key: Key) -> void:
 		KEY_C:
 			if hud.menu:
 				_feedback(journey.craft(0))
+				player.refresh_armor()
 		KEY_F5:
 			_feedback("Saved to slot %d" % journey.slot)
 
@@ -786,7 +812,7 @@ func _save() -> bool:
 	save_timer = 0
 	if not started or save_blocked or respawn or journey.health <= 0:
 		return false
-	if not arena:
+	if not arena and not room:
 		journey.anchor = origin
 		journey.offset = Vector2(player.position.x, player.position.z)
 		journey.yaw = atan2(player.direction.x, player.direction.z)
@@ -822,6 +848,9 @@ func _feedback(text: String) -> void:
 func _physics_process(delta: float) -> void:
 	if not started or paused:
 		return
+	fishing.tick(self,delta)
+	if room:
+		return
 	if arena:
 		arena.tick(delta, player)
 	else:
@@ -848,6 +877,8 @@ func habitat_at(pos: Vector3) -> String:
 
 
 func height_at(pos: Vector3) -> float:
+	if room:
+		return 0.0
 	if arena:
 		return 0.0 if pos.length() <= Arena.RADIUS else NAN
 	var key := _key(pos, origin)
@@ -895,7 +926,7 @@ func _primary() -> void:
 
 func _reveal_gate() -> void:
 	var boss: Dictionary = cache.bosses.get(journey.story.tier,{})
-	if not boss or arena:
+	if not boss or arena or room:
 		return
 	var stop := Journey.Story.objective(boss,journey)
 	for chunk: Chunk in chunks.values():
@@ -912,7 +943,7 @@ func _nearest() -> void:
 	var targets := {player.model: false}
 	var attack := false
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
-		if not is_ancestor_of(enemy) or enemy.is_queued_for_deletion():
+		if room or not is_ancestor_of(enemy) or enemy.is_queued_for_deletion() or enemy.get_parent().is_queued_for_deletion():
 			continue
 		if enemy.alerted:
 			battle_hold = 2.8
@@ -926,7 +957,7 @@ func _nearest() -> void:
 			attack = attack or close
 	_reveal_gate()
 	for obj: Node3D in get_tree().get_nodes_in_group("interactions"):
-		if not is_ancestor_of(obj):
+		if not is_ancestor_of(obj) or obj.get_parent().is_queued_for_deletion() or (room and not room.is_ancestor_of(obj)):
 			continue
 		var distance := obj.global_position.distance_to(player.position)
 		var action: String = obj.get_meta("action")
@@ -945,6 +976,18 @@ func _nearest() -> void:
 		outlines.refresh(targets)
 	primary_label = "Punch" if journey.weapon < 0 else "Strike"
 	hud.prompt = interaction.get_meta("action") if interaction and not attack and not player.link_ready() else ""
+	# Combat always takes priority over a cast, including a bite in progress.
+	if attack or opponent or player.link_ready():
+		fishing.cancel()
+	elif fishing.active():
+		interaction = null
+		primary_label = "Reel" if fishing.hooked() else "Wait"
+		hud.prompt = "" if fishing.hooked() else "Watch the float   •   Move to cancel"
+		return
+	elif not interaction and not arena and not room and fishing.find_water(self):
+		primary_label = "Cast"
+		hud.prompt = "Cast a line   •   Reel at the bite"
+		return
 	if hud.prompt:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
 	if hud.prompt.begins_with("Gather "):
@@ -953,6 +996,9 @@ func _nearest() -> void:
 		primary_label = "Inspect"
 	if hud.prompt.begins_with("Enter "):
 		primary_label = "Enter"
+	if hud.prompt == "Rest" and journey.changes.has("shrine/loot"):
+		hud.prompt = "Collect trophies"
+		primary_label = "Claim"
 	if hud.prompt == "Rest" and journey.story.prize:
 		hud.prompt = "Collect shield"
 		primary_label = "Claim"
@@ -969,6 +1015,10 @@ func _interact() -> void:
 
 
 func _use_target() -> void:
+	if primary_label in ["Cast","Reel","Wait"]:
+		fishing.action(self)
+		_nearest()
+		return
 	if not interaction:
 		hud.notify("Move closer to interact")
 		return
@@ -978,6 +1028,20 @@ func _use_target() -> void:
 	if arena:
 		if action == "Leave arena" and _save():
 			_enter(journey)
+		return
+	if action == "Enter house":
+		if busy:
+			hud.notify("Finishing discovery. Try the door again.")
+		elif _save():
+			_enter_house(chunk.settlement,id.get_file())
+		else:
+			hud.notify(journey.fault)
+		return
+	if action == "Leave house":
+		if _save():
+			_enter(journey)
+		else:
+			hud.notify(journey.fault)
 		return
 	var facing: Vector3 = interaction.global_position - player.position
 	facing.y = 0
@@ -1005,14 +1069,22 @@ func _use_target() -> void:
 		book.open("gate", "", journey.story.tier, chunk.settlement)
 		return
 	if action.begins_with("Speak to "):
+		var site := room.settlement if room else chunk.settlement
 		var client := Errands.STARTERS.find(id.get_file())
 		if client>=0:
-			Errands.Contracts.assign(journey,chunk.settlement,client)
+			Errands.Contracts.assign(journey,site,client)
 		var rank := journey.story.speak(id, randf())
 		_save()
-		book.open("talk",id.get_file(),rank,chunk.settlement)
+		book.open("talk",id.get_file(),rank,site)
 		return
 	if action == "Rest":
+		if journey.changes.has("shrine/loot"):
+			if journey.inventory.exchange({},journey.changes["shrine/loot"]):
+				journey.changes.erase("shrine/loot")
+				_feedback("Collected hunting trophies.")
+			else:
+				hud.notify("Free space in your bag for trophies.")
+			return
 		if journey.story.prize:
 			_feedback(_shield())
 			return
@@ -1060,10 +1132,13 @@ func _use_target() -> void:
 	_feedback(text)
 
 
-func _claim(chunk: Chunk, id: String, wolf: bool, level := -1) -> String:
+func _claim(chunk: Chunk, id: String, wolf: bool, level := -1, trophy := "") -> String:
 	if level < 0:
 		level = int(journey.changes.get(id+"/level",chunk.danger))
+		trophy = journey.changes.get(id+"/trophy","")
 	var loot := {"Fangs": 1, "Coins": 12} if wolf else {"Shells": 1, "Coins": 4}
+	if trophy in Journey.Inventory.Goods.prices:
+		loot[trophy] = 1
 	loot.Coins += clampi(level-1,0,99)
 	if wolf and not id.ends_with("/fang") and posmod(id.hash(), 12) == 0:
 		loot.Sunstones = 1
@@ -1074,10 +1149,12 @@ func _claim(chunk: Chunk, id: String, wolf: bool, level := -1) -> String:
 		journey.changes.erase(id + "/unclaimed")
 		journey.changes.erase(id + "/fangs")
 		journey.changes.erase(id + "/level")
+		journey.changes.erase(id + "/trophy")
 	else:
 		journey.changes[id + "/unclaimed"] = true
 		journey.changes[id + "/fangs"] = wolf
 		journey.changes[id + "/level"] = level
+		journey.changes[id + "/trophy"] = trophy
 	return text
 
 
@@ -1178,15 +1255,15 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 				continue
 			var chunk := enemy.get_parent() as Chunk
 			if enemy.has_meta("trial"):
-				_feedback("Guard defeated    •    " + journey.reward(enemy.id,{},45+8*enemy.level))
+				_feedback("Guard defeated    •    " + _elite_reward(enemy,"Guard"))
 				continue
 			if enemy.pattern == "ashwing":
-				var report := journey.reward(enemy.id,{},45 + 8*enemy.level)
+				var report := _elite_reward(enemy,"Ashwing")
 				_feedback("Ashwing defeated    " + report)
 				continue
 			var xp := (38 if enemy.fanged else 25) + (enemy.level - 1) * 6
 			var earned := journey.reward(enemy.id, {}, xp)
-			var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level)
+			var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level,Journey.Inventory.Goods.trophy(enemy.species))
 			if journey.changes.has(enemy.id + "/unclaimed"):
 				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.fanged)
 				loot = "Bag full. Loot left at the nest."
@@ -1196,20 +1273,63 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 		_feedback(broken)
 
 
+func _elite_reward(enemy: Beetle, kind: String) -> String:
+	# Kill credit is independent of bag space. Keep overflow at the shrine.
+	var result := journey.reward(enemy.id,{},45 + 8*enemy.level)
+	var trophy := Journey.Inventory.Goods.trophy(kind)
+	if journey.inventory.exchange({},{trophy:1}):
+		return result+"  +"+trophy
+	var due: Dictionary = journey.changes.get("shrine/loot",{})
+	due[trophy] = int(due.get(trophy,0))+1
+	journey.changes["shrine/loot"] = due
+	return result+"  Collect trophy at shrine."
+
+
 func _shield() -> String:
-	if not journey.inventory.exchange({}, {}, {"kind":"Shield", "defense":4 + journey.story.prize * 2}):
-		return "Free a 2×2 space and claim the shield at a shrine."
+	if not journey.inventory.exchange({}, {"Warden seal":1}, {"kind":"Shield", "defense":4 + journey.story.prize * 2}):
+		return "Free 2×2 + 1 cell for shield and seal at a shrine."
 	journey.story.prize = 0
-	return "Shield received"
+	return "Shield and Warden seal received"
 
 
-func enter_arena(boss: Dictionary) -> void:
+func _leave_overworld() -> void:
+	fishing.cancel()
 	# Keep the last saved overworld anchor and offset as the return point.
+	battle_hold = 0
+	opponent = ""
+	chop_target = null
+	interaction = null
+	if outlines:
+		outlines.refresh({})
 	for chunk in chunks.values():
 		chunk.queue_free()
 	chunks.clear()
 	pending.clear()
 	$Mist.hide()
+
+
+func _enter_house(site: String, role: String) -> void:
+	_leave_overworld()
+	room = Interior.new()
+	add_child(room)
+	room.build(site,role,paint)
+	curtain.arrive()
+	player.stop_action()
+	player.position = Interior.START
+	player.direction = Vector3.FORWARD
+	player.model.rotation.y = PI
+	player.wait_for_release = true
+	$Camera.set_indoor(true)
+	hud.biome = People.profile(site,role).first + "'s house"
+	hud.remaining = 0.0
+	hud.prompt = ""
+	prompt_interval = 0
+	sound.score("vale")
+	_status()
+
+
+func enter_arena(boss: Dictionary) -> void:
+	_leave_overworld()
 	arena = Arena.new()
 	add_child(arena)
 	arena.build(boss,paint)
@@ -1226,6 +1346,7 @@ func enter_arena(boss: Dictionary) -> void:
 
 
 func _fallen() -> void:
+	fishing.cancel()
 	respawn = true
 	curtain.death()
 	sound.score("vale")

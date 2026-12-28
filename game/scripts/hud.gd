@@ -11,20 +11,21 @@ const RED := Color("f05c60")
 const Market := preload("res://scripts/market.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
+const SORT := Rect2(316,32,142,34)
 const MENU_BUTTON := Rect2(533,75,98,36)
 const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal"]
 const HELP_BACK := Rect2(449,56,116,36)
 const KEYS := [
 	["WASD / Arrows","Move"],["Shift","Toggle sprint"],["Space","Roll"],
-	["J / Left click","Attack or interact"],["K / Right click","Guard or parry"],
+	["J / Left click","Attack, interact or fish"],["K / Right click","Guard or parry"],
 	["Q   /   H   /   V","Swap weapon, heal, eat berry"],["I   /   M   /   L","Bag, map, journal"],
 	["F1   /   Backspace","Menu, go back"],["F11 / Alt+Enter","Toggle fullscreen"]
 ]
 const TOUCH := [
 	["Stick","Move. Push to the rim to sprint."],["Roll","Dodge in the direction of travel"],
-	["Strike","Attack, talk, gather or chop"],["Guard","Hold to block. Tap late to parry."],
+	["Strike","Attack, talk, gather, chop or fish"],["Guard","Hold to block. Tap late to parry."],
 	["Switch","Cycle weapons"],["Heal   /   Berry","Restore health or stamina"],
-	["Bag","Equipment, skills and crafting"],["Map   /   Journal","Explore and track quests"],
+	["Bag","Stats, skills, armor and crafting"],["Map   /   Journal","Explore and track quests"],
 	["Back","Return to the previous screen"]
 ]
 var pause_page := ""
@@ -262,8 +263,11 @@ func tap_panel(point: Vector2) -> void:
 		elif Rect2(74,334,492,37).has_point(point):
 			world._command(KEY_5 if point.x < 324 else KEY_6)
 		return
+	if SORT.has_point(point):
+		world._command(KEY_O)
+		return
 	if not banking and Rect2(60,386,518,29).has_point(point):
-		world._command(KEY_P if point.x < 330 else KEY_R)
+		world._command([KEY_U,KEY_P,KEY_G,KEY_R][floori((point.x-60)/130)])
 		return
 	if not banking and Rect2(273,231,305,69).has_point(point):
 		world._command(KEY_1 + floori((point.y - 231) / 23))
@@ -313,7 +317,7 @@ func _draw() -> void:
 	_text(476,26,biome,PAPER,12)
 	if not world.arena:
 		_text(599,26,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
-	_text(476,43,"Off map" if world.arena else "Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
+	_text(476,43,"Off map" if world.arena or world.room else "Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
 	_text(599,43,"Slot %d" % data.slot,SOFT,11,true)
 	if world.arena:
 		var arena = world.arena
@@ -336,6 +340,8 @@ func _draw() -> void:
 				"Noon returns. A courier brings yesterday's plea from another front."
 			][(data.story.tier-2)%4]
 			_tag(364,ending,PAPER)
+	elif world.room:
+		_text(476,60,"Indoors",MINT,12)
 	elif world.cache.recipes.has(world.sector):
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
@@ -345,7 +351,7 @@ func _draw() -> void:
 			_tag(82,world.opponent,PAPER)
 	if data.training.available(data.level,false) or data.training.available(data.level,true):
 		_box(9,72,146,20,INK)
-		_text(16,86,"+   Bag   /   Skills",GOLD,13)
+		_text(16,86,"+  Stats  /  Skills",GOLD,13)
 	var actor = world.player
 	if actor.heat_time>0 or actor.burning:
 		_box(9,96,148,29,INK)
@@ -368,9 +374,11 @@ func _draw() -> void:
 		_combo_meter()
 	elif world.player.combo == 3 and world.player.swing_time > 0:
 		_tag(394,"Spin   3 / 3",GOLD)
+	if world.fishing.active():
+		world.fishing.draw(self)
 	if remaining > 0:
 		_tag(103,message,GOLD)
-	if not prompt.is_empty():
+	if not prompt.is_empty() and not world.fishing.hooked():
 		_tag(420,prompt,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
@@ -449,6 +457,12 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 		if item:
 			var resource := Inventory.FORAGE.find(item.kind)
 			var icon: Array = ICONS.get(item.kind,ICONS[Inventory.FORAGE[2+resource%6]] if resource>7 else ICONS["Tonic"])
+			if item.kind in Inventory.Goods.prices:
+				resource = 8 + posmod(item.kind.hash(),24)
+				if item.kind in Inventory.Goods.FISH:
+					icon = ["","    gg","g  gwwgg","gggwwwbcg","gggwwggg","g  gg","    g"]
+				else:
+					icon = ["b       b","bg     gb"," gg   gg","  ggggg","  bgwgb","   bgb","    b"]
 			var accent := Color(Inventory.COLORS[resource]) if resource >= 0 and resource<8 else Color.from_hsv(fposmod(resource*0.618,1.0),0.65,1)
 			var scale_px := 4 if footprint.x == 2 else 2
 			for row in icon.size():
@@ -477,6 +491,7 @@ func _inventory(data) -> void:
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
 	_button(_back_rect(),"‹   Back")
+	_button(SORT,("" if PlaytestControls.touch else "O   ")+("Sort vault" if withdraw else "Sort bag"))
 	_text(60,81,"Lv %d   •   %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD,12)
 	_text(302,81,"ATK %d   DEF %d   HP %d" % [data.power(),data.defense(),data.max_health()],PAPER,12)
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
@@ -503,10 +518,11 @@ func _inventory(data) -> void:
 			_text(306,246+i*23,saves[i],PAPER if active_slot else SOFT,12)
 		var options := "Equip / use      •      Drop twice to discard" if PlaytestControls.touch else "Enter    Equip or use      •      Del    Discard"
 		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
-		_box(60,386,266,29,PANEL)
-		_box(332,386,246,29,PANEL)
-		_text(70,406,"P  Skills    %d stat   %d skill" % [data.training.available(data.level,false),data.training.available(data.level,true)],GOLD,13)
-		_text(346,406,"R   Recipes    /    Craft and upgrade",MINT,13)
+		var labels := ["Stats  %d" % data.training.available(data.level,false),"Skills  %d" % data.training.available(data.level,true),"Armor","Recipes"]
+		for i in 4:
+			_box(60+130*i,386,126,29,PANEL)
+			var key: String = "" if PlaytestControls.touch else ["U   ","P   ","G   ","R   "][i]
+			_text(123+130*i,406,key+labels[i],GOLD if i<2 else MINT,13,true)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
 	var item: Variant = slots[Inventory.anchor(slots, cell)]
@@ -644,28 +660,33 @@ func _batch_rect(i: int) -> Rect2:
 
 
 func page_key(key: Key) -> void:
+	info = ""
 	if page == "recipes":
 		catalog_key(key,false)
-	else:
-		var first := 1 << Training.depth(col) if col else 0
-		match key:
-			KEY_TAB:
-				row = (row+1)%4
-				col = 0
-			KEY_UP, KEY_W, KEY_DOWN, KEY_S:
-				var step := 1 if key in [KEY_DOWN,KEY_S] else -1
-				if col <= 1:
-					row = posmod(row+step,4)
-				else:
-					col = first+posmod(col-first+step,first)
-			KEY_LEFT, KEY_A: col = col/2
-			KEY_RIGHT, KEY_D:
-				if col < 8:
-					col = maxi(1,col*2)
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-				if not col:
-					batch = key-KEY_1
-	info = ""
+		return
+	var count := 5 if page=="armor" else 4
+	match key:
+		KEY_TAB:
+			row = (row+1)%count
+			col = 1 if page=="skills" else 0
+		KEY_UP, KEY_W, KEY_DOWN, KEY_S:
+			var step := 1 if key in [KEY_DOWN,KEY_S] else -1
+			if col <= 1:
+				row = posmod(row+step,count)
+			else:
+				var first := 1 << Training.depth(col)
+				col = first+posmod(col-first+step,first)
+		KEY_LEFT, KEY_A:
+			if page=="skills": col = maxi(1,col/2)
+		KEY_RIGHT, KEY_D:
+			if page=="skills" and col < 8: col *= 2
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			if page=="stats": batch = key-KEY_1
+
+
+func _choice(i: int) -> Rect2:
+	var spacing := 54 if page=="armor" else 66
+	return Rect2(48,86+i*spacing,544,spacing-5)
 
 
 func page_tap(point: Vector2) -> void:
@@ -676,29 +697,84 @@ func page_tap(point: Vector2) -> void:
 	if BUY.has_point(point):
 		world._command(KEY_ENTER)
 		return
+	if page=="skills":
+		for i in 4:
+			if _stat_rect(i).has_point(point):
+				row = i
+				col = 1
+				return
+		for node in range(1,Training.NODES+1):
+			if _node_rect(node).has_point(point):
+				col = node
+				return
+	else:
+		for i in (5 if page=="armor" else 4):
+			if _choice(i).has_point(point):
+				row = i
+				return
+		if page=="stats":
+			for i in BATCHES.size():
+				if _batch_rect(i).has_point(point):
+					batch = i
+
+
+func _choice_back(i: int) -> int:
+	var rect := _choice(i)
+	draw_rect(rect,Color("403144") if row==i else PANEL)
+	draw_rect(rect,GOLD if row==i else LINE,false,2 if row==i else 1)
+	return int(rect.get_center().y)
+
+
+func _armor(data) -> void:
+	_text(48,54,"Armor",PAPER,22)
+	_text(158,53,"+%d defense from armor" % data.armor_defense(),MINT,15)
+	var bag: Dictionary = data.bag
+	for i in data.ARMOR.size():
+		var piece: Array = data.ARMOR[i]
+		var y := _choice_back(i)
+		_text(62,y+5,piece[0],GOLD,14)
+		_text(137,y-4,piece[1],PAPER,16)
+		_text(345,y-4,"+%d DEF" % (piece[3]+(9 if i==1 and data.reinforced else 0)),MINT,13)
+		var parts := PackedStringArray()
+		var ready := true
+		for ingredient in piece[2]:
+			var need: int = piece[2][ingredient]
+			var have: int = bag.get(ingredient,0)
+			ready = ready and have>=need
+			parts.append("%s  %d/%d" % [ingredient,have,need])
+		var worn: bool = data.wearing(i)
+		_text(137,y+15,"     ".join(parts) if not worn else "Reinforced" if i==1 and data.reinforced else "Fitted",SOFT,13)
+		_text(524,y+5,"Equipped" if worn else ("Ready" if ready else "Missing"),MINT if worn or ready else SOFT,14,true)
+	_text(49,385,"Craft to equip. Armor is lost on death.",PAPER,14)
+	_text(49,407,"Hunt for trophies. Buy materials in town.",SOFT,13)
+	_text(49,441,info,GOLD,14)
+	_button(BUY,"Equipped" if data.wearing(row) else "Craft & equip",not data.wearing(row))
+
+
+func _stats(data) -> void:
+	var training: Training = data.training
+	var stat_points := training.available(data.level,false)
+	var amount: int = BATCHES[batch]
+	var values := [data.power(),data.defense(),data.max_health(),data.max_stamina()]
+	_text(48,54,"Stats",PAPER,22)
+	_text(155,53,"%d stat points available" % stat_points,GOLD,15)
 	for i in 4:
-		if _stat_rect(i).has_point(point):
-			row = i
-			col = 0
-			return
-	for node in range(1,Training.NODES+1):
-		if _node_rect(node).has_point(point):
-			col = node
-			return
-	if not col:
-		for i in BATCHES.size():
-			if _batch_rect(i).has_point(point):
-				batch = i
+		var y := _choice_back(i)
+		_text(64,y+5,Training.STATS[i],GOLD if i==row else PAPER,17)
+		_text(214,y+5,str(values[i]),MINT,16)
+		_text(336,y+5,"%d point%s invested" % [training.stats[i],"" if training.stats[i]==1 else "s"],SOFT,14)
+	_text(47,382,"%s    +%d base    •    %d point%s" % [Training.STATS[row],Training.GAINS[row]*amount,amount,"" if amount==1 else "s"],PAPER,15)
+	_text(47,406,info if info else ("Choose amount" if PlaytestControls.touch else "1–5   Amount      •      Enter   Spend"),GOLD if info else SOFT,13)
+	for i in BATCHES.size():
+		_button(_batch_rect(i),"×%d" % BATCHES[i],i==batch)
+	_button(BUY,"Spend %d" % amount,stat_points>=amount)
 
 
 func _skill_tree(data) -> void:
 	var training: Training = data.training
 	var available := training.available(data.level,true)
-	var stat_points := training.available(data.level,false)
-	_text(48,51,"Training",PAPER,22)
-	_text(162,50,"Lv %d" % data.level,SOFT,15)
-	_text(48,69,"%d stat points" % stat_points,GOLD,14)
-	_text(230,69,"%d skill points" % available,MINT,14)
+	_text(48,54,"Skills",PAPER,22)
+	_text(155,53,"%d skill points available" % available,MINT,15)
 	var values := [data.power(),data.defense(),data.max_health(),data.max_stamina()]
 	for i in 4:
 		var tab := _stat_rect(i)
@@ -725,14 +801,7 @@ func _skill_tree(data) -> void:
 		for n in 3:
 			_box(int(rect.position.x)+34+n*20,int(rect.position.y)+20,17,3,MINT if rank_now>n else LINE)
 	_box(44,364,548,1,LINE)
-	if not col:
-		var amount: int = BATCHES[batch]
-		_text(47,386,"%s    +%d    •    %d invested" % [Training.STATS[row],Training.GAINS[row]*amount,training.stats[row]],PAPER,15)
-		_text(47,407,info if info else ("Choose amount" if PlaytestControls.touch else "1–5   Amount     •     Right   Skills     •     Enter   Spend"),GOLD if info else SOFT,13)
-		for i in BATCHES.size():
-			_button(_batch_rect(i),"×%d" % BATCHES[i],i==batch)
-		_button(BUY,"Spend %d" % amount,stat_points>=amount)
-	else:
+	if col:
 		var id := row*Training.NODES+col
 		var skill: Array = Training.SKILLS[id]
 		var rank_now := training.ranks[id]
@@ -751,15 +820,15 @@ func _skill_tree(data) -> void:
 
 
 func _training_page(data) -> void:
-	var skills := page == "skills"
 	_shade(Color("0b0c21cb"))
 	_box(36,20,568,440,INK)
 	_box(36,20,568,3,GOLD)
 	_button(_back_rect(),"‹   Back")
-	if skills:
-		_skill_tree(data)
-		return
-	_catalog(data,false)
+	match page:
+		"stats": _stats(data)
+		"skills": _skill_tree(data)
+		"armor": _armor(data)
+		_: _catalog(data,false)
 
 
 const MATERIALS := Rect2(74,381,146,38)

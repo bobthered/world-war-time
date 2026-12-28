@@ -1,6 +1,8 @@
 extends RefCounted
 ## Placement keys survive old saves. A key describes a job in a settlement, not a traveling clone.
 const ROLES := ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"]
+const MODELS := preload("res://assets/villagers.glb")
+static var meshes := {}
 const FOUNDERS := ["Mira","Nell","Orrin","Vale","Jory","Sada","Flint","Wren"]
 const ROOTS := ["Ari","Bel","Cor","Dar","El","Fen","Gar","Hel","Iri","Jos","Kel","Lor","Mar","Nor","Or","Per","Quin","Ros","Sil","Tor","Ul","Val","Wen","Ys"]
 const ENDINGS := ["an","ia","is","et","en","a","on","il","in","es","yn","ra","as","iel","or","os","enni","rik","wen","eth","ann","ian","isle","ett"]
@@ -8,6 +10,47 @@ const TOWNS := ["Ashford","Redbank","Alder's End","Hillwatch","Harrow","Elmwick"
 const POSTS := [Vector2(-5,0),Vector2(-3,7),Vector2(9,1),Vector2(-10,1),
 	Vector2(100,0),Vector2(0,100),Vector2(-100,0),Vector2(0,-100)]
 const LAIR := Vector2(-200,0)
+
+
+static func part(piece: String, material: Material) -> MeshInstance3D:
+	if meshes.is_empty():
+		var scene := MODELS.instantiate()
+		for node in scene.find_children("*","MeshInstance3D",true,false):
+			meshes[str(node.name)] = node.mesh
+		scene.free()
+	var model := MeshInstance3D.new()
+	model.name = piece
+	model.mesh = meshes[piece]
+	model.material_override = material
+	return model
+
+
+static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3D:
+	var person := profile(site,role)
+	var skin := paint.duplicate()
+	skin.set_shader_parameter("is_player",true)
+	var npc := Node3D.new()
+	npc.rotation.y = PI/4
+	npc.add_child(part("Face%02d" % person.face,skin))
+	if role == "mira":
+		npc.add_child(part("Counter",skin))
+	npc.set_meta("action","Speak to "+person.name)
+	npc.set_meta("id",site+"/"+role)
+	npc.add_to_group("interactions")
+	var tag := Label3D.new()
+	tag.text = person.first
+	if role in ["Nell","Orrin","Vale"]:
+		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
+		npc.set_meta("nameplate",tag)
+		npc.set_meta("first",person.first)
+	tag.font_size = 16
+	tag.pixel_size = 0.037 if role.begins_with("home") else 0.058
+	tag.position.y = 3.0
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate = Color("ffe49d")
+	tag.outline_size = 5
+	npc.add_child(tag)
+	return npc
 
 
 static func area(site: String) -> Vector2i:
@@ -33,6 +76,12 @@ static func _family(n: int) -> String:
 static func profile(site: String, role: String) -> Dictionary:
 	var p := area(site)
 	var index := ROLES.find(role)
+	if role.begins_with("home"):
+		var house := role.trim_prefix("home").to_int()
+		var portrait := 8 + 8*posmod(p.x+2*p.y+1,3) + posmod(3*p.x+5*p.y+house,8)
+		var given: String = ["Robin","Kit","Morgan","Reed"][house%4]
+		var surname := "" if p==Vector2i.ZERO else " "+_family(p.x)+"-"+_family(p.y)
+		return {"name":given+surname,"first":given,"face":portrait,"tint":Color.WHITE}
 	var face := index
 	var title: String = FOUNDERS[index]
 	var tint := Color.WHITE
@@ -59,6 +108,13 @@ static func post(site: String, role: String) -> Vector2:
 
 
 static func introduction(data, site: String, role: String) -> String:
+	if role.begins_with("home"):
+		return [
+			"I fish before the guns start. Stand near the water, cast and wait. Reel when the float dips. A perch will put you back on your feet.",
+			"I stitched my first hat out of wolf pelt and flax. Look under Armor in your bag. The new lining might save your life.",
+			"A mantis blade cuts through most gloves. Sew two into the backs of your own with flax and you'll turn the next one aside.",
+			"I found a hawk feather on the road. The outfitter pays good coin for hunting trophies. Put the ones you want to keep in the vault."
+		][role.trim_prefix("home").to_int()%4]
 	var stage: int = data.bounty(site)
 	var runner: String = profile(site,"runner").first
 	var miner: String = profile(site,"miner").first
@@ -108,7 +164,7 @@ static func account(data, role: String) -> String:
 				"Orrin","miner": return "I gave the order myself. Three strokes at noon meant cease fire. The Bell Hound swallowed the third. Now my men die on the same hill every morning."
 				"Vale","scout": return "Three bells meant peace. The keeper sent the Bell Hound to fetch the missing hour. It came back with two shadows. Watch for two charges."
 				_: return "At dawn the dead wake up and march back to the guns. Only the third bell can stop them. You must reach the Bell Hound below Lantern Vale."
-	var witness := ROLES.find(role) % 4
+	var witness := role.trim_prefix("home").to_int()%4 if role.begins_with("home") else ROLES.find(role)%4
 	match (chapter-1) % 4:
 		1:
 			return ["We heard the third bell. The guns fell silent for a heartbeat. Then the wind brought ash from the orchard, and the shooting started again.",

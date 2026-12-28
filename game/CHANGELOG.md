@@ -8,6 +8,11 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added shoreline fishing with a visible float, a timed reel and eight edible, tradable catches. Each of the 64 roaming species now drops a distinct trophy. Added elite trophies and recovery for full bags.
+- Added five craftable armor pieces that appear on the traveler. Preserved existing shell vests and reinforcement. Bag and vault sorting now consolidates stacks and keeps the selected weapon equipped. Separated stat spending from the skill trees on desktop and touch.
+- Increased sprint speed from 8.6 to 15.5 m/s at the existing stamina drain. Kept rolling unchanged.
+- Added furnished cottage interiors, conversations with household residents and a closer indoor camera. Built 32 Blender villagers to match the portrait atlases, with counters only for outfitters. Saves made indoors resume outside the door.
+- Added a villager comparison gallery and gameplay checks for fishing, equipment, sorting, house visits, drops and sprint efficiency.
 - Applied the shared 50% to 0.01% rarity curve to eight roaming species per habitat. The game loads the seven non-forest rosters from verified catalog packs and keeps nest, loot and sector difficulty keys stable.
 - Built six articulated Blender animals with distinct pursuit, attack, evasion and recovery patterns. Added a woodland field guide, combat checks and a 100,000-nest distribution test.
 - Moved Mira's gold-collared wolf to the woods 132 metres west of the shrine. Updated quest guidance, species-specific contracts, starter shell encounters and explored map colors while preserving the shared recipes.

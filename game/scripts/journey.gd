@@ -55,8 +55,44 @@ func power() -> int:
 	return roundi(base * 1.2) if style == 1 else base
 
 
+# The shell vest predates the other slots. Preserve its save flags and shop upgrade.
+const ARMOR := [
+	["Head","Hunter's hat",{"Wolf pelt":1,"Flax":2},3],
+	["Chest","Shell vest",{"Wood":3,"Shells":2},5],
+	["Hands","Claw gloves",{"Mantis blade":2,"Flax":2},2],
+	["Legs","Horn leggings",{"Beetle horn":2,"Resin":1},4],
+	["Feet","Trail shoes",{"Wolf pelt":1,"Iron":1},2]
+]
+
+
+func wearing(slot_index: int) -> bool:
+	return armored if slot_index==1 else changes.has("armor/"+ARMOR[slot_index][0])
+
+
+func tailor(slot_index: int) -> String:
+	if slot_index < 0 or slot_index >= ARMOR.size():
+		return "Choose an armor slot."
+	if slot_index == 1:
+		return craft(0)
+	var piece: Array = ARMOR[slot_index]
+	if wearing(slot_index):
+		return "Already equipped."
+	if not pay(piece[2]):
+		return "Gather the missing materials first."
+	changes["armor/"+piece[0]] = true
+	return piece[1]+" equipped."
+
+
+func armor_defense() -> int:
+	var total := 9 if reinforced else 0
+	for i in ARMOR.size():
+		if wearing(i):
+			total += ARMOR[i][3]
+	return total
+
+
 func defense() -> int:
-	return training.bonus(1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
+	return training.bonus(1) + armor_defense() + (8 if style == 2 else 0) + inventory.shield_defense()
 
 
 func learn(row: int, col: int, amount := 1) -> String:
@@ -86,6 +122,15 @@ func consume(kind: String) -> String:
 	var weapon_item := inventory.held()
 	if bag.get(kind,0) < 1:
 		return "No " + kind.to_lower() + " in bag."
+	var fish := Inventory.Goods.FISH.find(kind)
+	if fish >= 0:
+		if health >= max_health() and stamina >= max_stamina():
+			return "Full health and stamina."
+		var food := Inventory.Goods.meal(fish)
+		heal(food.x)
+		restore_stamina(food.y)
+		pay({kind:1})
+		return "Ate " + kind.to_lower() + "."
 	match kind:
 		"Berries","Tonic":
 			if stamina >= max_stamina():
@@ -127,7 +172,7 @@ func consume(kind: String) -> String:
 
 
 static var RECIPES := [
-	["Shell vest", {"Wood":3,"Shells":2}, "Equip armor for +5 defense."],
+	["Shell vest", ARMOR[1][2], "Equip armor for +5 defense."],
 	["Bandage", {"Herbs":1,"Flax":1}, "Use from your bag to heal 80 HP."],
 	["Tonic", {"Berries":2,"Salt":1}, "Use from your bag to refill stamina."],
 	["Repair kit", {"Iron":1,"Flax":1,"Resin":1}, "Restore 40 durability on the equipped weapon."],

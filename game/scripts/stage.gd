@@ -9,7 +9,7 @@ func _layout() -> void:
 	$Interface/Backdrop.position = -$Interface.offset
 	$Interface/Backdrop.size = viewport
 	# Keep the scale and the phase of the pixel grid when extending either axis.
-	$Camera.size = viewport.y/$Camera.PIXELS_PER_METRE
+	$Camera.size = viewport.y/$Camera.pixels_per_metre
 
 
 func _ready() -> void:

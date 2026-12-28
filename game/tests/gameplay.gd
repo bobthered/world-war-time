@@ -75,6 +75,8 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	if not await _fieldcraft(start):
+		return false
 	if not await _errands():
 		return false
 	_place(start)
@@ -211,7 +213,10 @@ func run(scene: World) -> bool:
 	Input.action_press("move_up")
 	await _frames(21)
 	Input.action_release("move_up")
-	check(game.player.auto_run and game.player.position.distance_to(start) > 2.1 and game.journey.stamina < 99, "Sprint after releasing Shift")
+	check(game.player.auto_run and game.player.position.distance_to(start) > 4.9 and game.journey.stamina < 99, "Sprint after releasing Shift")
+	var per_metre := (100-game.journey.stamina)/game.player.position.distance_to(start)
+	check(per_metre < 23/(game.player.ROLL_DURATION*game.player.ROLL_SPEED),"Sprint costs more than a roll per metre")
+	print("Sprint stamina per metre = ",per_metre)
 	await _action("sprint")
 	check(not game.player.auto_run, "Second Shift didn't cancel sprint")
 	await _action("stick_sprint")
@@ -285,7 +290,7 @@ func run(scene: World) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
 		await _frames(34)
-	check(game.journey.bag.Shells == 2, "The pond mantis must drop the second shell")
+	check(game.journey.bag.Shells == 2 and game.journey.bag.get("Mantis blade")==2, "The pond mantis must drop the second shell")
 	_key(KEY_I)
 	_key(KEY_C)
 	_key(KEY_C)
@@ -374,13 +379,125 @@ func run(scene: World) -> bool:
 	return not failed
 
 
+func _fieldcraft(start: Vector3) -> bool:
+	var data := Journey.new()
+	var inventory := data.inventory
+	data.open(game.journey.folder.path_join("outfit"),1)
+	const Goods := Journey.Inventory.Goods
+	check(Goods.prices.size()==75,"Expected distinct trophies and fish")
+	for kind in Goods.prices:
+		check(not Journey.Inventory.materials.has(kind) and not Journey.Inventory.products.has(kind),"Duplicate trade good "+kind)
+	var content := game.cache.content
+	for family in World.Chunk.Wildlife.PICKS:
+		for rank in World.Chunk.Wildlife.PICKS[family]:
+			var species: String = content.bestiary[family][rank].name
+			check(Goods.trophy(species)!="","Missing drop for "+species)
+	for i in 32:
+		var part := World.People.part("Face%02d"%i,game.paint)
+		check(part.mesh.get_aabb().size.y>2,"Missing villager mesh")
+		part.free()
+	var sword := inventory.held()
+	inventory._place(inventory.pack,28,sword.duplicate())
+	inventory.equipped = 28
+	var twin := inventory.held()
+	inventory._place(inventory.pack,36+5,{"kind":"Hawk feather","count":3})
+	inventory._place(inventory.pack,61,{"kind":"Hawk feather","count":2})
+	inventory.organize(false)
+	check(is_same(twin,inventory.held()) and inventory.pack.count(null)==55,"Lost selected sword or failed to merge")
+	var pos := inventory.pack.find_custom(func(item): return item is Dictionary and item.kind=="Hawk feather")
+	check(inventory.quote(pos,false)>0,"Trophy has no value")
+	inventory.transfer(pos,false)
+	inventory.organize(true)
+	check(inventory.vault[0].count==5,"Lost trophies in vault")
+	inventory._place(inventory.vault,32,{"kind":"Hawk feather","count":10})
+	inventory.organize(true)
+	check(inventory.vault[0].count==10 and inventory.vault[1].count==5,"Sorting bypassed vault stack limits")
+	inventory.transfer(0,true)
+	inventory.organize(true)
+	check(data.tailor(0).contains("missing"),"Free armor")
+	for i in data.ARMOR.size():
+		inventory.exchange({},data.ARMOR[i][2])
+		data.tailor(i)
+		check(data.wearing(i),"Failed to wear "+data.ARMOR[i][1])
+	check(data.defense()==16 and data.save(),"Armor bonus or save")
+	var loaded := Journey.new()
+	check(loaded.open(data.folder,1) and loaded.defense()==16 and loaded.inventory.vault[0].count==5,"Armor reload")
+	loaded.restart_life()
+	check(loaded.defense()==0 and loaded.inventory.vault[0].count==5,"Death must clear armor and keep bank")
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var door := _find("interactions",site+"/home0")
+	if not door:
+		push_error("No front door")
+		return false
+	var outside := door.global_position+Vector3.BACK
+	_place(outside)
+	var before := game.journey.chart.snapshot().duplicate(true)
+	await _action("attack")
+	if not game.room:
+		push_error("Could not enter cottage")
+		return false
+	check(game.chunks.is_empty() and game.get_node("Camera").indoor,"World still active indoors")
+	_key(KEY_M)
+	check(not game.atlas.visible,"House appeared on world map")
+	var host := _find("interactions",site+"/home0")
+	game.player.position = host.global_position+Vector3.RIGHT
+	await _frames(2)
+	await _action("attack")
+	check(game.book.visible and game.book.role=="home0" and host.has_node("Face%02d"%game.book.person.face) and not host.has_node("Counter"),"Wrong household, counter or portrait")
+	_key(KEY_BACKSPACE)
+	check(before==game.journey.chart.snapshot(),"Interior revealed new terrain")
+	game.player.position = World.Interior.START
+	await _frames(2)
+	await _action("interact")
+	if not await _loaded():
+		return false
+	check(not game.room and game.player.position.distance_to(outside)<0.5,"Failed to return to cottage")
+	var trader := _find("interactions",site+"/mira")
+	check(trader.has_node("Counter") and trader.has_node("Face00"),"Outfitter is missing counter or model")
+	# Fish downstream, clear of the tutorial mantis and its aggro radius.
+	var river := game._local(Vector2i(415,380))
+	_place(river+Vector3.LEFT*4)
+	game.player.direction = Vector3.RIGHT
+	await _frames(4)
+	game._nearest()
+	if game.primary_label!="Cast":
+		push_error("No cast at river. Got "+game.hud.prompt)
+		return false
+	await _action("attack")
+	check(game.fishing.active() and game._water(game.fishing.spot),"Missing cast")
+	await _action("attack")
+	check(not game.fishing.active(),"Early reel ignored")
+	await _action("attack")
+	game.fishing.elapsed = game.fishing.bite
+	await _action("attack")
+	var catches := Goods.FISH.filter(func(fish):return game.journey.bag.get(fish,0)==1)
+	check(catches.size()==1 and not game.fishing.active(),"No fish landed")
+	if catches.size()==1:
+		game.journey.stamina = 1
+		game.journey.consume(catches[0])
+		check(game.journey.stamina>1 and not game.journey.bag.has(catches[0]),"Cannot eat catch")
+	game.journey.stamina = 100
+	await _action("attack")
+	game.fishing.tick(game,10.0)
+	check(not game.fishing.active(),"Expired bite stayed active")
+	await _action("attack")
+	game.player.position += Vector3.LEFT
+	await _frames(2)
+	check(not game.fishing.active() and not game.player.fishing,"Movement should withdraw the line")
+	_place(start)
+	game._save()
+	if not failed:
+		print("PASS: interactive cottage, portrait, fishing, trophies, sorted grids, armor reload and death")
+	return not failed
+
+
 func _errands() -> bool:
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	var names := {}
 	for x in range(-5,6):
 		for y in range(-5,6):
 			var village := "test:%d,%d" % [x,y]
-			for role in World.People.ROLES:
+			for role in World.People.ROLES+["home0","home1","home2","home3"]:
 				var name: String = World.People.profile(village,role).name
 				check(not names.has(name),"Repeated villager " + name)
 				names[name] = true
@@ -427,7 +544,7 @@ func _errands() -> bool:
 		var actor := _find("enemies",site+"/errand-1/nest") if role == "nest" else _find("interactions",site+"/"+role)
 		check(actor and actor.global_position.distance_to(game._local(metres)) < 10 and not game._water(actor.global_position),
 			"Missing or submerged field placement " + role)
-	print("PASS: 968 unique residents, field spawns, task order, saved delivery, scaled rewards and reset")
+	print("PASS: 1452 unique residents, field spawns, task order, saved delivery, scaled rewards and reset")
 	return not failed
 
 
@@ -627,7 +744,7 @@ func _hunt() -> bool:
 		else:
 			await _frames(28)
 			check(not game.player.link_ready(), "Finisher should end the chain")
-	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1
+	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1 and game.journey.bag.get("Wolf pelt")==1
 		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
 	prior = game.player.position
 	game.player.position = game._local(stall_origin)+stall
@@ -667,13 +784,16 @@ func _hunt() -> bool:
 	_key(KEY_B)
 	check(game.journey.max_stamina() == stamina + 40 and game.journey.defense() == defense + 9,
 		"Scout bonus or exclusive fighting styles")
-	_key(KEY_P)
-	game.tap_game(game.hud._stat_rect(2).get_center())
+	_key(KEY_U)
+	game.tap_game(game.hud._choice(2).get_center())
 	game.tap_game(game.hud._batch_rect(4).get_center())
 	game.tap_game(game.hud.BUY.get_center())
-	check(game.journey.max_health()==100 and game.hud.batch==4,"Overspent stat points from the Skills screen")
+	check(game.journey.max_health()==100 and game.hud.batch==4,"Overspent stat points from the Stats screen")
 	_key(KEY_1)
 	game.tap_game(game.hud.BUY.get_center())
+	_key(KEY_BACKSPACE)
+	_key(KEY_P)
+	game.tap_game(game.hud._stat_rect(2).get_center())
 	game.tap_game(game.hud._node_rect(1).get_center())
 	check(game.journey.max_health()==118 and game.journey.training.spent==0,"Preview spent skill points")
 	_key(KEY_ENTER)
@@ -1044,7 +1164,7 @@ func _recover_loot() -> bool:
 	for index in range(16):
 		game.journey.inventory.transfer(index, false)
 	await _action("interact")
-	check(game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 25
+	check(game.journey.bag.get("Mantis blade")==1 and game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 25
 		and not game.journey.changes.has(id + "/unclaimed") and not _find("interactions", id + "/loot"),
 		"Overflow loot duplicated XP or lost drops")
 	if not failed:

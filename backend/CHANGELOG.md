@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Extended the mobile playtest to cover sorting and the separate Stats, Armor, Skills and Recipes screens. Adjusted movement input for the faster sprint and the approach to Mira.
 - Updated the mobile playtest to verify one bestiary and meadow pack download and exclude the inactive forest pack and legacy wildlife catalog.
 
 - Published v3 boss definitions with increasing travel distances, gate positions 250 metres from sector centers after tier 1 and ordered search, supply, guard and time-of-day requirements. The endpoint continues to work without creating world terrain.

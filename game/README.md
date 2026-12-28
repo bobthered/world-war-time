@@ -56,7 +56,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -81,7 +81,8 @@ Approach the maple just above and left of the starting spot. Press **Q** to equi
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
 | H / V | Use an herb for 35 HP or blue berries for 55 stamina |
-| P / R in the bag | Open Skills or Recipes |
+| U / P / G / R in the bag | Open Stats, Skills, Armor or Recipes |
+| O in the bag or bank | Sort the selected grid |
 | M | Open or close the world map |
 | F1 | Pause or resume. Choose Controls for the keyboard and mouse guide |
 | Backspace | Go back without leaving fullscreen |
@@ -90,9 +91,21 @@ Approach the maple just above and left of the starting spot. Press **Q** to equi
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
 | F5 while playing | Save immediately |
 
+A base sprint covers 15.5 metres per second for 10 stamina. Running eight metres costs about 5.2 stamina on open ground. A roll costs 23 stamina and grants brief immunity.
+
+### Fishing and visiting houses
+
+Stand on dry ground within 3.4 metres of open water. When **Cast** appears, use the primary action. No rod purchase is required. Wait for the float to dip, then press again during the 1.15-second **Reel** window. Moving away, guarding, rolling or engaging an enemy ends the cast. Try the river southeast of the shrine, beyond the mantis. [See the bite indicator](docs/fishing.png).
+
+Eight fish use the shared rarity curve, from river perch (50%) to crown koi (0.01%). Eat one in the bag to restore health and stamina, store it or sell it to an outfitter. If your bag is full, you release the catch.
+
+Approach the steps of a cottage, choose **Enter**, and walk toward the [resident inside](docs/cottage.png) to talk. The door marked **Outside** returns you to the street. Cottages have their own camera and stay off the map. Saving inside keeps your progress and resumes at the outdoor doorway. [Compare the 32 models with their dialogue portraits](docs/villagers.png).
+
 ### Inventory, banks and death
 
 A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+
+Use **Sort bag** or **Sort vault** to pack large gear first and merge partial stacks alphabetically. At a bank, tap the desired grid or use **Tab** first. Sorting keeps the same weapon equipped.
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
@@ -113,7 +126,7 @@ Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **
 
 - **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Worn weapons fetch less.
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
-- **Bag → Craft** (**I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
+- **Bag → Armor → Shell vest** (shortcut **I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
 - **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.
 
 ### The Western Hunt
@@ -134,9 +147,23 @@ Return to Mira for 20 coins, a sunstone and 30 XP. Mira pays once per life. Outs
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
-### Skills and recipes
+### Hunting trophies and armor
 
-Each level after the first gives **one stat point and one skill point**. Leveling leaves your stats, current HP and stamina unchanged. Open **Bag → Skills** (**I**, then **P**) and choose a stat tab. Select a quantity for that stat or choose a skill to preview its next rank. Tap **Spend** or press **Enter** to buy the selection.
+Every roaming species has its own trophy, including wolf pelts and hawk feathers. Outfitter prices reflect the species' rarity within its habitat. Existing shell, fang and weapon drops still apply. When your bag is full, return to the nest for normal drops or visit a shrine for elite rewards.
+
+Open **Bag → Armor** (**I**, then **G**) and choose **Craft & equip**. One fitted piece per slot stays on the character for this life. The [five pieces together](docs/armor.png) add 16 defense before reinforcement.
+
+| Slot | Piece | Materials | Defense |
+| --- | --- | --- | ---: |
+| Head | Hunter's hat | 1 wolf pelt, 2 flax | 3 |
+| Chest | Shell vest | 3 wood, 2 shells | 5 |
+| Hands | Claw gloves | 2 mantis blades, 2 flax | 2 |
+| Legs | Horn leggings | 2 beetle horns, 1 resin | 4 |
+| Feet | Trail shoes | 1 wolf pelt, 1 iron | 2 |
+
+### Stats, skills and recipes
+
+Each level after the first gives **one stat point and one skill point**. Leveling leaves your stats, current HP and stamina unchanged. Open **Bag → Stats** (**I**, then **U**) to choose a stat and quantity. Open **Bag → Skills** (**I**, then **P**) to choose a tree and preview a skill. Tap **Spend** or press **Enter** to buy the selection.
 
 | Stat | Gain per point | Examples from its tree |
 | --- | ---: | --- |
@@ -147,7 +174,7 @@ Each level after the first gives **one stat point and one skill point**. Levelin
 
 The four trees each have 15 skills. Each skill has three ranks, marked by bars. From left to right, a first rank costs **1, 4, 64 or 3,000** skill points. The second rank costs three times that amount and the third costs six times as much. Moving into the second, third or fourth column requires rank 1, 2 or 3 respectively in the connected parent. A fresh character needs 970,600 points to buy all 180 ranks. The current level cap is 1,000,000.
 
-Use **Tab** to change trees, **Left/Right** to move between columns and **Up/Down** to browse choices in a column. From a stat tab, **1–5** selects 1, 10, 100, 1,000 or 10,000 points per purchase. Stats and skills have separate budgets and both reset on death.
+Use **Tab** to change trees, **Left/Right** to move between columns and **Up/Down** to browse choices in a column. On the Stats screen, **1–5** selects 1, 10, 100, 1,000 or 10,000 points per purchase. Stats and skills have separate budgets and both reset on death.
 
 Older saves keep purchased stats and skills. Each old skill counts as rank one at its original cost. Previously automatic level bonuses drop away, so current HP and stamina may be capped at lower maximums.
 
@@ -294,7 +321,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, or `-- --woods` to rebuild the six other woodland species.
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, `-- --woods` to rebuild the six other woodland species, or `-- --people` to rebuild the villagers, counter and fitted armor. Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
