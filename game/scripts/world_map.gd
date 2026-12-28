@@ -3,6 +3,8 @@ extends Control
 const Chart := preload("res://scripts/cartography.gd")
 const Journey := preload("res://scripts/journey.gd")
 const HUD := preload("res://scripts/hud.gd")
+const ROUTES := Rect2(293,410,161,32)
+var linked := {}
 const BACK := Rect2(533,8,98,34)
 const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
@@ -32,6 +34,7 @@ var symbols := {}
 func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3,
 		objective := {}, entrance := {}) -> void:
 	journal = data.chart
+	linked = data.changes.get(Journey.Waypoints.KEY,{})
 	active_gate = entrance
 	goal = objective if objective.has("metres") and journal.revealed(objective.metres) else {}
 	slot = data.slot
@@ -121,7 +124,8 @@ func _tile(key: Vector2i) -> Texture2D:
 			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
 			if kind == Chart.ARCH:
 				spot += Vector2(1, -1)
-			icons.append([spot, kind])
+			var area := Chart.Discovery.coordinate(Vector3.ZERO,key*Chart.SIZE)
+			icons.append([spot, kind, linked.has(Journey.Waypoints.key(area))])
 		elif kind == Chart.HOUSE:
 			var north := y < Chart.SIDE - 1 and cells[i + Chart.SIDE] == Chart.HOUSE
 			var south := y > 0 and cells[i - Chart.SIDE] == Chart.HOUSE
@@ -182,7 +186,7 @@ func _draw() -> void:
 			continue
 		draw_texture_rect(_tile(key), rect, false)
 		for icon in symbols[key]:
-			icons.append([corner + icon[0] * _scale(), icon[1]])
+			icons.append([corner + icon[0] * _scale(), icon[1], icon[2]])
 	# At regional scales label only sectors actually entered by this traveler.
 	if _scale() <= 0.5:
 		for point: Vector2i in journal.sectors:
@@ -205,7 +209,7 @@ func _draw() -> void:
 		if icon[1] == Chart.SHRINE:
 			var radius := 10 if _scale() >= 1.0 else 5
 			_diamond(p, radius, HUD.INK)
-			_diamond(p, radius - 2, HUD.GOLD)
+			_diamond(p, radius - 2, HUD.MINT if icon[2] else HUD.GOLD)
 			if radius >= 10:
 				_diamond(p, 4, HUD.INK)
 		elif _scale() >= 1.0:
@@ -260,6 +264,10 @@ func _frame() -> void:
 	_text(105, 431, "Shrine", HUD.PAPER)
 	_arch(Vector2(171, 426))
 	_text(183,431,"Gate",HUD.PAPER)
+	draw_rect(ROUTES,HUD.PANEL)
+	_diamond(Vector2(313,426),7,HUD.MINT)
+	_diamond(Vector2(313,426),3,HUD.INK)
+	_text(330,431,"Waypoints  •  %d" % linked.size(),HUD.MINT,14)
 	for i in 8:
 		var x := 18+i*78
 		for palette in 8:

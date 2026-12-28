@@ -2,7 +2,7 @@ extends Node
 ## The web shell owns the touch overlay. The game owns all actions.
 signal display_changed(full: bool)
 const KEYS := {
-	"stats": KEY_U, "armor": KEY_G, "sort": KEY_O,
+	"enhance": KEY_X, "travel": KEY_F, "stats": KEY_U, "armor": KEY_G, "sort": KEY_O,
 	"skills": KEY_P, "recipes": KEY_R, "berry": KEY_V, "bag": KEY_I, "map": KEY_M, "journal": KEY_L, "swap": KEY_Q, "heal": KEY_H,
 	"back": KEY_BACKSPACE, "menu": KEY_F1, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
 	"title": KEY_T, "craft": KEY_C, "style": KEY_B, "retry": KEY_R,

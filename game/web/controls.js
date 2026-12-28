@@ -17,13 +17,15 @@
 		fallen: [[], []],
 		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
 		offline: [['bag', 'map', 'retry', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
+		enhance: [[], ['up','confirm','down','back']],
+		travel: [['left','right'], ['up','confirm','down','back']],
 		stats: [[], ['up','confirm','down','back']],
 		armor: [[], ['up','confirm','down','back']],
 		skills: [['left','right'], ['up','confirm','down','back']],
 		recipes: [[], ['up','confirm','down','back']],
 		bag: [['stats','skills','armor','recipes','sort','style','title'], ['up', 'left', 'right', 'down', 'confirm', 'drop', 'back']],
 		bank: [['tab','sort'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
-		map: [['minus', 'plus'], ['center', 'back']],
+		map: [['minus', 'plus'], ['center', 'travel', 'back']],
 		shop: [['journal','sell','repair'], ['one', 'two', 'three', 'four', 'back']],
 		counter: [[], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		journal: [['left'], ['right', 'confirm', 'retry', 'back']],
@@ -273,6 +275,8 @@
 			const label = action === 'confirm' && mode === 'bag' ? 'Equip / use'
 				: action === 'confirm' && ['skills','stats'].includes(mode) ? 'Spend'
 				: action === 'confirm' && mode === 'armor' ? 'Craft'
+				: action === 'confirm' && mode === 'enhance' ? 'Apply'
+				: action === 'confirm' && mode === 'travel' ? 'Travel'
 				: action === 'confirm' && mode === 'recipes' ? 'Make'
 				: action === 'confirm' && mode === 'bank' ? 'Move'
 				: action === 'confirm' && mode === 'gate' ? 'Enter'

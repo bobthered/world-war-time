@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added fast travel between lantern shrines visited during the current life. The map marks linked shrines and lists fares and destination levels. Travel checks combat and local terrain before saving the charge and arrival together. Unexplored ground stays hidden.
+- Added zero to five sockets by weapon rarity, five craftable crystals, colored swing trails, poison, cold and branching lightning. Crystals work alongside rolled elements and upgrades. Players can extract, refit, sell and bank them.
+- Added keyboard, mouse and touch controls for both menus. Expanded gameplay checks for offline travel, payment failures, death, vaults, old saves, crystal effects and kill rewards.
 - Added shoreline fishing with a visible float, a timed reel and eight edible, tradable catches. Each of the 64 roaming species now drops a distinct trophy. Added elite trophies and recovery for full bags.
 - Added five craftable armor pieces that appear on the traveler. Preserved existing shell vests and reinforcement. Bag and vault sorting now consolidates stacks and keeps the selected weapon equipped. Separated stat spending from the skill trees on desktop and touch.
 - Increased sprint speed from 8.6 to 15.5 m/s at the existing stamina drain. Kept rolling unchanged.

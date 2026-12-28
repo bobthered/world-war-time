@@ -52,6 +52,9 @@ var bar: Sprite3D
 var signal_ring: MeshInstance3D
 var ring_paint: StandardMaterial3D
 var chilled := 0.0
+var venom := 0
+var pulses := 0
+var poison_clock := 0.0
 var alerted := false
 var behavior: String
 var speed: float
@@ -305,6 +308,43 @@ func parried() -> void:
 	_expose(1.28 if tough else 1.55)
 	stagger = 1.25
 	push = -aim * 3
+
+
+func infuse(crystals: Array, dealt: int, finisher: bool) -> void:
+	if dealt<=0 or health<=0:
+		return
+	if "Rime" in crystals and not tough:
+		chilled = 2.0
+		if finisher:
+			_expose(0.6)
+			stagger = 0.6
+	if "Venom" in crystals:
+		# Hits refresh the dose. Rapid hits must not postpone the next tick.
+		if pulses==0:
+			poison_clock = 1.0
+		venom = maxi(1,roundi(dealt*0.10))
+		pulses = 3
+
+
+func poison_tick(delta: float) -> bool:
+	if pulses<=0 or health<=0:
+		return false
+	poison_clock -= delta
+	if poison_clock>0.00001:
+		return false
+	poison_clock += 1.0
+	pulses -= 1
+	# Guarded phases still block damage. Poison never interrupts an attack.
+	if not reachable() or (tough and not opening()):
+		return false
+	health = maxi(0,health-venom)
+	if not health:
+		_die(Vector3.UP)
+		return true
+	flash = 0.15
+	body_paint.set_shader_parameter("impact",Color(0.47,1.0,0.12,0.85))
+	_health_bar()
+	return false
 
 
 func damage(amount: int, away: Vector3, element := "") -> bool:

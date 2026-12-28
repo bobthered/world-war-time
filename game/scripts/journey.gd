@@ -3,6 +3,7 @@ extends RefCounted
 ## snapshots allow recovery if a write is interrupted, including on Windows.
 const SLOTS := 3
 const STARTING_LEVEL := 1
+const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
 const VERSION := 8
 const MAX_LEVEL := preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL
@@ -51,7 +52,7 @@ func max_stamina() -> int:
 
 func power() -> int:
 	var item := inventory.held()
-	var base: int = training.bonus(0) + item.damage + [0, 7, 18][item.rank]
+	var base := Inventory.Crystals.attack(training.bonus(0) + item.damage + [0, 7, 18][item.rank],item)
 	return roundi(base * 1.2) if style == 1 else base
 
 
@@ -394,6 +395,8 @@ func _read(number: int) -> Dictionary:
 		if not Inventory._integer(data.revision,1,9007199254740991):
 			continue
 		if not data.changes is Dictionary or not data.get("reinforced", false) is bool:
+			continue
+		if not Waypoints.valid(data.changes.get(Waypoints.KEY,{})):
 			continue
 		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, MAX_LEVEL) \
 				or not Inventory._integer(data.health, 1, 30000000) or not Inventory._integer(data.xp,0,9007199254740991):

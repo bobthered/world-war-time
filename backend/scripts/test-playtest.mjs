@@ -193,6 +193,13 @@ try {
 	await mode('map');
 	await page.waitForTimeout(350);
 	await shot('map');
+	await tap('travel');
+	await mode('travel');
+	await shot('travel');
+	await tap('back');
+	await mode('play');
+	await tap('map');
+	await mode('map');
 	await tap('plus');
 	await tap('back');
 	await mode('play');
@@ -210,6 +217,13 @@ try {
 	await page.waitForTimeout(350);
 	await shot('bag');
 	await tap('sort');
+	await canvasTap(481,113);
+	await mode('enhance');
+	await tap('down');
+	await tap('confirm');
+	await shot('enhance');
+	await tap('back');
+	await mode('bag');
 	for (const panel of ['stats','armor']) {
 		await tap(panel);
 		await mode(panel);
@@ -233,7 +247,7 @@ try {
 	await shot('recipes');
 	await tap('back');
 	await mode('bag');
-	console.log('PASS: Sorting, Stats, Armor, Skills and Recipes touch selection and return to bag');
+	console.log('PASS: Waypoints, sorting, Enhance, Stats, Armor, Skills and Recipes touch selection and return to bag');
 	await tap('title');
 	await mode('title');
 	await page.waitForTimeout(2100);

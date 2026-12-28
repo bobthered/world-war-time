@@ -6,6 +6,8 @@ const ROWS := 8
 const PACK_SIZE := PACK_COLS * ROWS
 const VAULT_SIZE := VAULT_COLS * ROWS
 const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
+const Crystals := preload("res://scripts/weapon_crystals.gd")
+static var crystals := {}
 const Goods := preload("res://scripts/field_goods.gd")
 const Market := preload("res://scripts/market.gd")
 const Catalog := preload("res://scripts/commissions.gd")
@@ -33,6 +35,8 @@ static var products := {}
 
 
 static func _static_init() -> void:
+	for i in Crystals.TYPES.size():
+		crystals[Crystals.item(i)] = i
 	for i in Catalog.LIST.size():
 		var name: String = Catalog.LIST[i][Catalog.MATERIAL]
 		FORAGE.append(name)
@@ -41,10 +45,12 @@ static func _static_init() -> void:
 
 
 static func capacity(kind: String) -> int:
-	return LIMIT.get(kind, 10 if materials.has(kind) or Goods.prices.has(kind) else (5 if products.has(kind) else 0))
+	return LIMIT.get(kind, 10 if materials.has(kind) or Goods.prices.has(kind) or crystals.has(kind) else (5 if products.has(kind) else 0))
 
 
 static func use_text(kind: String) -> String:
+	if crystals.has(kind):
+		return "Fit to your weapon in Bag / Enhance"
 	if Goods.prices.has(kind):
 		return Goods.hint(kind)
 	if materials.has(kind):
@@ -202,6 +208,8 @@ func quote(index: int, repair: bool) -> int:
 	var rank := FORAGE.find(item.kind)
 	if rank>=0:
 		return Market.material_price(rank,true)
+	if crystals.has(item.kind):
+		return 6
 	if Goods.prices.has(item.kind):
 		return Goods.prices[item.kind]
 	if products.has(item.kind):
@@ -386,6 +394,8 @@ func restore(data: Dictionary) -> bool:
 			if item == null:
 				continue
 			if not item is Dictionary or not item.get("kind") is String:
+				return false
+			if item.has("sockets") and (item.kind not in WEAPONS or not _integer(item.get("grade",1),1,2147483647) or not Crystals.valid(item)):
 				return false
 			if capacity(item.kind)>0:
 				var cap: int = capacity(item.kind) if carried else 2147483647

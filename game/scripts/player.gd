@@ -23,6 +23,8 @@ var attack_reach := 3.45
 var struck := {}
 var swing_weapon := -1
 var element := ""
+var sockets := []
+var arced := false
 var stride := 0.0
 var controls_enabled := true
 var journey: Journey
@@ -236,6 +238,9 @@ func swing(chop := false) -> bool:
 	struck.clear()
 	swing_weapon = journey.weapon
 	element = weapon.get("element","")
+	# A broken weapon can auto-equip its replacement partway through this swing.
+	sockets = weapon.get("sockets",[]).duplicate()
+	arced = false
 	swing_time = swing_length
 	# A quick second beat, then a deliberate pause before committing to the spin.
 	chain_length = swing_length + (0.055 if combo == 1 else 0.145) + link_window()
@@ -546,7 +551,10 @@ func _sweep(angle: float, t: float) -> void:
 	elif combo == 3:
 		span = angle-blade_angle(combo,t-0.28)
 	var tint := Color("5ee3dc") if swing_weapon == 0 else Color("ffad54")
-	if element:
+	if sockets:
+		var crystal := Journey.Inventory.Crystals.TYPES.find(sockets[(combo-1)%sockets.size()])
+		tint = Color(Journey.Inventory.Crystals.COLORS[crystal])
+	elif element:
 		tint = {"Ember":Color("ff7036"),"Frost":Color("84daff"),"Storm":Color("c79afe")}[element]
 	elif combo == 3:
 		tint = Color("ff5381")

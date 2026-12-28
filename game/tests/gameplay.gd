@@ -75,6 +75,8 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	if not await _fast_travel() or not await _crystals():
+		return false
 	if not await _fieldcraft(start):
 		return false
 	if not await _errands():
@@ -376,6 +378,157 @@ func run(scene: World) -> bool:
 	check(upgraded.save() and upgraded.open(test.folder, 3) and upgraded.level == 1
 		and upgraded.health == 93 and upgraded.stamina == 97 and upgraded.bag.Wood == 9
 		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Level-zero save migration")
+	return not failed
+
+
+func _fast_travel() -> bool:
+	const W := World.Waypoints
+	var original := game.journey
+	game.saves_enabled = false
+	var data := Journey.new()
+	game._enter(data)
+	if not await _loaded(): return false
+	var home := Vector2i.ZERO
+	var east := Vector2i.RIGHT
+	check(W.destinations(data,home).is_empty() and not W.nearby(game),"Spawn linked unseen shrines")
+	for invalid in ["1,2",{"1,2":{}},{"1,2":{"town":true,"danger":-1}},{"x,0":{"town":false,"danger":1}}]:
+		check(not W.valid(invalid),"Invalid waypoint data accepted")
+	check(W.fare(home,east)==5 and W.fare(home,Vector2i(-3,-4))==13,"Waypoint pricing")
+	_place(game._local(W.CENTER)+Vector3.BACK*2)
+	game.tap_game(game.hud.TRAVEL.get_center())
+	check(game.hud.page=="travel" and W.known(data,home) and game.hud.routes.is_empty(),"First lantern link")
+	_key(KEY_BACKSPACE)
+	check(W.travel(game,east).contains("linked"),"Unseen shrine allowed")
+	# Simulate a separate physical visit to the other cached shrine.
+	data.anchor = game._key(Vector3.ZERO,W.location(east))*game.SIZE
+	data.offset = Vector2(16,-14)
+	game._enter(data)
+	if not await _loaded(): return false
+	await _frames(8)
+	var folder := original.folder.path_join("travel")
+	data.folder = folder
+	check(game.sector==east and W.known(data,east) and W.destinations(data,east).size()==1,"Did not link east")
+	check(W.travel(game,home).contains("more coins"),"Unpaid journey")
+	data.inventory.exchange({},{"Coins":14})
+	game.battle_hold = 1
+	check(W.travel(game,home).contains("combat") and data.bag.Coins==14,"Combat escape")
+	game.battle_hold = 0
+	var old_anchor := data.anchor
+	var old_offset := data.offset
+	data.folder = original._path(1,original.revision%2)
+	check(W.travel(game,home)!="" and data.bag.Coins==14 and data.anchor==old_anchor and data.offset==old_offset,"Failed save charged fare or moved traveler")
+	data.folder = folder
+	check(data.save(),"Failed to save visited shrines")
+	_key(KEY_M)
+	await _frames(2)
+	game.tap_game(game.atlas.ROUTES.get_center())
+	check(game.paused and not game.atlas.visible and game.hud.page=="travel","Map routes did not open")
+	game.tap_game(game.hud._route_rect(0).get_center())
+	game.tap_game(game.hud.BUY.get_center())
+	if not await _loaded(): return false
+	var restored := Journey.new()
+	check(restored.open(folder,1) and restored.bag.Coins==9 and W.known(restored,home) and W.known(restored,east),"Travel snapshot lost fare or destinations")
+	check(game.sector==home and W.nearby(game) and data.bag.Coins==9 and not data.chart.revealed(Vector2i(800,400)),"Travel revealed route or failed")
+	_key(KEY_F)
+	_key(KEY_ENTER)
+	if not await _loaded(): return false
+	check(game.sector==east and data.bag.Coins==4 and not game._water(game.player.position),"Round trip or charge")
+	data.restart_life()
+	check(W.destinations(data,home).is_empty() and not W.known(original,east),"Waypoint leaked across lives or slots")
+	game.saves_enabled = true
+	game._enter(original)
+	if not await _loaded(): return false
+	if not failed: print("PASS: linked shrines, price, offline round trip, unseen route, save failure, combat and death")
+	return not failed
+
+
+func _crystals() -> bool:
+	const Gems := Journey.Inventory.Crystals
+	var data := Journey.new()
+	var inv := data.inventory
+	var limits := [0,1,2,3,3,4,4,5]
+	for grade in 8:
+		inv.held().grade = grade+1
+		check(Gems.capacity(inv.held())==limits[grade],"Socket capacity")
+	inv.held().grade = 1
+	inv.exchange({},{"Iron":1,"Mantis blade":1,"Coins":3})
+	Gems.change(inv,0)
+	check(inv.totals().Iron==1 and not inv.held().has("sockets"),"Common blade took a crystal")
+	inv.held().grade = 2
+	Gems.change(inv,0)
+	check(data.power()==19 and inv.held().damage==16 and inv.totals().Iron==0,"Force changed the base roll or paid wrong cost")
+	inv.exchange({},Gems.COST[1])
+	Gems.change(inv,1)
+	check(inv.held().sockets==["Force"] and data.bag.Resin==1,"Overfilled weapon")
+	inv.held().grade = 8
+	inv.held().element = "Storm"
+	for index in range(1,5):
+		if index>1: inv.exchange({},Gems.COST[index])
+		Gems.change(inv,index)
+	check(inv.held().sockets==Gems.TYPES and inv.held().element=="Storm","Element or crystals lost")
+	Gems.change(inv,2)
+	check(data.bag.get("Rime crystal")==1 and data.bag.Coins==0 and inv.held().sockets.size()==4,"Extraction")
+	Gems.change(inv,2)
+	check(not data.bag.has("Rime crystal") and inv.held().sockets.size()==5,"Refitting")
+	var previous := inv.pack
+	inv.exchange({},{"Coins":4})
+	for i in inv.pack.size():
+		if inv.pack[i]==null:
+			inv.pack[i] = {"kind":"Wood","count":20}
+	Gems.change(inv,2)
+	check(inv.totals().Coins==4 and inv.held().sockets.size()==5,"Full bag ate a crystal or fee")
+	inv.pack = previous
+	var expected := inv.held().duplicate(true)
+	inv.transfer(inv.equipped,false)
+	data.open(game.journey.folder.path_join("crystals"),1)
+	check(data.save() and data.open(data.folder,1),"Socket reload")
+	data.restart_life()
+	inv = data.inventory
+	inv.transfer(0,true)
+	inv.cycle()
+	check(inv.held()==expected,"Banked weapon lost gems at death")
+	for bad in [["Arc","Arc"],["Fake"],"Rime",[false],["Blaze","Arc","Force","Venom","Rime","Arc"]]:
+		var snapshot := {"version":8,"pack":inv.snapshot(inv.pack).duplicate(true),"vault":inv.snapshot(inv.vault),"equipped":0}
+		snapshot.pack[0].sockets = bad
+		check(not Journey.Inventory.new().restore(snapshot),"Invalid crystal list loaded")
+	var original := game.journey
+	game.saves_enabled = false
+	game._enter(data)
+	if not await _loaded(): return false
+	var hero = game.player
+	var chunk: World.Chunk = game.chunks[game._key(hero.position,game.origin)]
+	var targets := []
+	for i in 3:
+		var enemy := World.Beetle.new()
+		enemy.setup("crystal-test-%d"%i,hero.position-chunk.position+Vector3.BACK*(2+4*i),game.paint.duplicate())
+		chunk.add_child(enemy)
+		enemy.stagger = 2
+		targets.append(enemy)
+	hero.direction = Vector3.BACK
+	hero.swing_power = 20
+	hero.combo = 3
+	targets[1].health = 8
+	game._strike()
+	check(targets[0].health==19 and targets[0].chilled==2.0 and targets[0].stagger==0.6,"Blaze or Rime")
+	check(targets[1].health==0 and targets[2].health==39 and data.xp==25,"Arc hops, damage or kill rewards")
+	check(inv.held().durability==79,"Arc caused extra wear")
+	targets[0].health = 2
+	game._physics_process(1.01)
+	check(targets[0].health==0 and data.level==2 and data.xp==20 and data.bag.get("Beetle horn")==2,"Poison kill or loot")
+	game._defeat(targets[0])
+	check(data.xp==20 and data.bag.get("Beetle horn")==2,"Rewarded kill twice")
+	var guard: World.Beetle = targets[2]
+	guard.tough = true
+	guard.stagger = 0
+	guard.cooldown = 0
+	var before := guard.health
+	guard.infuse(Gems.TYPES,20,true)
+	guard.poison_tick(1)
+	check(guard.health==before and guard.stagger==0,"Crystals bypassed elite guard")
+	game.saves_enabled = true
+	game._enter(original)
+	if not await _loaded(): return false
+	if not failed: print("PASS: all socket grades, fitting, extraction, legacy rolls, invalid saves, banking, status effects and chain kills")
 	return not failed
 
 

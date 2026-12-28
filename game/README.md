@@ -46,6 +46,16 @@ Each slot charts terrain within roughly 26 metres of the traveler in two-metre c
 
 Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
 
+### Fast travel
+
+Walk within 4.2 metres of a lantern shrine to link it. Try the lantern just north of your starting position, then find one in another sector. Each sector has a shrine near its center. Gold shrine diamonds turn mint when linked. Links belong to the current life in this save slot. After dying, visit the lanterns again.
+
+Choose **Map → Waypoints** or press **F** to review linked destinations, their levels and fares. To depart, stand by a linked lantern outside combat, choose **Travel**, select a destination and confirm with **Travel** or **Enter**. Rest remains available as a separate interaction. A trip costs 3 coins plus 2 for every 800 metres of straight-line distance, rounding the distance up. One sector east costs 5 coins. One east and one north costs 7.
+
+Travel works offline when the destination and its surrounding sectors are fully cached. Missing terrain or a failed save cancels the fare. The trip reveals no terrain between the two shrines.
+
+![Linked shrines with danger levels and fares in a test save](docs/waypoints.png)
+
 ## Your first playthrough
 
 Three strokes of the bell were supposed to end the war. Only two rang. In the [illustrated prologue](art/prologue.md), Orrin, Vale, Nell and Mira tell you what happened in Lantern Vale. Your first lead is Mira’s wolf bounty, west of the starting shrine.
@@ -83,7 +93,9 @@ Approach the maple just above and left of the starting spot. Press **Q** to equi
 | H / V | Use an herb for 35 HP or blue berries for 55 stamina |
 | U / P / G / R in the bag | Open Stats, Skills, Armor or Recipes |
 | O in the bag or bank | Sort the selected grid |
+| X in the bag | Enhance the equipped weapon or remove a crystal |
 | M | Open or close the world map |
+| F | Review waypoints and travel from a linked lantern |
 | F1 | Pause or resume. Choose Controls for the keyboard and mouse guide |
 | Backspace | Go back without leaving fullscreen |
 | I | Pause and open or close the inventory and playthrough menu |
@@ -128,6 +140,24 @@ Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
 - **Bag → Armor → Shell vest** (shortcut **I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
 - **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.
+
+### Weapon crystals
+
+Equip a sword or axe. Open **Bag → Enhance** (**I**, then **X**) to see how many crystals it holds. Common weapons have no sockets. Fine has one, Rare two, Epic and Legendary three, Mythic and Astral four, and Eternal five. The weapon keeps its original rolls, element, honing and other upgrades.
+
+Choose a crystal and select **Craft & fit**. Each weapon accepts one of each type. If you have a loose crystal, **Fit** uses it first.
+
+| Crystal | Ingredients | Effect |
+| --- | --- | --- |
+| Force | 1 Iron, 1 Mantis blade from a straw mantis | Adds 20% attack before style and combo bonuses. |
+| Blaze | 1 Resin, 1 Sunstone | Adds 25% fire damage to a direct strike. |
+| Rime | 1 Salt, 1 Quartz | Slows ordinary foes for 2 seconds. The third combo hit also stuns them for 0.6 seconds. |
+| Venom | 2 Herbs, 1 Fang | Deals 10% of the hit each second for 3 seconds. Another hit refreshes the dose. |
+| Arc | 1 Moonstone, 1 Iron | Once per swing, lightning can jump to two more foes within 8 metres per jump, dealing 50% then 25% of swing power. Obstacles stop the bolt. |
+
+Elite guards still block damage. **Remove** costs 3 coins and needs room in the bag. You can reuse loose crystals, sell them for 6 coins each or bank them. Fitted crystals stay with banked weapons and are lost when a weapon breaks. Remove valuable crystals before selling a weapon.
+
+![Three crystals fitted to an Eternal sword in a test save](docs/enhance.png)
 
 ### The Western Hunt
 
@@ -385,6 +415,8 @@ The test starts the world scene at (794, 400) metres using an isolated test cach
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two meadow encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
+
+The gameplay checks also visit two lanterns, travel in both directions offline and verify fare rollback, hidden terrain and death resets. They exercise all socket counts, removal with a full bag, vault persistence, malformed saves and kill rewards from lightning and poison.
 
 The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. The progression checks simulate levels 1,000, 10,000 and 100,000, spend points, reload gear and verify every skill rank. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
 

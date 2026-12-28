@@ -11,6 +11,12 @@ const RED := Color("f05c60")
 const Market := preload("res://scripts/market.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
+const Crystals := Inventory.Crystals
+const Waypoints := preload("res://scripts/waypoints.gd")
+const TRAVEL := Rect2(476,119,155,38)
+const ENHANCE := Rect2(407,94,171,45)
+const ROUTE_ROWS := 5
+var routes := []
 const SORT := Rect2(316,32,142,34)
 const MENU_BUTTON := Rect2(533,75,98,36)
 const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal"]
@@ -19,6 +25,7 @@ const KEYS := [
 	["WASD / Arrows","Move"],["Shift","Toggle sprint"],["Space","Roll"],
 	["J / Left click","Attack, interact or fish"],["K / Right click","Guard or parry"],
 	["Q   /   H   /   V","Swap weapon, heal, eat berry"],["I   /   M   /   L","Bag, map, journal"],
+	["F   /   X in bag","Fast travel, enhance weapon"],
 	["F1   /   Backspace","Menu, go back"],["F11 / Alt+Enter","Toggle fullscreen"]
 ]
 const TOUCH := [
@@ -26,6 +33,7 @@ const TOUCH := [
 	["Strike","Attack, talk, gather, chop or fish"],["Guard","Hold to block. Tap late to parry."],
 	["Switch","Cycle weapons"],["Heal   /   Berry","Restore health or stamina"],
 	["Bag","Stats, skills, armor and crafting"],["Map   /   Journal","Explore and track quests"],
+	["Travel   /   Enhance","Use a shrine, fit bag crystals"],
 	["Back","Return to the previous screen"]
 ]
 var pause_page := ""
@@ -228,9 +236,9 @@ func _pause_menu() -> void:
 	_button(HELP_BACK,"‹   Back")
 	var rows := TOUCH if PlaytestControls.touch else KEYS
 	for i in rows.size():
-		var y := 125+i*30
+		var y := 124+i*27
 		if i%2 == 0:
-			_box(73,y-19,494,28,PANEL)
+			_box(73,y-19,494,26,PANEL)
 		_text(85,y,rows[i][0],GOLD,14)
 		_text(272,y,rows[i][1],PAPER,14)
 	_box(73,383,494,1,LINE)
@@ -262,6 +270,9 @@ func tap_panel(point: Vector2) -> void:
 			world._command(KEY_2 + floori((point.y - 232) / 32))
 		elif Rect2(74,334,492,37).has_point(point):
 			world._command(KEY_5 if point.x < 324 else KEY_6)
+		return
+	if not banking and ENHANCE.has_point(point):
+		world._command(KEY_X)
 		return
 	if SORT.has_point(point):
 		world._command(KEY_O)
@@ -383,6 +394,8 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
+		if Waypoints.nearby(world) and not world.paused:
+			_button(TRAVEL,"Travel" if PlaytestControls.touch else "F   Fast travel",true)
 		_button(MENU_BUTTON,"    Menu")
 		for y in [88,92,96]:
 			_box(548,y,12,2,MINT)
@@ -457,6 +470,8 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 		if item:
 			var resource := Inventory.FORAGE.find(item.kind)
 			var icon: Array = ICONS.get(item.kind,ICONS[Inventory.FORAGE[2+resource%6]] if resource>7 else ICONS["Tonic"])
+			if item.kind in Inventory.crystals:
+				icon = ["    g","   gwg","  gwwgg"," ggwwggg","  ggggg","   ggg","    g"]
 			if item.kind in Inventory.Goods.prices:
 				resource = 8 + posmod(item.kind.hash(),24)
 				if item.kind in Inventory.Goods.FISH:
@@ -464,6 +479,9 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 				else:
 					icon = ["b       b","bg     gb"," gg   gg","  ggggg","  bgwgb","   bgb","    b"]
 			var accent := Color(Inventory.COLORS[resource]) if resource >= 0 and resource<8 else Color.from_hsv(fposmod(resource*0.618,1.0),0.65,1)
+			if item.kind in Inventory.crystals:
+				resource = 1
+				accent = Color(Crystals.COLORS[Inventory.crystals[item.kind]])
 			var scale_px := 4 if footprint.x == 2 else 2
 			for row in icon.size():
 				for col in icon[row].length():
@@ -478,6 +496,10 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 					_box(x+5+star*7,y+h-6,5,4,GOLD)
 			if item.get("grade",1) > 1:
 				_box(x+2,y+2,w-4,2,Color(Inventory.COLORS[mini(item.grade-1,7)]))
+			for j in Crystals.capacity(item):
+				var fitted: Array = item.get("sockets",[])
+				var shade := Color(Crystals.COLORS[Crystals.TYPES.find(fitted[j])]) if j<fitted.size() else SOFT
+				_box(x+3+j*4,y+h-4,3,3,shade)
 			if i == equipped:
 				_box(x+1,y+2,3,h-4,MINT)
 	if focused:
@@ -504,7 +526,10 @@ func _inventory(data) -> void:
 		_text(60,402,"Only banked items survive death. All banks share this slot’s vault.",SOFT,13)
 	else:
 		_text(273,106,"EQUIPPED",MINT,12)
-		_text(273,130,"Q    " + data.gear(),PAPER,14)
+		_text(273,129,data.gear(),PAPER,12)
+		var weapon: Dictionary = inv.held()
+		var key_hint := "" if PlaytestControls.touch else "X   "
+		_button(ENHANCE,key_hint+"Enhance  %d/%d" % [weapon.get("sockets",[]).size(),Crystals.capacity(weapon)],Crystals.capacity(weapon)>0)
 		_text(273,152,"H    Herbs × %d      V    Berries × %d   +%d SP" % [data.bag.Herbs,data.bag.Berries,data.berry_energy()],SOFT,12)
 		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
 		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
@@ -532,10 +557,11 @@ func _inventory(data) -> void:
 	elif item and item.kind == "Shield":
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
-		var special: String = {"":"", "Ember":"Ember adds fire damage", "Frost":"Frost slows pursuit", "Storm":"Storm +5 SP per hit"}[item.get("element","")]
-		_text(60,333,"%s %s  ·  %s   %s" % [Inventory.rarity(item),item.kind,["Plain","Tempered","Sunforged"][item.rank],special],GOLD,13)
+		var special: String = item.get("element","")
+		var gems: Array = item.get("sockets",[])
+		_text(60,333,"%s %s  ·  %s  %s   •   %d/%d  %s" % [Inventory.rarity(item),item.kind,["Plain","Tempered","Sunforged"][item.rank],special,gems.size(),Crystals.capacity(item)," / ".join(gems)],GOLD,12)
 		detail = "%d dmg    %d SP    %.2f s    %.2f m    Wear %d/%d" % [
-			item.damage+[0,7,18][item.rank],maxi(1,item.cost-data.training.effect(Training.GRIP)),world.player.swing_duration(item),Inventory.reach(item),
+			Crystals.attack(item.damage+[0,7,18][item.rank],item),maxi(1,item.cost-data.training.effect(Training.GRIP)),world.player.swing_duration(item),Inventory.reach(item),
 			item.durability,Inventory.DURABILITY[item.kind]]
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)
@@ -567,7 +593,7 @@ func _counter(data) -> void:
 	_text(294,139,"%d coins available" % data.bag.Coins,GOLD,14)
 	_text(294,174,("Equipped   •   " if inv.equipped == Inventory.anchor(inv.pack,cell) else "") + (item.kind if item else "Empty cell"),PAPER,17)
 	if item and item.kind in Inventory.WEAPONS:
-		_text(294,203,"%s   •   %d damage" % [Inventory.rarity(item),item.damage+[0,7,18][item.rank]],SOFT)
+		_text(294,203,"%s   •   %d damage" % [Inventory.rarity(item),Crystals.attack(item.damage+[0,7,18][item.rank],item)],SOFT)
 		_text(294,229,"Durability    %d / %d" % [item.durability,Inventory.DURABILITY[item.kind]],SOFT)
 	elif item and item.kind == "Shield":
 		_text(294,203,"Defense   +%d" % item.defense,SOFT)
@@ -661,10 +687,19 @@ func _batch_rect(i: int) -> Rect2:
 
 func page_key(key: Key) -> void:
 	info = ""
+	if page=="travel":
+		if routes.is_empty():
+			return
+		match key:
+			KEY_UP,KEY_W: row = posmod(row-1,routes.size())
+			KEY_DOWN,KEY_S: row = (row+1)%routes.size()
+			KEY_LEFT,KEY_A: row = maxi(0,row-ROUTE_ROWS)
+			KEY_RIGHT,KEY_D: row = mini(routes.size()-1,row+ROUTE_ROWS)
+		return
 	if page == "recipes":
 		catalog_key(key,false)
 		return
-	var count := 5 if page=="armor" else 4
+	var count := 5 if page in ["armor","enhance"] else 4
 	match key:
 		KEY_TAB:
 			row = (row+1)%count
@@ -685,7 +720,7 @@ func page_key(key: Key) -> void:
 
 
 func _choice(i: int) -> Rect2:
-	var spacing := 54 if page=="armor" else 66
+	var spacing := 54 if page in ["armor","enhance"] else 66
 	return Rect2(48,86+i*spacing,544,spacing-5)
 
 
@@ -693,6 +728,19 @@ func page_tap(point: Vector2) -> void:
 	info = ""
 	if page == "recipes":
 		_catalog_tap(point,false)
+		return
+	if page=="travel":
+		if BUY.has_point(point):
+			world._command(KEY_ENTER)
+		elif PREV.has_point(point):
+			page_key(KEY_LEFT)
+		elif NEXT.has_point(point):
+			page_key(KEY_RIGHT)
+		else:
+			for i in ROUTE_ROWS:
+				var index := row/ROUTE_ROWS*ROUTE_ROWS+i
+				if index<routes.size() and _route_rect(i).has_point(point):
+					row = index
 		return
 	if BUY.has_point(point):
 		world._command(KEY_ENTER)
@@ -708,7 +756,7 @@ func page_tap(point: Vector2) -> void:
 				col = node
 				return
 	else:
-		for i in (5 if page=="armor" else 4):
+		for i in (5 if page in ["armor","enhance"] else 4):
 			if _choice(i).has_point(point):
 				row = i
 				return
@@ -749,6 +797,90 @@ func _armor(data) -> void:
 	_text(49,407,"Hunt for trophies. Buy materials in town.",SOFT,13)
 	_text(49,441,info,GOLD,14)
 	_button(BUY,"Equipped" if data.wearing(row) else "Craft & equip",not data.wearing(row))
+
+
+func _enhance(data) -> void:
+	var blade: Dictionary = data.inventory.held()
+	var gems: Array = blade.get("sockets",[])
+	var limit := Crystals.capacity(blade)
+	var bag: Dictionary = data.bag
+	var label: String = Inventory.rarity(blade)+" "+blade.kind if data.weapon>=0 else "Fists"
+	_text(48,51,"Enhance",PAPER,21)
+	_text(169,50,label,GOLD,15)
+	_text(48,73,"%d / %d sockets    •    %d coins" % [gems.size(),limit,bag.Coins],SOFT,13)
+	if blade.get("element",""):
+		_text(305,73,"Element    "+blade.element,MINT,13)
+	for i in Crystals.TYPES.size():
+		var y := _choice_back(i)
+		var color := Color(Crystals.COLORS[i])
+		var kind: String = Crystals.TYPES[i]
+		draw_colored_polygon(PackedVector2Array([Vector2(63,y),Vector2(72,y-12),Vector2(81,y),Vector2(72,y+12)]),color)
+		_text(90,y-3,kind,color,16)
+		_text(90,y+15,Crystals.EFFECT[i],PAPER,13)
+		var parts := PackedStringArray()
+		for material in Crystals.COST[i]:
+			parts.append("%s  %d/%d" % [material,bag.get(material,0),Crystals.COST[i][material]])
+		var owned: int = bag.get(Crystals.item(i),0)
+		var detail := "%d in bag" % owned if owned else "    ".join(parts)
+		_text(175,y-3,"Fitted" if kind in gems else detail,MINT if kind in gems else SOFT,13)
+		if kind in gems:
+			_text(522,y+5,"◆",MINT,16,true)
+	var action := Crystals.action(blade,bag,row)
+	var hint := "One of each type per weapon."
+	if not limit:
+		hint = "Equip a Fine or rarer weapon."
+	elif action=="Remove":
+		hint = "Return to bag for %d coins." % Crystals.REMOVE
+	elif limit==gems.size():
+		hint = "Full. Select a fitted crystal to remove it."
+	_text(49,384,hint,PAPER,14)
+	_text(49,405,"Crystals are lost if the weapon breaks.",SOFT,13)
+	_button(BUY,action,limit>0 and (action=="Remove" or gems.size()<limit))
+	_text(49,440,info if info else "Sockets by rarity    0 Common    1 Fine    2 Rare    3 Epic+    4 Mythic+    5 Eternal",GOLD if info else SOFT,12)
+
+
+func open_routes() -> void:
+	routes = Waypoints.destinations(world.journey,world.sector)
+	menu = true
+	page = "travel"
+	info = ""
+	row = 0
+	discard_pending = false
+
+
+func _route_rect(i: int) -> Rect2:
+	return Rect2(51,121+i*48,538,43)
+
+
+func _waypoints(data) -> void:
+	var reason := Waypoints.blocked(world)
+	_text(49,54,"Fast travel",PAPER,23)
+	_text(212,52,"Sector %d, %d" % [world.sector.x,world.sector.y],MINT,15)
+	_text(455,94,"%d coins" % data.bag.Coins,GOLD,16)
+	if routes.is_empty():
+		_text(320,211,"No other shrines linked",GOLD,19,true)
+		_text(320,244,"Walk up to a lantern shrine to link it for this life.",PAPER,14,true)
+		_text(320,268,"Gold diamonds mark shrines. Linked ones turn mint.",SOFT,14,true)
+	else:
+		var current := row/ROUTE_ROWS
+		_button(PREV,"‹")
+		_button(NEXT,"›")
+		_text(160,93,"%d / %d"%[current+1,ceili(float(routes.size())/ROUTE_ROWS)],MINT,14,true)
+		for i in ROUTE_ROWS:
+			var index := current*ROUTE_ROWS+i
+			if index>=routes.size(): break
+			var entry: Dictionary = routes[index]
+			var rect := _route_rect(i)
+			draw_rect(rect,Color("403144") if index==row else PANEL)
+			draw_rect(rect,GOLD if index==row else LINE,false,2 if index==row else 1)
+			var y := int(rect.get_center().y)+5
+			_text(65,y,entry.label,PAPER,15)
+			_text(212,y,Waypoints.key(entry.area),MINT,14)
+			_text(359,y,"Lv %d"%entry.danger,SOFT,14)
+			_text(518,y,"%d coins"%entry.fare,GOLD if data.bag.Coins>=entry.fare else RED,14,true)
+		_button(BUY,"Travel",data.bag.Coins>=routes[row].fare and reason.is_empty())
+	_text(51,405,info if info else reason,GOLD,12)
+	_text(51,436,"Depart at a shrine   •   3 coins + 2 per 800 m, rounded up",SOFT,13)
 
 
 func _stats(data) -> void:
@@ -828,6 +960,8 @@ func _training_page(data) -> void:
 		"stats": _stats(data)
 		"skills": _skill_tree(data)
 		"armor": _armor(data)
+		"enhance": _enhance(data)
+		"travel": _waypoints(data)
 		_: _catalog(data,false)
 
 

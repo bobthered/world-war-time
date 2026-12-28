@@ -1,5 +1,6 @@
 extends "res://scripts/stage.gd"
 
+const Waypoints := preload("res://scripts/waypoints.gd")
 const People := preload("res://scripts/people.gd")
 const Errands := preload("res://scripts/errands.gd")
 const Cache := preload("res://scripts/world_cache.gd")
@@ -311,6 +312,8 @@ func _process(delta: float) -> void:
 		prompt_interval = 0.08
 		if not arena and not room:
 			_region()
+			if Waypoints.discover(self):
+				_feedback("Waypoint linked   •   Shrine "+Waypoints.key(sector))
 		_nearest()
 		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			sound.score("boss", int(arena.definition.tier))
@@ -570,6 +573,9 @@ func tap_game(point: Vector2) -> bool:
 	elif book.visible:
 		book.tap(point)
 	elif atlas.visible:
+		if atlas.ROUTES.has_point(point):
+			_command(KEY_F)
+			return true
 		if not atlas.BACK.has_point(point):
 			return false
 		_command(KEY_BACKSPACE)
@@ -577,6 +583,8 @@ func tap_game(point: Vector2) -> bool:
 		hud.tap_panel(point)
 	elif hud.pause_page:
 		hud.tap_menu(point)
+	elif Waypoints.nearby(self) and hud.TRAVEL.has_point(point):
+		_command(KEY_F)
 	elif started and hud.MENU_BUTTON.has_point(point):
 		_command(KEY_F1)
 	else:
@@ -617,12 +625,31 @@ func _command(key: Key) -> void:
 	if key == KEY_L and started and not paused:
 		book.open("journal")
 		return
+	if key==KEY_F and started and not hud.menu and not hud.shop and not arena and not room:
+		atlas.hide()
+		if Waypoints.discover(self):
+			_save()
+		hud.open_routes()
+		_status()
+		return
 	if hud.menu and hud.page:
-		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R,KEY_U,KEY_G]:
+		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R,KEY_U,KEY_G,KEY_X,KEY_F]:
+			if hud.page=="travel":
+				hud.menu = false
+				hud.routes.clear()
+				_status()
 			hud.page = ""
 			hud.info = ""
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
-			if hud.page == "stats":
+			if hud.page == "travel":
+				if not hud.routes.is_empty():
+					hud.info = Waypoints.travel(self,hud.routes[hud.row].area)
+			elif hud.page == "enhance":
+				if player.swing_time>0:
+					hud.info = "Wait for your swing to finish."
+				else:
+					_feedback(Journey.Inventory.Crystals.change(journey.inventory,hud.row))
+			elif hud.page == "stats":
 				_feedback(journey.learn(hud.row,0,hud.BATCHES[hud.batch]))
 			elif hud.page == "skills":
 				_feedback(journey.learn(hud.row,hud.col))
@@ -732,8 +759,8 @@ func _command(key: Key) -> void:
 			if not hud.withdraw:
 				hud.cell = maxi(0,journey.inventory.equipped)
 			return
-		if key in [KEY_U,KEY_P,KEY_G,KEY_R] and not hud.banking:
-			hud.page = {KEY_U:"stats",KEY_P:"skills",KEY_G:"armor",KEY_R:"recipes"}[key]
+		if key in [KEY_U,KEY_P,KEY_G,KEY_R,KEY_X] and not hud.banking:
+			hud.page = {KEY_U:"stats",KEY_P:"skills",KEY_G:"armor",KEY_R:"recipes",KEY_X:"enhance"}[key]
 			hud.row = hud.first_entry(false) if key==KEY_R else 0
 			hud.col = 1 if key==KEY_P else 0
 			hud.batch = 0
@@ -861,7 +888,10 @@ func _physics_process(delta: float) -> void:
 	if respawn:
 		return
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
-		if enemy.is_queued_for_deletion() or not is_ancestor_of(enemy):
+		if enemy.is_queued_for_deletion() or enemy.get_parent().is_queued_for_deletion() or not is_ancestor_of(enemy):
+			continue
+		if enemy.poison_tick(delta):
+			_defeat(enemy)
 			continue
 		enemy.tick(delta, self)
 		if respawn:
@@ -1196,13 +1226,15 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 	if player.swing_time<=0:
 		player.struck.clear()
 		player.swing_weapon = journey.weapon
+		player.sockets = journey.inventory.held().get("sockets",[]).duplicate()
+		player.arced = false
 	var contacts: Array[Beetle] = []
 	var weapon: int = player.swing_weapon
 	var broken := ""
 	var possible := 0
 	var count_duel: bool = player.struck.is_empty() and journey.training.learned(Journey.Training.DUEL)
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
-		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id) or player.struck.has(enemy.id):
+		if enemy.get_parent().is_queued_for_deletion() or not is_ancestor_of(enemy) or journey.changes.has(enemy.id) or player.struck.has(enemy.id):
 			continue
 		if count_duel and _can_hit(enemy):
 			possible += 1
@@ -1227,50 +1259,110 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 			extra += journey.training.effect(Journey.Training.REAPER)
 		if not enemy.alerted:
 			extra += journey.training.effect(Journey.Training.HUNT)
-		var killed := enemy.damage(roundi(player.swing_power*(1.0+extra/100.0)),diff,player.element)
+		var power := roundi(player.swing_power*(1.0+extra/100.0))
+		if "Blaze" in player.sockets:
+			power += maxi(1,roundi(power*0.25))
+		var killed := enemy.damage(power,diff,player.element)
+		enemy.infuse(player.sockets,before-enemy.health,player.combo==3)
+		var events := []
 		if not arena and before>enemy.health:
-			var events := []
 			if weapon==1: events.append("A")
 			if weapon<0: events.append("U")
 			if player.combo==2: events.append("L")
 			if player.combo==3: events.append("C")
-			if killed and enemy.habitat=="forest" and enemy.behavior in ["charge","bite"]:
-				events.append("F" if enemy.wolf else "B")
-			if Errands.Contracts.record(journey,Errands.TRACK,events):
+			if not killed and Errands.Contracts.record(journey,Errands.TRACK,events):
 				_feedback("Field task complete    •    Journal updated")
 		if before > enemy.health and player.element == "Storm":
 			journey.restore_stamina(5)
 		if killed:
-			journey.heal(journey.training.effect(Journey.Training.SIPHON) +
-				roundi(journey.max_health()*journey.training.effect(Journey.Training.HARVEST)/100.0))
-			journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
-			if arena:
-				var rank := journey.story.tier
-				journey.story.prize = rank
-				journey.story.tier += 1
-				journey.changes.erase(Errands.TRACK)
-				journey.reward(enemy.id, {}, 60 + 20 * rank)
-				_feedback("Warden slain    •    " + _shield())
-				cache.fetch_boss(journey.story.tier)
-				continue
-			var chunk := enemy.get_parent() as Chunk
-			if enemy.has_meta("trial"):
-				_feedback("Guard defeated    •    " + _elite_reward(enemy,"Guard"))
-				continue
-			if enemy.pattern == "ashwing":
-				var report := _elite_reward(enemy,"Ashwing")
-				_feedback("Ashwing defeated    " + report)
-				continue
-			var xp := (38 if enemy.fanged else 25) + (enemy.level - 1) * 6
-			var earned := journey.reward(enemy.id, {}, xp)
-			var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level,Journey.Inventory.Goods.trophy(enemy.species))
-			if journey.changes.has(enemy.id + "/unclaimed"):
-				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.fanged)
-				loot = "Bag full. Loot left at the nest."
-			_feedback(loot + "   " + earned)
+			_defeat(enemy,events)
+		if before>enemy.health and "Arc" in player.sockets and not player.arced:
+			player.arced = true
+			_chain(enemy,contacts)
 	if broken:
 		player.chain_time = 0
 		_feedback(broken)
+
+
+func _defeat(enemy: Beetle, events := []) -> void:
+	if journey.changes.has(enemy.id):
+		return
+	if not arena and enemy.habitat=="forest" and enemy.behavior in ["charge","bite"]:
+		events.append("F" if enemy.wolf else "B")
+	# A killing blow can satisfy several conditions, but only the current task.
+	if events:
+		Errands.Contracts.record(journey,Errands.TRACK,events)
+	journey.heal(journey.training.effect(Journey.Training.SIPHON) +
+		roundi(journey.max_health()*journey.training.effect(Journey.Training.HARVEST)/100.0))
+	journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
+	if arena:
+		var rank := journey.story.tier
+		journey.story.prize = rank
+		journey.story.tier += 1
+		journey.changes.erase(Errands.TRACK)
+		journey.reward(enemy.id, {}, 60 + 20 * rank)
+		_feedback("Warden slain    •    " + _shield())
+		cache.fetch_boss(journey.story.tier)
+		return
+	var chunk := enemy.get_parent() as Chunk
+	if enemy.has_meta("trial"):
+		_feedback("Guard defeated    •    " + _elite_reward(enemy,"Guard"))
+		return
+	if enemy.pattern == "ashwing":
+		var report := _elite_reward(enemy,"Ashwing")
+		_feedback("Ashwing defeated    " + report)
+		return
+	var xp := (38 if enemy.fanged else 25) + (enemy.level - 1) * 6
+	var earned := journey.reward(enemy.id, {}, xp)
+	var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level,Journey.Inventory.Goods.trophy(enemy.species))
+	if journey.changes.has(enemy.id + "/unclaimed"):
+		chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.fanged)
+		loot = "Bag full. Loot left at the nest."
+	_feedback(loot + "   " + earned)
+
+
+func _chain(source: Beetle, contacts: Array[Beetle]) -> void:
+	var previous := source
+	for fraction in [0.5,0.25]:
+		var target: Beetle
+		var best := 8.0
+		for other: Beetle in get_tree().get_nodes_in_group("enemies"):
+			if not is_ancestor_of(other) or other in contacts or player.struck.has(other.id) or other.is_queued_for_deletion() or other.get_parent().is_queued_for_deletion():
+				continue
+			var d := previous.global_position.distance_to(other.global_position)
+			if d<best and other.reachable() and clear_path(previous.global_position,other.global_position):
+				target = other
+				best = d
+		if not target:
+			break
+		player.struck[target.id] = true
+		_bolt(previous,target)
+		var before := target.health
+		if target.damage(maxi(1,roundi(player.swing_power*fraction)),target.global_position-previous.global_position):
+			_defeat(target)
+		if before==target.health:
+			break
+		previous = target
+
+
+func _bolt(source: Beetle, target: Beetle) -> void:
+	# Parent the brief flash to the source so world recentering moves it too.
+	var beam := MeshInstance3D.new()
+	var mesh := ImmediateMesh.new()
+	beam.mesh = mesh
+	source.add_child(beam)
+	var end := beam.to_local(target.global_position+Vector3.UP)
+	var start := beam.to_local(source.global_position+Vector3.UP)
+	for thickness in [0.17,0.06]:
+		mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,Beetle._glow(Color("a05cff") if thickness>0.1 else Color("f7fcff")))
+		for i in 9:
+			var p := start.lerp(end,i/8.0)
+			if i>0 and i<8:
+				p.y += 0.23 if i%2 else -0.17
+			mesh.surface_add_vertex(p-Vector3.UP*thickness)
+			mesh.surface_add_vertex(p+Vector3.UP*thickness)
+		mesh.surface_end()
+	beam.create_tween().tween_callback(beam.queue_free).set_delay(0.18)
 
 
 func _elite_reward(enemy: Beetle, kind: String) -> String:

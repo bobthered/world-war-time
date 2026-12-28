@@ -299,15 +299,15 @@ func _draw() -> void:
 			var lines := ["WASD    Move    Shift    Toggle run    Space    Roll    F11    Fullscreen",
 				"J / click    Attack or interact    K / right click    Guard",
 				"Q    Switch    H    Heal    V    Berry    I    Bag    M    Map    L    Journal",
-				"Bag    U Stats    P Skills    G Armor    R Recipes    O Sort",
+				"Bag    U Stats    P Skills    G Armor    R Recipes    X Enhance    O Sort",
 				"Hit, then tap on each NOW for thrust and spin.",
 				"Death resets you to level 1. Only banked items survive.",
-				"Visit an outfitter to sell (5) or repair (6). T in Bag saves."]
+				"F   Travel at shrines. Shop   5 Sell   6 Repair. T in Bag saves."]
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Strike, then tap on each NOW for thrust and spin.",
-					"Use Talk or Enter in town. Cast and reel by water.",
-					"Bag → Stats or Skills to spend points. Armor to craft.",
+					"Use Travel at shrines. Cast and reel by water.",
+					"Bag → Stats, Skills, Armor or Enhance.",
 					"Guard bites. Roll clear of red circles. Strike on mint.",
 					"Death resets you to level 1. Banked items survive.",
 					"Sell or repair at a shop. Bag → Title saves before exit."]
