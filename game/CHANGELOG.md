@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added temporary cheats in Classic and Broken Hours with F3 and touch controls. Players can change movement speed, switch off damage and stamina costs, grant levels and separate training points, spend them or master all 60 skills. Tests checkpoint the slot, pause saving and preserve the original discovery level.
 - Added a title-screen world switch with separate slots, a four-act campaign with two endings, returning characters, branching missions, local town changes and continued play after the finale.
 - Added biome hazards and exploration rewards, discovered map markers, district services, six puzzle chambers with guards and socketed caches, and seven Chronos powers for desktop and touch. Preserved Classic saves and generation.
 

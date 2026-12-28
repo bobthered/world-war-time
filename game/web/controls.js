@@ -13,6 +13,7 @@
 		prologue: [[], []],
 		pause: [[], ['up','confirm','down','back']],
 		controls: [[], ['back']],
+		cheats: [['left','right'], ['up','confirm','down','back']],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],
 		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],

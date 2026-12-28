@@ -20,7 +20,8 @@ const ROUTE_ROWS := 5
 var routes := []
 const SORT := Rect2(316,32,142,34)
 const MENU_BUTTON := Rect2(533,75,98,36)
-const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal"]
+const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats"]
+var return_to_cheats := false
 const HELP_BACK := Rect2(449,56,116,36)
 const KEYS := [
 	["WASD / Arrows","Move"],["Shift","Toggle sprint"],["Space","Roll"],
@@ -202,16 +203,24 @@ func open_menu() -> void:
 
 func menu_key(key: Key) -> void:
 	if key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
-		pause_page = "pause" if pause_page == "controls" and key != KEY_F1 else ""
+		pause_page = "pause" if pause_page in ["controls","cheats"] and key != KEY_F1 else ""
+	elif pause_page == "cheats":
+		if key == KEY_F3:
+			pause_page = ""
+		else:
+			world.journey.cheats.handle(self,key)
 	elif pause_page == "controls":
 		if key in [KEY_ENTER,KEY_KP_ENTER]:
 			pause_page = "pause"
 	elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
 		menu_row = posmod(menu_row + (1 if key in [KEY_DOWN,KEY_S] else -1),MENU_ITEMS.size())
-	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L]:
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L,KEY_F3]:
 		if key in [KEY_ENTER,KEY_KP_ENTER]:
-			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L][menu_row]
+			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L,KEY_F3][menu_row]
 		pause_page = "controls" if key == KEY_F1 else ""
+		if key == KEY_F3:
+			world.journey.cheats.reset_focus()
+			pause_page = "cheats"
 		if key in [KEY_I,KEY_M,KEY_L]:
 			world._status()
 			world._command(key)
@@ -219,6 +228,9 @@ func menu_key(key: Key) -> void:
 
 
 func tap_menu(point: Vector2) -> void:
+	if pause_page == "cheats":
+		world.journey.cheats.tap(self,point)
+		return
 	if pause_page == "controls":
 		if HELP_BACK.has_point(point):
 			menu_key(KEY_BACKSPACE)
@@ -232,12 +244,18 @@ func tap_menu(point: Vector2) -> void:
 
 func _pause_menu() -> void:
 	_shade(Color("08081baf"))
+	if pause_page == "cheats":
+		world.journey.cheats.draw(self)
+		return
 	if pause_page == "pause":
-		_box(164,86,312,288,INK)
+		_box(164,86,312,326,INK)
 		_box(164,86,312,3,GOLD)
 		_text(320,124,"Paused",PAPER,22,true)
 		for i in MENU_ITEMS.size():
-			_button(_menu_rect(i),MENU_ITEMS[i],i == menu_row)
+			var label: String = MENU_ITEMS[i]
+			if label == "Cheats" and not PlaytestControls.touch:
+				label += "     F3"
+			_button(_menu_rect(i),label,i == menu_row)
 		return
 	_box(51,39,538,402,INK)
 	_box(51,39,538,3,GOLD)
@@ -431,6 +449,9 @@ func _draw() -> void:
 			_button(world.hours.CLOCK,("Chronos  " if PlaytestControls.touch else "Z   Chronos  ")+str(world.hours.clock.charge(world)),true)
 		if Waypoints.nearby(world) and not world.paused:
 			_button(TRAVEL,"Travel" if PlaytestControls.touch else "F   Fast travel",true)
+		if data.cheats.active():
+			_box(420,448,139,23,INK)
+			_text(489,464,"TEST   •   NO SAVES",GOLD,12,true)
 		_button(MENU_BUTTON,"    Menu")
 		for y in [88,92,96]:
 			_box(548,y,12,2,MINT)
@@ -570,7 +591,7 @@ func _inventory(data) -> void:
 		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
 		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
 			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
-		_text(273,223,"1 / 2 / 3    SAVE AND SWITCH",MINT,12)
+		_text(273,223,"1 / 2 / 3    EXIT TEST AND SWITCH" if data.cheats.active() else "1 / 2 / 3    SAVE AND SWITCH",MINT,12)
 		for i in 3:
 			var active_slot: bool = data.slot == i+1
 			_box(273,231+i*23,305,21,PANEL if active_slot else Color("191b32"))
@@ -582,7 +603,7 @@ func _inventory(data) -> void:
 		for i in 4:
 			_box(60+130*i,386,126,29,PANEL)
 			var key: String = "" if PlaytestControls.touch else ["U   ","P   ","G   ","R   "][i]
-			_text(123+130*i,406,key+labels[i],GOLD if i<2 else MINT,13,true)
+			_text(123+130*i,406,key+labels[i],GOLD if i<2 else MINT,fitted_size(key+labels[i],121,13),true)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
 	var item: Variant = slots[Inventory.anchor(slots, cell)]
@@ -609,6 +630,8 @@ func _inventory(data) -> void:
 		var hint := "Arrows / WASD    Select cell" + ("" if banking else "        T    Save and return to title")
 		if PlaytestControls.touch:
 			hint = "Tap a cell in either grid, then Move." if banking else "Tap a cell to inspect it. Title saves and exits."
+		if data.cheats.active():
+			hint = "Temporary test   •   Returning to title or switching slots discards changes."
 		_text(60,436,info if info else hint,GOLD,13)
 
 

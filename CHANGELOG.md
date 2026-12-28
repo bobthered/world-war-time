@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Added temporary cheats in Classic and Broken Hours with F3 and touch controls. Players can change movement speed, switch off damage and stamina costs, grant levels and separate training points, spend them or master all 60 skills. Tests checkpoint the slot, pause saving and preserve the original discovery level.
+- Extended the mobile WebKit playtest to cover temporary cheats, both training screens and restoring the original character by touch.
 - Added a separate Broken Hours world with immutable v7 recipes, regional climate bands, ten district plans, selective banks, sixteen roadside placements per sector and a verified Blender model pack. Added campaign boss definitions and timeline variants, per-world API reads, contract checks and mobile coverage.
 - Added a title-screen world switch with separate slots, a four-act campaign with two endings, returning characters, branching missions, local town changes and continued play after the finale.
 - Added biome hazards and exploration rewards, discovered map markers, district services, six puzzle chambers with guards and socketed caches, and seven Chronos powers for desktop and touch. Preserved Classic saves and generation.

@@ -157,6 +157,8 @@ func stop_action() -> void:
 
 
 func _spend(cost: float) -> bool:
+	if journey.cheats.free_stamina:
+		return true
 	if journey.stamina < cost:
 		return false
 	journey.stamina -= cost
@@ -283,6 +285,9 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		guarding = false
 		guard_delay = 0.8*(1.0-training.effect(Training.BREAKER)/100.0)
 		defense_feedback.emit("Guard broken")
+	# Keep successful blocks and parries available for timing tests.
+	if journey.cheats.no_damage:
+		return
 	chain_time = 0
 	clear_buffer()
 	var reduction := training.effect(Training.WARD) if ground_attack else 0
@@ -306,7 +311,9 @@ func affliction(effect: String, push: Vector3) -> void:
 		"snare": snared = 1.45*(1.0-journey.training.effect(Training.ESCAPE)/100.0)
 		"gust": impulse = push*19
 		"chill": frost = 2.4*(1.0-journey.training.effect(Training.FLOW)/100.0)
-		"siphon": journey.stamina = maxf(0,journey.stamina-27)
+		"siphon":
+			if not journey.cheats.free_stamina:
+				journey.stamina = maxf(0,journey.stamina-27)
 		"ignition": scorched = 2.5*(1.0-journey.training.effect(Training.PURIFY)/100.0)
 		"gravity": impulse = -push*15
 		"rupture":
@@ -323,7 +330,7 @@ func _actions(delta: float, walking: bool) -> float:
 		scorched = maxf(0,scorched-delta)
 		if roll_time > 0:
 			scorched = 0
-		elif floori(previous) != floori(scorched):
+		elif not journey.cheats.no_damage and floori(previous) != floori(scorched):
 			journey.health = maxi(1,journey.health-6)
 	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack") and not Input.is_action_just_pressed("attack"):
 		wait_for_release = false
@@ -399,11 +406,11 @@ func _actions(delta: float, walking: bool) -> float:
 	chain_time = maxf(0, chain_time - delta)
 	if roll_time > 0:
 		return ROLL_SPEED*(1.0+training.effect(Training.DRIVE)/100.0)
-	if journey.stamina >= 53:
+	if journey.cheats.free_stamina or journey.stamina >= 53:
 		exhausted = false
 	if walking and (auto_run or Input.is_action_pressed("stick_sprint")) and not exhausted and swing_time <= 0:
 		var drain := training.effect(Training.PACE,10)*delta
-		if journey.stamina >= roll_cost + drain and _spend(drain):
+		if journey.cheats.free_stamina or (journey.stamina >= roll_cost + drain and _spend(drain)):
 			return SPRINT_SPEED*(1.0+training.effect(Training.STRIDE)/100.0)
 		exhausted = true
 	if recovery <= 0 and frost <= 0:
@@ -415,7 +422,7 @@ func _actions(delta: float, walking: bool) -> float:
 # knocks the player back into a vent. Leaving it ends the burn immediately.
 func terrain_tick(delta: float, surface: Vector2) -> void:
 	traction_loss = clampf(surface.x,0,1)
-	if surface.y==0:
+	if surface.y==0 or journey.cheats.no_damage:
 		heat_time = 0
 		burning = false
 		return
@@ -469,6 +476,8 @@ func _physics_process(delta: float) -> void:
 				input = Vector2(direction.dot(right), direction.dot(down))
 		if roll_time<=0:
 			speed *= time_speed
+			if journey:
+				speed *= journey.cheats.speed
 		velocity = ground_velocity((right * input.x + down * input.y) * speed,delta) + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
 	var previous := position

@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Extended the mobile WebKit playtest to cover temporary cheats, both training screens and restoring the original character by touch.
 - Added a separate Broken Hours world with immutable v7 recipes, regional climate bands, ten district plans, selective banks, sixteen roadside placements per sector and a verified Blender model pack. Added campaign boss definitions and timeline variants, per-world API reads, contract checks and mobile coverage.
 
 - Extended the mobile browser playtest to open Waypoints from the map and Enhance from the bag, select a crystal by touch and return to the previous screens.

@@ -179,7 +179,9 @@ func _enter(next: Journey) -> void:
 		journey.chart.recolor(cache)
 		journey.old_chart = false
 	save_blocked = false
-	remember_slot = true
+	hud.pause_page = ""
+	hud.return_to_cheats = false
+	remember_slot = not journey.cheats.active()
 	started = false
 	interaction = null
 	chop_target = null
@@ -239,7 +241,8 @@ func _refresh() -> void:
 	cache.load_local(requested)
 	_plan()
 	_status()
-	var failure := await cache.acquire(requested, journey.level)
+	# A temporary test build must never set permanent sector difficulty.
+	var failure := await cache.acquire(requested, journey.cheats.discovery_level(journey.level))
 	if not is_inside_tree():
 		return
 	busy = false
@@ -652,8 +655,10 @@ func _command(key: Key) -> void:
 	if hud.pause_page:
 		hud.menu_key(key)
 		return
-	if key == KEY_F1 and started and not paused:
+	if key in [KEY_F1,KEY_F3] and started and not paused:
 		hud.open_menu()
+		if key == KEY_F3:
+			hud.menu_key(KEY_F3)
 		return
 	if key == KEY_BACKSPACE:
 		if not paused:
@@ -674,7 +679,12 @@ func _command(key: Key) -> void:
 		return
 	if hud.menu and hud.page:
 		if key in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R,KEY_U,KEY_G,KEY_X,KEY_F]:
-			if hud.page=="travel":
+			if hud.return_to_cheats:
+				hud.return_to_cheats = false
+				hud.menu = false
+				hud.pause_page = "cheats"
+				_status()
+			elif hud.page=="travel":
 				hud.menu = false
 				hud.routes.clear()
 				_status()
@@ -852,7 +862,10 @@ func _command(key: Key) -> void:
 				_feedback(journey.craft(0))
 				player.refresh_armor()
 		KEY_F5:
-			_feedback("Saved to slot %d" % journey.slot)
+			if journey.cheats.active():
+				hud.notify("Test active   •   Saving is paused")
+			else:
+				_feedback("Saved to slot %d" % journey.slot)
 
 
 func _use_cell() -> void:
@@ -1550,7 +1563,7 @@ func _fallen() -> void:
 	journey.restart_life()
 	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE
 	journey.offset = Vector2(spawn.x - journey.anchor.x, journey.anchor.y - spawn.y)
-	# Replace both recovery snapshots before the fade. The vault survives.
+	# Replace both recovery snapshots before the fade, except in a temporary test.
 	if journey.save():
 		journey.save()
 	await get_tree().create_timer(3.05).timeout

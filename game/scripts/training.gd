@@ -88,6 +88,9 @@ var stats := [0,0,0,0]
 var ranks := PackedByteArray()
 var legacy := [0,0,0,0]
 var spent := 0
+# Extra points only exist in a temporary test. Save validation uses earned points.
+var extra_stats := 0
+var extra_skills := 0
 
 
 func _init() -> void:
@@ -103,7 +106,10 @@ static func price(node: int, rank_now: int) -> int:
 
 
 func available(level: int, skill: bool) -> int:
-	return maxi(0,level-1)-(spent if skill else stats[0]+stats[1]+stats[2]+stats[3])
+	var earned := maxi(0,level-1)
+	if skill:
+		return earned + extra_skills - spent
+	return earned + extra_stats - stats[0] - stats[1] - stats[2] - stats[3]
 
 
 func learned(id: int) -> bool:
@@ -162,6 +168,8 @@ func restore(data: Variant, level: int, old := false) -> bool:
 	var saved: Variant = data.get("ranks")
 	if not old and (not saved is Array or saved.size()!=NODES*4):
 		return false
+	extra_stats = 0
+	extra_skills = 0
 	spent = 0
 	for row in 4:
 		if not _valid(values[row],maxi(0,level-1)) or not _valid(paths[row],3):

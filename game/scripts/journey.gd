@@ -11,6 +11,8 @@ var old_chart := false
 var replacing := false
 const Training := preload("res://scripts/training.gd")
 var training := Training.new()
+# Keep this for the whole test, even when a death replaces the training tree.
+var cheats := preload("res://scripts/cheats.gd").new()
 const Inventory := preload("res://scripts/inventory.gd")
 const Story := preload("res://scripts/story.gd")
 const RANKS := ["Common", "Tempered", "Sunforged"]
@@ -494,7 +496,8 @@ func open(directory: String, number: int, overwrite := false) -> bool:
 
 
 func save() -> bool:
-	if folder.is_empty():
+	# Death and fast travel also save directly. Keep their changes in memory.
+	if cheats.active() or folder.is_empty():
 		return true
 	if replacing:
 		# Keep the last good copy until we verify a newer one, then retire it

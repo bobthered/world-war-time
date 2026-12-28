@@ -20,6 +20,23 @@ The first trip east crosses several climate bands. Watch for tall grass, woodlan
 
 To exercise the campaign against a disposable database, start `npm run demo` from `backend/`, set `WWT_API_BASE_URL=http://127.0.0.1:43128` and run Godot with `--headless --path game --script res://tests/campaign.gd` from the project root. The test uses isolated local slots and scripted victories. It refuses other API URLs.
 
+## Temporary cheats
+
+In Classic or Broken Hours, use **Menu → Cheats** or press **F3** during play. Tap a button or use the arrow keys and Enter. **Resume** returns to the game with your changes active.
+
+![Testing a level 101 character in mobile WebKit](docs/phone-cheats.png)
+
+- **No damage** blocks hits, traps, burns and hot ground. You can still practice guards and parries.
+- **Infinite stamina** refills stamina and stops drains from movement, actions and enemy siphons.
+- **Move speed** sets a multiplier from 0.5× to 5× for walking, sprinting and moving while guarding or attacking. The multiplier leaves rolls and attack timing alone.
+- Use the **Level**, **Stat points** and **Skill points** rows to add 1 to 100,000 at a time. Each added level also grants one of each point. Level caps at 1,000,000. **Spend stats** and **Spend skills** open the normal screens. Back returns to Cheats. **Max all skills** instantly learns all 60 skills at rank 3.
+
+The game saves a checkpoint when you start a test. As long as the **TEST • NO SAVES** indicator is on, all character progress, including vault changes and deaths, stays in memory. Switching off both toggles keeps the test active. Choose **End test → Confirm restore** to reload the checkpoint and resume saving. Switching slots, returning to the title or reloading also discards the test. Inside a building or dungeon, the checkpoint uses the usual surface return point.
+
+Exploration can still create permanent sectors on the server. The server receives the level from the checkpoint for those requests. The local map rolls back with the character.
+
+To run the isolated checks, start a fresh disposable demo with `npm run demo` in `backend/`, set `WWT_API_BASE_URL=http://127.0.0.1:43128` and run `godot --headless --path game --script res://tests/cheats.gd` from the repository root.
+
 ## Playtesting on iPhone
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)

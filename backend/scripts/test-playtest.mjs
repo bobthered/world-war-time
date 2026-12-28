@@ -475,6 +475,39 @@ try {
 	await canvasTap(154,396);
 	await mode('play');
 	console.log('PASS: switch to Broken Hours, separate first slot, intro and Chronos by touch');
+	await canvasTap(578,93);
+	await mode('pause');
+	await canvasTap(306,378);
+	await mode('cheats');
+	await canvasTap(180,124); // no damage
+	await canvasTap(455,124); // infinite stamina
+	await canvasTap(432,174); // 2x movement
+	await canvasTap(372,221); // 100 levels
+	await canvasTap(311,269); // 10 stat points
+	await canvasTap(432,318); // 1000 skill points
+	await page.waitForTimeout(500);
+	await shot('cheats');
+	await canvasTap(124,366);
+	await mode('stats');
+	await tap('confirm');
+	await tap('back');
+	await mode('cheats');
+	await canvasTap(320,366);
+	await mode('skills');
+	await tap('confirm');
+	await tap('back');
+	await mode('cheats');
+	await canvasTap(490,366); // master skills
+	await canvasTap(456,425);
+	await mode('play');
+	await canvasTap(578,93);
+	await mode('pause');
+	await canvasTap(306,378);
+	await mode('cheats');
+	await canvasTap(140,425);
+	await canvasTap(140,425);
+	await mode('play');
+	console.log('PASS: temporary cheats, both training pages and restore by touch');
 	assert.deepEqual(errors,[]);
 	console.log('PASS: mobile WebGL, private routes, touch navigation, combat controls, map, journal, bag and reload.');
 } catch (error) {
