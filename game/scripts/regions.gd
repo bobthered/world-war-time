@@ -31,6 +31,8 @@ var tones := PackedColorArray()
 var codes := PackedByteArray()
 var interior := false
 var cell_owner := Vector2i.ZERO
+const BORDER := 16.0
+var sites: Array[Vector2i] = []
 var effects := PackedVector2Array()
 var colors := PackedColorArray()
 
@@ -132,7 +134,23 @@ func prepare(anchor: Vector2i, recipe: Dictionary, nearby: Dictionary) -> void:
 	source = recipe
 	neighbors = nearby
 	cell_owner = Discovery.region(Vector3.ZERO,start)
+	# Candidate distances can change by at most the tile diagonal relative
+	# to the closest site at its center. Keep the entire fade on both sides.
+	sites = _nearby_sites(start+Vector2i(16,16),46.0)
 	interior = [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(dir):return Discovery.region(Vector3.ZERO,start+dir*32)==cell_owner)
+
+
+static func _nearby_sites(middle: Vector2i, margin: float) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var block := Discovery.coordinate(Vector3.ZERO,middle)
+	var closest := Discovery.region(Vector3.ZERO,middle)
+	var limit := Vector2(Discovery.site(closest)+(closest*800-middle)).length()+margin+2*BORDER
+	for y in range(-1,2):
+		for x in range(-1,2):
+			var owner := block+Vector2i(x,y)
+			if absi(owner.x)<=Discovery.LIMIT and absi(owner.y)<=Discovery.LIMIT and Vector2(Discovery.site(owner)+(owner*800-middle)).length()<=limit:
+				found.append(owner)
+	return found
 
 
 func _at(owner: Vector2i) -> Dictionary:
@@ -149,67 +167,51 @@ func _at(owner: Vector2i) -> Dictionary:
 	return layouts[owner]
 
 
+# Only the surface fades. Object IDs, spawns and the explored map still
+# use the exact Voronoi owner and the original two habitat codes.
 func append(x: int, y: int) -> void:
 	var point := Vector2i(x,y)
 	var owner := Discovery.region(Vector3.ZERO,point)
 	var cell := _at(owner)
 	var code := classify(cell,Vector2(point-owner*800))
-	var tone := colors[code]
-	var material := _materials(code/8)
-	tone.a = material.z
-	tones.append(tone)
-	effects.append(Vector2(material.x,material.y))
 	codes.append(code)
-
-
-func _entry(code: int) -> Vector4:
-	var rgb := colors[code]
-	return Vector4(rgb.r,rgb.g,rgb.b,code/8)
-
-
-# Mesh vertices are four metres apart. Interpolating their RGB values
-# invents extra colors along a boundary. Supply the same nearest sites
-# and dividing line used by code_at() to only the chunks that need them.
-func bind_boundaries(ground: ShaderMaterial) -> void:
-	var center := _at(cell_owner)
-	if interior and (center.low==center.high or codes.count(codes[0])==codes.size()):
-		return
-	var sites := PackedVector2Array()
-	var cuts := PackedVector4Array()
-	var low := PackedVector4Array()
-	var high := PackedVector4Array()
-	var block := Discovery.coordinate(Vector3.ZERO,start)
-	var nearest := Vector2(Discovery.site(cell_owner)-(start-cell_owner*800))
-	var neighbors_radius := 0 if interior else 1
-	for y in range(-neighbors_radius,neighbors_radius+1):
-		for x in range(-neighbors_radius,neighbors_radius+1):
-			var owner := cell_owner if interior else block+Vector2i(x,y)
-			if absi(owner.x)>Discovery.LIMIT or absi(owner.y)>Discovery.LIMIT:
-				continue
-			var offset := Vector2(start-owner*800)
-			var site := Vector2(Discovery.site(owner))-offset
-			# Sites farther than this can never beat the closest site on this tile.
-			if site.length()>nearest.length()+92.0:
-				continue
-			var cell := _at(owner)
-			var axis: Vector2 = cell.get("normal",Vector2.ZERO)
-			sites.append(site)
-			cuts.append(Vector4(axis.x,axis.y,float(cell.get("cut",0.0))-offset.dot(axis),0))
-			low.append(_entry(cell.low))
-			high.append(_entry(cell.high))
-	ground.set_shader_parameter("site_count",sites.size())
-	sites.resize(9)
-	cuts.resize(9)
-	low.resize(9)
-	high.resize(9)
-	ground.set_shader_parameter("sites",sites)
-	ground.set_shader_parameter("cuts",cuts)
-	ground.set_shader_parameter("lower",low)
-	ground.set_shader_parameter("upper",high)
+	var nearest := Vector2(Discovery.site(owner)-(point-owner*800)).length()
+	var tint := Color(0,0,0,0)
+	var total := 0.0
+	var flags := Vector3.ZERO
+	var local := point-start
+	var candidates := sites if local.x>=0 and local.y>=0 and local.x<=32 and local.y<=32 else _nearby_sites(point,0)
+	for site in candidates:
+		var offset := point-site*800
+		var distance := Vector2(Discovery.site(site)-offset).length()
+		var weight := 1.0-smoothstep(0.0,2*BORDER,distance-nearest)
+		if weight<=0.0:
+			continue
+		var patch := _at(site)
+		var mix := 0.0
+		if patch.low!=patch.high:
+			mix = smoothstep(-BORDER,BORDER,Vector2(offset).dot(patch.normal)-patch.cut)
+		tint += colors[patch.low].lerp(colors[patch.high],mix)*weight
+		flags += _materials(patch.low/8).lerp(_materials(patch.high/8),mix)*weight
+		total += weight
+	tint /= total
+	flags /= total
+	tint.a = flags.z
+	tones.append(tint)
+	effects.append(Vector2(flags.x,flags.y))
 
 
 static func _materials(family: int) -> Vector3:
 	return Vector3(1 if family==3 else 0,1 if family==6 else 0,1 if family==5 else 0)
+
+
+# Anchor the crowns on either side of the habitat hue. Reverse the value
+# contrast for darker terrain so even a dark forest has a readable canopy.
+static func canopy(ground: Color, variant: int) -> Color:
+	var hue := fposmod(ground.h + [-0.076,0.049,0.089][variant],1.0)
+	var bright := ground.get_luminance()<0.45
+	var value: float = ([0.92,0.83,0.99] if bright else [0.73,0.54,0.62])[variant]
+	return Color.from_hsv(hue,clampf(ground.s+0.15,0.42,0.74),value)
 
 
 func code_at(p: Vector2) -> int:

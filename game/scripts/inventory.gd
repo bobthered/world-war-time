@@ -155,7 +155,7 @@ static func rarity(item: Dictionary) -> String:
 
 
 static func reach(item: Dictionary) -> float:
-	return 1.9 if item.kind == "Fists" else 3.0 + 0.14*mini(7,item.get("grade",1)-1)
+	return 1.9 if item.kind == "Fists" else 3.45 + 0.14*mini(7,item.get("grade",1)-1)
 
 
 static func roll(source: String, danger: int, guaranteed := false) -> Dictionary:

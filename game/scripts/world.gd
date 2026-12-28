@@ -362,6 +362,7 @@ func _moved(previous: Vector3) -> void:
 	var next := Discovery.region(player.position, origin)
 	if not cache.ready_at(next) or not cache.ready_at(Discovery.coordinate(player.position,origin)):
 		player.position = previous
+		player.glide = Vector3.ZERO
 		if not blocked:
 			blocked = true
 			_status()
@@ -374,6 +375,7 @@ func _moved(previous: Vector3) -> void:
 	for step in range(1, steps + 1):
 		if _water(previous.lerp(player.position, float(step) / steps)):
 			player.position = previous
+			player.glide = Vector3.ZERO
 			return
 	var anchor := _key(player.position, origin) * SIZE
 	if anchor != origin:
@@ -816,8 +818,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if arena:
 		arena.tick(delta, player)
-		if respawn:
-			return
+	else:
+		var chunk: Chunk = chunks.get(_key(player.position,origin))
+		if chunk:
+			var relative := player.position-chunk.position
+			player.terrain_tick(delta,chunk.footing(Vector2(relative.x,-relative.z)))
+	if respawn:
+		return
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or not is_ancestor_of(enemy):
 			continue
@@ -863,16 +870,12 @@ func _region() -> void:
 	hud.biome = chunk.field.regions.title(Vector2(pos.x,-pos.z))
 
 
-func _can_hit(enemy: Beetle) -> bool:
+func _can_hit(enemy: Beetle, start := 0.0, finish := 1.0) -> bool:
+	if not enemy.reachable() or enemy.is_queued_for_deletion():
+		return false
 	var diff := enemy.global_position - player.position
 	diff.y = 0
-	var step: int = player.next_strike()
-	var reach: float = player.reach_for(step)
-	var arc := acos(0.8 if step == 2 else 0.18)
-	var extra := deg_to_rad(journey.training.effect(Journey.Training.CLEAVE)*0.5)
-	var angle := cos(arc+extra)
-	return enemy.reachable() and diff.length() <= reach \
-		and (step == 3 or player.direction.dot(diff.normalized()) >= angle) and clear_path(player.position, enemy.global_position)
+	return player.touches(diff,enemy.BODY_RADIUS*enemy.scale.x,start,finish) and clear_path(player.position,enemy.global_position)
 
 
 func _primary() -> void:
@@ -1100,33 +1103,41 @@ func _cut(tree: Node3D) -> void:
 		_save()
 
 
-func _strike() -> void:
+func _strike(start := 0.0, finish := 1.0) -> void:
 	if player.chopping:
 		_cut(chop_target)
 		chop_target = null
 		return
-	var hit := false
+	# One swing can touch several targets on different physics frames.
+	# A direct strike outside the animation is a complete, separate blow.
+	if player.swing_time<=0:
+		player.struck.clear()
+		player.swing_weapon = journey.weapon
 	var contacts: Array[Beetle] = []
-	var weapon := journey.weapon
+	var weapon: int = player.swing_weapon
 	var broken := ""
+	var possible := 0
+	var count_duel: bool = player.struck.is_empty() and journey.training.learned(Journey.Training.DUEL)
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
-		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id):
+		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id) or player.struck.has(enemy.id):
 			continue
-		if _can_hit(enemy):
+		if count_duel and _can_hit(enemy):
+			possible += 1
+		if _can_hit(enemy,start,finish):
 			contacts.append(enemy)
 	for enemy in contacts:
 		var diff := enemy.global_position - player.position
 		diff.y = 0
-		if not hit:
-			hit = true
-			sound.effect("hit", 0.95 if journey.weapon < 0 else (1.1 if journey.weapon == 0 else 0.8))
+		if player.struck.is_empty():
+			sound.effect("hit", 0.95 if weapon < 0 else (1.1 if weapon == 0 else 0.8))
 			broken = journey.inventory.wear(1)
 			if player.combo == 3:
 				journey.restore_stamina(journey.training.effect(Journey.Training.MOMENTUM))
 			elif player.combo == 2:
 				journey.restore_stamina(journey.training.effect(Journey.Training.RHYTHM))
 		var before := enemy.health
-		var extra := journey.training.effect(Journey.Training.DUEL) if contacts.size()==1 else 0
+		var extra := journey.training.effect(Journey.Training.DUEL) if possible==1 and player.struck.is_empty() else 0
+		player.struck[enemy.id] = true
 		if enemy.opening():
 			extra += journey.training.effect(Journey.Training.OPENING)
 		if before*4 < enemy.max_hp:
@@ -1173,9 +1184,8 @@ func _strike() -> void:
 				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
 				loot = "Bag full. Loot left at the nest."
 			_feedback(loot + "   " + earned)
-	if not hit or broken:
-		player.chain_time = 0
 	if broken:
+		player.chain_time = 0
 		_feedback(broken)
 
 

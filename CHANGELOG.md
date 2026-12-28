@@ -8,6 +8,11 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Gave trees three analogous canopy tones per palette while keeping bark and shadows distinct. Blended ground, grass and surface effects at habitat and Voronoi edges without changing saved sector ownership or explored areas.
+- Extended ordinary weapon reach to 3.45 metres and tested each swing against enemy bodies along the blade's path. Added distinct flashes for damage and guarded blows. Multiple contacts cost one durability point per swing.
+- Added ice momentum and a slippery ground indicator. Glowing lava patches warn for a second before dealing repeated damage. Dark rock, main paths and town centers stay safe.
+- Added terrain screenshots and regression tests for fades, palettes, braking, burn timing, blocked attacks and enemies entering a swing late.
+
 - Added winding trails, impassable rock spurs and broken ridges in the wilderness. The map records outcrops on explored ground. Old saves inside new rocks move to clear ground.
 - Added 248 distinct town commissions with individual stories, field sequences, crafting orders, outcomes and rewards. Jobs stay reserved across reloads and cannot repeat in another town during the same life. Kept existing accepted jobs and the starting village's errands.
 - Extended the global 1/2ⁿ gathering table to 256 materials. Added 248 recipes, paged shopping and crafting lists, direct access to tracked ingredients and a fang-and-shell exchange for sunstones outside Lantern Vale.

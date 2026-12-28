@@ -452,22 +452,27 @@ func _regions(recipes: Dictionary) -> bool:
 		var full := Terrain.Regions._area(poly,cell.normal,3000)
 		if absf(Terrain.Regions._area(poly,cell.normal,cell.cut)/full-0.75) > 0.0001:
 			return false
-		# Walk across the former 72 m color gradient in one-metre steps.
+		# Check the visual fade separately from the two exact logical codes.
 		if point == Vector2i.ZERO:
 			continue
 		var center := Vector2(World.Discovery.site(point))
 		var crossing: Vector2 = center+cell.normal*(cell.cut-center.dot(cell.normal))
 		var seen := {}
+		var blended := 0
 		for step in range(-36,37):
 			var sample := point*800+Vector2i((crossing+cell.normal*step).round())
 			if World.Discovery.region(Vector3.ZERO,sample)!=point:
 				continue
 			field.append(sample.x,sample.y)
 			var code := field.codes[-1]
-			if code not in [cell.low,cell.high] or field.tones[-1].to_html(false)!=field.colors[code].to_html(false):
+			if code not in [cell.low,cell.high]:
 				return false
+			if field.tones[-1].to_html(false)!=field.colors[code].to_html(false):
+				if absi(step)>17:
+					return false
+				blended += 1
 			seen[code] = true
-		if seen.size()!=2:
+		if seen.size()!=2 or blended<20:
 			return false
 	var chart := World.Journey.Cartography.new()
 	var cells := PackedByteArray()
@@ -501,7 +506,7 @@ func _regions(recipes: Dictionary) -> bool:
 			return false
 	if not clear or Cache._content_valid(wild):
 		return false
-	print("PASS: 81 Voronoi cells, shared edges, 64 colors, 75/25 split with fixed tones and explored map recoloring")
+	print("PASS: 81 Voronoi cells, shared edges, 64 colors, 75/25 split with a local fade and explored map recoloring")
 	return true
 
 

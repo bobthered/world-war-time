@@ -78,6 +78,7 @@ func run(scene: World) -> bool:
 	if not await _errands():
 		return false
 	_place(start)
+	await _swept_hits(start)
 	if not await _encounters(start):
 		return false
 	game._start(1)
@@ -428,6 +429,57 @@ func _errands() -> bool:
 			"Missing or submerged field placement " + role)
 	print("PASS: 968 unique residents, field spawns, task order, saved delivery, scaled rewards and reset")
 	return not failed
+
+
+func _swept_hits(start: Vector3) -> void:
+	var hero = game.player
+	hero.stop_action()
+	hero.direction = Vector3.BACK
+	var blade := game.journey.inventory.held()
+	var wear: int = blade.durability
+	var left := World.Beetle.new()
+	var right := World.Beetle.new()
+	for foe in [left,right]:
+		foe.setup("sweep-"+str(foe.get_instance_id()),start,game.paint.duplicate())
+		foe.stagger = 2.0
+		game.add_child(foe)
+	left.position = start+Vector3.BACK.rotated(Vector3.UP,-1.5)*3.95
+	right.position = start+Vector3.BACK*4.3
+	check(game._can_hit(left) and not game._can_hit(right),"Body contact at edge of slash")
+	right.position = start+Vector3.BACK*3.8
+	var wall := StaticBody3D.new()
+	var block := CollisionShape3D.new()
+	block.shape = BoxShape3D.new()
+	block.shape.size = Vector3(1,3,0.5)
+	wall.add_child(block)
+	wall.position = start+Vector3(0,1,2)
+	game.add_child(wall)
+	await _frames(2)
+	check(not game._can_hit(right),"Blade passed through a wall")
+	wall.queue_free()
+	await _frames(2)
+	check(game._can_hit(right),"Unobstructed target was unreachable")
+	right.move = "burrow"
+	right.windup = 0.2
+	check(not game._can_hit(right),"Blade hit a hidden enemy")
+	right.move = ""
+	right.windup = 0
+	right.position = start+Vector3.BACK*5.5
+	check(hero.swing(),"Could not start sweep")
+	await _frames(7)
+	check(left.health==left.max_hp-16 and right.health==right.max_hp,"Sweep timing or early contact")
+	# Move into the trailing half of the arc after the old one-frame check.
+	right.position = start+Vector3.BACK.rotated(Vector3.UP,1.26)*3.9
+	await _frames(10)
+	check(right.health==right.max_hp-16 and left.health==left.max_hp-16,"Late entry or duplicate damage")
+	check(blade.durability==wear-1,"Wear should be per swing")
+	left.queue_free()
+	right.queue_free()
+	await _frames(1)
+	hero.stop_action()
+	blade.durability = wear
+	game.journey.stamina = 100
+	print("PASS: early and late sweep, moving target, occlusion, burrow and one wear per swing")
 
 
 func _encounters(start: Vector3) -> bool:

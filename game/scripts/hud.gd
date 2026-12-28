@@ -345,6 +345,14 @@ func _draw() -> void:
 	if data.training.available(data.level,false) or data.training.available(data.level,true):
 		_box(9,72,146,20,INK)
 		_text(16,86,"+   Bag   /   Skills",GOLD,13)
+	var actor = world.player
+	if actor.heat_time>0 or actor.burning:
+		_box(9,96,148,29,INK)
+		_text(17,110,"Burning!  Move off" if actor.burning else "Hot ground",RED if actor.burning else GOLD,12)
+		_bar(17,114,132,actor.heat_time,actor.HEAT_PERIOD if actor.burning else actor.HEAT_GRACE,RED if actor.burning else GOLD)
+	elif actor.traction_loss>0.5:
+		_box(9,96,98,20,INK)
+		_text(16,110,"Slippery ice",MINT,12)
 	if world.player.scorched > 0:
 		_tag(372,"Burning   •   Roll to extinguish",GOLD)
 	elif world.player.snared > 0:

@@ -101,6 +101,33 @@ func at(x: float, y: float, legacy := false) -> Vector4:
 	return values[h + ROW + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u)
 
 
+# Sample the same triangles as the GPU for grass, ice and lava.
+func _triangle(p: Vector2) -> Vector3i:
+	var col := clampi(floori(p.x/STEP),0,ROW-2)
+	var row := clampi(floori(p.y/STEP),0,ROW-2)
+	var a := col+row*ROW
+	if (p.x+p.y)/STEP-col-row <= 1.0:
+		return Vector3i(a,a+1,a+ROW)
+	return Vector3i(a+ROW+1,a+ROW,a+1)
+
+
+func surface(p: Vector2) -> Color:
+	var tri := _triangle(p)
+	var f := (p/STEP-Vector2(tri.x%ROW,tri.x/ROW)).abs()
+	var colors := regions.tones
+	return colors[tri.x]*(1-f.x-f.y)+colors[tri.y]*f.x+colors[tri.z]*f.y
+
+
+func footing(p: Vector2) -> Vector2:
+	var tri := _triangle(p)
+	var f := (p/STEP-Vector2(tri.x%ROW,tri.x/ROW)).abs()
+	var effects := regions.effects
+	var ice := effects[tri.x].x*(1-f.x-f.y)+effects[tri.y].x*f.x+effects[tri.z].x*f.y
+	var tone := regions.tones
+	var lava := tone[tri.x].a*(1-f.x-f.y)+tone[tri.y].a*f.x+tone[tri.z].a*f.y
+	return Vector2(ice,lava)
+
+
 func mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()

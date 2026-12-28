@@ -15,6 +15,9 @@ var moves: Array = []
 var hovering := false
 const MAX_HP := 44
 const REACH := 2.3
+const BODY_RADIUS := 0.68
+var body_paint: ShaderMaterial
+var flash := 0.0
 
 var id: String
 var home: Vector3
@@ -87,6 +90,7 @@ var punished := 0
 
 func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_wolf := false, profile := {}) -> void:
 	id = key
+	body_paint = paint
 	wolf = is_wolf
 	level = danger
 	# Recipes predating the catalog keep their original stats and attacks.
@@ -131,7 +135,7 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	pose.bind(body)
 	var shape := CollisionShape3D.new()
 	shape.shape = SphereShape3D.new()
-	shape.shape.radius = 0.68
+	shape.shape.radius = BODY_RADIUS
 	shape.position.y = 0.68
 	add_child(shape)
 	add_to_group("enemies")
@@ -291,8 +295,11 @@ func damage(amount: int, away: Vector3, element := "") -> bool:
 	var exposed := opening()
 	alerted = true
 	# A guarded flurry cannot be stun-locked or skipped with over-levelled gear.
+	flash = 0.1
 	if tough and not exposed:
+		body_paint.set_shader_parameter("impact",Color(1.0,0.43,0.02,0.65))
 		return false
+	body_paint.set_shader_parameter("impact",Color(1,0.94,0.83,0.83))
 	if element == "Ember":
 		amount += 6 + level
 	elif element == "Frost":
@@ -320,6 +327,7 @@ func damage(amount: int, away: Vector3, element := "") -> bool:
 
 
 func _die(away: Vector3) -> void:
+	body_paint.set_shader_parameter("impact",Color.TRANSPARENT)
 	signature.clear()
 	remove_from_group("enemies")
 	collision_layer = 0
@@ -545,6 +553,10 @@ func _pursue(delta: float, offset: Vector3) -> Vector3:
 func tick(delta: float, world: Node3D) -> void:
 	if health <= 0:
 		return
+	if flash>0:
+		flash = maxf(0,flash-delta)
+		if flash==0:
+			body_paint.set_shader_parameter("impact",Color.TRANSPARENT)
 	if not shards.is_empty():
 		_fly(delta,world)
 		if world.respawn:

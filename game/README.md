@@ -54,7 +54,7 @@ Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to 
 
 The prologue plays on a new adventure, including when you switch to an empty slot from the bag. Continuing or respawning skips it. Select **How to play → Watch intro** on the title screen to replay it without changing a save or contacting the server.
 
-Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a common weapon (up to 3.98 metres with rarer drops) or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
+Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
 Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
@@ -124,7 +124,7 @@ Watch the enemy's motion and ground ring. Orange signals a windup, red signals i
 
 ### Timing a combo
 
-Land a **slash** with **J**, left click or the main touch button. Press again when the moving mark reaches the mint band and **NOW** lights up. The **thrust** has 32% more reach, a narrower arc and 125% damage. Wait for the second **NOW** to trigger the **spin**, which hits all around you for 180% damage. Walls still stop all three attacks.
+Land a **slash** with **J**, left click or the main touch button. Press again when the moving mark reaches the mint band and **NOW** lights up. The **thrust** has 32% more reach, a narrower arc and 125% damage. Wait for the second **NOW** to trigger the **spin**, which hits all around you for 180% damage. Walls still stop all three attacks. The blade checks for contact throughout each attack. A swing can catch several enemies, damaging each once and costing just one point of durability. A pale flash means damage. An amber flash means an elite guarded the blow. Wait for the mint ring.
 
 Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick edge change the rhythm. Timing widens the combo window. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
 
@@ -198,7 +198,17 @@ Rock spurs cut across the direct line between shrines. Follow the winding trail 
 
 ### Biomes and wildlife
 
-Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. The two colors meet at the dividing line. Lighting and shadows affect brightness. The map shows the same 64 possible habitat and palette combinations.
+Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. Each tree picks one of three related hues. Bark and deep shadows keep their original colors. The map shows the 64 distinct habitat and palette combinations.
+
+![Forest fading into desert in a test sector](docs/biome-fade.png)
+
+**Ice** carries momentum. Start turning or braking early, especially after sprinting. At normal walking speed it takes about half a second to coast to a stop. Steering becomes easier as you leave the ice. Rolls still give a quick escape.
+
+![Ice crystals and the slippery ground indicator](docs/slippery-ice.png)
+
+**Lava** has walkable dark rock and glowing orange patches with yellow rims. When the heat meter appears, get off the glowing patch within one second. Staying costs 12% of maximum health, rounded up, then the same amount every 0.75 seconds. Ward reduces the damage. Moving to cool ground immediately clears the meter. Main trails and town centers stay cool. Rivers and deep pools still block movement.
+
+![Burning on a hot patch with a safe route across the dark rock](docs/hot-ground.png)
 
 **Continue** keeps the same playthrough. Older sectors use their strongest recorded habitat, with meadow at the origin. Previously explored land is recolored once. Unexplored ground stays hidden.
 
@@ -321,7 +331,7 @@ godot --headless --path game --fixed-fps 30 --script res://tests/courtyard.gd
 
 Run the project and press **Test API connection** with the backend running; repeat with it stopped to check the recoverable error state. Generated `.godot/` files are ignored by the root Git configuration; keep script `.uid` files if your editor creates them.
 
-Run `godot --headless --path game --script res://tests/expeditions.gd` to exercise all 248 commissions, the extended gathering table, shop purchases, crafting, vault transfers and both paths across 64 sector seeds.
+Run `godot --headless --path game --script res://tests/expeditions.gd` to exercise all 248 commissions, the extended gathering table, shop purchases, crafting, vault transfers, both paths across 64 sector seeds, canopy colors, ice movement and lava damage.
 
 ### Walk across a sector boundary
 

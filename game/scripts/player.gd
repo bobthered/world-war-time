@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 signal moved(previous: Vector3)
-signal strike
+signal strike(start: float, finish: float)
 signal interact
 signal primary
 signal fallen
@@ -19,7 +19,9 @@ const INPUT_WINDOW := 0.16
 var buffered := ""
 var buffer_time := 0.0
 var counter_time := 0.0
-var attack_reach := 3.0
+var attack_reach := 3.45
+var struck := {}
+var swing_weapon := -1
 var element := ""
 var stride := 0.0
 var controls_enabled := true
@@ -36,6 +38,12 @@ var auto_run := false
 var snared := 0.0
 var frost := 0.0
 var scorched := 0.0
+const HEAT_GRACE := 1.0
+const HEAT_PERIOD := 0.75
+var traction_loss := 0.0
+var glide := Vector3.ZERO
+var heat_time := 0.0
+var burning := false
 var idle := 0.0
 var hand: Node3D
 var tools: Array[Node3D] = []
@@ -104,6 +112,7 @@ func stop_action() -> void:
 	parry_time = 0
 	guard_delay = 0
 	combo = 0
+	struck.clear()
 	chain_time = 0
 	roll_time = 0
 	swing_time = 0
@@ -116,6 +125,10 @@ func stop_action() -> void:
 	snared = 0
 	frost = 0
 	scorched = 0
+	traction_loss = 0
+	glide = Vector3.ZERO
+	heat_time = 0
+	burning = false
 	model.visible = true
 	_pose(0, false)
 
@@ -155,6 +168,37 @@ func reach_for(step: int) -> float:
 	return Journey.Inventory.reach(journey.inventory.held()) * (1.32 if step == 2 else 1.0) + extra/100.0
 
 
+# Shared by the trail and the swept hit test. Angles run continuously
+# through the spin so the last segment across +/- PI cannot get lost.
+static func blade_angle(step: int, t: float) -> float:
+	if step==3:
+		return TAU*smoothstep(0.04,0.94,t)
+	return lerpf(-1.7,1.45,smoothstep(0.13,0.72,t))
+
+
+func touches(diff: Vector3, radius: float, start := 0.0, finish := 1.0) -> bool:
+	var step := next_strike()
+	var reach := attack_reach if swing_time>0 else reach_for(step)
+	if diff.length_squared()>(reach+radius)*(reach+radius):
+		return false
+	var first := blade_angle(step,start)
+	var last := blade_angle(step,finish)
+	if step==2:
+		# Use the furthest extension reached during this physics step.
+		reach *= sin(PI*clampf(0.5,start,finish))
+		first = -0.52
+		last = 0.52
+	var extra := deg_to_rad(journey.training.effect(Training.CLEAVE)*0.5)
+	var mid := (first+last)*0.5
+	var angle := atan2(diff.x,diff.z)-atan2(direction.x,direction.z)
+	var gap := maxf(0,absf(wrapf(angle-mid,-PI,PI))-(last-first)*0.5-extra)
+	# Closest point on the swept sector to the enemy's collision disc.
+	var distance := diff.length()
+	var along := distance*cos(gap)
+	var closest := clampf(along,0,reach)
+	return distance*distance+closest*(closest-2*along) <= radius*radius+0.0001
+
+
 func swing(chop := false) -> bool:
 	var weapon := journey.inventory.held()
 	if swing_time > 0 or (chain_time > 0 and not link_ready() and not chop):
@@ -170,6 +214,8 @@ func swing(chop := false) -> bool:
 	elif combo == 3:
 		swing_length *= 1.55
 	attack_reach = reach_for(combo)
+	struck.clear()
+	swing_weapon = journey.weapon
 	element = weapon.get("element","")
 	swing_time = swing_length
 	# A quick second beat, then a deliberate pause before committing to the spin.
@@ -278,9 +324,18 @@ func _actions(delta: float, walking: bool) -> float:
 	parry_time = maxf(0, parry_time - delta)
 	roll_time = maxf(0, roll_time - delta)
 	if swing_time > 0:
-		var contact := swing_length * 0.55
-		if swing_time > contact and swing_time - delta <= contact:
-			strike.emit()
+		var start := 1.0-swing_time/swing_length
+		var finish := minf(1.0,start+delta/swing_length)
+		if chopping:
+			if start<0.45 and finish>=0.45:
+				strike.emit(start,finish)
+		else:
+			var first := 0.04 if combo==3 else (0.10 if combo==2 else 0.13)
+			var last := 0.94 if combo==3 else (0.85 if combo==2 else 0.72)
+			if start<last and finish>=first:
+				strike.emit(maxf(start,first),minf(finish,last))
+			if finish>=last and struck.is_empty():
+				chain_time = 0
 		swing_time = maxf(0, swing_time - delta)
 		if swing_time == 0:
 			chopping = false
@@ -330,6 +385,38 @@ func _actions(delta: float, walking: bool) -> float:
 	return 2.6 if swing_time > 0 else SPEED*(1.0+training.effect(Training.DASH)/100.0)
 
 
+# Ground heat has its own clock. It never grants combat immunity or
+# knocks the player back into a vent. Leaving it ends the burn immediately.
+func terrain_tick(delta: float, surface: Vector2) -> void:
+	traction_loss = clampf(surface.x,0,1)
+	if surface.y==0:
+		heat_time = 0
+		burning = false
+		return
+	heat_time += delta
+	if heat_time+0.000001 >= (HEAT_PERIOD if burning else HEAT_GRACE):
+		heat_time -= HEAT_PERIOD if burning else HEAT_GRACE
+		burning = true
+		var ward := journey.training.effect(Training.WARD)
+		var amount := ceili(journey.max_health()*0.12*(1.0-ward/100.0))
+		journey.health = maxi(0,journey.health-amount)
+		if journey.health==0:
+			fallen.emit()
+
+
+func ground_velocity(requested: Vector3, delta: float) -> Vector3:
+	if roll_time>0:
+		glide = Vector3.ZERO
+		return requested
+	if traction_loss<=0.01:
+		glide = requested
+	else:
+		# About half a second to coast to a stop at walking speed.
+		var rate := 10.0 if requested.is_zero_approx() else 17.0
+		glide = glide.move_toward(requested,delta*rate/maxf(0.01,traction_loss*traction_loss))
+	return glide
+
+
 func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO
 	if controls_enabled:
@@ -340,7 +427,7 @@ func _physics_process(delta: float) -> void:
 		# Rotate the movement axes with the view, keeping speed on the ground plane.
 		var right := camera.global_basis.x
 		var down := right.cross(Vector3.UP)
-		if input and roll_time == 0 and (swing_time == 0 or swing_time <= swing_length*0.45):
+		if input and roll_time == 0 and swing_time == 0:
 			direction = (right * input.x + down * input.y).normalized()
 			model.rotation.y = atan2(direction.x, direction.z)
 		var speed := SPEED
@@ -354,10 +441,17 @@ func _physics_process(delta: float) -> void:
 				return
 			if roll_time > 0:
 				input = Vector2(direction.dot(right), direction.dot(down))
-		velocity = (right * input.x + down * input.y) * speed + impulse
+		velocity = ground_velocity((right * input.x + down * input.y) * speed,delta) + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
 	var previous := position
 	move_and_slide()
+	if traction_loss>0:
+		for i in get_slide_collision_count():
+			var normal := get_slide_collision(i).get_normal()
+			normal.y = 0
+			normal = normal.normalized()
+			if glide.dot(normal)<0:
+				glide = glide.slide(normal)
 	if previous != position:
 		moved.emit(previous)
 
@@ -399,9 +493,7 @@ func _pose(delta: float, walking: bool) -> void:
 	if swing_time > 0:
 		var t := 1.0 - swing_time / swing_length
 		var arc := smoothstep(0.13, 0.72, t)
-		var angle := lerpf(-1.7, 1.45, arc)
-		if combo == 3:
-			angle = TAU*smoothstep(0.04,0.94,t)
+		var angle := blade_angle(combo,t)
 		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
 		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
 		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
@@ -418,7 +510,7 @@ func _pose(delta: float, walking: bool) -> void:
 			cloak.rotation.x += sin(PI*t)*0.72
 		elif journey.weapon < 0:
 			hand.position = Vector3(-0.42,1.25,0.48+sin(PI*t)*0.92)
-		if not chopping and t > 0.10 and t < 0.93:
+		if not chopping and t > (0.04 if combo==3 else 0.10) and t < 0.95:
 			_sweep(angle, t)
 	else:
 		model.rotation.y = atan2(direction.x, direction.z)
@@ -427,14 +519,14 @@ func _pose(delta: float, walking: bool) -> void:
 # Trace the leading edge of the weapon in the same plane as the melee hit.
 func _sweep(angle: float, t: float) -> void:
 	var end := atan2(direction.x, direction.z) + angle
-	var previous := lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
+	var previous := blade_angle(combo,t-0.22)
 	var span := angle - previous
 	if combo == 2:
 		end = atan2(direction.x,direction.z)+0.09
 		span = 0.18
 	elif combo == 3:
-		span = angle-TAU*smoothstep(0.04,0.94,t-0.28)
-	var tint := Color("5ee3dc") if journey.weapon == 0 else Color("ffad54")
+		span = angle-blade_angle(combo,t-0.28)
+	var tint := Color("5ee3dc") if swing_weapon == 0 else Color("ffad54")
 	if element:
 		tint = {"Ember":Color("ff7036"),"Frost":Color("84daff"),"Storm":Color("c79afe")}[element]
 	elif combo == 3:
@@ -444,7 +536,7 @@ func _sweep(angle: float, t: float) -> void:
 		var f := i / 16.0
 		var a := end - span * (1.0 - f)
 		var radial := Vector3(sin(a), 0, cos(a))
-		var tip := radial * (attack_reach - 0.37) + Vector3.UP * (1.3 - t * 0.95)
+		var tip := radial * attack_reach + Vector3.UP * (1.3 - t * 0.95)
 		if combo == 2:
 			tip = radial * (attack_reach*sin(PI*t)-absf(f-0.5)*1.3) + Vector3.UP*0.96
 		slash.surface_set_color(tint)

@@ -24,6 +24,7 @@ func _run() -> void:
 	_return_visit()
 	_contracts()
 	_paths()
+	_surfaces()
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
@@ -160,3 +161,62 @@ func _paths() -> void:
 				check(pass_data.obstructed(center),"Straight shortcut through outcrop")
 			chunk.passes = null
 	chunk.free()
+
+
+func _surfaces() -> void:
+	var regions := Chunk.Terrain.Regions.new()
+	for color in regions.colors:
+		var variants := {}
+		for i in 3:
+			var crown := regions.canopy(color,i)
+			var difference := absf(wrapf(crown.h-color.h,-0.5,0.5))
+			check(difference>0.035 and difference<0.1,"Unrelated canopy hue")
+			variants[crown.to_html()] = true
+		check(variants.size()==3,"Repeated canopy")
+	var tile := Chunk.new()
+	tile.passes = Chunk.Passes.new("hot",Vector2.ZERO)
+	var recipe := {"coordinate":{"x":0,"y":0},"terrain":{"biome":5.0,"radius":900,
+		"sites":[{"x":400,"y":400,"elevation":0,"biome":"meadow"}]}}
+	tile.field = Chunk.Terrain.new(Vector2i(16,16),recipe)
+	tile.base = Vector2(112,112)
+	var hot := 0
+	for x in 32:
+		for y in 32:
+			var p := Vector2(x+0.3,y+0.72)
+			if tile.footing(p).y>0:
+				hot+=1
+				check(not tile.water(p+tile.base),"Hot water")
+	check(hot>100 and hot<640,"Missing cool or hot areas")
+	for t in range(-400,401):
+		var pos := Vector2(t,tile.road(t,false))
+		check(tile.footing(pos.posmod(32)).x==0,"Unexpected ice")
+		check(tile.heat(pos,1.0,tile._path(pos))<0,"Hot path")
+		check(tile.heat(Vector2(t%25,9),1.0,9)<0,"Hot town")
+	var actor := preload("res://scripts/player.gd").new()
+	actor.journey = Journey.new()
+	for i in 59:
+		actor.terrain_tick(1.0/60,Vector2.DOWN)
+	check(actor.journey.health==100,"Heat warning too short")
+	actor.terrain_tick(1.0/60,Vector2.DOWN)
+	check(actor.journey.health==88 and actor.burning,"First heat tick")
+	for i in 45:
+		actor.terrain_tick(1.0/60,Vector2.DOWN)
+	check(actor.journey.health==76,"Heat repeat timing")
+	actor.terrain_tick(0.2,Vector2.ZERO)
+	check(not actor.burning and actor.heat_time==0,"Heat followed player")
+	recipe.terrain.biome = 3.0
+	tile.field = Chunk.Terrain.new(Vector2i(16,16),recipe)
+	var ice := tile.footing(Vector2(14,18))
+	check(ice==Vector2.RIGHT,"Ice surface mask")
+	actor.terrain_tick(0.1,ice)
+	var run := Vector3.RIGHT*actor.SPEED
+	for i in 30:
+		actor.ground_velocity(run,1.0/60)
+	check(actor.ground_velocity(-run,0.1).x>0,"Instant reversal on ice")
+	check(actor.ground_velocity(Vector3.ZERO,0.1).x>0,"Instant stop on ice")
+	check(actor.ground_velocity(Vector3.ZERO,0.6).is_zero_approx(),"Unbounded slide")
+	actor.terrain_tick(0.01,Vector2.ZERO)
+	check(actor.ground_velocity(run,0.01)==run and actor.ground_velocity(-run,0.01)==-run,"Slippery grass")
+	actor.free()
+	tile.free()
+	print("PASS: all 64 canopy palettes, safe and hot lava, heat timing, ice steering and braking")

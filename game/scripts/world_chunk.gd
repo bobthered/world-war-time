@@ -83,7 +83,6 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
-	field.regions.bind_boundaries(ground)
 	passes = Passes.new(sector_seed,base)
 	ground.set_shader_parameter("detours",passes.shifts)
 	if frontier:
@@ -131,12 +130,21 @@ func _mesh(data: ArrayMesh, material: Material) -> void:
 
 func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
 	var model := scene.instantiate() as Node3D
-	var variant := field.regions.code_at(p)
 	var tint := paint
-	if scene in TREES or scene in FEATURES.values():
+	if scene in TREES or (scene in FEATURES.values() and scene!=FEATURES.lava):
+		var code := field.regions.code_at(p)
+		var tree := scene in TREES
+		var shade := posmod(hash(Vector2i(p*100)+field.start),3) if tree else 3
+		var variant := code*4+shade
 		if not palettes.has(variant):
 			var colored := paint.duplicate()
-			colored.set_shader_parameter("land_tint",field.regions.colors[variant].srgb_to_linear())
+			var color := field.regions.colors[code]
+			if tree:
+				color = Terrain.Regions.canopy(color,shade)
+				colored.set_shader_parameter("foliage",true)
+			else:
+				color = Terrain.Regions.canopy(color,1 if color.get_luminance()>0.45 else 0).lightened(0.22)
+			colored.set_shader_parameter("land_tint",color.srgb_to_linear())
 			palettes[variant] = colored
 		tint = palettes[variant]
 	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
@@ -580,6 +588,21 @@ func loot_chest(p: Vector2, id: String, is_wolf: bool) -> void:
 	model.set_meta("wolf", is_wolf)
 
 
+# This periodic mask matches ground.gdshader. The hot side of the
+# glowing rim starts at zero. All roads, landmarks and towns are cool.
+static func heat(p: Vector2, lava: float, path: float) -> float:
+	var waves := sin((p.x+p.y)*TAU/25)+cos((p.x-2*p.y)*TAU/40)
+	waves += 0.54*sin((2*p.x+p.y)*TAU/16)+0.32*cos((p.x-3*p.y)*TAU/10)
+	return minf(waves-0.67,minf((lava-0.62)*3,minf(path-3.5,p.length()-36)))
+
+
+func footing(local: Vector2) -> Vector2:
+	var blend := field.footing(local)
+	var p := base+local
+	var hot := blend.y>0.61 and heat(p,blend.y,_path(p))>=0 and not _wet(p,3.1,1.15)
+	return Vector2(blend.x,1.0 if hot else 0.0)
+
+
 func water(p: Vector2) -> bool:
 	# Same shoreline and paved crossing as ground.gdshader. _wet uses
 	# wider margins for scenery so existing prop IDs do not change.
@@ -704,7 +727,8 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 		var code := field.regions.code_at(p)
 		if code/8 in [2,3,5,6,7] and i%6:
 			continue
-		var tint := field.regions.colors[code]
+		var tint := field.surface(p)
+		tint.a = 1.0
 		tint *= rng.randf_range(0.84, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:

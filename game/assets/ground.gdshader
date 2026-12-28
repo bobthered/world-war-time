@@ -17,17 +17,6 @@ float pass_width(float axis) {
 	return 1.0+1.9*smoothstep(4.,11.,d)*(1.0-smoothstep(14.,22.,d));
 }
 uniform int lots = 3;
-uniform int site_count = 0;
-uniform vec2 sites[9];
-uniform vec4 cuts[9];
-uniform vec4 lower[9];
-uniform vec4 upper[9];
-varying vec2 local_metres;
-
-void vertex() {
-	local_metres = vec2(VERTEX.x,-VERTEX.z);
-}
-
 // Periodic cell noise keeps the dapple and paving continuous at sector edges.
 float hash_cell(vec2 p, float period) {
 	vec3 v = fract(mod(p, period).xyx * vec3(0.1031, 0.11369, 0.13787));
@@ -52,29 +41,11 @@ void fragment() {
 	float lava = COLOR.a;
 	float ice = UV2.x;
 	float ruins = UV2.y;
-	if (site_count > 0) {
-		int owner = 0;
-		float nearest = 1e10;
-		for (int i=0; i<site_count; i++) {
-			vec2 offset = local_metres - sites[i];
-			float d = dot(offset,offset);
-			if (d < nearest) {
-				owner = i;
-				nearest = d;
-			}
-		}
-		vec4 line = cuts[owner];
-		vec4 region = dot(line.xy,local_metres) > line.z ? upper[owner] : lower[owner];
-		tone = region.rgb;
-		ice = float(region.a == 3.0);
-		ruins = float(region.a == 6.0);
-		lava = float(region.a == 5.0);
-	}
 	tone *= 0.80 + bands * 0.42;
 	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
-	tone = mix(tone, ember, lava * seam);
+	tone = mix(tone, vec3(0.65,0.23,0.17), lava * seam * 0.58);
 	tone = mix(tone, vec3(0.84,0.97,1.0), ice * (0.12 + seam*0.8));
 	vec2 joint = abs(fract(p*0.53 + vec2(0.5*floor(p.y*0.53),0.0))-0.5);
 	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*ruins; }
@@ -92,6 +63,18 @@ void fragment() {
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
 	pond = min(pond, length((mod(p,100.0) - vec2(55,56)) / vec2(8,6)));
 	float bank = min(river, (pond - 1.0) * 5.0);
+	// Match WorldChunk.heat in sector metres. Only glowing ground burns.
+	if (lava>0.50 && river>0.70 && pond>1.15) {
+		float waves = sin((p.x+p.y)*TAU/25.0)+cos((p.x-2.0*p.y)*TAU/40.0);
+		waves += 0.54*sin((2.0*p.x+p.y)*TAU/16.0)+0.32*cos((p.x-3.0*p.y)*TAU/10.0);
+		float heat = min(waves-0.67,min((lava-0.62)*3.0,min(dist-3.5,r-36.0)));
+		tone = mix(tone,vec3(0.23,0.08,0.14),smoothstep(-0.40,0.0,heat)*0.85);
+		if (heat>=0.0) {
+			float pulse = sin(floor(TIME*6.0)*0.38+p.x*0.9+p.y*0.7);
+			vec3 crust = mix(vec3(0.69,0.10,0.08),vec3(1.0,0.37,0.08),bands+0.09*pulse);
+			tone = mix(crust,vec3(1.0,0.85,0.29),max(seam,1.0-smoothstep(0.04,0.15,heat)));
+		}
+	}
 	// Dapple the shallows without moving the collision boundary.
 	bank += (dapple - 0.5) * min(1.8, abs(bank) * 1.6);
 	if (bank < 0.63) {
