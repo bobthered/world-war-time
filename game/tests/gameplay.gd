@@ -75,6 +75,9 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	if not await _errands():
+		return false
+	_place(start)
 	if not await _encounters(start):
 		return false
 	game._start(1)
@@ -207,6 +210,13 @@ func run(scene: World) -> bool:
 	_place(foe.global_position + Vector3.LEFT * 1.45)
 	await _frames(53)
 	check(game.journey.health < 100, "Beetle did not land its telegraphed attack")
+	# Its next move is a leap. Step away from the locked impact point.
+	_place(foe.global_position + Vector3.RIGHT * 4)
+	for frame in 90:
+		await _frames(1)
+		if foe.cooldown > 0:
+			break
+	check(foe.opening(), "The bite and leap must leave an opening")
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	await _action("attack")
@@ -220,7 +230,7 @@ func run(scene: World) -> bool:
 	_key(KEY_Q)
 	check(game.journey.weapon == 1, "Weapon switch")
 	for i in 2:
-		if not is_instance_valid(foe):
+		if not is_instance_valid(foe) or foe.health == 0:
 			break
 		_place(foe.global_position + Vector3.LEFT * 1.6)
 		game.player.direction = Vector3.RIGHT
@@ -234,8 +244,18 @@ func run(scene: World) -> bool:
 		push_error("Missing pond beetle")
 		return false
 	await _frames(34)
+	_place(pond.global_position + Vector3.LEFT * 1.6)
+	game.player.direction = Vector3.RIGHT
+	for frame in 100:
+		await _frames(1)
+		if pond.windup > 0 and pond.windup < 0.07:
+			break
+	Input.action_press("guard")
+	await _frames(10)
+	Input.action_release("guard")
+	check(pond.stagger > 0, "Parry the pond beetle before counterattacking")
 	for i in 2:
-		if not is_instance_valid(pond):
+		if not is_instance_valid(pond) or pond.health == 0:
 			break
 		_place(pond.global_position + Vector3.LEFT * 1.6)
 		game.player.direction = Vector3.RIGHT
@@ -305,6 +325,63 @@ func run(scene: World) -> bool:
 	check(upgraded.save() and upgraded.open(test.folder, 3) and upgraded.level == 1
 		and upgraded.health == 93 and upgraded.stamina == 97 and upgraded.bag.Wood == 9
 		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Level-zero save migration")
+	return not failed
+
+
+func _errands() -> bool:
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var names := {}
+	for x in range(-5,6):
+		for y in range(-5,6):
+			var village := "test:%d,%d" % [x,y]
+			for role in World.People.ROLES:
+				var name: String = World.People.profile(village,role).name
+				check(not names.has(name),"Repeated villager " + name)
+				names[name] = true
+	var data := Journey.new()
+	data.open(game.journey.folder.path_join("quest-test"),1)
+	var jobs := World.Errands
+	for role in World.People.ROLES:
+		check(not jobs.greeting(data,site,role).is_empty(), "Missing greeting for " + role)
+		for chapter in range(1,10):
+			data.story.tier = chapter
+			check(not World.People.account(data,role).is_empty(),"Missing account")
+	data.story.tier = 1
+	check(jobs.reward(1,12).XP > jobs.reward(1,2).XP and jobs.reward(1,2).Coins > jobs.reward(0,2).Coins,
+		"Payment did not scale with danger or task complexity")
+	jobs.advance(data,site,"Nell",1)
+	jobs.advance(data,site,"runner",1)
+	check(jobs.step(data,site,0) == 0, "Courier accepted an empty bag")
+	data.inventory.exchange({},{"Herbs":2})
+	jobs.advance(data,site,"runner",1)
+	check(data.bag.Herbs == 0 and jobs.tracked(data).role == "medic", "Herb delivery did not advance")
+	check(data.save(), "Failed to save errand")
+	var loaded := Journey.new()
+	check(loaded.open(data.folder,1) and jobs.active(loaded).size() == 1 and jobs.tracked(loaded).role == "medic",
+		"Tracked errand lost on reload")
+	jobs.advance(loaded,site,"medic",1)
+	jobs.advance(loaded,site,"Nell",1)
+	jobs.advance(loaded,site,"Nell",1)
+	check(loaded.bag.Coins == 20 and jobs.tracked(loaded).is_empty(), "Delivery reward paid incorrectly")
+	jobs.advance(loaded,site,"Orrin",1)
+	jobs.advance(loaded,site,"miner",1)
+	jobs.advance(loaded,site,"scout",1)
+	check(jobs.tracked(loaded).role == "nest", "Scout skipped the hunt")
+	loaded.changes[site+"/errand-1/nest"] = true
+	jobs.advance(loaded,site,"scout",1)
+	jobs.advance(loaded,site,"Orrin",1)
+	check(loaded.bag.Coins == 75 and loaded.bag.Sunstones == 1 and jobs.active(loaded).is_empty(), "Hunt reward incorrect")
+	loaded.restart_life()
+	check(jobs.step(loaded,site,1) == -1, "Quest survived death")
+	# Stream all four road contacts and the miniboss using actual recipe coordinates.
+	for role: String in ["runner","miner","medic","scout","nest"]:
+		var point := World.People.LAIR if role == "nest" else World.People.post(site,role)
+		var metres := Vector2i(400,400) + Vector2i(point)
+		game._build(World._key(Vector3.ZERO,metres))
+		var actor := _find("enemies",site+"/errand-1/nest") if role == "nest" else _find("interactions",site+"/"+role)
+		check(actor and actor.global_position.distance_to(game._local(metres)) < 10 and not game._water(actor.global_position),
+			"Missing or submerged field placement " + role)
+	print("PASS: 968 unique residents, field spawns, task order, saved delivery, scaled rewards and reset")
 	return not failed
 
 
@@ -536,6 +613,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	check(fresh.inventory.vault[0] == blade and game.cache.recipes[Vector2i.ZERO].id == site,
 		"Death lost banked items or changed recipe")
 	var foe := _find("enemies", "12,12/ember")
+	foe.parried()
 	_place(foe.global_position + Vector3.LEFT * 1.35)
 	game.player.direction = Vector3.RIGHT
 	await _action("attack")
@@ -669,8 +747,18 @@ func wardens() -> bool:
 	_key(KEY_1)
 	_key(KEY_1)
 	check(game.book.reply == "tale", "Missing story branch")
+	_key(KEY_1)
+	_key(KEY_3)
+	check(game.book.reply == "job" and game.objective().label == "Find Jory","Nell did not start the errand")
 	_key(KEY_ESCAPE)
 	_key(KEY_L)
+	_key(KEY_RIGHT)
+	await _frames(3)
+	check(game.book._journal_pages()[game.book.page].role == "runner","Wrong first task in journal")
+	_key(KEY_LEFT)
+	_key(KEY_ENTER)
+	check(game.objective().label != "Find Jory","Main route could not be selected")
+	_key(KEY_LEFT)
 	check(game.book.visible and game.book.tier == 1, "Missing journal entry")
 	_key(KEY_L)
 	_place(outside)
@@ -695,12 +783,25 @@ func wardens() -> bool:
 	check(game.journey.chart.snapshot() == chart and game._save(), "Arena revealed terrain")
 	check(game.journey.offset.is_equal_approx(Vector2(outside.x,outside.z)), "Arena coordinates leaked into save")
 	var foe := game.arena.guardian
+	await _patterns(foe)
 	game.player.position = foe.position + Vector3.LEFT * 1.6
 	game.player.direction = Vector3.RIGHT
 	game.player.swing_power = foe.max_hp
 	game._strike()
+	check(foe.health == foe.max_hp, "Warden guard should resist premature swings")
+	# Evaluate reward handling after four separate windows, including the damage cap.
+	for window in 4:
+		foe.parried()
+		for attack in 3:
+			game._strike()
+		if window < 3:
+			check(foe.health > 0 and not foe.opening(), "A single flurry bypassed the warden guard")
+	check(foe.health == 0 and not foe.is_in_group("enemies") and not foe.is_queued_for_deletion(),
+		"Defeated warden must leave combat immediately and finish its death animation")
 	await _frames(2)
 	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 6, "Victory reward missing")
+	await _frames(56)
+	check(not is_instance_valid(foe), "Death animation leaked the guardian")
 	game.player.position = game.arena.ring.position + Vector3.LEFT
 	await _action("interact")
 	if not await _loaded() or not await _restart():
@@ -712,7 +813,8 @@ func wardens() -> bool:
 	check(current.speak(site + "/Nell", 0.0) == 1 and current.count == 1, "NPC rerolled after load")
 	current.speak("second",0.0)
 	_key(KEY_L)
-	check(game.book.tier == 2, "Journal did not reopen on latest clue")
+	_key(KEY_LEFT)
+	check(game.book.tier == 2, "Latest clue unavailable from the journal")
 	_key(KEY_LEFT)
 	check(game.book.tier == 1, "Journal lost old clue")
 	_key(KEY_L)
@@ -727,6 +829,41 @@ func wardens() -> bool:
 	return not failed
 
 
+func _patterns(hound: World.Beetle) -> void:
+	# Exercise actual physics and tells across the full arena. Put the traveler
+	# beyond a roaming enemy's leash, without consuming the test save's life.
+	game.player.invulnerable = 80
+	hound.remove_from_group("enemies")
+	for pattern in ["cave","grove","lift","well","ashwing"]:
+		var enemy := World.Beetle.new()
+		var spawn := Vector3.LEFT * 10
+		if pattern == "ashwing":
+			spawn = Vector3.LEFT * 3
+		enemy.setup("test",spawn,game.paint.duplicate(),3,pattern in ["cave","lift"])
+		enemy.elite(pattern)
+		game.arena.add_child(enemy)
+		game.player.position = Vector3.RIGHT*10
+		var moves := []
+		var farthest := 0.0
+		for frame in 450:
+			await _frames(1)
+			if enemy.windup > 0 and enemy.index == moves.size():
+				moves.append(enemy.move)
+			if enemy.move in ["burrow","dive"]:
+				check(not enemy.reachable() and enemy.marker.visible,"An evasive move lost its tell")
+			farthest = maxf(farthest,spawn.distance_to(enemy.position))
+			if enemy.opening():
+				break
+		check(moves == enemy.CHAINS[pattern] and enemy.opening() and farthest > 3, "Broken attack sequence " + pattern + str(moves))
+		enemy.health = enemy.max_hp / 2
+		check(enemy._length() == moves.size()+1,"No second phase for " + pattern)
+		enemy.queue_free()
+		await _frames(1)
+	hound.add_to_group("enemies")
+	game.player.invulnerable = 0
+	print("PASS: all four wardens and Ashwing complete attack chains and expose a recovery window")
+
+
 func riddle() -> bool:
 	var player := game.journey
 	var logbook := player.story
@@ -736,6 +873,21 @@ func riddle() -> bool:
 	check(not logbook.blocked(game.cache.boss(4),player,""), "Shells ignored")
 	player.inventory.transfer(0, false)
 	logbook.tier = 3
+	# Resume an existing tier-three save where the player beat the Regent.
+	player.anchor = Vector2i(1184,384)
+	player.offset = Vector2(16,-16)
+	game._enter(player)
+	if not await _loaded():
+		return false
+	var route := game.objective()
+	check(route.get("area") == Vector2i(1,1) and route.label == "Tier 3 lift" and not route.local
+		and route.target.z < game.player.position.z and is_equal_approx(route.target.x,game.player.position.x),
+		"After two victories, the lift should be tracked without requiring whispers")
+	var old_gate := _find("interactions",game.cache.recipes[Vector2i(1,0)].id + "/gate")
+	_place(old_gate.global_position + Vector3.BACK)
+	game._nearest()
+	check(game.primary_label == "Read" and game.hud.prompt.contains("Next lift in (1, 1)"),
+		"Cleared arch still prompts the player to enter")
 	logbook.speak("test",0.01)
 	# Jump to the third gate in the cached northeastern sector.
 	player.anchor = Vector2i(1184,1184)

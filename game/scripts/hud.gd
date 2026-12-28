@@ -103,7 +103,8 @@ func _compass(goal: Dictionary) -> void:
 		var letter := center + (axis * 30).round()
 		_text(int(letter.x),int(letter.y)+5,labels[i],MINT if i == 0 else PAPER,13,true)
 		draw_line(center, (center + axis * 18).round(), LINE, 2)
-	if goal.is_empty():
+	if not goal.has("target"):
+		_text(292,34,goal.get("label",""),GOLD,15)
 		return
 	var delta: Vector3 = goal.target - pos
 	delta.y = 0
@@ -116,7 +117,7 @@ func _compass(goal: Dictionary) -> void:
 			(center - bearing * 6 + side * 6).round(), center - bearing * 2,
 			(center - bearing * 6 - side * 6).round()]), GOLD)
 	_text(292,34,goal.label,GOLD,15)
-	_text(292,54,"%d m" % roundi(delta.length()) if goal.local else "Toward sector",SOFT,13)
+	_text(292,54,"%d m" % roundi(delta.length()) if goal.local else "Sector %d, %d" % [goal.area.x,goal.area.y],SOFT,13)
 
 
 func _draw() -> void:
@@ -153,11 +154,15 @@ func _draw() -> void:
 		var arena = world.arena
 		_text(476,60,"Tier %d    •    Lv %d" % [arena.definition.tier,arena.definition.level],GOLD,12)
 		_box(193,9,265,42,INK)
-		if is_instance_valid(arena.guardian):
+		if is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			_text(325,27,arena.definition.name,GOLD,14,true)
 			_bar(205,35,240,arena.guardian.health,arena.guardian.max_hp,RED)
+			_tag(77,arena.guardian.cue(),MINT if arena.guardian.opening() else GOLD)
 		else:
-			_text(325,34,"Victory    •    Return through the arch",GOLD,13,true)
+			_text(325,34,"Victory    •    Leave through the arch",GOLD,13,true)
+			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
+			if next:
+				_tag(77,"Next   •   %s   /   %s in sector (%d, %d)" % [next.name,next.gate,next.entrance.x,next.entrance.y],MINT)
 	elif world.cache.recipes.has(world.sector):
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
@@ -312,7 +317,8 @@ func _merchant(data) -> void:
 	_box(0,0,640,480,Color(0.03,0.025,0.10,0.68))
 	_box(52,46,536,388,INK)
 	_box(52,46,536,3,GOLD)
-	_text(74,83,"Mira   /   Outfitter",GOLD,22)
+	var outfitter: String = world.People.profile(shop,"mira").first
+	_text(74,83,outfitter+"   /   Outfitter",GOLD,22)
 	_text(458,80,"Back   Leave" if PlaytestControls.touch else "E or Esc   Leave",SOFT)
 	_text(74,112,"%d coins     %d wood     %d fangs     %d sunstones" % [
 		data.bag.Coins,data.bag.Wood,data.bag.Fangs,data.bag.Sunstones],MINT,14)
@@ -324,7 +330,7 @@ func _merchant(data) -> void:
 		"The road is safe again. You earned this sunstone.",
 		"Thanks to you, the western road is open."][stage],PAPER)
 	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and 30 XP",
-		"Bounty active     •     Defeat the wolf and return to Mira",
+		"Bounty active     •     Defeat the wolf and return to "+outfitter,
 		"1    Claim bounty     •     20 coins, 1 sunstone and 30 XP",
 		"Bounty complete"][stage],MINT)
 	_text(74,253,"2    Buy a healing herb",PAPER,14)

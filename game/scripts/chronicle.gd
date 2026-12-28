@@ -5,32 +5,11 @@ const GOLD := Color("ffbf56")
 const PAPER := Color("fff1ce")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
-const TALES := {
-	"Nell": [
-		"My brother marched out at dawn. His letter came back yesterday, signed forty years from now.",
-		"The bell rang once and a second letter fell through the door. This time it was in my handwriting.",
-		"I remember writing it now. I was a nurse at the front. We used the orchard as a field hospital.",
-		"He came home today. He’s still seventeen. I’m old enough to be his grandmother."
-	],
-	"Orrin": [
-		"The soldiers stopped fighting when they saw their own graves. By nightfall the graves had gone.",
-		"I found the muster roll. Both armies carried a copy. The names are the same.",
-		"Look at the dates on their buttons. We’ve been fighting our children all this time.",
-		"We sent a drummer across the lines with a white flag. From the hill I could see him growing old."
-	],
-	"Vale": [
-		"We light the shrines in pairs. When one flame goes blue, someone has stolen another hour.",
-		"Two flames burned gold this morning. For one breath every clock in the valley agreed.",
-		"We put the old clocks in the river. Tonight the water ran back up the hill.",
-		"I saw the first dawn twice. One sun rose over a battlefield. The other rose over a school."
-	],
-	"Mira": [
-		"There was a road here before the war. One day the road came back and the town was on its other side.",
-		"A coin I sold yesterday turned up in a soldier’s boot. He said it was his great-grandfather’s.",
-		"Nell brought in her old nurse’s coat. There’s a picture of us sewn inside. I’ve never seen us so happy.",
-		"We’ve started trading letters across the lines. The soldiers ask for the names of the people they’ll become."
-	]
-}
+const People := preload("res://scripts/people.gd")
+const Errands := preload("res://scripts/errands.gd")
+var role := ""
+var person := {}
+var danger := 1
 var mode := ""
 var speaker := ""
 var tier := 0
@@ -39,21 +18,25 @@ var site := ""
 var note := ""
 var selected := 0
 var reply := ""
-var elapsed := 0.0
+
 @onready var world := get_parent().get_parent()
 
 
 func open(view: String, who := "", rank := 0, settlement := "") -> void:
 	mode = view
-	speaker = who
+	role = who
+	if view == "talk":
+		person = People.profile(settlement,role)
+		speaker = person.name
+		danger = int(world.cache.recipes[People.area(settlement)].difficulty.level)
 	tier = rank
 	site = settlement
 	note = ""
 	selected = 0
 	reply = ""
-	elapsed = 0
 	if view == "journal":
-		page = world.journey.story.clues.size() - 1
+		page = 0
+		world.cache.fetch_boss(world.journey.story.tier)
 		_page()
 	elif tier > 0:
 		world.cache.fetch_boss(tier)
@@ -62,8 +45,7 @@ func open(view: String, who := "", rank := 0, settlement := "") -> void:
 
 
 func _page() -> void:
-	var clues: Array = world.journey.story.clues
-	tier = int(clues[page]) if page >= 0 else 0
+	tier = _journal_pages()[page].get("tier",0)
 	if tier:
 		world.cache.fetch_boss(tier)
 
@@ -91,9 +73,19 @@ func handle(key: Key) -> void:
 		elif key == KEY_R and tier:
 			world.cache.fetch_boss(tier)
 		return
-	if mode == "journal" and page >= 0 and key in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
-		page = posmod(page + (1 if key in [KEY_RIGHT,KEY_D] else -1), story.clues.size())
-		_page()
+	if mode == "journal":
+		if key in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
+			page = posmod(page + (1 if key in [KEY_RIGHT,KEY_D] else -1), _journal_pages().size())
+			_page()
+		elif key in [KEY_ENTER,KEY_KP_ENTER]:
+			var entry: Dictionary = _journal_pages()[page]
+			if entry.is_empty():
+				world.journey.changes.erase(Errands.TRACK)
+			elif entry.has("role"):
+				world.journey.changes[Errands.TRACK] = Errands.key(entry.site,entry.job)
+			world._save()
+		elif key == KEY_R:
+			world.cache.fetch_boss(tier if tier else story.tier)
 		return
 	if tier <= 0:
 		return
@@ -129,39 +121,101 @@ func _here(boss: Dictionary) -> bool:
 	return site == "%s:%d,%d" % [boss.worldId,boss.entrance.x,boss.entrance.y]
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if visible:
-		elapsed += delta
 		queue_redraw()
 
 
-func _choices() -> Array:
+func _choices() -> Dictionary:
 	if reply:
-		return ["I have another question.", "Farewell."]
-	var result := []
-	if speaker == "Mira":
-		result.append("Show me your wares and bounties.")
-	result.append("What do you remember about the war?")
+		return {"again":"I have another question.", "leave":"Farewell."}
+	var options := {}
+	if role == "mira":
+		options.shop = "Show me your wares and bounties."
+	var chapter: int = world.journey.story.tier
+	options.tale = ["What happened to the ceasefire?", "Did you hear the third bell?",
+		"What did you find after the fire?", "Where did the soldiers go?", "Has the fighting stopped?"][0 if chapter == 1 else 1+(chapter-2)%4]
 	if tier:
-		result.append("What have you heard about the warden?")
-	result.append("Farewell.")
-	return result
+		options.clue = "Tell me about the warden." if tier >= world.journey.story.tier else "What do you know of the fallen warden?"
+	var offer := Errands.option(world.journey,site,role,danger)
+	if offer:
+		options.job = offer.label
+	options.leave = "Farewell."
+	return options
 
 
 func _answer(index: int) -> void:
 	selected = 0
-	if index == _choices().size()-1:
-		close()
-	elif reply:
-		reply = ""
-	elif speaker == "Mira" and index == 0:
-		world.hud.shop = site
-		world.hud.info = ""
-		close()
-	elif index == (1 if speaker == "Mira" else 0):
-		reply = "tale"
+	var action: String = _choices().keys()[index]
+	match action:
+		"leave": close()
+		"again": reply = ""
+		"shop":
+			world.hud.shop = site
+			world.hud.info = ""
+			close()
+		"job":
+			note = Errands.advance(world.journey,site,role,danger)
+			if not world._save():
+				note = world.journey.fault
+			reply = "job"
+		_: reply = action
+
+
+func _journal_pages() -> Array:
+	var pages := [{}]
+	pages.append_array(Errands.active(world.journey))
+	for rank in world.journey.story.clues:
+		pages.append({"tier":rank})
+	return pages
+
+
+func _journal() -> void:
+	var pages := _journal_pages()
+	var entry: Dictionary = pages[page]
+	var data = world.journey
+	var rank: int = data.story.tier
+	var main := entry.is_empty()
+	var task := not main and entry.has("role")
+	var id := Errands.key(entry.site,entry.job) if task else ""
+	var tracked: bool = data.changes.get(Errands.TRACK,"") == id
+	_line(94,"Field journal     /     %d of %d" % [page+1,pages.size()],GOLD,21)
+	if main or task:
+		var goal: Dictionary = world.main_goal() if main else entry
+		var title: String = "The stolen hours    •    Tier %d" % rank if main else Errands.TITLES[entry.job] + "    •    Step %d" % entry.step
+		_line(132,title,GOLD,17)
+		if goal:
+			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
+			_line(170,"%s    /    Sector (%d, %d)" % [goal.label,sector.x,sector.y],MINT,16)
+			_line(205,goal.detail,PAPER,16)
+			if task:
+				var pay := Errands.reward(entry.job,int(data.changes[id]))
+				_line(275,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if entry.job else ""),SOFT)
+			else:
+				_line(279,"Ask the nurse or veteran for work. Follow the gold needle to your tracked task.",SOFT,14)
+			_line(329,"Tracking on compass" if tracked else "Select / Enter    Track this route",MINT)
+		else:
+			_line(196,"Leave through the arena arch to follow the next route.",PAPER)
 	else:
-		reply = "clue"
+		var boss: Dictionary = world.cache.bosses.get(tier,{})
+		_line(131,"Whisper    /    Tier %d" % tier + ("    •    Defeated" if tier < rank else ""),MINT,16)
+		if boss:
+			_line(165,boss.name,GOLD,18)
+			_line(198,boss.lore,PAPER,15)
+			_line(260,"%s in sector (%d, %d)" % [boss.gate.capitalize(),boss.entrance.x,boss.entrance.y],MINT)
+			_line(286,requirement(boss),PAPER,14)
+			_line(316,boss.warning,SOFT,14)
+		else:
+			_line(188,"Reconnect and retry to read this account.",SOFT)
+	_line(371,"Left / Right    Routes and whispers" if pages.size() > 1 else "Accepted errands and whispers will appear here.",GOLD,14)
+	_line(406,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)
+
+
+static func requirement(boss: Dictionary) -> String:
+	if boss.requirement == "hunt":
+		var source := "%s:%d,%d" % [boss.worldId,boss.entrance.x,boss.entrance.y]
+		return "Claim %s's wolf bounty at this settlement." % People.profile(source,"mira").first
+	return boss.hint
 
 
 func tap(point: Vector2) -> void:
@@ -179,33 +233,32 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _conversation() -> void:
-	var words: String = {
-		"Mira":"Need supplies? I pay well for wolf fangs. Ask me about the western road.",
-		"Nell":"A letter came for me this morning. The date on it can’t be right.",
-		"Orrin":"Keep your voice down. Sound travels a long way on this road.",
-		"Vale":"I’ve been watching the lamps. They burn a different color each dawn."
-	}[speaker]
-	if tier:
-		words += " I have news of a warden."
+	var words := Errands.greeting(world.journey,site,role)
 	if reply == "tale":
-		var chapters: Array = TALES[speaker]
-		words = chapters[mini(world.journey.story.tier-1, chapters.size()-1)]
+		words = People.account(world.journey,role)
+	elif reply == "job":
+		words = note
 	elif reply == "clue":
-		var boss: Dictionary = world.cache.boss(tier)
-		words = "This memory is fading. Try the journal when you reconnect."
+		var boss: Dictionary = world.cache.bosses.get(tier,{})
+		words = "Try the journal again once you reconnect."
 		if boss:
-			words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,boss.hint]
+			if tier < world.journey.story.tier:
+				words = "You defeated %s. %s" % [boss.name,boss.lore]
+			else:
+				words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,requirement(boss)]
 	draw_rect(Rect2(0,0,640,480),Color("070921ae"))
 	draw_rect(Rect2(54,63,532,169),INK)
 	draw_rect(Rect2(54,63,532,3),GOLD)
 	draw_rect(Rect2(63,101,118,124),Color("333253"))
-	draw_string(ThemeDB.fallback_font,Vector2(67,91),speaker,HORIZONTAL_ALIGNMENT_LEFT,-1,19,GOLD)
-	preload("res://scripts/portrait.gd").draw(self,speaker,fmod(elapsed,3.8)>3.65)
+	draw_string(ThemeDB.fallback_font,Vector2(67,91),person.first,HORIZONTAL_ALIGNMENT_LEFT,117,18,GOLD)
+	preload("res://scripts/portrait.gd").draw(self,person.face,person.tint)
+	if speaker != person.first:
+		draw_string(ThemeDB.fallback_font,Vector2(65,245),speaker,HORIZONTAL_ALIGNMENT_LEFT,300,13,GOLD)
 	draw_rect(Rect2(205,79,368,138),PAPER)
 	draw_colored_polygon(PackedVector2Array([Vector2(185,166),Vector2(206,144),Vector2(206,166)]),PAPER)
 	draw_multiline_string(ThemeDB.fallback_font,Vector2(220,104),words,HORIZONTAL_ALIGNMENT_LEFT,
-		337,14 if reply == "clue" else 16,-1,INK,TextServer.AUTOWRAP_WORD_SMART)
-	var choices := _choices()
+		337,14 if words.length() > 150 else 16,-1,INK,TextServer.AUTOWRAP_WORD_SMART)
+	var choices := _choices().values()
 	for i in choices.size():
 		var y := 252+i*46
 		draw_rect(Rect2(62,y,516,41),Color("443452") if selected == i else INK)
@@ -227,53 +280,29 @@ func _draw() -> void:
 	draw_rect(Rect2(0,0,640,480),Color("090b1bc9"))
 	draw_rect(Rect2(58,50,524,376),INK)
 	draw_rect(Rect2(58,50,524,3),GOLD)
-	var heading := speaker
-	if mode == "gate":
-		heading = "The hour gate"
-	elif mode == "journal":
-		heading = "Field journal     /     %d whispers" % story.count
-	_line(94,heading,GOLD,22)
+	if mode == "journal":
+		_journal()
+		return
+	_line(94,"The hour gate",GOLD,22)
 	_line(120,"THE STOLEN HOURS    •    %d wardens slain" % (story.tier-1),MINT,12)
 	var boss: Dictionary = world.cache.boss(tier) if tier > 0 else {}
-	if tier == 0:
-		if TALES.has(speaker):
-			var chapters: Array = TALES[speaker]
-			_line(173,chapters[mini(story.tier - 1, chapters.size() - 1)],PAPER,17)
-		else:
-			_line(173,"The war has broken the clock. Ask travelers in each settlement what they remember.",PAPER,17)
-			_line(298,"When you hear a lead, it will appear here.",SOFT)
-	elif boss.is_empty():
+	if boss.is_empty():
 		_line(175,"Tier %d    •    " % tier + ("Listening…" if world.cache.fetching.has(tier) else "Reconnect and press R to recover this account."),PAPER)
-	elif mode == "gate" and not _here(boss):
-		_line(178,"The stone is cold. No path opens here.")
-		var previous: Dictionary = world.cache.boss(tier - 1) if tier > 1 else {}
-		if not previous.is_empty() and _here(previous):
-			var dx: int = int(boss.entrance.x - previous.entrance.x)
-			var dy: int = int(boss.entrance.y - previous.entrance.y)
-			var road := "east" if dx > 0 else "west"
-			if dy:
-				road = "north" if dy > 0 else "south"
-			_line(230,"Fresh tracks lead %s toward the next settlement." % road,MINT)
-		else:
-			_line(230,"Ask the villagers for news of the missing hours.",SOFT)
+	elif not _here(boss):
+		_line(171,"This arch is dormant.",PAPER,19)
+		_line(210,"The next gate is the %s in sector (%d, %d)." % [boss.gate,boss.entrance.x,boss.entrance.y],MINT,16)
+		_line(260,requirement(boss),PAPER)
+		_line(325,"Open the journal and select The stolen hours to track it.",SOFT,14)
 	else:
 		_line(156,"Tier %d    /    %s" % [tier,boss.name],PAPER,19)
-		if mode == "gate":
-			_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
-			_line(223,boss.hint)
-			if boss.requirement == "riddle":
-				_line(257,boss.question,SOFT,14)
-				_line(306,"1   %s      2   %s      3   %s" % boss.choices,GOLD)
-			elif not story.blocked(boss,world.journey,site):
-				_line(289,"Enter    Cross the threshold",GOLD,18)
-			else:
-				_line(289,"Sealed",GOLD,18)
-			_line(351,note,SOFT,13)
+		_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
+		_line(223,requirement(boss))
+		if boss.requirement == "riddle":
+			_line(257,boss.question,SOFT,14)
+			_line(306,"1   %s      2   %s      3   %s" % boss.choices,GOLD)
+		elif not story.blocked(boss,world.journey,site):
+			_line(289,"Enter    Cross the threshold",GOLD,18)
 		else:
-			_line(185,boss.lore)
-			_line(258,"Sector (%d, %d)    •    %s beyond the ruined arch" % [boss.entrance.x,boss.entrance.y,boss.gate],MINT,14)
-			_line(284,boss.hint)
-			_line(321,boss.warning,SOFT,14)
-			if mode == "journal":
-				_line(365,"Whisper %d of %d    •    Left / Right    Turn page" % [page+1,story.count],GOLD,13)
+			_line(289,"Sealed",GOLD,18)
+		_line(351,note if note else boss.warning,SOFT,13)
 	_line(405,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)

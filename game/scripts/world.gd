@@ -1,5 +1,7 @@
 extends "res://scripts/stage.gd"
 
+const People := preload("res://scripts/people.gd")
+const Errands := preload("res://scripts/errands.gd")
 const Cache := preload("res://scripts/world_cache.gd")
 const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const Chunk := preload("res://scripts/world_chunk.gd")
@@ -235,12 +237,12 @@ func _process(delta: float) -> void:
 		if not arena:
 			_region()
 		_nearest()
-		if arena and is_instance_valid(arena.guardian):
+		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			sound.score("boss", int(arena.definition.tier))
 		elif battle_hold > 0 and not arena:
 			sound.score("battle")
 		else:
-			sound.score("vale" if hud.biome == "Lantern Vale" else "field")
+			sound.score("vale" if hud.biome == People.town(sector) else "field")
 
 
 func _follow_ground() -> void:
@@ -324,32 +326,67 @@ func _moved(previous: Vector3) -> void:
 		_save()
 
 
-func objective() -> Dictionary:
+func main_goal() -> Dictionary:
 	var chunk: Chunk = chunks.get(_key(player.position, origin))
-	if arena or not chunk:
+	if not chunk or arena:
 		return {}
-	var stage := journey.bounty(chunk.settlement)
-	var label := "Talk to Mira"
-	var point := chunk.trader
-	var area := sector
-	if stage == 1:
-		point = chunk.wolf
-		label = "Wolf den"
-	elif stage == 2:
-		label = "Return to Mira"
-	elif journey.story.prize > 0:
-		label = "Claim shield"
-		point = chunk.ruin
-	elif journey.story.tier in journey.story.clues and cache.bosses.has(journey.story.tier):
-		var boss: Dictionary = cache.bosses[journey.story.tier]
-		area = Vector2i(boss.entrance.x, boss.entrance.y)
-		label = "Tier %d gate" % journey.story.tier
-		point = chunk.ruin if area == sector else Vector2.ZERO
-	elif stage == 3:
-		label = "Inspect arch"
-		point = chunk.ruin
-	var metres := area * Discovery.METRES + Vector2i(400, 400) + Vector2i(point)
-	return {"label": label, "target": _local(metres), "metres": metres, "local": area == sector}
+	var rank := journey.story.tier
+	var boss: Dictionary = cache.bosses.get(rank,{})
+	if journey.story.prize:
+		return _goal("Claim shield",sector,chunk.ruin,"Free a 2×2 space and collect your shield at any arch.")
+	if boss.is_empty() and cache.fetching.has(rank):
+		return {"label":"Finding gate…","detail":"Locating the next entrance."}
+	if boss.is_empty() and rank > 1:
+		return {"label":"Reconnect", "detail":"Reconnect and retry in the journal to locate the next gate."}
+	var area := Vector2i(boss.entrance.x,boss.entrance.y) if boss else Vector2i.ZERO
+	var hunt: bool = rank == 1 or (boss and boss.requirement == "hunt")
+	var needs_stone: bool = boss and boss.requirement == "sunstone" and journey.bag.Sunstones == 0
+	if needs_stone and journey.inventory.vault.any(func(item): return item is Dictionary and item.get("kind") == "Sunstones"):
+		return _goal("Open vault",sector,chunk.counter,"Retrieve a banked sunstone for the grove in sector (%d, %d)." % [area.x,area.y])
+	if needs_stone and journey.bounty(chunk.settlement) < 3:
+		area = sector
+	var site := "%s:%d,%d" % [cache.world_id,area.x,area.y]
+	var stage := journey.bounty(site)
+	var trader: String = People.profile(site,"mira").first
+	if (hunt or needs_stone) and stage < 3:
+		var position_on_road: Vector2 = chunk.wolf if stage == 1 else chunk.trader
+		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
+		var detail: String = ["Visit %s at the shop west of the shrine. Accept the wolf bounty." % trader,
+			"Defeat the wolf west of the shrine. Parry its rush to expose it.",
+			"Collect the wolf bounty from %s at the shop." % trader][stage]
+		return _goal(label,area,position_on_road if sector == area else Vector2.ZERO,detail)
+	if boss.is_empty():
+		return {"label":"Reconnect","detail":"Retry in the journal to locate the gate."}
+	var label := "Tier %d %s" % [rank,boss.gate]
+	var detail := "%s awaits at the %s in sector (%d, %d). " % [boss.name,boss.gate,area.x,area.y]
+	if needs_stone:
+		label = "Find sunstone"
+		detail += "Retrieve a banked sunstone or earn one at another town."
+		for direction in [Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN]:
+			var other: Vector2i = sector + direction
+			if journey.bounty("%s:%d,%d" % [cache.world_id,other.x,other.y]) < 3:
+				return _goal("New bounty",other,Vector2.ZERO,detail)
+	elif boss.requirement == "shells" and journey.bag.Shells < 2:
+		detail += "Collect two beetle shells before entering."
+		label = "Gather shells"
+	else:
+		detail += "The gate is open." if hunt else str(boss.hint)
+	return _goal(label,area,chunk.ruin if sector == area else Vector2.ZERO,detail)
+
+
+func _goal(label: String, area: Vector2i, point: Vector2, detail: String) -> Dictionary:
+	var metres := area * Discovery.METRES + Vector2i(400,400) + Vector2i(point)
+	return {"label":label,"target":_local(metres),"metres":metres,"local":area == sector,
+		"area":area,"detail":detail}
+
+
+func objective() -> Dictionary:
+	if arena:
+		return {}
+	var job := Errands.tracked(journey)
+	if job and not journey.story.prize:
+		return _goal(job.label,People.area(job.site),job.point,job.detail)
+	return main_goal()
 
 
 func _status() -> void:
@@ -409,7 +446,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			var rank := int(journey.story.heard.get(hud.shop + "/mira", 0))
 			var site: String = hud.shop
 			hud.shop = ""
-			book.open("talk", "Mira", rank, site)
+			book.open("talk", "mira", rank, site)
 			return
 		if event.keycode in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
@@ -608,7 +645,7 @@ func _region() -> void:
 	var s := chunk.field.at(pos.x, -pos.z)
 	var p := chunk.base + Vector2(pos.x, -pos.z)
 	if p.length() < 25:
-		hud.biome = "Lantern Vale"
+		hud.biome = People.town(sector)
 		return
 	var key_name := "forest" if s.y > s.x else "meadow"
 	if Chunk.Terrain.is_fen(s):
@@ -622,7 +659,7 @@ func _region() -> void:
 func _can_hit(enemy: Beetle) -> bool:
 	var diff := enemy.global_position - player.position
 	diff.y = 0
-	return diff.length() <= (1.9 if journey.weapon < 0 else 3.0) \
+	return enemy.reachable() and diff.length() <= (1.9 if journey.weapon < 0 else 3.0) \
 		and player.direction.dot(diff.normalized()) >= 0.18 and clear_path(player.position, enemy.global_position)
 
 
@@ -658,7 +695,11 @@ func _nearest() -> void:
 				Chunk.light_gate(obj, boss)
 		var distance := obj.global_position.distance_to(player.position)
 		var action: String = obj.get_meta("action")
-		var npc := action.begins_with("Speak to ") or action == "Talk to Mira"
+		var npc := action.begins_with("Speak to ")
+		if npc and distance < 50 and obj.has_meta("job"):
+			var id := Errands.key(obj.get_parent().settlement,obj.get_meta("job"))
+			var tag: Label3D = obj.get_meta("nameplate")
+			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") else "  !")
 		if distance < INTERACTION_RANGE or (npc and distance < 50):
 			targets[obj] = distance < INTERACTION_RANGE
 		if distance < best:
@@ -670,6 +711,16 @@ func _nearest() -> void:
 	hud.prompt = interaction.get_meta("action") if interaction and not attack else ""
 	if hud.prompt:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
+	if hud.prompt == "Inspect arch" and boss:
+		var active := sector == Vector2i(boss.entrance.x,boss.entrance.y)
+		if journey.story.prize:
+			hud.prompt = "Collect shield"
+			primary_label = "Claim"
+		elif not active:
+			hud.prompt = "Dormant   •   Next %s in (%d, %d)" % [boss.gate,boss.entrance.x,boss.entrance.y]
+			primary_label = "Read"
+		else:
+			hud.prompt = "Tier %d   •   %s" % [boss.tier,boss.name]
 	if hud.prompt == "Chop tree":
 		var cuts := int(journey.changes.get(interaction.get_meta("id") + "/cuts", 0))
 		hud.prompt = "Tree · Equip a blade or axe" if journey.weapon < 0 else "Chop tree · %d/%d" % [cuts, TREE_STRENGTH]
@@ -711,10 +762,10 @@ func _use_target() -> void:
 			return
 		book.open("gate", "", journey.story.tier, chunk.settlement)
 		return
-	if action.begins_with("Speak to ") or action == "Talk to Mira":
+	if action.begins_with("Speak to "):
 		var rank := journey.story.speak(id, randf())
 		_save()
-		book.open("talk", "Mira" if action == "Talk to Mira" else id.get_file(), rank, chunk.settlement)
+		book.open("talk",id.get_file(),rank,chunk.settlement)
 		return
 	if action == "Rest":
 		journey.health = journey.max_health()
@@ -822,11 +873,16 @@ func _strike() -> void:
 				var rank := journey.story.tier
 				journey.story.prize = rank
 				journey.story.tier += 1
+				journey.changes.erase(Errands.TRACK)
 				journey.reward(enemy.id, {}, 60 + 20 * rank)
 				_feedback("Warden slain    •    " + _shield())
 				cache.fetch_boss(journey.story.tier)
 				continue
 			var chunk := enemy.get_parent() as Chunk
+			if enemy.pattern == "ashwing":
+				var report := journey.reward(enemy.id,{},45 + 8*enemy.level)
+				_feedback("Ashwing defeated    " + report)
+				continue
 			var xp := (38 if enemy.wolf else 25) + (enemy.level - 1) * 6
 			var earned := journey.reward(enemy.id, {}, xp)
 			var loot := _claim(chunk, enemy.id, enemy.wolf)
@@ -863,7 +919,7 @@ func enter_arena(boss: Dictionary) -> void:
 	interaction = null
 	hud.prompt = ""
 	hud.biome = boss.arena
-	hud.notify("Evade the red circle    •    Use the arch to leave")
+	hud.notify("Dodge the red marks    •    Strike when OPEN")
 	prompt_interval = 0
 	_status()
 

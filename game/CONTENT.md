@@ -8,11 +8,17 @@ The [API contract](../backend/docs/api.md) describes the content versions. `prot
 
 ## Adding an enemy
 
-Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors keep their built-in encounters. Ember beetles have an interruptible bite. Wolves commit to a charge. Rime beetles retreat and fire a spread of ice shards.
+Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors keep their built-in encounters. [Local attack sequences](scripts/beetle.gd) turn the approved bite, charge and volley profiles into combinations. Wardens select a sequence from the gate kind in the server definition. The Ashwing guards a local quest site. Each sequence has a recovery window and uses local collision checks.
 
 1. Create a new catalog revision. Keep existing IDs and use a permanent key for each new enemy. Choose a reviewed model and attack behavior, then set the [combat parameters](../backend/docs/api.md#enemy-definitions). New behavior code and models must ship with Godot first.
 2. Pin the new revision and hash on both sides using the downloadable asset steps below. Add a content version with the new roster in the generator, validator, schema and client reader. Keep the older catalogs available by revision.
 3. In [world_chunk.gd](scripts/world_chunk.gd), assign stable spawn and loot keys for that version. Check attacks, tells, evasion, defeat and saved drops in a temporary world. Return to an older sector offline and verify its encounters are unchanged.
+
+## Villagers and side quests
+
+[People](scripts/people.gd) uses settlement coordinates and the placement role for each resident. Keep the original placement keys, including `mira`, so older saves retain their bounties and previous conversations. Only the origin uses the founder names. The [portrait atlases](art/portraits.md) use four rows and four columns each. Review new road positions against the water and road functions before adding them.
+
+[Errands](scripts/errands.gd) saves accepted work, completed tasks, payment and the tracked job in the existing per-life changes dictionary. Quest items such as the receipt are represented by progress flags. Herbs are consumed from the bag. Keep the paid flag and rewards atomic when adding tasks. The journal reads the active objective and preserves the separate ten-percent whisper system.
 
 ## Adding a biome
 

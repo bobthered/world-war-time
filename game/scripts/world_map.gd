@@ -29,7 +29,7 @@ var symbols := {}
 
 func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3, objective := {}) -> void:
 	journal = data.chart
-	goal = objective if objective and objective.local and journal.revealed(objective.metres) else {}
+	goal = objective if objective.has("metres") and journal.revealed(objective.metres) else {}
 	slot = data.slot
 	sector = current
 	anchor = origin / Chart.SIZE

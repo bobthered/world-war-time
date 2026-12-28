@@ -20,8 +20,9 @@ var current := ""
 var phrases := []
 var phase := 0
 var left := 0.0
-var fade: Tween
-var channel := 0
+const FADE := 1.65
+var voice: AudioStreamPlayer
+var fading := {}
 var prepared := {}
 var effects: AudioStreamPlayer
 
@@ -36,11 +37,8 @@ func _ready() -> void:
 				_prepare(clip)
 			score("vale")
 			return
-	for i in 2:
-		var voice := AudioStreamPlayer.new()
-		music.append(voice)
-		add_child(voice)
 	effects = AudioStreamPlayer.new()
+	effects.max_polyphony = 6
 	add_child(effects)
 	score("vale")
 
@@ -92,21 +90,28 @@ func _phrase() -> void:
 	if bridge:
 		_prepare(clip)
 		bridge.score(clip, offset, current)
-	elif not music.is_empty():
-		if fade:
-			fade.kill()
-		var old := music[channel]
-		channel = 1 - channel
-		var next := music[channel]
-		next.stream = CLIPS[clip]
-		next.stream.loop = true
-		next.volume_db = -50
-		next.play(offset)
-		next.stream_paused = not enabled
-		fade = create_tween().set_parallel()
-		fade.tween_property(old,"volume_db",-50,0.38)
-		fade.tween_property(next,"volume_db",-4,0.38)
-		fade.chain().tween_callback(old.stop)
+	elif effects:
+		if voice:
+			var old := voice
+			fading[old].kill()
+			var out := create_tween()
+			fading[old] = out
+			out.tween_property(old,"volume_linear",0.0,FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			out.tween_callback(func():
+				music.erase(old)
+				fading.erase(old)
+				old.queue_free())
+		voice = AudioStreamPlayer.new()
+		music.append(voice)
+		add_child(voice)
+		voice.stream = CLIPS[clip]
+		voice.stream.loop = true
+		voice.volume_linear = 0.0
+		voice.play(offset)
+		voice.stream_paused = not enabled
+		var incoming := create_tween()
+		fading[voice] = incoming
+		incoming.tween_property(voice,"volume_linear",0.63,FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func set_enabled(value: bool) -> void:

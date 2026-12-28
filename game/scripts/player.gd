@@ -116,10 +116,10 @@ func swing(chop := false) -> bool:
 	return true
 
 
-func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null) -> void:
+func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_attack := false) -> void:
 	if invulnerable > 0 or not controls_enabled:
 		return
-	if guarding and direction.dot(-push.normalized()) > 0.35:
+	if not ground_attack and guarding and direction.dot(-push.normalized()) > 0.35:
 		if parry_time > 0:
 			parry_time = 0
 			if attacker:

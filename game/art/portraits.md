@@ -1,0 +1,21 @@
+# Dialogue portrait atlas
+
+Built-in image generation tool, saved at [game/assets/portraits.png](../assets/portraits.png). Godot samples the 16 portraits by row and column.
+
+## Generation prompt
+
+A production-ready square 4 by 4 RPG dialogue portrait sprite atlas, exactly sixteen DIFFERENT adult human head-and-shoulder portraits in perfectly equal square cells. The grid is edge to edge, absolutely no gutters, lines, borders, labels, typography or decoration. Each cell is 25% of the canvas width and 25% of its height. Center one face inside each cell, full head inside frame, tops of shoulders at bottom, safe 6% padding around head. All look slightly to the viewer's right. Semi-realistic, beautifully expressive mature pixel art in the tradition of richly painted classic 1990s computer RPGs. Natural anatomy, clearly rendered eyes, distinctive noses, weathered skin, nuanced facial expressions, dramatic warm coppers and cool reflected light with intentional crisp pixel clusters and subtle antialiasing. Detailed at 112x112 pixels per portrait. Solid very dark ink-blue background behind every portrait. Grounded medieval wartime fantasy, worn fabrics and leather. No modern accessories, no weapons or text.
+Row 1 left to right: strong copper-haired female outfitter Mira wearing crimson head scarf and a brass clasp, fair freckled young adult female nurse Nell with auburn braid and ivory coif, elderly light-skinned war veteran Orrin with white beard and scar, dark-skinned female lamp keeper Vale with indigo hood and gold braid.
+Row 2: young black male road runner with short twists and an ochre wrap, weathered mature Asian woman herbalist with gray hair bun and a green scarf, red-bearded stocky male miner, olive-skinned female falconer with dark ponytail and red collar.
+Row 3: older black woman trader in a russet turban, brown-haired male quartermaster with a thick mustache, south Asian woman merchant in a turquoise scarf, bald tattooed older man with black beard.
+Row 4: East Asian man with tied black hair and green coat, light-skinned blond woman with a blue cloak, older dark-skinned man with gray hair and steel gorget, olive-skinned curly haired woman in plum with gold earring. All sixteen faces must be different.
+
+## Road portraits
+
+Built-in image generation tool, saved at [game/assets/portraits-road.png](../assets/portraits-road.png).
+
+A production-ready perfectly square 4 by 4 pixel art RPG dialogue portrait sprite atlas, exactly sixteen DIFFERENT adult human head-and-shoulder portraits in perfectly equal square cells. The grid is edge to edge, absolutely no gutters, lines, borders, text, labels or decoration. Each cell is 25% of the canvas width and 25% of its height. Center one face inside each cell, full head inside frame, tops of shoulders at bottom, safe 6% padding around head. All look slightly to the viewer's right. Richly painted, semi-realistic mature pixel art like beautifully expressive classic 1990s computer RPGs. Natural anatomy, clearly rendered eyes, distinctive noses, weathered skin, nuanced facial expressions, dramatic warm coppers and cool reflected light with intentional crisp pixel clusters and subtle antialiasing. Detailed at 112x112 pixels per portrait. Solid very dark ink-blue background behind every portrait. Grounded medieval wartime fantasy, worn fabrics and leather. No modern accessories, no weapons or text.
+Row one left to right: smiling young adult blonde man with a dark blue cap and scar, older woman with a white bob and brown fur mantle, older dark-skinned woman with gray dreadlocks and amber collar, red haired young adult woman in a deep green hood.
+Row two left to right: adult Asian man with black bowl haircut and round spectacles, mature bearded black man with rose-red mantle, narrow-faced brunette woman in burgundy headwrap, South Asian man with gray mustache turban and fur.
+Row three: olive skinned woman in bronze headpiece, mature pale balding man with a dark patch across one eye, man with short red hair trimmed beard in teal coat, African woman with close cropped hair in teal mantle.
+Row four: black-haired woman with sapphire circlet rich blue veil, blond man with shaved sides and short beard in rusty armor, weathered old woman with a yellow shawl, mature East Asian man with brown kerchief and thin mustache. All sixteen faces must be different.

@@ -1,0 +1,117 @@
+extends RefCounted
+## Placement keys survive old saves. A key describes a job in a settlement, not a traveling clone.
+const ROLES := ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"]
+const FOUNDERS := ["Mira","Nell","Orrin","Vale","Jory","Sada","Flint","Wren"]
+const ROOTS := ["Ari","Bel","Cor","Dar","El","Fen","Gar","Hel","Iri","Jos","Kel","Lor","Mar","Nor","Or","Per","Quin","Ros","Sil","Tor","Ul","Val","Wen","Ys"]
+const ENDINGS := ["an","ia","is","et","en","a","on","il","in","es","yn","ra","as","iel","or","os","enni","rik","wen","eth","ann","ian","isle","ett"]
+const TOWNS := ["Ashford","Redbank","Alder's End","Hillwatch","Harrow","Elmwick","Dunbar","Starling"]
+const POSTS := [Vector2(-5,0),Vector2(-3,7),Vector2(9,1),Vector2(-10,1),
+	Vector2(100,0),Vector2(0,100),Vector2(-100,0),Vector2(0,-100)]
+const LAIR := Vector2(-200,0)
+
+
+static func area(site: String) -> Vector2i:
+	var coords := site.get_slice(":",1).split(",")
+	return Vector2i(int(coords[0]),int(coords[1]))
+
+
+static func town(point: Vector2i) -> String:
+	return "Lantern Vale" if point == Vector2i.ZERO else TOWNS[posmod(point.x + 3*point.y,8)]
+
+
+static func _family(n: int) -> String:
+	# Bijective base 26, with different initial letters for each signed axis.
+	var value := absi(n)
+	var text := ""
+	while value:
+		value -= 1
+		text = String.chr(97 + value % 26) + text
+		value /= 26
+	return ("Vor" if n < 0 else "El") + text
+
+
+static func profile(site: String, role: String) -> Dictionary:
+	var p := area(site)
+	var index := ROLES.find(role)
+	var face := index
+	var title: String = FOUNDERS[index]
+	var tint := Color.WHITE
+	if p != Vector2i.ZERO:
+		# Each town uses a permutation of eight faces. Full names are injective
+		# over (x,y,role), including negative sectors and the coordinate limits.
+		var slot := posmod(index + 3*p.x + 5*p.y,8)
+		face = 8 + slot + 8 * posmod(p.x + 2*p.y,3)
+		var root := posmod(index*5 + 13*p.x + 7*p.y,ROOTS.size())
+		var ending := posmod(index*7 + 6*p.x - 5*p.y,ENDINGS.size())
+		title = ROOTS[root] + ENDINGS[ending] + " " + _family(p.x) + "-" + _family(p.y)
+		tint = Color.from_hsv(posmod(31*p.x+17*p.y+index*13,97)/97.0,0.13,1.0)
+	return {"name":title, "first":title.get_slice(" ",0), "face":face, "tint":tint}
+
+
+static func post(site: String, role: String) -> Vector2:
+	var point: Vector2 = POSTS[ROLES.find(role)]
+	if point.length() == 100:
+		var p := area(site)
+		if role != "miner":
+			var index := ROLES.find(role)
+			point *= 1 + posmod((17+index)*p.x + (12+index)*p.y,3)
+	return point
+
+
+static func introduction(data, site: String, role: String) -> String:
+	var stage: int = data.bounty(site)
+	var runner: String = profile(site,"runner").first
+	var miner: String = profile(site,"miner").first
+	match role:
+		"mira":
+			var plea := "The truce bell rang twice. We needed three. A wolf cut off the west road before our messenger could warn the army. Will you clear it?"
+			if area(site) != Vector2i.ZERO:
+				plea = "Our supply wagons are stranded outside %s. There's a wolf west of the shrine. I'll pay you a sunstone and twenty coins to kill it." % town(area(site))
+			return [plea,
+				"The wolf is still out there. Wait for its second rush or parry the first. Bring me word when the road is clear.",
+				"You cleared the west road! Come to the counter. I've set aside your pay and a sunstone.",
+				"The couriers are getting through again. Thank you. I can temper your weapon if you've brought the materials."][stage]
+		"Nell":
+			if area(site) != Vector2i.ZERO:
+				return "Fever's spreading in %s. Our runner %s missed the handoff at the ford. Will you take two herbs out east?" % [town(area(site)),runner]
+			return "Our field hospital is running out of medicine. %s was carrying the last herbs across the river. Can you look along the east road?" % runner
+		"Orrin":
+			if area(site) != Vector2i.ZERO:
+				return "The relief column never reached %s. The last witness was a miner named %s. Can you find out what happened?" % [town(area(site)),miner]
+			return "We lost a patrol on the west road. %s saw what dragged the last man off his horse." % miner
+		"Vale": return "I tend the lamps outside %s. The wounded follow them home when the clocks fail." % town(area(site))
+		"runner": return "My satchel tore at the crossing. I lost the medicine in the water. Could you spare two herbs for the hospital?"
+		"medic": return "This used to be a toll station. Now it's the last dressing station before the front."
+		"miner": return "I was hauling ore when the horses bolted. I followed the tracks to a nest on the west road."
+		"scout": return "I watch the south road. Until that nest is clear, I can't let the supply carts through."
+	return ""
+
+
+static func account(data, role: String) -> String:
+	var chapter: int = data.story.tier
+	match chapter:
+		1:
+			match role:
+				"Nell","medic": return "The truce was due at noon. I bandaged the same soldier twice that morning. The second time, he had no scar."
+				"Orrin","miner": return "Both sides agreed to lay down their arms at noon. Our watches went straight from eleven to one. No one heard the order."
+				"Vale","scout": return "The truce signal was three bells. I heard two. Every clock lost an hour before the third could ring."
+				_: return "The armies agreed to stop at noon. Then noon vanished. Now the same battle starts at dawn, and every day we bury more of our own."
+	var witness := ROLES.find(role) % 4
+	match (chapter-1) % 4:
+		1:
+			return ["We heard the third bell. The guns fell silent for a heartbeat. Then the wind brought ash from the orchard, and the shooting started again.",
+				"I heard it. Every man in the ward woke at once with burns on his hands. They all remember the same orchard fire.",
+				"Three clear notes. I lowered my sword. Then a wall of flame rose between the armies. Nobody could see the white flags.",
+				"The bell knocked ash off my lanterns. Even the green trees are burning. Something is keeping that last second of fire alive."][witness]
+		2:
+			return ["We dug a dispatch case out of the ashes. The soldiers went to a lift. Every name in the ledger is crossed out twice.",
+				"A man walked out of the smoke wearing my father's uniform. He was younger than I am. He said the lift took years off him.",
+				"The fire exposed a rail line. We followed it to a lift. Someone down there is sending our veterans back as recruits.",
+				"We found a lift ticket dated thirty years ago. The ink was still wet. The man who dropped it swore he'd only been gone an hour."][witness]
+		3:
+			return ["The soldiers followed an old watercourse from the lift to a well. They say the sun casts no shadow there.",
+				"The men you freed remember drinking from a well. They all lost the same hour. That's where I'd look for noon.",
+				"They marched to a dry well. One of them saw a sundial at the bottom. The mark for noon had been chipped away.",
+				"They're home. Their lamps all went out by the old well, even in full daylight. Something down there is swallowing noon."][witness]
+		_:
+			return "You brought back noon on this front. But dispatch %d arrived dated yesterday. Another army missed the truce. Their bell is silent too." % (chapter/4+1)

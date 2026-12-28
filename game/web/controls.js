@@ -18,7 +18,7 @@
 		bank: [['tab'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		map: [['minus', 'plus'], ['center', 'back']],
 		shop: [['journal'], ['one', 'two', 'three', 'four', 'back']],
-		journal: [['left'], ['right', 'retry', 'back']],
+		journal: [['left'], ['right', 'confirm', 'retry', 'back']],
 		talk: [[], ['up', 'confirm', 'down', 'back']],
 		gate: [['one', 'two', 'three'], ['confirm', 'retry', 'back']]
 	};
@@ -50,7 +50,42 @@
 	// A private HTTP origin has no AudioWorklet. Decode the packed MP3s
 	// with ordinary Web Audio nodes and resume only from user gestures.
 	const clips = new Map();
-	let context, music;
+	let context, music, playingKey;
+	const FADE = 1.65;
+	const fading = new Set();
+	function ramp(node, target) {
+		const gain = node.volumeNode?.gain;
+		if (gain) {
+			const now = context.currentTime;
+			const from = gain.value;
+			gain.cancelScheduledValues(now);
+			gain.setValueAtTime(from,now);
+			for (let i = 1; i <= 32; i++) {
+				const t = i / 32;
+				const volume = from * Math.cos(t*Math.PI/2) + target * Math.sin(t*Math.PI/2);
+				gain.linearRampToValueAtTime(volume,now+t*FADE);
+			}
+			return;
+		}
+		const from = node.volume, start = performance.now();
+		cancelAnimationFrame(node.fadeFrame);
+		function step(now) {
+			const t = Math.min(1,(now-start)/(1000*FADE));
+			node.volume = from*Math.cos(t*Math.PI/2) + target*Math.sin(t*Math.PI/2);
+			if (t < 1) node.fadeFrame = requestAnimationFrame(step);
+			else if (!target) { node.pause(); fading.delete(node); }
+		}
+		node.fadeFrame = requestAnimationFrame(step);
+	}
+	function retire(node) {
+		if (!node) return;
+		fading.add(node);
+		ramp(node,0);
+		if (node.volumeNode) {
+			node.onended = () => fading.delete(node);
+			node.stop(context.currentTime+FADE+0.02);
+		}
+	}
 	let track = 'vale', offset = 0;
 	let sound = true;
 	function effect(name, pitch = 1, loop = false) {
@@ -64,7 +99,7 @@
 			const volume = context.createGain();
 			node.volumeNode = volume;
 			volume.gain.value = loop ? 0 : 1;
-			if (loop) volume.gain.linearRampToValueAtTime(0.63, context.currentTime + 0.38);
+			if (loop) ramp(node,0.63);
 			node.connect(volume).connect(context.destination);
 			node.start(0, loop ? offset : 0);
 			return node;
@@ -73,7 +108,7 @@
 		const node = new Audio(clip.url);
 		node.loop = loop;
 		if (loop) node.currentTime = offset;
-		node.volume = node.loop ? 0.63 : 1;
+		node.volume = loop ? 0 : 1;
 		node.playbackRate = pitch;
 		node.play().catch(() => {
 			if (music === node) {
@@ -84,12 +119,18 @@
 		return node;
 	}
 	function startMusic() {
-		if (!sound || document.hidden || music || !clips.has(track)) return;
+		const key = track + '/' + offset + '/' + stage.dataset.score;
+		if (!sound || document.hidden || (music && playingKey === key) || !clips.has(track)) return;
 		if (context && !clips.get(track).ready) return;
+		// Keep the old source audible until the new MP3 is ready.
+		const previous = music;
 		music = effect(track, 1, true);
+		playingKey = key;
 		if (music instanceof HTMLAudioElement) {
+			ramp(music,0.63);
 			music.onplaying = () => { stage.dataset.audio = 'playing'; };
 		} else if (music && context.state === 'running') stage.dataset.audio = 'playing';
+		retire(previous);
 	}
 	function unlock() {
 		if (!sound || document.hidden || !clips.size) return;
@@ -112,21 +153,20 @@
 			clip.buffer = buffer;
 			clip.ready = true;
 			if (name === track) startMusic();
-		}, () => { clip.ready = true; });
+		}, () => { clip.ready = true; if (name === track) startMusic(); });
 	}
 	for (const event of ['pointerdown', 'touchend', 'click', 'keydown']) {
 		document.addEventListener(event, unlock, {capture:true, passive:true});
 	}
-	function stopMusic(fade = false) {
-		if (music instanceof HTMLAudioElement) music.pause();
-		else if (music && fade) {
-			const gain = music.volumeNode.gain;
-			gain.cancelScheduledValues(context.currentTime);
-			gain.setValueAtTime(gain.value, context.currentTime);
-			gain.linearRampToValueAtTime(0, context.currentTime + 0.38);
-			music.stop(context.currentTime + 0.39);
+	function stopMusic() {
+		if (music) fading.add(music);
+		for (const node of fading) {
+			if (node instanceof HTMLAudioElement) {
+				cancelAnimationFrame(node.fadeFrame);
+				node.pause();
+			} else node.stop();
 		}
-		else music?.stop();
+		fading.clear();
 		music = null;
 		stage.dataset.audio = sound ? 'waiting' : 'off';
 	}
@@ -217,7 +257,6 @@
 		},
 		score(name, start, label) {
 			const playing = !!music;
-			stopMusic(true);
 			track = name;
 			offset = start;
 			stage.dataset.score = label;

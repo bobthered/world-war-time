@@ -203,7 +203,7 @@ func _draw() -> void:
 				"J or click    Attack, gather, chop or talk     K    Guard",
 				"Q    Switch    H    Heal    I    Bag    M    Map    L    Journal",
 				"Use arrows and Enter in your bag. Tab switches bank grids.",
-				"Speak with villagers. Inspect the arch beyond each shrine.",
+				"Roll away from red rings. Strike when OPEN appears.",
 				"Death resets you to level 1. Only banked items survive.",
 				"Press T in your bag to save and return here."]
 			if PlaytestControls.touch:
@@ -211,7 +211,7 @@ func _draw() -> void:
 					"Face a foe and tap Strike. Hold Guard or tap Roll.",
 					"Strike changes to Talk, Gather, Chop or Open nearby.",
 					"Tap a cell, then use Equip or Move. Drop asks twice.",
-					"Read clues in Journal. Drag the map to pan.",
+					"Track quests in Journal. Strike when OPEN appears.",
 					"Death resets you to level 1. Banked items survive.",
 					"Use Bag, then Title to save before leaving Safari."]
 			for i in lines.size():

@@ -26,6 +26,17 @@ try {
 	const errors = [];
 	const requests = [];
 	const worklets = [];
+	// Observe actual Web Audio gain envelopes across the town-to-battle handoff.
+	if (!safari) await page.addInitScript(() => {
+		const original = AudioParam.prototype.linearRampToValueAtTime;
+		const ramps = new Map();
+		window.testRamps = ramps;
+		AudioParam.prototype.linearRampToValueAtTime = function(value, time) {
+			if (!ramps.has(this)) ramps.set(this, []);
+			ramps.get(this).push({value, time});
+			return original.call(this, value, time);
+		};
+	});
 	// Reproduce the missing AudioWorklet API of an HTTP LAN page on loopback.
 	// Keep AudioContext itself available so Godot would try to load the module.
 	const noWorklet = !process.argv.includes('--normal-audio');
@@ -133,6 +144,9 @@ try {
 	await mode('play');
 	await tap('journal');
 	await mode('journal');
+	await page.waitForTimeout(450);
+	await shot('journal');
+	await tap('confirm');
 	await tap('back');
 	await mode('play');
 	await tap('bag');
@@ -181,6 +195,16 @@ try {
 	}
 	await page.locator('main[data-score="battle"]').waitFor();
 	if (!safari) await page.locator('main[data-score="battle"][data-audio="playing"]').waitFor();
+	if (!safari) {
+		await page.waitForFunction(() => {
+			const curves = [...window.testRamps.values()].map(points => points.slice(-32))
+				.filter(points => points.length === 32 && points.at(-1).time - points[0].time > 1.5);
+			return curves.some(out => out[0].value > 0.4 && out.at(-1).value < 0.01 &&
+				curves.some(incoming => incoming[0].value < 0.1 && incoming.at(-1).value > 0.6 &&
+					Math.abs(out[0].time - incoming[0].time) < 0.1));
+		},null,{timeout:7000});
+		console.log('PASS: simultaneous music fade in and fade out for over 1.5 seconds');
+	}
 	await mode('fallen');
 	await page.waitForTimeout(850);
 	await shot('death');

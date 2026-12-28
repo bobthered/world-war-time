@@ -1,5 +1,6 @@
 extends Node3D
 ## Stable local prop identities are independent of load order and save slot.
+const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const MAPLE := preload("res://assets/maple.glb")
 const CYPRESS := preload("res://assets/cypress.glb")
@@ -29,6 +30,7 @@ var bend := 0.0
 var danger := 1
 var frontier := false
 var settlement: String
+var area: Vector2i
 var sector_seed: String
 var wolf := Vector2(-22, 2)
 var trader := Vector2(-5, 0)
@@ -52,6 +54,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	base = Vector2(local) - Vector2(400, 400)
 	danger = int(recipe.difficulty.level)
 	settlement = recipe.id
+	area = Vector2i(recipe.coordinate.x,recipe.coordinate.y)
 	sector_seed = recipe.seed
 	frontier = recipe.contentVersion != "prototype-v1"
 	if frontier:
@@ -282,32 +285,20 @@ func _village() -> void:
 		arch.add_to_group("hour_gates")
 		for side in [-1, 1]:
 			_solid(arch, Vector2(1.4, 1.4), Vector3(side * 2.12, 0, 0))
-	for entry in [["Nell",Vector2(-3,7)], ["Orrin",Vector2(9,1)], ["Vale",Vector2(-10,1)]]:
-		if _owns(entry[1]):
-			var npc := _prop(MERCHANT, entry[1] - base, 0.94, PI / 4)
-			_interactive(npc, "Speak to " + entry[0], settlement + "/" + entry[0])
-			var nameplate := Label3D.new()
-			nameplate.text = entry[0]
-			nameplate.position.y = 3.1
-			nameplate.font_size = 15
-			nameplate.pixel_size = 0.055
-			nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			nameplate.modulate = Color("ffe49d")
-			nameplate.outline_size = 5
-			npc.add_child(nameplate)
-	if _owns(trader):
-		var mira := _prop(MERCHANT, trader - base, 1.0, PI / 4)
-		_interactive(mira, "Talk to Mira", settlement + "/mira")
-		_glow(mira, Vector3.UP * 1.7)
-		var tag := Label3D.new()
-		tag.text = "Mira"
-		tag.font_size = 16
-		tag.pixel_size = 0.059
-		tag.position.y = 3.2
-		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.modulate = Color("fff099")
-		tag.outline_size = 5
-		mira.add_child(tag)
+	for role: String in People.ROLES:
+		var post := trader if role == "mira" else People.post(settlement,role)
+		if _owns(post):
+			_resident(role,post)
+	# On the open western road, well clear of water and the village.
+	var nest := settlement + "/errand-1/nest"
+	if _owns(People.LAIR) and not changes.has(nest):
+		var p := People.LAIR - base
+		var beast := Beetle.new()
+		var shell := paint.duplicate()
+		shell.set_shader_parameter("is_player",true)
+		beast.setup(nest,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger)
+		beast.elite("ashwing")
+		add_child(beast)
 	if _owns(wolf):
 		_enemy(wolf - base, settlement + "/fang", "fang")
 	if has_relic and _owns(Vector2(11, 25)):
@@ -318,6 +309,31 @@ func _village() -> void:
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
 		if _owns(entry[1]):
 			_gatherable(entry[0], entry[1] - base, 0.88, 0.0, entry[2])
+
+
+func _resident(role: String, point: Vector2) -> void:
+	var person := People.profile(settlement,role)
+	var npc := _prop(MERCHANT,point-base,1.0 if role == "mira" else 0.94,PI/4)
+	var fabric := paint.duplicate()
+	fabric.set_shader_parameter("cloth",Color.from_hsv(posmod((settlement+role).hash(),360)/360.0,0.7,0.9))
+	for part in npc.find_children("*","MeshInstance3D",true,false):
+		part.material_override = fabric
+	_interactive(npc,"Speak to " + person.name,settlement + "/" + role)
+	if role == "mira":
+		_glow(npc,Vector3.UP*1.7)
+	var tag := Label3D.new()
+	tag.text = person.first
+	if role in ["Nell","Orrin"]:
+		npc.set_meta("job",0 if role == "Nell" else 1)
+		npc.set_meta("nameplate",tag)
+		npc.set_meta("first",person.first)
+	tag.font_size = 16
+	tag.pixel_size = 0.058
+	tag.position.y = 3.15
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate = Color("ffe49d")
+	tag.outline_size = 5
+	npc.add_child(tag)
 
 
 func _glow(node: Node3D, offset: Vector3) -> void:

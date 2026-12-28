@@ -1,6 +1,6 @@
 # World War Time — Godot client
 
-[Title screen](docs/title.png) · [Talking to Mira](docs/talk.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
+[Title screen](docs/title.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** and an empty slot, or **Continue** to resume a saved adventure. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
@@ -8,7 +8,7 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)
 
-Tap the title screen to start the music. **Settings → Music and effects** toggles the score, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
+Tap the title screen to start the music. Music changes overlap for 1.65 seconds as the new track comes in. **Settings → Music and effects** toggles the score, combat impacts and chopping sounds. The browser plays the same clips as the desktop game without requiring AudioWorklet on the home-network link.
 
 The town theme gives way to exploration music outside the village. Alerted enemies bring in battle music, with a short delay before it fades back. The first four wardens each have an original theme. Later tiers combine parts of those recordings in a sequence determined by the tier.
 
@@ -48,7 +48,7 @@ Map history lives in the playthrough's local saves and stays available offline, 
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a weapon or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. When a beetle shows **!**, roll clear or interrupt it with a hit. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when **OPEN** appears. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -97,25 +97,43 @@ Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf signals its charge with **!!** and commits to its original direction. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf signals **RUSH**, charges, sidesteps and charges again. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
-In the wilderness of newly generated frontier-v3 sectors, watch for blue rime beetles. They fire three ice shards in a fan and back away while recovering. Close in during the warning to interrupt the shot, or roll sideways to evade it.
+In the wilderness of newly generated frontier-v3 sectors, watch for blue rime beetles. They fire a fan of ice shards, strafe and fire a second fan. Dodge across the spread or parry a shard to create an opening.
 
 Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 
-Return to the same Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
 ### The Stolen Hours
 
-Talk to Nell, Orrin, Vale and Mira in each settlement. Their stories change as the missing hours return. Each villager gets one 10% chance per life to share a boss lead. Returning to the same villager repeats the outcome. Only successful leads advance the sequence. For lead number *n*, start at tier 1 and add one for every time you can divide *n* evenly by two. That gives **1, 2, 1, 3, 1, 2, 1, 4** for the first eight. **L** opens the journal. Clues can point ahead, and hearing one is optional.
+The warring armies agreed to lay down their weapons at noon. Someone stole the hour. In Lantern Vale, talk to Mira, Nell, Orrin and Vale to piece together what happened. Their accounts change as you free each hour. Other settlements have their own residents with persistent names, jobs and clothing. Towns draw on 32 [portraits](art/portraits.md), with separate casts for adjacent towns. Each villager gets one 10% chance per life to share a boss lead. Returning to the same villager repeats the outcome. Only successful leads advance the sequence. For lead number *n*, start at tier 1 and add one for every time you can divide *n* evenly by two. That gives **1, 2, 1, 3, 1, 2, 1, 4** for the first eight. **L** opens the journal. Clues can point ahead, and hearing one is optional.
 
 Find the glowing arch near the starting shrine and press **E** after claiming Mira's bounty. Press **Enter** to cross into the Sunken Belfry. The four encounter types require a local bounty, a carried sunstone, a riddle answer (**1–3**) or two carried shells. Required items stay in the bag. The server places each next entrance in a neighboring settlement along an outward spiral. Four authored wardens recur at rising levels, with stronger attacks and more frequent floor hazards.
 
 Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and inspect an arch to collect it. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
 
-Inspect a cleared arch to see which road the tracks follow next. This direction comes from the next downloaded definition and leaves your map unexplored.
+The main route automatically follows the next server-defined entrance after victory. From the Cinder Regent in (1, 0), go north to the lift at (1, 1) and answer the keeper's riddle. A dormant arch also tells you where to go. Only explored ground appears on the map.
+
+| Warden | Watch for |
+| --- | --- |
+| Bell Hound | A rush, a sidestep, another rush and a leap |
+| Cinder Regent | A burrowing ambush, a fan of projectiles and a leap |
+| Lost Watch | Two flanking moves and three rushes |
+| Keeper of Noon | Two volleys around a dive and an eruption |
+
+Wardens stay engaged across the arena. Their guard breaks after a sequence or a timed parry. Land up to three blows during **OPEN**, then get clear. At half health each gains another attack. Red ground impacts bypass guard. Move or roll away from the marked area.
+
+### Field work
+
+Look for **!** above the nurse and veteran. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Each settlement offers its own version of these two chains.
+
+- **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 45 XP.
+- **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 100 XP and a sunstone in addition to the kill XP.
+
+Rewards increase with sector danger. A full bag leaves the payment available. Quest steps and tracking persist with the current life.
 
 ### Local saves
 
@@ -201,4 +219,4 @@ The map checks cover hidden prefetched terrain, sector entry and backtracking, b
 
 The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
 
-The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, an arena victory with a test strike, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover New game, Continue, saved settings and occupied-slot protection.
+The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover New game, Continue, saved settings and occupied-slot protection.

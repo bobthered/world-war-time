@@ -8,6 +8,10 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Reworked conversations around the missing hour, the current warden and completed tasks. Added 32 pixel portraits and distinct residents in each settlement and on the roads.
+- Added two saved quest chains with medicine deliveries, a winged field miniboss, reports and rewards that scale with danger. The journal and compass track a selected job or the next story entrance, even without a random clue. Cleared arches point onward.
+- Gave enemies attack sequences, visible warnings, recovery windows and animated deaths. Wardens pursue across the arena, guard between openings, add an attack at half health and trigger more frequent hazards.
+- Crossfaded music on desktop and web. Expanded Godot and mobile browser tests for dialogue, quest progress, the route after the second boss, combat timing, journal controls and overlapping music fades.
 - Shortened player attacks by a third, extended rolls to about eight metres and combined striking and nearby interactions on one button. Added white outlines and increased interaction range to 4.2 metres while keeping melee reach unchanged.
 - Published a versioned enemy catalog for new frontier-v3 sectors. Added ranged rime beetles alongside biting beetles and charging wolves. Existing sectors keep their encounters.
 - Added portrait conversations with selectable replies, menu fades and a death screen before returning to Lantern Vale. Added original exploration, battle and boss music with crossfades and tier-specific arrangements.

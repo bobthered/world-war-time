@@ -68,30 +68,26 @@ func build(data: Dictionary, paint: ShaderMaterial) -> void:
 	fabric.set_shader_parameter("is_player", true)
 	guardian = Enemy.new()
 	guardian.setup(data.id, Vector3(-2,0,-2), fabric, int(data.level), data.beast == "wolf")
-	guardian.max_hp *= 3
-	guardian.health = guardian.max_hp
-	guardian.scale = Vector3.ONE * 1.5
-	guardian.alerted = true
-	guardian._health_bar()
+	guardian.elite(data.gate)
 	add_child(guardian)
-	timer = data.hazardSeconds
+	timer = maxf(2.1,data.hazardSeconds*0.72)
 	pulse = _disc(3.75,0.03,Color("ed5546"),24)
 	pulse.visible = false
 
 
 func tick(delta: float, player: CharacterBody3D) -> void:
-	if not is_instance_valid(guardian) or guardian.is_queued_for_deletion():
+	if not is_instance_valid(guardian) or guardian.health == 0:
 		pulse.hide()
 		return
 	timer -= delta
-	if timer < 1.25 and not pulse.visible:
+	if timer < 0.89 and not pulse.visible:
 		epicenter = player.position
 		pulse.position = epicenter - Vector3.UP * 0.01
 		pulse.show()
 	if timer <= 0:
 		if player.position.distance_to(epicenter) <= 3.75:
-			player.hit(25 + guardian.level * 4, player.position - epicenter)
-		timer = definition.hazardSeconds
+			player.hit(37 + guardian.level * 5, player.position - epicenter,null,true)
+		timer = maxf(2.1,definition.hazardSeconds*0.72)
 		pulse.hide()
 	elif pulse.visible:
 		var mat := pulse.material_override as StandardMaterial3D

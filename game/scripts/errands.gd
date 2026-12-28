@@ -1,0 +1,147 @@
+extends RefCounted
+## Optional contracts use existing per-life change flags. No task mutates the shared recipe.
+const People := preload("res://scripts/people.gd")
+const TITLES := ["The torn satchel", "The missing patrol"]
+const STARTERS := ["Nell","Orrin"]
+const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"]]
+const TRACK := "errands/tracked"
+
+
+static func key(site: String, job: int) -> String:
+	return site + "/errand-" + str(job)
+
+
+static func step(data, site: String, job: int) -> int:
+	var id := key(site,job)
+	if data.changes.has(id + "/paid"):
+		return -2
+	if not data.changes.has(id):
+		return -1
+	var stage := 0
+	for task in ROUTES[job]:
+		if not data.changes.has(id + "/" + task):
+			break
+		stage += 1
+	return stage
+
+
+static func reward(job: int, danger: int) -> Dictionary:
+	var scale := maxi(1,danger)
+	return {"Coins":15+5*scale, "XP":40+5*scale} if job == 0 else {"Coins":45+10*scale, "XP":90+10*scale}
+
+
+static func task(data, site: String, job: int) -> Dictionary:
+	var stage := step(data,site,job)
+	if stage < 0 or stage >= ROUTES[job].size():
+		return {}
+	var role: String = ROUTES[job][stage]
+	var name := "the Ashwing" if role == "nest" else str(People.profile(site,role).first)
+	var point := People.LAIR if role == "nest" else People.post(site,role)
+	var target := "Find " + name
+	var detail := ""
+	match role:
+		"runner": detail = "Find %s on the east road. Bring two herbs for the torn satchel." % name
+		"medic": detail = "Deliver the sealed satchel to %s at the north aid station." % name
+		"Nell": detail = "Return to %s in town with the medic's receipt." % name
+		"miner": detail = "Find %s on the west road. Ask about the missing patrol." % name
+		"nest":
+			target = "Hunt Ashwing"
+			detail = "Kill the Ashwing on the west road. Roll out of its dives."
+		"scout": detail = "Tell %s on the south road that the nest is clear." % name
+		"Orrin": detail = "Take the scout's report back to %s in town." % name
+	return {"label":target,"point":point,"detail":detail,"role":role,"site":site,"job":job,"step":stage+1}
+
+
+static func active(data) -> Array:
+	var jobs := []
+	for change: String in data.changes:
+		if change.ends_with("/errand-0") or change.ends_with("/errand-1"):
+			var current := task(data,change.get_base_dir(),int(change.right(1)))
+			if current:
+				jobs.append(current)
+	return jobs
+
+
+static func tracked(data) -> Dictionary:
+	var id: String = data.changes.get(TRACK,"")
+	if id.is_empty():
+		return {}
+	return task(data,id.get_base_dir(),int(id.right(1)))
+
+
+static func option(data, site: String, role: String, danger: int) -> Dictionary:
+	for job in 2:
+		var current := task(data,site,job)
+		if current and current.role == role:
+			var label: String = {"runner":"Give two herbs to fill the satchel.", "medic":"Deliver the sealed satchel.",
+				"Nell":"Hand over the medic's receipt.", "miner":"What happened to the patrol?",
+				"scout":"The Ashwing is dead. Send the carts.", "Orrin":"Deliver the scout's report."}[role]
+			return {"label":label,"job":job}
+		if role == STARTERS[job] and step(data,site,job) == -1:
+			var pay := reward(job,danger)
+			return {"label":"Accept %s  •  %d coins, %d XP" % [TITLES[job],pay.Coins,pay.XP],"job":job}
+	return {}
+
+
+static func advance(data, site: String, role: String, danger: int) -> String:
+	var choice := option(data,site,role,danger)
+	if not choice:
+		return ""
+	var job: int = choice.job
+	var id := key(site,job)
+	var stage := step(data,site,job)
+	if stage == ROUTES[job].size()-1:
+		var pay := reward(job,int(data.changes[id]))
+		var items := {"Coins":pay.Coins}
+		if job == 1:
+			items.Sunstones = 1
+		var result: String = data.reward(id+"/paid",items,pay.XP)
+		if not data.changes.has(id+"/paid"):
+			return result + " Come back for your pay."
+		if data.changes.get(TRACK) == id:
+			data.changes.erase(TRACK)
+		return ("The patients will make it through the night. " if job == 0 else "The first cart just arrived. You saved the convoy. ") + result
+	if stage < 0:
+		# Keep the promised reward visible beyond the cached 3×3 neighborhood.
+		data.changes[id] = danger
+	else:
+		if role == "runner" and not data.pay({"Herbs":2}):
+			return "I need two herbs. Gather them along the road or buy them at the village shop."
+		data.changes[id+"/"+role] = true
+	data.changes[TRACK] = id
+	var next := task(data,site,job)
+	var line: String = {"runner":"I'll seal these up. ", "medic":"Just in time. Here's my receipt. ",
+		"miner":"A great winged beetle took them. " if next.role == "nest" else "You killed it already? Good. ",
+		"scout":"The carts are moving. Here's my report. "}.get(role,"")
+	return line + next.detail
+
+
+static func greeting(data, site: String, role: String) -> String:
+	for job in 2:
+		var stage := step(data,site,job)
+		if role == STARTERS[job]:
+			if stage == -1:
+				return People.introduction(data,site,role)
+			if stage == -2:
+				return "Our patients are recovering thanks to your delivery." if job == 0 else "The west road is safe again. Thank you for bringing the patrol's story home."
+			if stage >= 0:
+				var current := task(data,site,job)
+				if current.role == role:
+					return "You made it back. Do you have the receipt?" if job == 0 else "Did the scout send a report?"
+				return "We're counting on you. " + current.detail
+		if role in ROUTES[job] and data.changes.has(key(site,job)+"/"+role):
+			return {"runner":"I stitched the satchel shut twice this time. Thank you for carrying it.",
+				"medic":"The fever broke. Those herbs came just in time.",
+				"miner":"I told the wagoners what you did. You have our thanks." if stage == -2 else "I'll stay here to warn travelers until the scout signals.",
+				"scout":"The carts are on their way. No more waiting."}[role]
+		if stage == -1 and role in ROUTES[job]:
+			var contact: String = People.profile(site,STARTERS[job]).first
+			return {"runner":"I lost a shipment at the ford. Ask %s at the village hospital about the missing herbs.",
+				"medic":"Our bandages are clean, but the fever is spreading. Ask %s about the missing herbs.",
+				"miner":"I saw a patrol disappear on the west road. Speak to %s in town if you want to help.",
+				"scout":"I can't move these carts without an escort. Ask %s about the lost patrol."}[role] % contact
+		if role == "medic" and stage == 1:
+			return "Is that the satchel? I've got two fever cases who need those herbs tonight."
+		if role == "scout" and stage == 2:
+			return "The sky's gone quiet. Is it safe to send the carts?"
+	return People.introduction(data,site,role)

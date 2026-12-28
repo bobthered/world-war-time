@@ -31,12 +31,42 @@ var recovery: float
 var shards: Array[MeshInstance3D] = []
 
 
+# The roster selects the normal attack family. Wardens use the gate kind from the
+# immutable encounter definition. Every sequence ends in an exposed window.
+const CHAINS := {
+	"bite":["snap","jump"],
+	"charge":["rush","step","rush"],
+	"volley":["fan","step","fan"],
+	"ashwing":["dive","fan","dive"],
+	"cave":["rush","step","rush","jump"],
+	"grove":["burrow","fan","jump"],
+	"lift":["step","rush","step","rush","rush"],
+	"well":["fan","dive","burrow","fan"]
+}
+const TELLS := {"snap":"BITE","rush":"RUSH","step":"FLANK","fan":"VOLLEY",
+	"jump":"LEAP","burrow":"ERUPT","dive":"DIVE"}
+const DURATIONS := {"snap":0.16,"rush":0.43,"step":0.3,"fan":0.12,"jump":0.46,"burrow":0.64,"dive":0.52}
+var pattern := ""
+var move := ""
+var index := 0
+var cycle := 0
+var duration := 0.0
+var landed := false
+var marker: MeshInstance3D
+var destination := Vector3.ZERO
+var wings: Array[MeshInstance3D] = []
+var tough := false
+var warden := false
+var punished := 0
+
+
 func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_wolf := false, profile := {}) -> void:
 	id = key
 	wolf = is_wolf
 	level = danger
 	# Recipes predating the catalog keep their original stats and attacks.
 	behavior = profile.get("behavior", "charge" if wolf else "bite")
+	pattern = behavior
 	speed = profile.get("speed", 3.9 if wolf else 2.65)
 	notice = profile.get("notice", 10.0 if wolf else 7.5)
 	preparation = profile.get("windup", 0.62 if wolf else 0.51)
@@ -88,36 +118,11 @@ func _health_bar() -> void:
 	bar.visible = alerted
 
 
-func parried() -> void:
-	charge = 0
-	windup = 0
-	stagger = 1.25
-	cooldown = 1.45
-	push = -aim * 4
-	warning.text = "*"
-
-
-func damage(amount: int, away: Vector3) -> bool:
-	health = maxi(health - amount, 0)
-	if health == 0:
-		remove_from_group("enemies")
-		queue_free()
-		return true
-	if behavior == "charge" and (charge > 0 or windup > 0):
-		_health_bar()
-		return false
-	stagger = maxf(stagger, 0.14 if wolf else 0.23)
-	push = away.normalized() * 6
-	windup = 0
-	warning.text = ""
-	cooldown = maxf(cooldown, 0.35)
-	alerted = true
-	_health_bar()
-	return false
-
-
 func _volley() -> void:
-	for angle in [-0.32, 0.0, 0.32]:
+	var spread := [-0.32,0.0,0.32]
+	if tough:
+		spread = [-0.82,-0.55,-0.28,0.0,0.28,0.55,0.82]
+	for angle in spread:
 		var shard := MeshInstance3D.new()
 		var ice := BoxMesh.new()
 		ice.size = Vector3(0.32, 0.32, 0.92)
@@ -136,11 +141,11 @@ func _volley() -> void:
 func _fly(delta: float, world: Node3D) -> void:
 	for shard in shards.duplicate():
 		var velocity_dir: Vector3 = -shard.global_basis.z
-		var next: Vector3 = shard.global_position + velocity_dir * 11.0 * delta
+		var next: Vector3 = shard.global_position + velocity_dir * (16.0 if tough else 13.5) * delta
 		var diff: Vector3 = next - world.player.global_position
 		var hit := Vector2(diff.x,diff.z).length() < 0.78 and absf(diff.y-0.9) < 1.35
 		var ray := PhysicsRayQueryParameters3D.create(shard.global_position, next, 1)
-		if next.distance_to(global_position) < 17 and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		if next.distance_to(global_position) < (30 if warden else 18) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			if not hit:
 				shard.global_position = next
 				continue
@@ -149,73 +154,305 @@ func _fly(delta: float, world: Node3D) -> void:
 		shards.erase(shard)
 
 
+func elite(kind: String) -> void:
+	pattern = kind
+	tough = true
+	warden = kind != "ashwing"
+	max_hp *= 5 if warden else 4
+	health = max_hp
+	attack += 16 if warden else 10
+	scale = Vector3.ONE * (1.55 if warden else 1.3)
+	alerted = warden
+	notice = 15.0
+	_health_bar()
+	if "dive" in CHAINS[pattern]:
+		for side in [-1,1]:
+			var wing := MeshInstance3D.new()
+			var blade := PrismMesh.new()
+			blade.size = Vector3(1.45,0.13,0.72)
+			wing.mesh = blade
+			wing.material_override = _glow(Color("ffbd55"))
+			wing.position = Vector3(0.9*side,0.82,0)
+			body.add_child(wing)
+			wings.append(wing)
+
+
+static func _glow(color: Color) -> Material:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	return mat
+
+
+func opening() -> bool:
+	return stagger > 0 or cooldown > 0
+
+
+func reachable() -> bool:
+	if health <= 0:
+		return false
+	if move in ["burrow","dive"] and (windup > 0 or charge > 0):
+		return false
+	return not (move == "jump" and charge > 0.08)
+
+
+func cue() -> String:
+	if opening():
+		return "OPEN    •    Strike now"
+	if move.is_empty():
+		return "Armored    •    Watch for the tell"
+	return "%s   %d / %d    •    %s" % [TELLS[move],index+1,_length(),"Dodge or parry" if move in ["rush","snap"] else "Move clear"]
+
+
+func _length() -> int:
+	return CHAINS[pattern].size() + (1 if tough and health * 2 <= max_hp else 0)
+
+
+func _expose(seconds: float) -> void:
+	index = 0
+	cycle += 1
+	move = ""
+	windup = 0
+	charge = 0
+	cooldown = seconds
+	punished = 0
+	body.position.y = 0
+	if marker:
+		marker.hide()
+	warning.text = "OPEN"
+	warning.modulate = Color("71ffcc")
+
+
+func parried() -> void:
+	_expose(1.28 if tough else 1.55)
+	stagger = 1.25
+	push = -aim * 3
+
+
+func damage(amount: int, away: Vector3) -> bool:
+	if not reachable():
+		return false
+	var exposed := opening()
+	alerted = true
+	# A guarded flurry cannot be stun-locked or skipped with over-levelled gear.
+	if tough and not exposed:
+		warning.text = "GUARD"
+		return false
+	if not exposed and (windup > 0 or charge > 0):
+		amount = maxi(1,amount / 5)
+	if tough:
+		amount = mini(amount,ceili(max_hp * (0.09 if warden else 0.16)))
+	health = maxi(health - amount,0)
+	if health == 0:
+		_die(away)
+		return true
+	if exposed:
+		punished += 1
+		if tough and punished >= 3:
+			cooldown = 0
+			stagger = 0
+			push = Vector3.ZERO
+			warning.text = "GUARD"
+	elif windup == 0 and charge == 0:
+		# One strike can catch a patrol, but repeated strikes cannot pin it.
+		push = away.normalized() * 3
+		stagger = 0.10
+	_health_bar()
+	return false
+
+
+func _die(away: Vector3) -> void:
+	remove_from_group("enemies")
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	bar.hide()
+	warning.hide()
+	if marker:
+		marker.hide()
+	for shard in shards:
+		shard.queue_free()
+	shards.clear()
+	body.visible = true
+	var time := 0.78 if tough else 0.5
+	var fall := create_tween().set_parallel()
+	fall.tween_property(body,"rotation:z",1.58 if away.x > 0 else -1.58,time*0.62).set_trans(Tween.TRANS_QUAD)
+	fall.tween_property(body,"position",away.normalized()*0.65 + Vector3.UP*0.3,time*0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fall.tween_property(body,"scale",Vector3.ZERO,time*0.48).set_delay(time*0.52)
+	var spark := BoxMesh.new()
+	spark.size = Vector3.ONE * 0.14
+	spark.material = _glow(Color("ffd37a"))
+	for i in 10:
+		var mote := MeshInstance3D.new()
+		mote.mesh = spark
+		mote.position = Vector3.UP * 0.65
+		add_child(mote)
+		var offset := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/10) * (0.8+i%3*0.3)
+		fall.tween_property(mote,"position",offset+Vector3.UP*(1+i%4*0.48),time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		fall.tween_property(mote,"scale",Vector3.ZERO,time*0.6).set_delay(time*0.4)
+	fall.chain().tween_callback(queue_free)
+
+
+func _mark(radius: float) -> void:
+	if not marker:
+		marker = MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.87
+		ring.outer_radius = 1
+		ring.rings = 28
+		ring.ring_segments = 6
+		marker.mesh = ring
+		marker.material_override = _glow(Color("ff603c"))
+		add_child(marker)
+	marker.visible = true
+	marker.scale = Vector3(radius,0.8,radius) / scale.x
+
+
+func _windup(to_player: Vector3, world: Node3D) -> void:
+	var sequence: Array = CHAINS[pattern]
+	move = sequence[index] if index < sequence.size() else ("rush" if wolf else "dive")
+	aim = to_player.normalized() if to_player.length() > 0.01 else Vector3.FORWARD
+	landed = false
+	body.rotation.y = atan2(aim.x,aim.z)
+	var quicker := minf(0.14,maxi(0,level-1)*0.009)
+	var first := index == 0
+	windup = maxf(0.26,(preparation if first else 0.45) - quicker)
+	duration = DURATIONS[move]
+	warning.modulate = Color("ffbc68")
+	warning.text = TELLS[move]
+	match move:
+		"step":
+			windup = 0.12
+			aim = aim.rotated(Vector3.UP,1.35 if cycle%2 == 0 else -1.35)
+		"rush":
+			if tough:
+				duration = clampf((to_player.length()+2.3)/23.0,0.22,1.22)
+		"jump","burrow","dive":
+			windup = maxf(windup,0.44 if move == "jump" else 0.59)
+			var limit := 28.0 if warden else 11.0
+			destination = position + to_player.limit_length(limit)
+			var floor_y: float = world.height_at(get_parent().to_global(destination))
+			if is_nan(floor_y):
+				destination = position
+			else:
+				destination.y = floor_y - get_parent().global_position.y
+			_mark(impact_radius())
+			marker.position = (destination-position+Vector3.UP*0.18)/scale.x
+
+
+func impact_radius() -> float:
+	return 3.3 if tough else 2.45
+
+
+func _finish() -> void:
+	if marker:
+		marker.hide()
+	body.position.y = 0
+	move = ""
+	index += 1
+	if index >= _length():
+		_expose(1.05 if tough else clampf(recovery,0.78,1.15))
+
+
+func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
+	var target: CharacterBody3D = world.player
+	var fraction := minf(1.0,1.0 - (charge-delta)/duration)
+	var distance := offset.length()
+	var hit := false
+	match move:
+		"step": velocity = aim * 13
+		"fan":
+			if not landed:
+				_volley()
+				landed = true
+		"snap","rush":
+			var rush := move == "rush"
+			velocity = aim * ((23.0 if tough else 17.0) if rush else 6.0)
+			hit = distance <= (2.05 if rush else REACH) and aim.dot(offset.normalized()) > 0.15
+		"jump","burrow","dive":
+			velocity = (destination-position) / maxf(delta,charge)
+			velocity.y = 0
+			if move == "jump":
+				body.position.y = 3.0*sin(fraction*PI)
+			elif move == "dive":
+				body.position.y = 4.3*(1.0-fraction*fraction)
+			else:
+				body.position.y = -1.8 if fraction < 0.78 else -1.8*(1.0-fraction)/0.22
+			hit = fraction == 1.0 and (offset-velocity*delta).length() <= impact_radius()
+	charge = maxf(0,charge-delta)
+	if hit and not landed and world.clear_path(global_position,target.global_position):
+		landed = true
+		var direction := offset.normalized() if distance > 0.01 else aim
+		if move in ["jump","burrow","dive"]:
+			target.hit(attack,direction,null,true)
+		else:
+			target.hit(attack,direction,self)
+	if charge == 0 and not opening():
+		_finish()
+
+
 func tick(delta: float, world: Node3D) -> void:
+	if health <= 0:
+		return
 	if not shards.is_empty():
-		_fly(delta, world)
+		_fly(delta,world)
 		if world.respawn:
 			return
 	var target: CharacterBody3D = world.player
-	var to_player := target.global_position - global_position
-	to_player.y = 0
-	var distance := to_player.length()
-	if distance > 40:
+	var offset := target.global_position-global_position
+	offset.y = 0
+	var distance := offset.length()
+	var homeward := home-position
+	homeward.y = 0
+	if distance > 40 and not alerted:
 		return
-	var from_home := position - home
-	from_home.y = 0
 	phase += delta
-	cooldown = maxf(0, cooldown - delta)
-	stagger = maxf(0, stagger - delta)
-	if distance > 13 or from_home.length() > 14:
-		alerted = false
-	elif distance < notice and from_home.length() < 13:
+	cooldown = maxf(0,cooldown-delta)
+	stagger = maxf(0,stagger-delta)
+	if not warden and (distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17)):
+		if alerted:
+			_expose(0)
+			stagger = 0
+			alerted = false
+	elif distance < notice and homeward.length() < 14:
 		alerted = true
 	bar.visible = alerted
-	body.visible = stagger == 0 or int(stagger * 25) % 2 == 0
+	body.visible = true
 	velocity = Vector3.ZERO
 	if stagger > 0:
 		velocity = push
-		push = push.move_toward(Vector3.ZERO, delta * 32)
+		push = push.move_toward(Vector3.ZERO,delta*32)
 	elif charge > 0:
-		charge = maxf(0, charge - delta)
-		velocity = aim * 12
-		if distance <= 1.85 and aim.dot(to_player.normalized()) > 0.25 \
-				and world.clear_path(global_position, target.global_position):
-			charge = 0
-			target.hit(attack, aim, self)
+		_perform(delta,world,offset)
 	elif windup > 0:
-		windup = maxf(0, windup - delta)
+		windup = maxf(0,windup-delta)
+		if move == "dive":
+			body.position.y = minf(4.3,body.position.y+delta*12)
+		elif move == "burrow":
+			body.position.y = maxf(-1.8,body.position.y-delta*8)
 		if windup == 0:
+			charge = duration
 			warning.text = ""
-			cooldown = recovery
-			if behavior == "volley":
-				_volley()
-			elif behavior == "charge":
-				charge = 0.44
-			elif distance <= REACH and aim.dot(to_player.normalized()) > 0.3 \
-					and world.clear_path(global_position, target.global_position):
-				target.hit(attack, aim, self)
+	elif cooldown > 0:
+		if pattern == "volley" and distance < 4.0:
+			velocity = -offset.normalized()*speed
 	elif alerted:
-		warning.text = ""
-		var ranged := behavior == "volley"
-		var range_limit := 9.0 if ranged else (5.2 if behavior == "charge" and cooldown == 0 else 1.6)
-		if distance > range_limit:
-			velocity = to_player.normalized() * speed
-		elif ranged and cooldown > 0 and distance < 5.0 and from_home.length() < 10:
-			velocity = -to_player.normalized() * speed
-		elif cooldown == 0:
-			aim = to_player.normalized()
-			body.rotation.y = atan2(aim.x, aim.z)
-			windup = preparation - minf(0.18, (level - 1) * 0.01)
-			warning.text = "❄" if ranged else ("!!" if behavior == "charge" else "!")
+		var range_limit := 10.0 if behavior == "volley" else (6.5 if wolf else 2.0)
+		if tough or index > 0 or distance <= range_limit:
+			_windup(offset,world)
+		else:
+			warning.text = ""
+			var flank := offset.normalized().rotated(Vector3.UP, sin(phase*6)*0.4)
+			velocity = flank * (speed * 1.75)
 	else:
 		warning.text = ""
-		var route := Vector3(1.6 * sin(phase * 0.6), 0, 1.2 * cos(phase * 0.6))
-		velocity = (route - from_home).limit_length(1.1)
+		var route := Vector3(1.6*sin(phase*0.6),0,1.2*cos(phase*0.6))
+		velocity = (homeward+route).limit_length(3.6)
 	if velocity.length_squared() > 0.01 and stagger == 0:
-		body.rotation.y = atan2(velocity.x, velocity.z)
-	body.position.y = absf(sin(phase * 8)) * velocity.length() * 0.05
-	body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06 * sin(phase * 5)
-	body.rotation.z = sin(phase * 52) * 0.12 if windup > 0 else 0.0
+		body.rotation.y = atan2(velocity.x,velocity.z)
+	body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06*sin(phase*5)
+	body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
+	for wing in wings:
+		wing.rotation.z = signf(wing.position.x)*sin(phase*30)*0.65
 	var previous := global_position
 	move_and_slide()
 	var height: float = world.height_at(global_position)
@@ -223,3 +460,5 @@ func tick(delta: float, world: Node3D) -> void:
 		global_position = previous
 	else:
 		global_position.y = height
+	if marker and marker.visible:
+		marker.position = (destination-position+Vector3.UP*0.18)/scale.x

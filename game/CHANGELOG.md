@@ -8,6 +8,11 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Gave each resident a persistent identity and a name tied to one location. Added roadside couriers, medics, miners and scouts, 32 painted pixel portraits, chapter-specific accounts of the war and dialogue that responds to completed tasks.
+- Added The torn satchel and The missing patrol, with chained handoffs, a diving Ashwing, scaled coin and XP payouts, a sunstone reward for the hunt and saved task tracking. Added journal selection for the compass and updated the illustrated play guide.
+- Routed the main objective to each next entrance independently of random whispers. A cleared arch identifies the next gate and sector, including the lift after the Cinder Regent.
+- Added timed bite, leap, flank, rush, volley, burrow and dive sequences with impact markers, counterattack windows and death animations. Wardens stay engaged throughout the arena, guard outside openings, limit damage per opening and extend their attacks at half health.
+- Added 1.65-second music crossfades in Godot and the phone player. Expanded gameplay tests for residents, quest order and saves, boss progression, attack patterns, recovery and death.
 - Shortened swing times by 33% and extended the roll to about eight metres with 0.38 seconds of damage immunity. The main button now attacks or performs the nearby action. Increased interaction range to 4.2 metres and kept weapon and fist reach unchanged.
 - Added two-pixel white outlines to the traveler, villagers and enemies, with four-pixel highlights for nearby interactions and enemies in striking range.
 - Loaded verified enemy profiles for frontier-v3 sectors and added rime beetles that retreat and fire three ice shards. Existing sectors retain their original encounters.
