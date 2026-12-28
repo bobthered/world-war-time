@@ -331,6 +331,15 @@ try {
 	console.log('PASS: contextual Talk, touch replies and merchant access');
 	await page.waitForTimeout(400);
 	await shot('shop');
+	await canvasTap(131,396);
+	await mode('counter');
+	await canvasTap(216,87);
+	await canvasTap(113,168);
+	await page.waitForTimeout(450);
+	await shot('materials');
+	await tap('back');
+	await mode('shop');
+	console.log('PASS: open the materials catalog and select the second page');
 	await tap('sell');
 	await mode('counter');
 	await canvasTap(76,150);

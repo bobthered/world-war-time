@@ -242,6 +242,9 @@ func tap_panel(point: Vector2) -> void:
 	if page:
 		page_tap(point)
 		return
+	if service=="materials":
+		_catalog_tap(point,true)
+		return
 	if service:
 		if Rect2(60,113,200,200).has_point(point):
 			cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
@@ -249,7 +252,9 @@ func tap_panel(point: Vector2) -> void:
 			confirm_sale = false
 		return
 	if not menu:
-		if Rect2(74,182,492,42).has_point(point):
+		if MATERIALS.has_point(point):
+			world._command(KEY_7)
+		elif Rect2(74,182,492,42).has_point(point):
 			world._command(KEY_1)
 		elif Rect2(74,232,492,96).has_point(point):
 			world._command(KEY_2 + floori((point.y - 232) / 32))
@@ -279,7 +284,9 @@ func _draw() -> void:
 		return
 	var data = world.journey
 	if not shop.is_empty():
-		if service:
+		if service=="materials":
+			_catalog(data,true)
+		elif service:
 			_counter(data)
 		else:
 			_merchant(data)
@@ -317,7 +324,9 @@ func _draw() -> void:
 		else:
 			_text(325,34,"Victory    •    Leave through the arch",GOLD,13,true)
 			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
-			if next:
+			if next.get("trials",[]):
+				_tag(77,"%s    •    First lead    /    %s" % [next.name,next.trials[0].label],MINT)
+			elif next:
 				_tag(77,"Next   •   %s   /   %s in sector (%d, %d)" % [next.name,next.gate,next.entrance.x,next.entrance.y],MINT)
 			var ending: String = [
 				"The third bell rings. The guns stop. Then the orchard catches fire.",
@@ -429,9 +438,9 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 		_box(x,y,w,h,GOLD if hot else LINE)
 		_box(x+1,y+1,w-2,h-2,Color("514054") if hot else PANEL)
 		if item:
-			var icon: Array = ICONS[item.kind]
 			var resource := Inventory.FORAGE.find(item.kind)
-			var accent := Color(Inventory.COLORS[resource]) if resource >= 0 else MINT
+			var icon: Array = ICONS.get(item.kind,ICONS[Inventory.FORAGE[2+resource%6]] if resource>7 else ICONS["Tonic"])
+			var accent := Color(Inventory.COLORS[resource]) if resource >= 0 and resource<8 else Color.from_hsv(fposmod(resource*0.618,1.0),0.65,1)
 			var scale_px := 4 if footprint.x == 2 else 2
 			for row in icon.size():
 				for col in icon[row].length():
@@ -494,7 +503,7 @@ func _inventory(data) -> void:
 	var item: Variant = slots[Inventory.anchor(slots, cell)]
 	var detail := "Empty cell"
 	if item and item.has("count"):
-		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.USES.get(item.kind,"Stack limit %d" % inv.LIMIT[item.kind])]
+		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.use_text(item.kind)]
 	elif item and item.kind == "Shield":
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
@@ -559,6 +568,16 @@ func _merchant(data) -> void:
 	_text(74,112,"%d coins     %d wood     %d fangs     %d sunstones" % [
 		data.bag.Coins,data.bag.Wood,data.bag.Fangs,data.bag.Sunstones],MINT,14)
 	_box(74,128,492,96,PANEL)
+	if data.barters(shop):
+		_text(88,151,"HUNTER'S EXCHANGE",GOLD)
+		_text(88,176,"Trade two fangs and one shell for a sunstone.",PAPER)
+		_text(88,207,"1    Trade    •    %d fangs    /    %d shells" % [data.bag.Fangs,data.bag.Shells],MINT)
+	else:
+		_bounty(data,outfitter)
+	_services(data)
+
+
+func _bounty(data, outfitter: String) -> void:
 	var stage: int = data.bounty(shop)
 	var opening: bool = data.story.tier == 1 and world.People.area(shop) == Vector2i.ZERO
 	_text(88,151,"THE BELL HOUND    /    Retrieve the keeper's key" if opening else "THE WESTERN HUNT",GOLD)
@@ -576,6 +595,9 @@ func _merchant(data) -> void:
 		"Bounty active     •     Defeat the wolf and return to "+outfitter,
 		"1    Claim bounty     •     20 coins, 1 sunstone and 30 XP",
 		"Bounty complete"][stage],MINT)
+
+
+func _services(data) -> void:
 	_text(74,253,"2    Buy a healing herb",PAPER,14)
 	_text(324,253,"6 coins",GOLD)
 	_text(74,285,"3    Improve " + data.gear() if data.weapon >= 0 else "3    Equip a weapon first",PAPER,14)
@@ -585,7 +607,8 @@ func _merchant(data) -> void:
 	for i in 2:
 		_box(74+i*250,334,242,37,PANEL)
 		_text(88+i*250,358,["5    Sell items","6    Repair weapons"][i],MINT,15)
-	_text(74,405,info if info else "Craft a vest in Bag with 3 wood and 2 shells. Upgrades use equipped gear.",GOLD,12)
+	_button(MATERIALS,"7    Materials")
+	draw_multiline_string(ThemeDB.fallback_font,Vector2(232,399),info if info else "Buy materials for crafting and commissions.",HORIZONTAL_ALIGNMENT_LEFT,339,12,2,GOLD,TextServer.AUTOWRAP_WORD_SMART)
 
 
 const Training := preload("res://scripts/training.gd")
@@ -613,11 +636,7 @@ func _batch_rect(i: int) -> Rect2:
 
 func page_key(key: Key) -> void:
 	if page == "recipes":
-		var count: int = world.journey.RECIPES.size()
-		if key in [KEY_UP,KEY_W]:
-			row = posmod(row-1,count)
-		elif key in [KEY_DOWN,KEY_S]:
-			row = (row+1)%count
+		catalog_key(key,false)
 	else:
 		var first := 1 << Training.depth(col) if col else 0
 		match key:
@@ -643,8 +662,7 @@ func page_key(key: Key) -> void:
 func page_tap(point: Vector2) -> void:
 	info = ""
 	if page == "recipes":
-		if Rect2(58,112,524,231).has_point(point):
-			row = floori((point.y-112)/33)
+		_catalog_tap(point,false)
 		return
 	if BUY.has_point(point):
 		world._command(KEY_ENTER)
@@ -732,22 +750,89 @@ func _training_page(data) -> void:
 	if skills:
 		_skill_tree(data)
 		return
-	_text(58,59,"Field recipes",PAPER,22)
-	_text(58,90,"Choose a recipe     /     Held and required ingredients",MINT,14)
+	_catalog(data,false)
+
+
+const MATERIALS := Rect2(74,381,146,38)
+const PREV := Rect2(57,71,66,34)
+const NEXT := Rect2(183,71,66,34)
+const TRACKED := Rect2(260,71,181,34)
+const MAKE := Rect2(448,71,134,34)
+const ROWS := 7
+
+
+func first_entry(stock: bool) -> int:
+	var job: Dictionary = world.Errands.tracked(world.journey)
+	return int(job.index)+(8 if stock else 7) if job.has("index") else 0
+
+
+func catalog_key(key: Key, stock: bool) -> void:
+	var count: int = Inventory.FORAGE.size() if stock else world.journey.RECIPES.size()
+	var pages := ceili(float(count)/ROWS)
+	match key:
+		KEY_UP,KEY_W: row = posmod(row-1,count)
+		KEY_DOWN,KEY_S: row = (row+1)%count
+		KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D:
+			var step := 1 if key in [KEY_RIGHT,KEY_D] else -1
+			row = mini(count-1,posmod(row/ROWS+step,pages)*ROWS+row%ROWS)
+		KEY_TAB: row = first_entry(stock)
+		KEY_HOME: row = 0
+	info = ""
+
+
+func _catalog_tap(point: Vector2, stock: bool) -> void:
+	info = ""
+	if PREV.has_point(point):
+		catalog_key(KEY_LEFT,stock)
+	elif NEXT.has_point(point):
+		catalog_key(KEY_RIGHT,stock)
+	elif TRACKED.has_point(point):
+		catalog_key(KEY_TAB,stock)
+	elif MAKE.has_point(point):
+		world._command(KEY_ENTER)
+	elif Rect2(58,112,524,231).has_point(point):
+		var count: int = Inventory.FORAGE.size() if stock else world.journey.RECIPES.size()
+		var choice := row/ROWS*ROWS+floori((point.y-112)/33)
+		if choice<count:
+			row = choice
+
+
+func _catalog(data, stock: bool) -> void:
+	if stock:
+		_shade(Color("0b0c21cb"))
+		_box(36,20,568,440,INK)
+		_box(36,20,568,3,GOLD)
+		_button(_back_rect(),"‹   Back")
 	var bag: Dictionary = data.bag
-	for i: int in data.RECIPES.size():
-		var y := 112+i*33
-		var recipe: Array = data.RECIPES[i]
+	var count: int = Inventory.FORAGE.size() if stock else data.RECIPES.size()
+	var start := row/ROWS*ROWS
+	_text(58,56,"Outfitter    /    Materials" if stock else "Field recipes",PAPER,21)
+	_button(PREV,"‹")
+	_text(153,94,"%d/%d" % [1+row/ROWS,ceili(float(count)/ROWS)],PAPER,13,true)
+	_button(NEXT,"›")
+	_button(TRACKED,"Tracked order" if first_entry(stock)>0 else "First page")
+	_button(MAKE,"Buy one" if stock else "Make",true)
+	for i in range(start,mini(start+ROWS,count)):
+		var y := 112+(i-start)*33
 		_box(58,y,524,30,Color("453446") if row==i else PANEL)
 		if row==i:
 			_box(58,y,3,30,GOLD)
-		_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
-		var x := 197
-		for kind in recipe[1]:
-			var cost: int = recipe[1][kind]
-			_text(x,y+21,"%d/%d %s" % [bag[kind],cost,kind],MINT if bag[kind]>=cost else SOFT,13)
-			x += 122
-	_text(58,371,data.RECIPES[row][2],PAPER,15)
+		if stock:
+			var name: String = Inventory.FORAGE[i]
+			_text(70,y+21,name,GOLD if row==i else PAPER,14)
+			_text(242,y+21,"1/2^%d" % (i+1),SOFT,13)
+			_text(352,y+21,"%d held" % bag.get(name,0),SOFT,13)
+			_text(463,y+21,"%d coins" % data.price(i),MINT if bag.Coins>=data.price(i) else SOFT,14)
+		else:
+			var recipe: Array = data.RECIPES[i]
+			_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
+			var x := 205
+			for kind in recipe[1]:
+				var cost: int = recipe[1][kind]
+				var have := int(bag.get(kind,0))
+				_text(x,y+21,"%d/%d %s" % [have,cost,kind],MINT if have>=cost else SOFT,13)
+				x += 178 if recipe[1].size()<3 else 122
+	var use := Inventory.use_text(Inventory.FORAGE[row]) if stock else str(data.RECIPES[row][2])
+	_text(58,371,use,PAPER,14)
 	_text(58,407,info,GOLD,14)
-	var action := "Make" if PlaytestControls.touch else "Enter"
-	_text(58,437,("Tap a choice" if PlaytestControls.touch else "Arrow keys    Select") + "      •      " + action + "    Craft once",MINT,13)
+	_text(58,437,("%d coins    •    " % bag.Coins if stock else "")+("Tap an item to preview" if PlaytestControls.touch else "← / →  Page    •    Tab  Tracked    •    Enter  Confirm"),MINT,13)

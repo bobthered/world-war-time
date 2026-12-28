@@ -3,21 +3,31 @@ import { COORDINATE_LIMIT } from '../world.js';
 import { bossAt } from './bosses.js';
 
 describe('warden route', () => {
-	it('leaves wilderness between later gates and keeps the original first three destinations', () => {
+	it('increases travel distances and sets a wilderness route before each later gate', () => {
 		const sites = new Set<string>();
 		let previous = bossAt('world', '1').entrance;
 		expect(previous).toEqual({ x: 0, y: 0, feature: 'gate' });
 		for (let i = 1; i <= 121; i++) {
-			const { entrance, level, id } = bossAt('world', String(i));
+			const { entrance, level, id, trials } = bossAt('world', String(i));
 			expect(level).toBe(2 * i + 1);
-			expect(id).toBe('world:warden-v2:' + i);
+			expect(id).toBe('world:warden-v3:' + i);
 			const walk = Math.abs(entrance.x - previous.x) + Math.abs(entrance.y - previous.y);
-			expect(walk).toBe(i === 1 ? 0 : i < 4 ? 1 : 3);
+			expect(walk).toBe(i === 1 ? 0 : i + 1);
+			expect(trials).toHaveLength(i === 1 ? 0 : Math.min(9, i + 1));
+			if (i > 1) {
+				expect(Math.hypot(entrance.east ?? 0, entrance.north ?? 0)).toBe(250);
+				expect(trials.some((s) => s.kind === 'hunt')).toBe(true);
+				expect(trials.some((s) => s.kind === 'supply')).toBe(true);
+				for (const t of trials) {
+					expect(Math.hypot(t.east, t.north)).toBe(150);
+					expect(t.kind !== 'supply' || (t.amount && t.item)).toBeTruthy();
+				}
+			}
 			sites.add(entrance.x + ',' + entrance.y);
 			previous = entrance;
 		}
 		expect(sites.size).toBe(121);
-		expect(bossAt('world', '3').entrance).toMatchObject({ x: 1, y: 1 });
+		expect(bossAt('world', '3').entrance).toMatchObject({ x: 3, y: 4 });
 		expect(bossAt('world', '5')).toMatchObject({ gate: 'arch', requirement: 'fangs' });
 		expect(bossAt('world', '8').gate).toBe('hole');
 	});

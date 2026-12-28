@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Published v3 boss definitions with increasing travel distances, gate positions 250 metres from sector centers after tier 1 and ordered search, supply, guard and time-of-day requirements. The endpoint continues to work without creating world terrain.
+- Documented route fields and extended unit and HTTP checks for milestones, long routes and world limits. Added mobile browser coverage for opening and paging through the materials catalog.
+
 - Raised the discovery level limit from 100 to 1,000,000 in the acquisition handler, shared types, response schema and documentation. The first stored difficulty remains permanent. Added request validation and an HTTP test for a level-100,000 crossing and revisit.
 - Updated the mobile browser test to navigate the branching Skills screen.
 

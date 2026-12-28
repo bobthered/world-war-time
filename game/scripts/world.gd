@@ -100,6 +100,7 @@ func _ready() -> void:
 	player.interact.connect(_interact)
 	player.fallen.connect(_fallen)
 	player.defense_feedback.connect(hud.notify)
+	player.parry_landed.connect(_parried)
 	if DisplayServer.get_name() != "headless":
 		outlines = preload("res://scripts/outlines.gd").new()
 		add_child(outlines)
@@ -329,12 +330,20 @@ func _water(pos: Vector3) -> bool:
 
 func _restore_dry_ground() -> void:
 	# Older saves could stop midstream. Search locally before the first save.
-	if not _water(player.position):
+	var chunk: Chunk = chunks.get(_key(player.position,origin))
+	var relative := player.position-chunk.position
+	if not _water(player.position) and not chunk.passes.obstructed(chunk.base+Vector2(relative.x,-relative.z),0.55):
 		return
 	for step in range(1, 49):
 		for i in 16:
 			var point := player.position + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16) * step * 0.5
 			if Discovery.region(point, origin) != sector:
+				continue
+			var near: Chunk = chunks.get(_key(point,origin))
+			if not near:
+				continue
+			var offset := point-near.position
+			if near.passes.obstructed(near.base+Vector2(offset.x,-offset.z),0.55):
 				continue
 			var height := height_at(point)
 			if is_nan(height):
@@ -403,6 +412,10 @@ func main_goal() -> Dictionary:
 	if boss.is_empty() and rank > 1:
 		return {"label":"Reconnect", "detail":"Reconnect and retry in the journal to locate the next gate."}
 	var area := Vector2i(boss.entrance.x,boss.entrance.y) if boss else Vector2i.ZERO
+	var stop := Journey.Story.objective(boss,journey)
+	if stop:
+		var detail := "%d/%d   %s" % [stop.step,stop.total,stop.detail]
+		return _goal(stop.label,Vector2i(stop.x,stop.y),Vector2(stop.east,stop.north),detail)
 	var hunt := rank == 1
 	var needs_stone: bool = boss and boss.requirement == "sunstone" and journey.bag.Sunstones == 0
 	if needs_stone:
@@ -410,6 +423,8 @@ func main_goal() -> Dictionary:
 		if journey.inventory.vault.any(func(item): return item is Dictionary and item.get("kind") == "Sunstones"):
 			return _goal("Open vault",town,chunk.counter,"Retrieve a banked sunstone for the grove in sector (%d, %d)." % [area.x,area.y])
 		var contact := "%s:%d,%d" % [cache.world_id,town.x,town.y]
+		if journey.barters(contact):
+			return _goal("Trade for stone",town,chunk.trader,"Trade two fangs and a shell at the outfitter for a sunstone.")
 		if journey.bounty(contact) == 3:
 			var patrol := Errands.step(journey,contact,1)
 			if patrol == -1:
@@ -417,7 +432,7 @@ func main_goal() -> Dictionary:
 			if patrol >= 0:
 				var task := Errands.task(journey,contact,1)
 				return _goal(task.label,town,task.point,task.detail)
-			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt wild wolves or earn another town's bounty.")
+			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt wild wolves or trade at another town.")
 		area = town
 	var site := "%s:%d,%d" % [cache.world_id,area.x,area.y]
 	var stage := journey.bounty(site)
@@ -446,7 +461,10 @@ func main_goal() -> Dictionary:
 			detail += "Enter the cave northeast of the shrine. Ring the third bell."
 		else:
 			detail += str(boss.hint) if boss.requirement == "riddle" else "The way is open."
-	return _goal(label,area,chunk.ruin if chunk.area == area else Vector2.ZERO,detail)
+	var offset := chunk.ruin if chunk.area==area else Vector2.ZERO
+	if boss.entrance.has("east"):
+		offset = Vector2(boss.entrance.east,boss.entrance.north)
+	return _goal(label,area,offset,detail)
 
 
 func _goal(label: String, area: Vector2i, point: Vector2, detail: String) -> Dictionary:
@@ -455,11 +473,18 @@ func _goal(label: String, area: Vector2i, point: Vector2, detail: String) -> Dic
 		"area":area,"detail":detail}
 
 
+func _parried() -> void:
+	if not arena and Errands.Contracts.record(journey,Errands.TRACK,["P"]):
+		_feedback("Parry witnessed    •    Journal updated")
+
+
 func objective() -> Dictionary:
 	if arena:
 		return {}
 	var job := Errands.tracked(journey)
 	if job and not journey.story.prize:
+		if job.role=="field":
+			return {"label":job.label,"detail":job.detail}
 		return _goal(job.label,People.area(job.site),job.point,job.detail)
 	return main_goal()
 
@@ -590,11 +615,23 @@ func _command(key: Key) -> void:
 	if key != KEY_DELETE:
 		hud.discard_pending = false
 	if not hud.shop.is_empty():
+		if key==KEY_7 and not hud.service:
+			hud.service = "materials"
+			hud.info = ""
+			hud.row = hud.first_entry(true)
+			return
 		if hud.service:
 			if key in [KEY_ESCAPE,KEY_E]:
 				hud.service = ""
 				hud.confirm_sale = false
 				hud.info = ""
+			elif hud.service=="materials":
+				if key in [KEY_ENTER,KEY_KP_ENTER]:
+					hud.info = journey.order(hud.row)
+					if not _save():
+						hud.info = journey.fault
+				else:
+					hud.catalog_key(key,true)
 			elif hud.navigate(key):
 				hud.confirm_sale = false
 			elif key in [KEY_ENTER,KEY_KP_ENTER]:
@@ -664,7 +701,7 @@ func _command(key: Key) -> void:
 	if started and hud.menu:
 		if key in [KEY_P,KEY_R] and not hud.banking:
 			hud.page = "skills" if key == KEY_P else "recipes"
-			hud.row = 0
+			hud.row = 0 if key==KEY_P else hud.first_entry(false)
 			hud.col = 0
 			hud.batch = 0
 			hud.info = ""
@@ -851,11 +888,11 @@ func _reveal_gate() -> void:
 	var boss: Dictionary = cache.bosses.get(journey.story.tier,{})
 	if not boss or arena:
 		return
-	var area := Vector2i(boss.entrance.x,boss.entrance.y)
-	if area != sector:
-		return
+	var stop := Journey.Story.objective(boss,journey)
 	for chunk: Chunk in chunks.values():
 		chunk.reveal_gate(boss)
+		if stop:
+			chunk.reveal_trial(stop)
 
 
 func _nearest() -> void:
@@ -888,7 +925,8 @@ func _nearest() -> void:
 		if npc and distance < 50 and obj.has_meta("job"):
 			var id := Errands.key(obj.get_parent().settlement,obj.get_meta("job"))
 			var tag: Label3D = obj.get_meta("nameplate")
-			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") else "  !")
+			var exhausted: bool = not journey.changes.has(id+"/index") and journey.changes.get(Errands.Contracts.USED,{}).size()>=Errands.Contracts.Catalog.LIST.size() and not id.begins_with(cache.world_id+":0,0/")
+			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") or exhausted else "  !")
 		if distance < INTERACTION_RANGE or (npc and distance < 50):
 			targets[obj] = distance < INTERACTION_RANGE
 		if distance < best:
@@ -902,6 +940,8 @@ func _nearest() -> void:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
 	if hud.prompt.begins_with("Gather "):
 		primary_label = "Gather"
+	if hud.prompt.begins_with("Inspect "):
+		primary_label = "Inspect"
 	if hud.prompt.begins_with("Enter "):
 		primary_label = "Enter"
 	if hud.prompt == "Rest" and journey.story.prize:
@@ -942,10 +982,23 @@ func _use_target() -> void:
 		hud.show_slots()
 		_status()
 		return
+	if action.begins_with("Inspect "):
+		var stop := Journey.Story.objective(cache.boss(journey.story.tier),journey)
+		if stop.get("id")!=id:
+			return
+		var result := Journey.Story.resolve(stop,journey)
+		if journey.changes.has(id):
+			chunk.collect(interaction)
+			interaction = null
+		_feedback(result)
+		return
 	if action.begins_with("Enter "):
 		book.open("gate", "", journey.story.tier, chunk.settlement)
 		return
 	if action.begins_with("Speak to "):
+		var client := Errands.STARTERS.find(id.get_file())
+		if client>=0:
+			Errands.Contracts.assign(journey,chunk.settlement,client)
 		var rank := journey.story.speak(id, randf())
 		_save()
 		book.open("talk",id.get_file(),rank,chunk.settlement)
@@ -957,7 +1010,8 @@ func _use_target() -> void:
 		journey.health = journey.max_health()
 		journey.stamina = journey.max_stamina()
 		journey.hour = 20.0 if journey.hour >= 6 and journey.hour < 18 else 8.0
-		_feedback("Rested until dusk" if journey.hour == 20 else "Rested until morning")
+		var signal_text := Errands.Contracts.vigil(journey,chunk.settlement)
+		_feedback(signal_text if signal_text else ("Rested until dusk" if journey.hour == 20 else "Rested until morning"))
 		return
 	if journey.changes.has(id):
 		return
@@ -989,6 +1043,8 @@ func _use_target() -> void:
 	if not journey.changes.has(id):
 		hud.notify(text)
 		return
+	if action=="Gather herb":
+		Errands.Contracts.record(journey,Errands.TRACK,["G","H"] if interaction.get_meta("resource","Herbs")=="Herbs" else ["G"])
 	chunk.collect(interaction)
 	interaction = null
 	hud.prompt = ""
@@ -1032,6 +1088,7 @@ func _cut(tree: Node3D) -> void:
 			return
 		journey.changes.erase(key)
 		tree.get_parent().collect(tree)
+		Errands.Contracts.record(journey,Errands.TRACK,["T"])
 	else:
 		journey.changes[key] = cuts
 	sound.effect("chop", 0.75 if cuts >= TREE_STRENGTH else 1.0)
@@ -1050,6 +1107,7 @@ func _strike() -> void:
 		return
 	var hit := false
 	var contacts: Array[Beetle] = []
+	var weapon := journey.weapon
 	var broken := ""
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if not is_ancestor_of(enemy) or journey.changes.has(enemy.id):
@@ -1076,6 +1134,15 @@ func _strike() -> void:
 		if not enemy.alerted:
 			extra += journey.training.effect(Journey.Training.HUNT)
 		var killed := enemy.damage(roundi(player.swing_power*(1.0+extra/100.0)),diff,player.element)
+		if not arena and before>enemy.health:
+			var events := []
+			if weapon==1: events.append("A")
+			if weapon<0: events.append("U")
+			if player.combo==2: events.append("L")
+			if player.combo==3: events.append("C")
+			if killed: events.append("F" if enemy.wolf else "B")
+			if Errands.Contracts.record(journey,Errands.TRACK,events):
+				_feedback("Field task complete    •    Journal updated")
 		if before > enemy.health and player.element == "Storm":
 			journey.restore_stamina(5)
 		if killed:
@@ -1092,6 +1159,9 @@ func _strike() -> void:
 				cache.fetch_boss(journey.story.tier)
 				continue
 			var chunk := enemy.get_parent() as Chunk
+			if enemy.has_meta("trial"):
+				_feedback("Guard defeated    •    " + journey.reward(enemy.id,{},45+8*enemy.level))
+				continue
 			if enemy.pattern == "ashwing":
 				var report := journey.reward(enemy.id,{},45 + 8*enemy.level)
 				_feedback("Ashwing defeated    " + report)

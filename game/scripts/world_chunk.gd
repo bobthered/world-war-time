@@ -28,6 +28,8 @@ const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
 const RUIN := Vector2(11, 9)
 const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("67ffdf"), Color("ebabe7")]
 
+const Passes := preload("res://scripts/passes.gd")
+var passes: Passes
 var field: Terrain
 var rng := RandomNumberGenerator.new()
 var paint: ShaderMaterial
@@ -53,6 +55,9 @@ var biomes := {}
 var roster := {}
 var town := true
 var gate: Node3D
+var trial: Node3D
+var fallback_ruin := RUIN
+var current_gate := ""
 var modern := false
 var regional := false
 var dais: Mesh
@@ -79,6 +84,8 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
 	field.regions.bind_boundaries(ground)
+	passes = Passes.new(sector_seed,base)
+	ground.set_shader_parameter("detours",passes.shifts)
 	if frontier:
 		houses.clear()
 		for item in recipe.features:
@@ -101,8 +108,10 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 			if has_relic:
 				dais = content["sun-dais"]
 			biomes = content.biomes
+	fallback_ruin = ruin
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 	_mesh(field.mesh(), ground)
+	_outcrops()
 	_scatter_props()
 	_scatter_grass(grass)
 	_village()
@@ -233,7 +242,18 @@ func _downloaded(mesh: Mesh, p: Vector2) -> Node3D:
 
 # Only the current server-designated entrance exists in the overworld.
 func reveal_gate(boss: Dictionary) -> void:
-	if gate or not _owns(ruin) or boss.is_empty() or area != Vector2i(boss.entrance.x,boss.entrance.y):
+	if current_gate!=boss.get("id",""):
+		if is_instance_valid(gate):
+			gate.remove_from_group("interactions")
+			gate.queue_free()
+			gate = null
+		current_gate = boss.get("id","")
+		ruin = fallback_ruin
+	if gate or boss.is_empty() or area != Vector2i(boss.entrance.x,boss.entrance.y):
+		return
+	if boss.entrance.has("east"):
+		ruin = Vector2(boss.entrance.east,boss.entrance.north)
+	if not _owns(ruin):
 		return
 	var p := ruin - base
 	if boss.gate == "arch":
@@ -277,6 +297,37 @@ func reveal_gate(boss: Dictionary) -> void:
 			brick.size = Vector3(0.88,0.85,0.46)
 			var angle := i*TAU/12
 			_gate_piece(gate,brick,Vector3(1.65*sin(angle),0.42,1.65*cos(angle)),Color("82617f") if i%2 else Color("b58590")).rotation.y = angle
+
+
+func reveal_trial(stop: Dictionary) -> void:
+	if is_instance_valid(trial) or not stop or area!=Vector2i(stop.x,stop.y):
+		return
+	var at := Vector2(stop.east,stop.north)
+	if not _owns(at):
+		return
+	var p := at-base
+	if stop.kind=="hunt":
+		var guard := Beetle.new()
+		var shell := paint.duplicate()
+		shell.set_shader_parameter("is_player",true)
+		guard.setup(stop.id,Vector3(p.x,field.at(p.x,p.y).w,-p.y),shell,danger,stop.guard in ["cave","lift","arch"])
+		guard.elite(stop.guard,false)
+		guard.species = stop.label + " guard"
+		guard.set_meta("trial",true)
+		trial = guard
+		add_child(guard)
+		return
+	trial = _prop(CHEST if stop.kind=="supply" else (RELIC if stop.kind=="search" else LANTERN),p,1.3,PI/4)
+	_interactive(trial,"Inspect " + stop.label,stop.id)
+	_glow(trial,Vector3.UP*2.0)
+	var tag := Label3D.new()
+	tag.text = stop.label
+	tag.position.y = 3.9
+	tag.pixel_size = 0.055
+	tag.font_size = 17
+	tag.modulate = Color("ffcf71")
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	trial.add_child(tag)
 
 
 static func light_gate(arch: Node3D, boss: Dictionary) -> void:
@@ -416,17 +467,18 @@ func _glow(node: Node3D, offset: Vector3) -> void:
 func _forage(p: Vector2, key: String) -> void:
 	var id := prefix + key
 	var kind := Inventory.forage(sector_seed + id)
-	if kind.is_empty() or changes.has(id) or _wet(base+p):
+	if not Rect2(Vector2.ZERO,Vector2.ONE*32).has_point(p) or kind.is_empty() or changes.has(id) or _wet(base+p) or passes.obstructed(base+p,1.2):
 		return
 	for child in get_children():
 		if child is StaticBody3D and Vector2(child.position.x,-child.position.z).distance_to(p) < 1.45:
 			return
-	var rank := Inventory.FORAGE.find(kind)
+	var rarity := Inventory.FORAGE.find(kind)
+	var rank := rarity if rarity<8 else 2+(rarity%6)
 	var models := [HERB,BERRIES,HERB,ROCK,RELIC,CRYSTAL,CRYSTAL,RELIC]
 	var model := _prop(models[rank],p,[1.0,1.2,1.3,0.8,0.6,0.35,0.4,0.72][rank],0)
 	if rank >= 2:
 		var dye := paint.duplicate()
-		dye.set_shader_parameter("resource_tint",Color(Inventory.COLORS[rank]).srgb_to_linear())
+		dye.set_shader_parameter("resource_tint",(Color(Inventory.COLORS[rank]) if rarity<8 else Color.from_hsv(fposmod(rarity*0.618,1.0),0.65,1)).srgb_to_linear())
 		dye.set_shader_parameter("is_player",true)
 		for part in model.find_children("*","MeshInstance3D",true,false):
 			part.material_override = dye
@@ -446,16 +498,13 @@ func _wildlife() -> void:
 		_forage(herb,"herb")
 		_forage(Vector2(fposmod(herb.x+11,26)+3,fposmod(herb.y+9,26)+3),"gather")
 		# A third chance along roads makes provisions accessible on long trips.
-		if absf(base.x+16) < 16 or absf(base.y+16) < 16:
-			var n := Vector2(16,16)
-			if absf(base.x+16) < 16:
-				n.x += 3.7 + _turn(base.y+16)
-			else:
-				n.y += 3.7 + _turn(base.x+16)
-			_forage(n,"road")
+		var center := base+Vector2(16,16)
+		var on_road := Vector2(3.7+road(center.y,true),center.y) if absf(center.y)>absf(center.x) else Vector2(center.x,3.7+road(center.x,false))
+		if _owns(on_road):
+			_forage(on_road-base,"road")
 		p = Vector2(16, 16)
 		var chance := local_rng.randf()
-		if _path(base+p) < 3.0:
+		if _original_path(base+p) < 3.0:
 			# A staggered line of nests beside the travel lanes.
 			var east := absf(base.y+p.y) < 15
 			var axis := int(base.x+p.x if east else base.y+p.y)
@@ -473,20 +522,20 @@ func _wildlife() -> void:
 		return
 	# Choose the original species before moving a flooded nest so its save ID stays stable.
 	var predator := frontier and not in_village and not _owns(pond) \
-		and posmod(prefix.hash(), 5) == 0 and _path(base + p) > 9 and (base + p).length() > 35
-	if water(base + p):
-		for radius in range(1, 14):
+		and posmod(prefix.hash(), 5) == 0 and _original_path(base + p) > 9 and (base + p).length() > 35
+	if water(base + p) or passes.obstructed(base+p,1.5):
+		for radius in range(1, 24):
 			for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 				var candidate: Vector2 = p + direction * radius
-				if _owns(base + candidate) and not _wet(base + candidate):
+				if _owns(base + candidate) and not _wet(base + candidate) and not passes.obstructed(base+candidate,1.5):
 					p = candidate
 					break
-			if not water(base + p):
+			if not water(base + p) and not passes.obstructed(base+p,1.5):
 				break
 	var ranged := not roster.is_empty() and not in_village and not _owns(pond) and posmod((prefix + sector_seed).hash(), 3) == 0
 	var kind := "fang" if predator else ("rime" if ranged else "ember")
 	var id: String = prefix + ("wolf" if predator else kind)
-	if water(base+p):
+	if water(base+p) or passes.obstructed(base+p,1.5):
 		return
 	# Keep existing nest and loot keys, even when a retired species occupied the site.
 	var roaming := (base+p).length() > 40
@@ -544,7 +593,31 @@ static func _wet(p: Vector2, half_width := 3.2, radius := 1.12) -> bool:
 	return absf(p.x - brook) < half_width or pool.length() < radius or pools.length() < radius
 
 
+func _outcrops() -> void:
+	for center in passes.ridges:
+		if not _owns(center):
+			continue
+		var p := center-base
+		var family := field.regions.habitat(p)
+		var variation := posmod(hash(Vector2i(center*100)),100)*0.01
+		var rock := _prop(ROCK,p,2.24+variation*0.4,TAU*variation)
+		rock.scale.y *= 0.75+variation*0.8
+		_solid(rock,Vector2(Passes.STONE,0))
+		if variation<0.55:
+			var crest: PackedScene = FEATURES.get(family,CYPRESS if family=="marsh" else (FIR if family=="forest" else CRYSTAL))
+			_prop(crest,p,0.6+variation,variation*TAU).position.y += 1.4
+
+
+func road(axis: float, vertical: bool) -> float:
+	var original := _turn(axis)+(4.0 if vertical else -3.0)*sin(axis*TAU/100)
+	return passes.turn(axis,vertical,original) if passes else original
+
+
 func _path(p: Vector2) -> float:
+	return minf(absf(p.x-road(p.y,true))/Passes.width(p.y),absf(p.y-road(p.x,false))/Passes.width(p.x))
+
+
+func _original_path(p: Vector2) -> float:
 	var dx := _turn(p.y)
 	var dy := _turn(p.x)
 	return minf(absf(p.x - 4 * sin(p.y * TAU / 100) - dx), absf(p.y + 3 * sin(p.x * TAU / 100) - dy))
@@ -574,7 +647,7 @@ func _scatter_props() -> void:
 		for j in 4:
 			var p := Vector2(i * 8 + rng.randf_range(1, 7), j * 8 + rng.randf_range(1, 7))
 			var offset := base + p
-			if _path(offset) < 3.4 or offset.length() < 8:
+			if _original_path(offset) < 3.4 or offset.length() < 8:
 				continue
 			var biome := field.at(p.x, p.y, not modern)
 			var habitat := field.regions.habitat(p)
@@ -589,7 +662,7 @@ func _scatter_props() -> void:
 				chance += 0.5 * Terrain.fen_weight(biome)
 			# Preserve the initial view down to the landmark from the southeast.
 			var in_front := offset.y < 0 and absf(offset.x + offset.y) < 11 and offset.length() < 25
-			var reserved := _wet(offset) or Rect2(-20, 5, 19, 19).has_point(offset) \
+			var reserved := _path(offset)<4.6 or passes.obstructed(offset,1.5) or _wet(offset) or Rect2(-20, 5, 19, 19).has_point(offset) \
 				or Rect2(4, 2, 11, 11).has_point(offset) or offset.distance_to(Vector2(-6, -5)) < 3 \
 				or offset.distance_to(Vector2(10, -10)) < 3 or offset.distance_to(Vector2(-12, -17)) < 3 \
 				or p.distance_to(Vector2(16, 16)) < 2

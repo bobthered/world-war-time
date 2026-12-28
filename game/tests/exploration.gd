@@ -241,6 +241,13 @@ func _run() -> void:
 		if game.cache.boss(tier).is_empty():
 			return _fail("Boss definition missing at tier " + str(tier))
 	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
+	# Cache the two new journeys before the offline playthrough.
+	var route_cache := Cache.new(api,directory)
+	for destination in [Vector2i(3,0),Vector2i(3,2),Vector2i(3,4)]:
+		route_cache.load_local(destination)
+		var error := await route_cache.acquire(destination,1)
+		if error:
+			return _fail("Could not cache the warden route. "+error)
 	game.cache.api = offline
 	var gameplay := preload("res://tests/gameplay.gd").new()
 	if not await gameplay.run(game):

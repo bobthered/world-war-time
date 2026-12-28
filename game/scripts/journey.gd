@@ -105,12 +105,28 @@ func consume(kind: String) -> String:
 			if weapon < 0 or weapon_item.durability >= Inventory.DURABILITY[weapon_item.kind]:
 				return "Equip a worn weapon first."
 			weapon_item.durability = mini(Inventory.DURABILITY[weapon_item.kind],weapon_item.durability+40)
-		_: return Inventory.USES.get(kind,"Visit a bank to store this item.")
+		_:
+			if not Inventory.products.has(kind):
+				return Inventory.use_text(kind)
+			var i: int = Inventory.products[kind]
+			var amount := Inventory.Catalog.potency(i)
+			match Inventory.Catalog.LIST[i][Inventory.Catalog.USE]:
+				"heal":
+					if health>=max_health(): return "Full health."
+					heal(amount)
+				"energy":
+					if stamina>=max_stamina(): return "Full stamina."
+					restore_stamina(amount)
+				"fix":
+					if weapon<0 or weapon_item.durability>=Inventory.DURABILITY[weapon_item.kind]:
+						return "Equip a worn weapon first."
+					weapon_item.durability = mini(Inventory.DURABILITY[weapon_item.kind],weapon_item.durability+amount)
+				_: return "Deliver this order or sell it at a shop."
 	pay({kind:1})
 	return "Used " + kind.to_lower() + "."
 
 
-const RECIPES := [
+static var RECIPES := [
 	["Shell vest", {"Wood":3,"Shells":2}, "Equip armor for +5 defense."],
 	["Bandage", {"Herbs":1,"Flax":1}, "Use from your bag to heal 80 HP."],
 	["Tonic", {"Berries":2,"Salt":1}, "Use from your bag to refill stamina."],
@@ -118,7 +134,20 @@ const RECIPES := [
 	["Hone edge", {"Iron":2,"Quartz":1}, "Add 6 damage to this weapon once."],
 	["Awaken", {"Moonstone":1,"Quartz":1}, "Give a plain weapon an elemental effect."],
 	["Lamp wick", {"Flax":2,"Resin":1}, "Deliver to the lamplighter in town."]
-]
+] + Inventory.Catalog.recipes()
+
+
+func order(index: int) -> String:
+	if index<0 or index>=Inventory.FORAGE.size():
+		return "Choose a material."
+	var name: String = Inventory.FORAGE[index]
+	if not inventory.exchange({"Coins":price(index)},{name:1}):
+		return "Check your coins and bag space."
+	return "Bought " + name + "."
+
+
+static func price(index: int) -> int:
+	return [6,5,6,9,11,13,22,38][index] if index<8 else Inventory.Catalog.cost(index-8)
 
 
 func craft(index: int) -> String:
@@ -134,7 +163,7 @@ func craft(index: int) -> String:
 		if index == 5 and inventory.held().get("element",""):
 			return "This weapon already has an element."
 	var name: String = RECIPES[index][0]
-	var output := {name:1} if index in [1,2,3,6] else {}
+	var output := {name:1} if index>=7 or index in [1,2,3,6] else {}
 	if name == "Bandage":
 		output[name] = training.effect(Training.STITCH,1)
 	if not inventory.exchange(RECIPES[index][1],output):
@@ -177,9 +206,17 @@ func bounty(site: String) -> int:
 	return 1 if changes.has(site + "/hunt") else 0
 
 
+func barters(site: String) -> bool:
+	return not site.ends_with(":0,0") and (not changes.has(site+"/hunt") or bounty(site)==3)
+
+
 func trade(site: String, choice: int) -> String:
 	match choice:
 		1:
+			if barters(site):
+				if inventory.exchange({"Fangs":2,"Shells":1},{"Sunstones":1}):
+					return "Traded for a sunstone."
+				return "Bring two fangs and one shell. Leave room in your bag."
 			match bounty(site):
 				0:
 					changes[site + "/hunt"] = true

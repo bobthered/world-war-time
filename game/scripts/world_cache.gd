@@ -43,10 +43,10 @@ func boss(rank: int) -> Dictionary:
 		return bosses[rank]
 	if not _valid_id(world_id):
 		return {}
-	var path := _folder() + "warden-2-%d.json" % rank
-	if not FileAccess.file_exists(path):
-		path = _folder() + "warden-1-%d.json" % rank
-	if FileAccess.file_exists(path):
+	for version in [3,2,1]:
+		var path := _folder() + "warden-%d-%d.json" % [version,rank]
+		if not FileAccess.file_exists(path):
+			continue
 		var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if preload("res://scripts/story.gd").valid(value, world_id, rank):
 			bosses[rank] = value
@@ -55,7 +55,8 @@ func boss(rank: int) -> Dictionary:
 
 
 func fetch_boss(rank: int) -> void:
-	if not boss(rank).is_empty() or fetching.has(rank) or not api.has_method("get_boss"):
+	var previous := boss(rank)
+	if previous.get("version",0)>=3 or fetching.has(rank) or not api.has_method("get_boss"):
 		return
 	fetching[rank] = true
 	var result: Dictionary = await api.get_boss(rank)

@@ -798,7 +798,7 @@ func _growth() -> void:
 		if item.grade >= 4:
 			check(item.element and inv.reach(item)>3 and item.damage>=26,"Missing rare gear benefits")
 			uncommon = item
-	check(spawns.size()==9 and grades.size()>=8,"Unreachable materials or quality tiers")
+	check(spawns.has("Herbs") and spawns.has("Moonstone") and spawns.size()>=9 and grades.size()>=8,"Unreachable materials or quality tiers")
 	check(inv.exchange({}, {},uncommon) and data.save(),"Save crafted gear")
 	var loaded := Journey.new()
 	check(loaded.open(data.folder,1) and loaded.training.ranks==data.training.ranks and loaded.training.stats==data.training.stats
@@ -1082,7 +1082,48 @@ func wardens() -> bool:
 	_key(KEY_L)
 	check(current.blocked(game.cache.boss(2),game.journey,site), "Sunstone check skipped")
 	game.journey.inventory.exchange({}, {"Sunstones":1})
-	check(not current.blocked(game.cache.boss(2),game.journey,site), "Sunstone ignored")
+	var regent := game.cache.boss(2)
+	check(current.blocked(regent,game.journey,site), "A sunstone alone bypassed the second journey")
+	check(game.objective().label=="Ash register","First field objective missing")
+	for i in regent.trials.size():
+		var stop := Journey.Story.objective(regent,game.journey)
+		var metres := Vector2i(stop.x,stop.y)*800+Vector2i(400+stop.east,400+stop.north)
+		game.journey.anchor = World._key(Vector3.ZERO,metres)*32
+		var offset := metres-game.journey.anchor
+		game.journey.offset = Vector2(offset.x,-offset.y)
+		game._enter(game.journey)
+		if not await _loaded():
+			return false
+		var actor := _find("enemies" if stop.kind=="hunt" else "interactions",stop.id)
+		if not actor:
+			check(false,"Missing trial actor "+str(stop.id))
+			return false
+		check(not game._water(actor.global_position),"Flooded trial site")
+		_place(actor.global_position+Vector3.LEFT)
+		if stop.kind=="hunt":
+			check(actor.tough and not actor.warden and actor.pattern=="grove","Wrong field guard")
+			actor.health=1
+			actor.stagger=1.0
+			actor.windup=0
+			game.player.stop_action()
+			game.player.direction=Vector3.RIGHT
+			game.player.attack_reach=3.0
+			game.player.swing_power=100
+			game._strike()
+		else:
+			if stop.kind=="supply":
+				game.interaction = actor
+				game._use_target()
+				check(not game.journey.changes.has(stop.id),"Accepted an empty delivery")
+				game.journey.inventory.exchange({},{"Herbs":1,"Flax":1})
+				game.journey.craft(1)
+			game.interaction = actor
+			game._use_target()
+		check(game.journey.changes.has(stop.id),"Trial failed "+stop.label)
+		if not await _restart():
+			return false
+		check(game.journey.changes.has(stop.id),"Lost progress after reloading")
+	check(not current.blocked(regent,game.journey,site), "Completed journey and sunstone ignored")
 	game.book.open("gate","",2,site)
 	_key(KEY_ENTER)
 	check(not game.arena and game.book.visible, "Wrong sector opened a gate")
@@ -1176,7 +1217,7 @@ func riddle() -> bool:
 	check(logbook.tier == 1 and logbook.count == 0, "New game inherited progress")
 	check(logbook.blocked(game.cache.boss(4),player,""), "Missing shells accepted")
 	player.inventory.exchange({}, {"Shells":2})
-	check(not logbook.blocked(game.cache.boss(4),player,""), "Shells ignored")
+	check(logbook.blocked(game.cache.boss(4),player,""), "Shells bypassed the well expedition")
 	player.inventory.transfer(0, false)
 	logbook.tier = 3
 	# Resume an existing tier-three save where the player beat the Regent.
@@ -1186,23 +1227,29 @@ func riddle() -> bool:
 	if not await _loaded():
 		return false
 	var route := game.objective()
-	check(route.get("area") == Vector2i(1,1) and route.label == "Tier 3 lift" and not route.local
-		and route.target.z < game.player.position.z and is_equal_approx(route.target.x,game.player.position.x),
+	check(route.get("area") == Vector2i(3,1) and route.label == "Punch clock" and not route.local
+		and route.target.z < game.player.position.z,
 		"After two victories, the lift should be tracked without requiring whispers")
 	var old_gate := _find("interactions",game.cache.recipes[Vector2i(1,0)].id + "/gate")
 	check(not old_gate,"Cleared gate still spawned in an inactive sector")
 	logbook.speak("test",0.01)
-	# Jump to the third gate in the cached northeastern sector.
-	player.anchor = Vector2i(1184,1184)
-	player.offset = Vector2(16,-10)
+	# Jump to the wilderness lift and check both locks.
+	var lift := game.cache.boss(3)
+	var target := Vector2i(3,4)*800+Vector2i(400,650)
+	player.anchor = World._key(Vector3.ZERO,target)*32
+	player.offset = Vector2(target.x-player.anchor.x,-(target.y-player.anchor.y))
 	game._enter(player)
 	if not await _loaded():
 		return false
-	var gate := _find("interactions",game.cache.recipes[Vector2i(1,1)].id + "/gate")
+	var gate := _find("interactions",game.cache.recipes[Vector2i(3,4)].id + "/gate")
 	if not gate:
 		return false
 	_place(gate.global_position + Vector3.BACK * 1.5)
 	await _action("interact")
+	_key(KEY_1)
+	check(game.book.visible and not game.arena,"Riddle bypassed missing trials")
+	for i in lift.trials.size():
+		player.changes[Journey.Story.trial_key(lift,i)] = true
 	_key(KEY_2)
 	check(game.book.visible and game.book.note != "" and not game.arena, "Incorrect answer accepted")
 	_key(KEY_1)

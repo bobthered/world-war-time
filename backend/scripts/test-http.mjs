@@ -78,6 +78,9 @@ try {
 	const firstBoss = await (await request('/api/bosses/1')).json();
 	assert.equal(firstBoss.worldId, initial.worldId);
 	assert.deepEqual(firstBoss.entrance, { x: 0, y: 0, feature: 'gate' });
+	const secondBoss = await (await request('/api/bosses/2')).json();
+	assert.deepEqual(secondBoss.entrance, { x: 3, y: 0, east: 250, north: 0, feature: 'gate' });
+	assert.deepEqual(secondBoss.trials.map((t) => t.kind), ['search', 'supply', 'hunt']);
 	assert.equal((await request('/api/bosses/0')).status, 400);
 	assert.equal((await (await request('/api/bosses/10001')).json()).tier, 10001);
 	assert.deepEqual(initial.recipes.map((r) => r.coordinate), coordinates);

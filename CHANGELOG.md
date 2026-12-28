@@ -8,6 +8,12 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Added winding trails, impassable rock spurs and broken ridges in the wilderness. The map records outcrops on explored ground. Old saves inside new rocks move to clear ground.
+- Added 248 distinct town commissions with individual stories, field sequences, crafting orders, outcomes and rewards. Jobs stay reserved across reloads and cannot repeat in another town during the same life. Kept existing accepted jobs and the starting village's errands.
+- Extended the global 1/2ⁿ gathering table to 256 materials. Added 248 recipes, paged shopping and crafting lists, direct access to tracked ingredients and a fang-and-shell exchange for sunstones outside Lantern Vale.
+- Added version 3 boss routes with longer journeys each tier, wilderness entrances and up to nine ordered tasks. The journal and compass lead to the next investigation, supply run, timed visit or guard fight. Existing cached routes remain available offline.
+- Expanded backend, offline gameplay and mobile browser coverage for the routes and catalogs. Updated the player guide and API documentation.
+
 - Each level now grants one stat point and one skill point. The four branching trees offer 60 skills and 180 ranks with increasing costs. Existing purchases carry over. Leveling leaves current health, stamina and stats unchanged.
 - Raised the discovery limit to level 1,000,000 and extended local progression, equipment saves and reward handling for high levels. Previously generated sectors retain their original difficulty.
 - Each biome in a sector now has a single base color on the ground and the player's map. The sector's original float still determines the area of up to two contiguous biomes.

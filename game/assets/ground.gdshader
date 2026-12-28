@@ -1,6 +1,21 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
+uniform vec2 detours[8];
+float pass_offset(float axis, float old, bool vertical) {
+	float a = abs(axis);
+	int i = a<125.0 ? 0 : (a<225.0 ? 1 : (a<313.0 ? 2 : 3));
+	float d = abs(a - vec4(72.,177.,276.,350.)[i]);
+	vec2 shift = detours[i+(axis>0.0 ? 4 : 0)];
+	float landing = smoothstep(2.,6.,min(abs(a-150.),abs(a-250.)));
+	return mix(vertical ? shift.x : shift.y, old*landing, smoothstep(4.,21.,d));
+}
+float pass_width(float axis) {
+	float a = abs(axis);
+	int i = a<125.0 ? 0 : (a<225.0 ? 1 : (a<313.0 ? 2 : 3));
+	float d = abs(a-vec4(72.,177.,276.,350.)[i]);
+	return 1.0+1.9*smoothstep(4.,11.,d)*(1.0-smoothstep(14.,22.,d));
+}
 uniform int lots = 3;
 uniform int site_count = 0;
 uniform vec2 sites[9];
@@ -67,7 +82,9 @@ void fragment() {
 	// Winding footpaths widen into a stone compass around each landmark.
 	vec2 turn = bend * sin(p.yx * (TAU / 200.0)) * smoothstep(vec2(40.0),vec2(120.0),abs(p.yx));
 	turn *= 1.0 - smoothstep(vec2(310.0),vec2(370.0),abs(p.yx));
-	vec2 path = abs(p - sin(p.yx * (TAU / 100.0)) * vec2(4.0, -3.0) - turn);
+	turn += sin(p.yx * (TAU / 100.0)) * vec2(4.0, -3.0);
+	vec2 path = abs(p - vec2(pass_offset(p.y,turn.x,true),pass_offset(p.x,turn.y,false)));
+	path /= vec2(pass_width(p.y),pass_width(p.x));
 	float dist = min(path.x, path.y);
 	float r = length(p);
 	// A shallow stream, irregular pools and stepping stones at trail crossings.

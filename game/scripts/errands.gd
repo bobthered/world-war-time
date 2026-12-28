@@ -1,5 +1,6 @@
 extends RefCounted
 ## Optional contracts use existing per-life change flags. No task mutates the shared recipe.
+const Contracts := preload("res://scripts/contracts.gd")
 const People := preload("res://scripts/people.gd")
 const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit"]
 const STARTERS := ["Nell","Orrin","Vale"]
@@ -17,6 +18,8 @@ static func step(data, site: String, job: int) -> int:
 		return -2
 	if not data.changes.has(id):
 		return -1
+	if Contracts.index_of(data,id)>=0:
+		return int(data.changes.get(id+"/stage",0))
 	var stage := 0
 	for task in ROUTES[job]:
 		if not data.changes.has(id + "/" + task):
@@ -34,6 +37,10 @@ static func reward(job: int, danger: int) -> Dictionary:
 
 static func task(data, site: String, job: int) -> Dictionary:
 	var stage := step(data,site,job)
+	var id := key(site,job)
+	var index := Contracts.index_of(data,id)
+	if stage>=0 and index>=0:
+		return Contracts.next(data,site,id,job,index)
 	if stage < 0 or stage >= ROUTES[job].size():
 		return {}
 	var role: String = ROUTES[job][stage]
@@ -72,15 +79,34 @@ static func tracked(data) -> Dictionary:
 	return task(data,id.get_base_dir(),int(id.right(1)))
 
 
+static func _priority(data, site: String) -> Array:
+	var order := [0,1,2]
+	var selected: String = data.changes.get(TRACK,"")
+	if selected.get_base_dir()==site:
+		var job := selected.right(1).to_int()
+		if job in order:
+			order.erase(job)
+			order.push_front(job)
+	return order
+
+
 static func option(data, site: String, role: String, danger: int) -> Dictionary:
-	for job in ROUTES.size():
+	for job: int in _priority(data,site):
 		var current := task(data,site,job)
 		if current and current.role == role:
+			if current.has("index"):
+				return {"label":current.action,"job":job}
 			var label: String = {"Vale":"Hand over the lamp wick.", "runner":"Give two herbs to fill the satchel.", "medic":"Deliver the sealed satchel.",
 				"Nell":"Hand over the medic's receipt.", "miner":"What happened to the patrol?",
 				"scout":"The Ashwing is dead. Send the carts.", "Orrin":"Deliver the scout's report."}[role]
 			return {"label":label,"job":job}
 		if role == STARTERS[job] and step(data,site,job) == -1:
+			var index := Contracts.assign(data,site,job)
+			if index==-2:
+				return {}
+			if index>=0:
+				var terms := Contracts.reward(index,danger)
+				return {"label":"Accept %s  •  %d coins, %d XP" % [Contracts.Catalog.product(index),terms.Coins,terms.XP],"job":job}
 			var pay := reward(job,danger)
 			return {"label":"Accept %s  •  %d coins, %d XP" % [TITLES[job],pay.Coins,pay.XP],"job":job}
 	return {}
@@ -93,6 +119,9 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 	var job: int = choice.job
 	var id := key(site,job)
 	var stage := step(data,site,job)
+	var index := Contracts.index_of(data,id)
+	if index>=0:
+		return Contracts.advance(data,site,id,job,index,danger,TRACK)
 	if stage == ROUTES[job].size()-1:
 		var pay := reward(job,int(data.changes[id]))
 		var items := {"Coins":pay.Coins}
@@ -129,8 +158,24 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 
 
 static func greeting(data, site: String, role: String) -> String:
-	for job in ROUTES.size():
+	for job: int in _priority(data,site):
 		var stage := step(data,site,job)
+		var index := Contracts.index_of(data,key(site,job))
+		if role==STARTERS[job]:
+			index = Contracts.assign(data,site,job)
+			if index==-2:
+				return "All the orders are filled. Even the night shift came home."
+			if index>=0:
+				var row: Array = Contracts.Catalog.LIST[index]
+				if stage==-2:
+					return row[Contracts.Catalog.OUTCOME]
+				if stage==-1:
+					return row[Contracts.Catalog.PROBLEM]+" Can you fill an order for "+str(row[Contracts.Catalog.PRODUCT]).to_lower()+"?"
+				return row[Contracts.Catalog.PROBLEM]+" "+task(data,site,job).detail
+		if index>=0 and stage>=0:
+			var lead := task(data,site,job)
+			if lead.role==role:
+				return Contracts.Catalog.LIST[index][Contracts.Catalog.PROBLEM]+" "+lead.detail
 		if role == STARTERS[job]:
 			if job == 2:
 				if stage == -2:
@@ -147,6 +192,8 @@ static func greeting(data, site: String, role: String) -> String:
 				if current.role == role:
 					return "You made it back. Do you have the receipt?" if job == 0 else "Did the scout send a report?"
 				return "We're counting on you. " + current.detail
+		if People.area(site)!=Vector2i.ZERO and (index>=0 or stage<0):
+			continue
 		if role in ROUTES[job] and data.changes.has(key(site,job)+"/"+role):
 			return {"runner":"I stitched the satchel shut twice this time. Thank you for carrying it.",
 				"medic":"The fever broke. Those herbs came just in time.",
@@ -162,4 +209,9 @@ static func greeting(data, site: String, role: String) -> String:
 			return "Is that the satchel? I've got two fever cases who need those herbs tonight."
 		if role == "scout" and stage == 2:
 			return "The sky's gone quiet. Is it safe to send the carts?"
+	if People.area(site)!=Vector2i.ZERO and role in ["runner","medic","miner","scout"]:
+		return {"runner":"Every sealed order comes through me. Ask around town for work.",
+			"medic":"We take the wounded from both armies here. Bring supplies if the town asks.",
+			"miner":"Every ridge hides another passage. Follow the paving to get around.",
+			"scout":"The lamps still mark the road home. Rest there to wait for a signal."}[role]
 	return People.introduction(data,site,role)

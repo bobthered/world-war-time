@@ -201,10 +201,10 @@ func _fly(delta: float, world: Node3D) -> void:
 		shards.erase(shard)
 
 
-func elite(kind: String) -> void:
+func elite(kind: String, arena_guard := true) -> void:
 	pattern = kind
 	tough = true
-	warden = kind != "ashwing"
+	warden = arena_guard and kind != "ashwing"
 	if not warden:
 		species = "Ashwing"
 	max_hp *= 5 if warden else 4

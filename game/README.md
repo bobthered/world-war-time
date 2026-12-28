@@ -109,7 +109,7 @@ Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
 ### Selling, repairs and crafting
 
-Talk to Mira or another outfitter and choose **Show me your wares and bounties**. [See the shop on mobile](docs/shop.png).
+Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png).
 
 - **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Worn weapons fetch less.
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
@@ -130,7 +130,7 @@ Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seco
 
 Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
-Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 30 XP. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
@@ -182,11 +182,19 @@ Each wild gathering spot and each dropped weapon rolls a tier with probability 1
 | 1/128 | Quartz | Astral |
 | 1/256 | Moonstone | Eternal |
 
-The remaining 1/256 leaves a gathering spot empty. Weapon rolls continue into Eternal +1, +2 and beyond. The source determines each roll, so reloading or freeing bag space preserves the result. Forging and honing are independent of quality.
+The same global roll continues past Moonstone through 248 more materials. Yarrow has probability 1/512 and Dawn crystal has probability 1/2²⁵⁶. Only the all-zero result (1/2²⁵⁶) leaves the site empty. Each new material costs 5–35 coins at **Outfitter → Materials** (**7**). Weapon rolls continue into Eternal +1, +2 and beyond. The source determines each roll, so reloading or freeing bag space preserves the result. Forging and honing are independent of quality.
 
 Every tier above Common adds 4 damage up to +48. Every two tiers reduce the stamina cost by one, down to a minimum cost of 5 and a maximum discount of 6. The first seven increases also add 0.14 metres of reach and subtract 16 ms from base swing time each, before the combat speed multiplier. Inspect the actual swing time, reach and damage in the bag.
 
 Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plus the target's level. **Frost** slows pursuit for 1.5 seconds. **Storm** recovers 5 stamina per enemy damaged.
+
+![Choosing materials from an outfitter](docs/materials.png)
+
+### Finding a pass
+
+Rock spurs cut across the direct line between shrines. Follow the winding trail around the ends or scout a shortcut between the broken ridges off the road. The map records outcrops as you walk past them. Paths straighten at field posts, mission sites and sector crossings.
+
+![A trail bending around a rocky pass](docs/passes.png)
 
 ### Biomes and wildlife
 
@@ -209,11 +217,15 @@ The [archived field guide](BESTIARY.md) preserves the older roster. Play no long
 
 The warring armies agreed to lay down their weapons at noon. Someone stole the hour. In Lantern Vale, talk to Mira, Nell, Orrin and Vale to piece together what happened. Their accounts change as you free each hour. Other settlements have their own residents with persistent names, jobs and clothing. Towns draw on 32 [portraits](art/portraits.md), with separate casts for adjacent towns. Each villager gets one 10% chance per life to share a boss lead. Returning to the same villager repeats the outcome. Only successful leads advance the sequence. For lead number *n*, start at tier 1 and add one for every time you can divide *n* evenly by two. That gives **1, 2, 1, 3, 1, 2, 1, 4** for the first eight. **L** opens the journal. Clues can point ahead, and hearing one is optional.
 
-The Bell Hound silenced the third bell, the signal for a ceasefire. The hospital is still under fire. Claim Mira's wolf bounty to recover the bell keeper's key, then follow the compass to [the Hound's cave](docs/cave.png) near the starting shrine. Press **E** and **Enter** to enter the Sunken Belfry. Only the current entrance appears. Look for a grove, lift, well, arch or hole on later hunts. The next gates require a sunstone, a riddle answer (**1–3**) and two shells in turn. Later Hound encounters require two fangs. Required items stay in the bag. After the first three tiers, new destinations skip two sites at a time along the spiral. Previously cached routes remain available.
+The Bell Hound silenced the third bell, the signal for a ceasefire. The hospital is still under fire. Claim Mira's wolf bounty to recover the bell keeper's key, then follow the compass to [the Hound's cave](docs/cave.png) near the starting shrine. Press **E** and **Enter** to enter the Sunken Belfry. Only the current entrance appears. Look for a grove, lift, well, arch or hole on later hunts. The next gates require a sunstone, a riddle answer (**1–3**) and two shells in turn. Later Hound encounters require two fangs. Required items stay in the bag. Previously cached routes still work offline. Connect to get the new routes.
 
 Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and collect it at any lantern shrine. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
 
-The main route automatically follows the next server-defined entrance after victory. From the Cinder Regent in (1, 0), go north to the lift at (1, 1) and answer the keeper's riddle. Only explored ground appears on the map.
+After victory, open **Journal → Main story** to follow the next stop. The four warden stories repeat with harder fights, longer journeys and more tasks, up to nine stops before the gate. The compass guides you without revealing unvisited terrain.
+
+- **Tier 2** travels east. Read the Ash register in (1, 0), leave a bandage for a witness in (2, 0) and kill the Firebreak guard in (3, 0). Take a sunstone to the grove 250 metres east of the (3, 0) shrine.
+- **Tier 3** heads four sectors north. Read the shift card, break the patrol, repair the winch and punch in after dark. Look for the lift north of the (3, 4) shrine and solve the riddle.
+- **Tier 4** takes five sectors east to the well in (8, 4). Watch the shadows, fight a sentry, bring tonics and reset the dial. Rest at a lantern to change the hour.
 
 | Warden | Watch for |
 | --- | --- |
@@ -226,11 +238,17 @@ Wardens stay engaged across the arena. Their guard breaks after a sequence or a 
 
 ### Field work
 
-Look for **!** above the nurse, veteran and lamplighter. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Each settlement offers its own version of these jobs.
+Look for **!** above the nurse, veteran and lamplighter. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
 
 - **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 45 XP.
 - **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 100 XP and a sunstone in addition to the kill XP.
 - **Keep the lamps lit** starts with Vale. Gather two flax and one resin, make a lamp wick in Recipes and deliver it for coins and XP.
+
+Other towns draw up to three jobs from a book of **248 commissions**. Meeting a client reserves that job for the rest of the life, even if you defer it. When all 248 have been offered, new clients have no further orders until the next life. Accepted jobs from older saves retain their original tasks.
+
+Check the journal for the current step. For field challenges such as a parry or a third-strike finisher, track that order and perform the action in any sector. For a dawn or dusk watch, rest at the specified sector's lantern. Deliver the finished item to the named recipient and return to the client for payment.
+
+Each commission has its own recipe in addition to the seven above. Tracking a commission takes you to its ingredient in **Materials** and product in **Recipes**. Page through the lists with the arrows. You can also use finished supplies to heal, recover stamina, repair a weapon or sell for coins, depending on the item.
 
 Rewards increase with sector danger. A full bag leaves the payment available. Quest steps and tracking persist with the current life.
 
@@ -303,6 +321,8 @@ godot --headless --path game --fixed-fps 30 --script res://tests/courtyard.gd
 
 Run the project and press **Test API connection** with the backend running; repeat with it stopped to check the recoverable error state. Generated `.godot/` files are ignored by the root Git configuration; keep script `.uid` files if your editor creates them.
 
+Run `godot --headless --path game --script res://tests/expeditions.gd` to exercise all 248 commissions, the extended gathering table, shop purchases, crafting, vault transfers and both paths across 64 sector seeds.
+
 ### Walk across a sector boundary
 
 Start a fresh [temporary backend](../backend/README.md#try-a-temporary-world-without-atlas) with `npm run demo` from `backend/`. Leave the demo empty. In a separate PowerShell terminal at the repository root, run the following after importing the project. Use real time for HTTP so the request timeout runs at normal speed.
@@ -317,7 +337,7 @@ try {
 }
 ```
 
-The test starts the world scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the two POSTs, all twelve stored recipes, terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
+The test starts the world scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the initial two POSTs and twelve stored recipes before acquiring additional neighborhoods for the boss routes. It also checks terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
 
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two beetle encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 

@@ -115,7 +115,7 @@ func _tile(key: Vector2i) -> Texture2D:
 		var px := x * RES
 		var py := (Chart.SIDE - 1 - y) * RES
 		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
-		var tone: Color = regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind]
+		var tone: Color = Color("373348") if kind==Chart.RIDGE else (regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind])
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:
 			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
@@ -130,6 +130,8 @@ func _tile(key: Vector2i) -> Texture2D:
 			if not south:
 				image.fill_rect(Rect2i(px, py + 1, 4, 3), Color("673c42"))
 				image.fill_rect(Rect2i(px + 1, py + 2, 2, 1), Color("ffd485"))
+		elif kind == Chart.RIDGE:
+			image.fill_rect(Rect2i(px,py,3,1),Color("a3a1ab"))
 		elif kind == Chart.WATER:
 			image.fill_rect(Rect2i(px, py + seed_value % 4, 3, 1), Color("54b6bb"))
 		elif kind == Chart.TRAIL:

@@ -132,7 +132,7 @@ func _choices() -> Dictionary:
 		return {"again":"I have another question.", "leave":"Farewell."}
 	var options := {}
 	if role == "mira":
-		options.shop = "Show me your wares and bounties."
+		options.shop = "Show me supplies and trades." if world.journey.barters(site) else "Show me your wares and bounties."
 	var chapter: int = world.journey.story.tier
 	options.tale = ["Why must I stop the Bell Hound?", "Did you hear the third bell?",
 		"What did you find after the fire?", "Where did the soldiers go?", "Has the fighting stopped?"][0 if chapter == 1 else 1+(chapter-2)%4]
@@ -183,7 +183,7 @@ func _journal() -> void:
 	_line(94,"Field journal     /     %d of %d" % [page+1,pages.size()],GOLD,21)
 	if main or task:
 		var goal: Dictionary = world.main_goal() if main else entry
-		var title: String = "The stolen hours    •    Tier %d" % rank if main else Errands.TITLES[entry.job] + "    •    Step %d" % entry.step
+		var title: String = "The stolen hours    •    Tier %d" % rank if main else str(entry.get("title",Errands.TITLES[entry.job])) + "    •    Step %d" % entry.step
 		if main and rank == 1:
 			title = "The stolen hours    /    The Bell Hound"
 		_line(132,title,GOLD,17)
@@ -192,8 +192,10 @@ func _journal() -> void:
 			_line(170,"%s    /    Sector (%d, %d)" % [goal.label,sector.x,sector.y],MINT,16)
 			_line(205,goal.detail,PAPER,16)
 			if task:
-				var pay := Errands.reward(entry.job,int(data.changes[id]))
-				_line(275,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if entry.job == 1 else ""),SOFT)
+				var danger_level := int(data.changes[id])
+				var pay := Errands.Contracts.reward(entry.index,danger_level) if entry.has("index") else Errands.reward(entry.job,danger_level)
+				var stone: bool = "K" in Errands.Contracts.Catalog.LIST[entry.index][3] if entry.has("index") else entry.job==1
+				_line(280,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if stone else ""),SOFT)
 			else:
 				var chapter: String = ["Three bells mean ceasefire. The Hound stole the third. At dawn the dead march back to the guns.",
 					"The bell rang. The white flags burned before either army saw them. Follow the ash to the Regent.",
@@ -311,6 +313,12 @@ func _draw() -> void:
 		_line(156,"Tier %d    /    %s" % [tier,boss.name],PAPER,19)
 		_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
 		var locked: bool = story.blocked(boss,world.journey,site)
+		var stop: Dictionary = story.objective(boss,world.journey)
+		if stop:
+			_line(223,"Sealed    •    %s in (%d, %d)" % [stop.label,stop.x,stop.y],GOLD,16)
+			_line(258,stop.detail,PAPER,14)
+			_back_button()
+			return
 		_line(223,requirement(boss) if locked or boss.requirement == "riddle" else boss.lore,PAPER,14)
 		if boss.requirement == "riddle":
 			_line(257,boss.question,SOFT,14)

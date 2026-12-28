@@ -6,6 +6,7 @@ signal interact
 signal primary
 signal fallen
 signal defense_feedback(text: String)
+signal parry_landed
 
 const SPEED := 5.35
 const SPRINT_SPEED := 8.6
@@ -200,6 +201,7 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 				counter_time = 1.1+training.effect(Training.REVERSAL)/1000.0
 			journey.heal(training.effect(Training.WIND)+roundi(journey.max_health()*training.effect(Training.MEND)/100.0))
 			defense_feedback.emit("Parry!   Strike now")
+			parry_landed.emit()
 			return
 		if _spend(training.effect(Training.BRACE,22)):
 			invulnerable = 0.22

@@ -68,7 +68,9 @@ static func introduction(data, site: String, role: String) -> String:
 			if data.story.tier > 1:
 				plea = "I can still hear the bell you brought back. We need the west road clear for the wounded. Will you hunt the wolf?"
 			if area(site) != Vector2i.ZERO:
-				plea = "Our supply wagons are stranded outside %s. There's a wolf west of the shrine. I'll pay you a sunstone and twenty coins to kill it." % town(area(site))
+				if not data.changes.has(site+"/hunt"):
+					return "We bring in supplies from beyond %s. Show me a commission and I'll find the material. I also take two fangs and a shell for a sunstone." % town(area(site))
+				plea = "Our supply wagons are stranded outside %s. Can you clear the road?" % town(area(site))
 			elif data.story.tier == 1:
 				return [plea,
 					"The road wolf has the key on its collar. It's smaller than the Bell Hound. Wait for the second rush, then strike.",

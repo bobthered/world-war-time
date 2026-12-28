@@ -8,6 +8,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added winding trails, impassable rock spurs and broken ridges in the wilderness. The map records outcrops on explored ground. Old saves inside new rocks move to clear ground.
+- Added 248 distinct town commissions with individual stories, field sequences, crafting orders, outcomes and rewards. Jobs stay reserved across reloads and cannot repeat in another town during the same life. Kept existing accepted jobs and the starting village's errands.
+- Extended the global 1/2ⁿ gathering table to 256 materials. Added 248 recipes, paged shopping and crafting lists, direct access to tracked ingredients and a fang-and-shell exchange for sunstones outside Lantern Vale.
+- Added version 3 boss routes with longer journeys each tier, wilderness entrances and up to nine ordered tasks. The journal and compass lead to the next investigation, supply run, timed visit or guard fight. Existing cached routes remain available offline.
+- Added offline checks for all commissions, material ranks, trading, save recovery and road clearance. Updated the gameplay tests, player guide and mobile screenshots.
+
 - Replaced automatic stat gains and level-up refills with player spending. The Skills screen has four branching trees, 60 skills with three ranks each, prerequisites, previews and bulk stat purchases. The new save format keeps previously purchased stats and skills at their original cost.
 - Added large XP awards, gear validation and HUD support through level 1,000,000. Capped the growth of coin piles and sale offers to fit the finite inventory. Added progression and save checks through level 100,000 and purchase tests for every rank.
 - Gave each habitat one fixed color per sector across the terrain, foliage and explored map. Preserved the single float, Voronoi boundaries and proportional split. Verified all 64 base colors and refreshed the gameplay guide and screenshots.

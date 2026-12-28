@@ -10,6 +10,7 @@ const ENCODED_SIZE := ((SIDE * SIDE + 2) / 3) * 4
 const RADIUS := 26
 enum { UNKNOWN, MEADOW, FOREST, HEATH, WATER, TRAIL, HOUSE, SHRINE, ARCH, FEN }
 const LAND := 10 # 10–73 encode the eight families and their eight palettes.
+const RIDGE := LAND + 64
 var tiles := {}
 var sectors := {}
 var last_cell: Vector2i
@@ -39,7 +40,7 @@ static func valid(data: Variant) -> bool:
 		if cells.size() != SIDE * SIDE:
 			return false
 		for cell in cells:
-			if cell >= LAND+64:
+			if cell > RIDGE:
 				return false
 	return true
 
@@ -81,7 +82,7 @@ func recolor(cache) -> void:
 		var first := Discovery.region(Vector3.ZERO,key*SIZE)
 		var single := [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(dir):return Discovery.region(Vector3.ZERO,(key+dir)*SIZE)==first)
 		for i in cells.size():
-			if cells[i] < LAND and cells[i] not in [MEADOW,FOREST,HEATH,FEN]:
+			if cells[i] == RIDGE or cells[i] < LAND and cells[i] not in [MEADOW,FOREST,HEATH,FEN]:
 				continue
 			var pos := key*SIZE+Vector2i(i%SIDE,i/SIDE)*STEP+Vector2i.ONE
 			var owner := first if single else Discovery.region(Vector3.ZERO,pos)
@@ -114,6 +115,8 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 		var offset := (p - house).abs()
 		if offset.x <= 3 and offset.y <= 2:
 			return HOUSE
+	if chunk.passes.obstructed(p):
+		return RIDGE
 	if chunk.water(p):
 		return WATER
 	if chunk._path(p) < 1.85 or p.length() < 5.6:
