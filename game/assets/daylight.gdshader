@@ -29,9 +29,8 @@ void fragment() {
 	vec3 base = texture(frame, SCREEN_UV).rgb;
 	float altitude = sin((hour-6.0)*TAU/24.0);
 	float day = smoothstep(-0.26,0.56,altitude);
-	float twilight = 1.0 - smoothstep(0.0,0.45,abs(altitude));
-	vec3 tint = mix(vec3(0.39,0.48,0.79),vec3(1.04,1.02,0.98),day);
-	tint += vec3(0.36,0.06,0.0)*twilight;
+	// Change brightness with the clock while preserving each region's hue.
+	float tint = mix(0.49,1.0,day);
 	float light = 0.0;
 	for (int i=0;i<count;i++) {
 		vec2 delta = SCREEN_UV/SCREEN_PIXEL_SIZE - lights[i];

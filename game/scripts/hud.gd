@@ -119,7 +119,7 @@ func _combo_meter() -> void:
 	var ink := MINT if ready else GOLD
 	var label := "Thrust" if actor.combo == 1 else "Spin"
 	var cursor := roundi(156*(1.0-actor.chain_time/actor.chain_length))
-	var zone := roundi(156*actor.LINK_WINDOW/actor.chain_length)
+	var zone := roundi(156*actor.link_window()/actor.chain_length)
 	_box(232,375,176,34,INK)
 	_text(320,390,"%s   %d / 3   %s" % [label,actor.combo+1,"NOW" if ready else "Wait"],ink,13,true)
 	_box(242,397,156,5,LINE)
@@ -286,15 +286,15 @@ func _draw() -> void:
 		return
 	var minutes := int(data.hour * 60.0)
 	_box(9,9,179,42,INK)
-	_box(12,12,34,36,PANEL)
-	_text(29,25,"LV",GOLD,10,true)
-	_text(29,42,str(data.level),PAPER,15,true)
-	_bar(51,15,98,data.health,data.max_health(),RED)
-	_bar(51,28,98,data.stamina,data.max_stamina(),MINT)
-	_box(51,41,98,3,LINE)
-	_box(51,41,roundi(98.0*data.xp/data.target_xp()),3,GOLD)
-	_text(154,23,str(data.health),PAPER,11)
-	_text(154,36,str(int(data.stamina)),MINT,11)
+	_box(12,12,49,36,PANEL)
+	_text(36,25,"LV",GOLD,10,true)
+	_text(36,42,str(data.level),PAPER,11 if data.level>=10000 else 14,true)
+	_bar(66,15,72,data.health,data.max_health(),RED)
+	_bar(66,28,72,data.stamina,data.max_stamina(),MINT)
+	_box(66,41,72,3,LINE)
+	_box(66,41,roundi(72.0*data.xp/data.target_xp()),3,GOLD)
+	_text(163,23,str(data.health),PAPER,10,true)
+	_text(163,36,str(int(data.stamina)),MINT,10,true)
 	_box(9,51,179,18,INK)
 	var item: Dictionary = data.inventory.held()
 	if item.kind in Inventory.WEAPONS:
@@ -459,8 +459,8 @@ func _inventory(data) -> void:
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
 	_button(_back_rect(),"‹   Back")
-	_text(60,81,"Level %d     •     %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD)
-	_text(306,81,"Attack %d     Defense %d     HP %d" % [data.power(),data.defense(),data.max_health()])
+	_text(60,81,"Lv %d   •   %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD,12)
+	_text(302,81,"ATK %d   DEF %d   HP %d" % [data.power(),data.defense(),data.max_health()],PAPER,12)
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
 	_grid(inv.pack,60,Inventory.PACK_COLS,not withdraw,inv.equipped)
 	if banking:
@@ -472,7 +472,7 @@ func _inventory(data) -> void:
 	else:
 		_text(273,106,"EQUIPPED",MINT,12)
 		_text(273,130,"Q    " + data.gear(),PAPER,14)
-		_text(273,152,"H    Herbs × %d      V    Berries × %d   +55 SP" % [data.bag.Herbs,data.bag.Berries],SOFT)
+		_text(273,152,"H    Herbs × %d      V    Berries × %d   +%d SP" % [data.bag.Herbs,data.bag.Berries,data.berry_energy()],SOFT,12)
 		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
 		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
 		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
@@ -487,7 +487,7 @@ func _inventory(data) -> void:
 		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
 		_box(60,386,266,29,PANEL)
 		_box(332,386,246,29,PANEL)
-		_text(70,406,"P   Skills    •    %d stat    %d skill points" % [data.training.available(data.level,false),data.training.available(data.level,true)],GOLD,13)
+		_text(70,406,"P  Skills    %d stat   %d skill" % [data.training.available(data.level,false),data.training.available(data.level,true)],GOLD,13)
 		_text(346,406,"R   Recipes    /    Craft and upgrade",MINT,13)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
@@ -501,7 +501,7 @@ func _inventory(data) -> void:
 		var special: String = {"":"", "Ember":"Ember adds fire damage", "Frost":"Frost slows pursuit", "Storm":"Storm +5 SP per hit"}[item.get("element","")]
 		_text(60,333,"%s %s  ·  %s   %s" % [Inventory.rarity(item),item.kind,["Plain","Tempered","Sunforged"][item.rank],special],GOLD,13)
 		detail = "%d dmg    %d SP    %.2f s    %.2f m    Wear %d/%d" % [
-			item.damage+[0,7,18][item.rank],item.cost,world.player.swing_duration(item),Inventory.reach(item),
+			item.damage+[0,7,18][item.rank],maxi(1,item.cost-data.training.effect(Training.GRIP)),world.player.swing_duration(item),Inventory.reach(item),
 			item.durability,Inventory.DURABILITY[item.kind]]
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)
@@ -588,75 +588,166 @@ func _merchant(data) -> void:
 	_text(74,405,info if info else "Craft a vest in Bag with 3 wood and 2 shells. Upgrades use equipped gear.",GOLD,12)
 
 
+const Training := preload("res://scripts/training.gd")
+const BATCHES := [1,10,100,1000,10000]
+const BUY := Rect2(448,372,144,40)
+var batch := 0
+
+
+func _stat_rect(i: int) -> Rect2:
+	return Rect2(44+i*139,78,135,41)
+
+
+# Binary-tree numbering keeps keyboard navigation, prerequisites and the
+# visible links in agreement. Each parent sits halfway between its children.
+func _node_rect(node: int) -> Rect2:
+	var tier := Training.depth(node)
+	var width := 8 >> tier
+	var first := (node-(1 << tier))*width
+	return Rect2(46+139*tier,128+29*first+floori(14.5*(width-1)),126,26)
+
+
+func _batch_rect(i: int) -> Rect2:
+	return Rect2(47+i*77,418,72,32)
+
+
 func page_key(key: Key) -> void:
-	var count: int = 4 if page == "skills" else world.journey.RECIPES.size()
-	match key:
-		KEY_UP, KEY_W: row = posmod(row-1,count)
-		KEY_DOWN, KEY_S: row = (row+1)%count
-		KEY_LEFT, KEY_A: col = posmod(col-1,4)
-		KEY_RIGHT, KEY_D: col = (col+1)%4
+	if page == "recipes":
+		var count: int = world.journey.RECIPES.size()
+		if key in [KEY_UP,KEY_W]:
+			row = posmod(row-1,count)
+		elif key in [KEY_DOWN,KEY_S]:
+			row = (row+1)%count
+	else:
+		var first := 1 << Training.depth(col) if col else 0
+		match key:
+			KEY_TAB:
+				row = (row+1)%4
+				col = 0
+			KEY_UP, KEY_W, KEY_DOWN, KEY_S:
+				var step := 1 if key in [KEY_DOWN,KEY_S] else -1
+				if col <= 1:
+					row = posmod(row+step,4)
+				else:
+					col = first+posmod(col-first+step,first)
+			KEY_LEFT, KEY_A: col = col/2
+			KEY_RIGHT, KEY_D:
+				if col < 8:
+					col = maxi(1,col*2)
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+				if not col:
+					batch = key-KEY_1
 	info = ""
 
 
 func page_tap(point: Vector2) -> void:
-	if page == "skills" and Rect2(58,124,528,200).has_point(point):
-		col = floori((point.x-58)/132)
-		row = floori((point.y-124)/50)
-	elif page == "recipes" and Rect2(58,112,524,231).has_point(point):
-		row = floori((point.y-112)/33)
 	info = ""
+	if page == "recipes":
+		if Rect2(58,112,524,231).has_point(point):
+			row = floori((point.y-112)/33)
+		return
+	if BUY.has_point(point):
+		world._command(KEY_ENTER)
+		return
+	for i in 4:
+		if _stat_rect(i).has_point(point):
+			row = i
+			col = 0
+			return
+	for node in range(1,Training.NODES+1):
+		if _node_rect(node).has_point(point):
+			col = node
+			return
+	if not col:
+		for i in BATCHES.size():
+			if _batch_rect(i).has_point(point):
+				batch = i
+
+
+func _skill_tree(data) -> void:
+	var training: Training = data.training
+	var available := training.available(data.level,true)
+	var stat_points := training.available(data.level,false)
+	_text(48,51,"Training",PAPER,22)
+	_text(162,50,"Lv %d" % data.level,SOFT,15)
+	_text(48,69,"%d stat points" % stat_points,GOLD,14)
+	_text(230,69,"%d skill points" % available,MINT,14)
+	var values := [data.power(),data.defense(),data.max_health(),data.max_stamina()]
+	for i in 4:
+		var tab := _stat_rect(i)
+		draw_rect(tab,Color("403144") if row==i else PANEL)
+		draw_rect(tab,GOLD if row==i else LINE,false,2 if row==i else 1)
+		_text(int(tab.get_center().x),95,Training.STATS[i],GOLD if row==i else SOFT,14,true)
+		_text(int(tab.get_center().x),111,str(values[i]),PAPER,14,true)
+	for node in range(2,Training.NODES+1):
+		var a := _node_rect(node/2).get_center()
+		var b := _node_rect(node).get_center()
+		var x := floorf((a.x+b.x)*0.5)
+		var ink := LINE if training.requirement(row,node) else MINT
+		draw_polyline(PackedVector2Array([a,Vector2(x,a.y),Vector2(x,b.y),b]),ink,2)
+	for node in range(1,Training.NODES+1):
+		var rect := _node_rect(node)
+		var id := row*Training.NODES+node
+		var rank_now := training.ranks[id]
+		var locked := not training.requirement(row,node).is_empty()
+		var ready := not locked and rank_now<3 and available>=Training.price(node,rank_now)
+		var edge := GOLD if col==node else (MINT if rank_now or ready else LINE)
+		draw_rect(rect,Color("49364a") if col==node else (Color("1b3a42") if rank_now else PANEL))
+		draw_rect(rect,edge,false,2 if col==node else 1)
+		_text(int(rect.get_center().x),int(rect.position.y)+16,Training.SKILLS[id][0],SOFT if locked and not rank_now else PAPER,13,true)
+		for n in 3:
+			_box(int(rect.position.x)+34+n*20,int(rect.position.y)+20,17,3,MINT if rank_now>n else LINE)
+	_box(44,364,548,1,LINE)
+	if not col:
+		var amount: int = BATCHES[batch]
+		_text(47,386,"%s    +%d    •    %d invested" % [Training.STATS[row],Training.GAINS[row]*amount,training.stats[row]],PAPER,15)
+		_text(47,407,info if info else ("Choose amount" if PlaytestControls.touch else "1–5   Amount     •     Right   Skills     •     Enter   Spend"),GOLD if info else SOFT,13)
+		for i in BATCHES.size():
+			_button(_batch_rect(i),"×%d" % BATCHES[i],i==batch)
+		_button(BUY,"Spend %d" % amount,stat_points>=amount)
+	else:
+		var id := row*Training.NODES+col
+		var skill: Array = Training.SKILLS[id]
+		var rank_now := training.ranks[id]
+		var cost := Training.price(col,rank_now)
+		var required := training.requirement(row,col)
+		_text(47,386,"%s    •    Rank %d / 3" % [skill[0],rank_now],GOLD,16)
+		var prefix := "Next    " if rank_now<3 else ""
+		_text(47,408,prefix + skill[1] % skill[2][mini(2,rank_now)],PAPER,14)
+		_button(BUY,"Spend %d" % cost if cost else "Mastered",cost>0 and not required and available>=cost)
+		var hint := "Mastered" if not cost else "Cost    %d skill point%s" % [cost,"" if cost==1 else "s"]
+		if required:
+			hint += "    •    " + required
+		if cost and not required and cost > available:
+			hint += "    •    Need %d more" % (cost-available)
+		_text(47,440,info if info else hint,MINT if info or not required else SOFT,14)
 
 
 func _training_page(data) -> void:
 	var skills := page == "skills"
-	var training = data.training
 	_shade(Color("0b0c21cb"))
 	_box(36,20,568,440,INK)
 	_box(36,20,568,3,GOLD)
-	_text(58,59,"Skills   /   Level %d" % data.level if skills else "Field recipes",PAPER,22)
 	_button(_back_rect(),"‹   Back")
 	if skills:
-		_text(58,87,"Stat points    %d" % training.available(data.level,false),GOLD,15)
-		_text(214,87,"Skill points    %d" % training.available(data.level,true),MINT,15)
-		_text(58,114,"STATS",GOLD,12)
-		_text(190,114,"SKILLS    /    Learn each path from left to right",MINT,12)
-		for i in 4:
-			var y := 124+i*50
-			var values := [data.power(),data.defense(),data.max_health(),data.max_stamina()]
-			for j in 4:
-				var x := 58+j*132
-				var selected := i==row and j==col
-				var known: bool = j>0 and j<=training.paths[i]
-				var locked: bool = j>training.paths[i]+1
-				if j>1:
-					_box(x-11,y+20,11,3,MINT if training.paths[i]>=j-1 else LINE)
-				_box(x,y,121,41,GOLD if selected else (MINT if known else LINE))
-				_box(x+2,y+2,117,37,Color("463649") if selected else PANEL)
-				if not j:
-					_text(x+9,y+26,training.STATS[i],PAPER,14)
-					_text(x+94,y+26,str(values[i]),GOLD,14,true)
-				else:
-					_text(x+60,y+18,training.SKILLS[i][j-1],SOFT if locked else PAPER,13,true)
-					_text(x+60,y+33,"Learned" if known else ("Locked" if locked else "1 point"),MINT if known else SOFT,11,true)
-		var description: String = training.DETAILS[row][col-1] if col else "Add %d %s. You have spent %d points here." % [training.GAINS[row],training.STATS[row].to_lower(),training.stats[row]]
-		_text(58,349,description,PAPER,15)
-		_text(58,376,"Each level grants 1 stat and 1 skill point. Death resets both.",SOFT,13)
-	else:
-		_text(58,90,"Choose a recipe     /     Held and required ingredients",MINT,14)
-		var bag: Dictionary = data.bag
-		for i: int in data.RECIPES.size():
-			var y := 112+i*33
-			var recipe: Array = data.RECIPES[i]
-			_box(58,y,524,30,Color("453446") if row==i else PANEL)
-			if row==i:
-				_box(58,y,3,30,GOLD)
-			_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
-			var x := 197
-			for kind in recipe[1]:
-				var cost: int = recipe[1][kind]
-				_text(x,y+21,"%d/%d %s" % [bag[kind],cost,kind],MINT if bag[kind]>=cost else SOFT,13)
-				x += 122
-		_text(58,371,data.RECIPES[row][2],PAPER,15)
+		_skill_tree(data)
+		return
+	_text(58,59,"Field recipes",PAPER,22)
+	_text(58,90,"Choose a recipe     /     Held and required ingredients",MINT,14)
+	var bag: Dictionary = data.bag
+	for i: int in data.RECIPES.size():
+		var y := 112+i*33
+		var recipe: Array = data.RECIPES[i]
+		_box(58,y,524,30,Color("453446") if row==i else PANEL)
+		if row==i:
+			_box(58,y,3,30,GOLD)
+		_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
+		var x := 197
+		for kind in recipe[1]:
+			var cost: int = recipe[1][kind]
+			_text(x,y+21,"%d/%d %s" % [bag[kind],cost,kind],MINT if bag[kind]>=cost else SOFT,13)
+			x += 122
+	_text(58,371,data.RECIPES[row][2],PAPER,15)
 	_text(58,407,info,GOLD,14)
-	var action := ("Spend" if skills else "Make") if PlaytestControls.touch else "Enter"
-	_text(58,437,("Tap a choice" if PlaytestControls.touch else "Arrow keys    Select") + "      •      " + action + ("    Invest point" if skills else "    Craft once"),MINT,13)
+	var action := "Make" if PlaytestControls.touch else "Enter"
+	_text(58,437,("Tap a choice" if PlaytestControls.touch else "Arrow keys    Select") + "      •      " + action + "    Craft once",MINT,13)

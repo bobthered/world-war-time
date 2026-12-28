@@ -34,7 +34,7 @@ Each sector you walk through is a Voronoi cell. The closest sector site determin
 
 Lantern Vale at (0, 0) is guaranteed. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for paved crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
-**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–100. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
+**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–1,000,000. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
 
 ### World map
 
@@ -56,7 +56,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a common weapon (up to 3.98 metres with rarer drops) or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -126,9 +126,9 @@ Watch the enemy's motion and ground ring. Orange signals a windup, red signals i
 
 Land a **slash** with **J**, left click or the main touch button. Press again when the moving mark reaches the mint band and **NOW** lights up. The **thrust** has 32% more reach, a narrower arc and 125% damage. Wait for the second **NOW** to trigger the **spin**, which hits all around you for 180% damage. Walls still stop all three attacks.
 
-Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick change the rhythm. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
+Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick edge change the rhythm. Timing widens the combo window. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
 
-Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
+Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
 Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
@@ -136,16 +136,22 @@ At level 2, open the inventory and press **B** to cycle through Duelist (+20% at
 
 ### Skills and recipes
 
-Each level after the first gives **one stat point and one skill point**. Continuing an older save grants points for levels already gained in this life. Both reset on death. Open **Bag → Skills** (**I**, then **P**). Select a stat or skill with the arrows and press **Enter**, or tap a tile and choose **Spend**. Stats are repeatable. Each of the four skill paths unlocks from left to right, independently of stat choices.
+Each level after the first gives **one stat point and one skill point**. Leveling leaves your stats, current HP and stamina unchanged. Open **Bag → Skills** (**I**, then **P**) and choose a stat tab. Select a quantity for that stat or choose a skill to preview its next rank. Tap **Spend** or press **Enter** to buy the selection.
 
-| Stat per point | First skill | Second skill | Third skill |
-| --- | --- | --- | --- |
-| Attack +4 | Quick edge shortens swings by 12% | Cleaving arc widens a swing | Execution raises finisher damage to 225% |
-| Defense +3 | Brace reduces block cost to 14 | Perfect guard extends parries to 0.24 s | Riposte boosts the next strike after a parry by 60% |
-| Health +18 | First aid makes herbs heal 55 HP | Second wind heals 8 HP on parry | Siphon heals 6 HP on a kill |
-| Stamina +15 | Footwork reduces roll cost from 23 to 17 | Breath restores 44 stamina per second | Momentum refunds 12 stamina on a connected finisher |
+| Stat | Gain per point | Examples from its tree |
+| --- | ---: | --- |
+| Attack | +4 attack | Extend the combo window or specialize in finishing blows |
+| Defense | +3 defense | Parry more easily or reduce damage from ground attacks |
+| Health | +18 HP | Heal on kills or craft more bandages |
+| Stamina | +15 stamina | Reduce roll cost or recover faster |
 
-![Level eight skill selection](docs/skills.png)
+The four trees each have 15 skills. Each skill has three ranks, marked by bars. From left to right, a first rank costs **1, 4, 64 or 3,000** skill points. The second rank costs three times that amount and the third costs six times as much. Moving into the second, third or fourth column requires rank 1, 2 or 3 respectively in the connected parent. A fresh character needs 970,600 points to buy all 180 ranks. The current level cap is 1,000,000.
+
+Use **Tab** to change trees, **Left/Right** to move between columns and **Up/Down** to browse choices in a column. From a stat tab, **1–5** selects 1, 10, 100, 1,000 or 10,000 points per purchase. Stats and skills have separate budgets and both reset on death.
+
+Older saves keep purchased stats and skills. Each old skill counts as rank one at its original cost. Previously automatic level bonuses drop away, so current HP and stamina may be capped at lower maximums.
+
+![Level 100,000 attack tree with the Reaper skill selected](docs/skills.png)
 
 Open **Bag → Recipes** (**I**, then **R**). Highlight a recipe to see your supplies, then press **Enter** or tap **Make**. Use consumables from the bag. Equip a weapon before honing, awakening or using a repair kit.
 
@@ -184,7 +190,7 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 ### Biomes and wildlife
 
-Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The ground blends across the divide. Each sector uses one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. The map uses one legend color per biome across all eight palettes.
+Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. The two colors meet at the dividing line. Lighting and shadows affect brightness. The map shows the same 64 possible habitat and palette combinations.
 
 **Continue** keeps the same playthrough. Older sectors use their strongest recorded habitat, with meadow at the origin. Previously explored land is recolored once. Unexplored ground stays hidden.
 
@@ -317,6 +323,6 @@ The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks 
 
 The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 
-The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
+The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. The progression checks simulate levels 1,000, 10,000 and 100,000, spend points, reload gear and verify every skill rank. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
 
 The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover preview, prologue navigation, Continue, saved settings, cancellation, delete, overwrite, damaged copies and recovery.

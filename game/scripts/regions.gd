@@ -153,18 +153,59 @@ func append(x: int, y: int) -> void:
 	var point := Vector2i(x,y)
 	var owner := Discovery.region(Vector3.ZERO,point)
 	var cell := _at(owner)
-	var ratio := 0.0
-	if cell.low != cell.high:
-		var distance := Vector2(point-owner*800).dot(cell.normal)-float(cell.cut)
-		ratio = smoothstep(-36,36,distance)
-	var tone := colors[cell.low].lerp(colors[cell.high],ratio)
-	var effects_a := _materials(cell.low/8)
-	var effects_b := _materials(cell.high/8)
-	var material := effects_a.lerp(effects_b,ratio)
+	var code := classify(cell,Vector2(point-owner*800))
+	var tone := colors[code]
+	var material := _materials(code/8)
 	tone.a = material.z
 	tones.append(tone)
 	effects.append(Vector2(material.x,material.y))
-	codes.append(cell.high if ratio > 0.5 else cell.low)
+	codes.append(code)
+
+
+func _entry(code: int) -> Vector4:
+	var rgb := colors[code]
+	return Vector4(rgb.r,rgb.g,rgb.b,code/8)
+
+
+# Mesh vertices are four metres apart. Interpolating their RGB values
+# invents extra colors along a boundary. Supply the same nearest sites
+# and dividing line used by code_at() to only the chunks that need them.
+func bind_boundaries(ground: ShaderMaterial) -> void:
+	var center := _at(cell_owner)
+	if interior and (center.low==center.high or codes.count(codes[0])==codes.size()):
+		return
+	var sites := PackedVector2Array()
+	var cuts := PackedVector4Array()
+	var low := PackedVector4Array()
+	var high := PackedVector4Array()
+	var block := Discovery.coordinate(Vector3.ZERO,start)
+	var nearest := Vector2(Discovery.site(cell_owner)-(start-cell_owner*800))
+	var neighbors_radius := 0 if interior else 1
+	for y in range(-neighbors_radius,neighbors_radius+1):
+		for x in range(-neighbors_radius,neighbors_radius+1):
+			var owner := cell_owner if interior else block+Vector2i(x,y)
+			if absi(owner.x)>Discovery.LIMIT or absi(owner.y)>Discovery.LIMIT:
+				continue
+			var offset := Vector2(start-owner*800)
+			var site := Vector2(Discovery.site(owner))-offset
+			# Sites farther than this can never beat the closest site on this tile.
+			if site.length()>nearest.length()+92.0:
+				continue
+			var cell := _at(owner)
+			var axis: Vector2 = cell.get("normal",Vector2.ZERO)
+			sites.append(site)
+			cuts.append(Vector4(axis.x,axis.y,float(cell.get("cut",0.0))-offset.dot(axis),0))
+			low.append(_entry(cell.low))
+			high.append(_entry(cell.high))
+	ground.set_shader_parameter("site_count",sites.size())
+	sites.resize(9)
+	cuts.resize(9)
+	low.resize(9)
+	high.resize(9)
+	ground.set_shader_parameter("sites",sites)
+	ground.set_shader_parameter("cuts",cuts)
+	ground.set_shader_parameter("lower",low)
+	ground.set_shader_parameter("upper",high)
 
 
 static func _materials(family: int) -> Vector3:

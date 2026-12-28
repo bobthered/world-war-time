@@ -77,6 +77,8 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	frontier = recipe.contentVersion != "prototype-v1"
 	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
+	ground = ground.duplicate()
+	field.regions.bind_boundaries(ground)
 	if frontier:
 		houses.clear()
 		for item in recipe.features:
@@ -89,7 +91,6 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 				"wolf": wolf = p
 				"relic": has_relic = true
 		bend = float(posmod(recipe.seed.hash(), 17) - 8)
-		ground = ground.duplicate()
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
 		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
@@ -123,7 +124,7 @@ func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
 	var model := scene.instantiate() as Node3D
 	var variant := field.regions.code_at(p)
 	var tint := paint
-	if (scene in TREES or scene in FEATURES.values()) and variant%8 != 0:
+	if scene in TREES or scene in FEATURES.values():
 		if not palettes.has(variant):
 			var colored := paint.duplicate()
 			colored.set_shader_parameter("land_tint",field.regions.colors[variant].srgb_to_linear())
@@ -630,8 +631,8 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 		var code := field.regions.code_at(p)
 		if code/8 in [2,3,5,6,7] and i%6:
 			continue
-		var tint := field.regions.colors[code].lightened(0.14)
-		tint *= rng.randf_range(0.6, 1.12)
+		var tint := field.regions.colors[code]
+		tint *= rng.randf_range(0.84, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:
 			var a := foot + Vector3((k - 1) * 0.16, 0, rng.randf_range(-0.11, 0.11))

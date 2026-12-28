@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Raised the discovery level limit from 100 to 1,000,000 in the acquisition handler, shared types, response schema and documentation. The first stored difficulty remains permanent. Added request validation and an HTTP test for a level-100,000 crossing and revisit.
+- Updated the mobile browser test to navigate the branching Skills screen.
+
 - Updated the mobile browser test to check full canvas coverage and centered menu taps across resizes. Trigger the primary action at spawn before moving near the bank and check persisted save keys before reloading.
 
 #### Added

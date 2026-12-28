@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Replaced automatic stat gains and level-up refills with player spending. The Skills screen has four branching trees, 60 skills with three ranks each, prerequisites, previews and bulk stat purchases. The new save format keeps previously purchased stats and skills at their original cost.
+- Added large XP awards, gear validation and HUD support through level 1,000,000. Capped the growth of coin piles and sale offers to fit the finite inventory. Added progression and save checks through level 100,000 and purchase tests for every rank.
+- Gave each habitat one fixed color per sector across the terrain, foliage and explored map. Preserved the single float, Voronoi boundaries and proportional split. Verified all 64 base colors and refreshed the gameplay guide and screenshots.
+
 - Expanded the world and title landscape to fill the display while keeping the 640×480 interface centered. Adjusted terrain streaming, lighting, outlines, transitions and pointer coordinates for wider views.
 - Removed the camera-based movement limit. Added faster whole-pixel tracking and regression tests for sprinting and rolling during camera stalls.
 - Moved the control strip into Menu → Controls with separate touch and keyboard guides. Added F1, clickable Back buttons, Backspace navigation and protection against accidental strikes when resuming. Updated the phone screenshots.

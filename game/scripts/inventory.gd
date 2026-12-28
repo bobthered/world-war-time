@@ -22,6 +22,8 @@ const USES := {
 }
 const WEAPONS := ["Sword", "Axe"]
 const DURABILITY := {"Sword": 80, "Axe": 100}
+# The largest possible axe roll includes grade bonuses and one honing.
+const MAX_DAMAGE := 22 + 9 + 2*(preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL-1) + 12*4 + 6
 const FISTS := {"kind": "Fists", "damage": 8, "cost": 6, "ms": 300, "rank": 0}
 var pack := []
 var vault := []
@@ -179,7 +181,8 @@ func quote(index: int, repair: bool) -> int:
 		var max_wear: int = DURABILITY[item.kind]
 		if repair:
 			return ceili((max_wear-item.durability) / 5.0)
-		return maxi(1,floori((item.damage*0.5 + item.rank*5 + (item.get("grade",1)-1)*4)*item.durability/max_wear))
+		var value: float = item.damage*0.5 + item.rank*5 + (item.get("grade",1)-1)*4
+		return clampi(floori(value*item.durability/max_wear),1,999)
 	if repair:
 		return 0
 	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
@@ -337,7 +340,7 @@ func restore(data: Dictionary) -> bool:
 					return false
 				item.durability = int(item.durability)
 				for key in ["rank", "damage", "cost", "ms"]:
-					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else (1006 if key == "damage" else 1000)):
+					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else (MAX_DAMAGE if key == "damage" else 1000)):
 						return false
 					item[key] = int(item[key])
 			else:

@@ -261,7 +261,7 @@ func run(scene: World) -> bool:
 		await _frames(34)
 	check(not _find("enemies", prefix + "ember") and game.journey.bag.Shells == 1,
 		"Melee combat and enemy reward")
-	check(game.journey.level == 2 and game.journey.max_health() == 110, "Level up")
+	check(game.journey.level == 2 and game.journey.max_health() == 100, "Level up")
 	var pond := _find("enemies", "12,11/ember")
 	if not pond:
 		push_error("Missing pond beetle")
@@ -308,6 +308,7 @@ func run(scene: World) -> bool:
 	if not await _bank_and_death(start, initial_map):
 		return false
 	_growth()
+	_long_progression()
 	_full_bag()
 	if not await _recover_loot():
 		return false
@@ -324,6 +325,26 @@ func run(scene: World) -> bool:
 	check(backup.open(test.folder, 3) and backup.bag.Wood == 9, "Save backup unavailable")
 	var original := test._path(3, 1)
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(original).substr(65))
+	# Read an actual pre-tree snapshot, then save and reload its replacement.
+	var previous := legacy.duplicate(true)
+	previous.version = 6
+	previous.level = 10
+	previous.health = 190
+	previous.stamina = 145
+	previous.training = {"stats":[1,1,0,0],"paths":[3,2,1,3]}
+	var raw := JSON.stringify(previous)
+	var old_file := FileAccess.open(original,FileAccess.WRITE)
+	old_file.store_string(raw.sha256_text()+"\n"+raw)
+	old_file.close()
+	var migrated := Journey.new()
+	check(migrated.open(test.folder,3) and migrated.health==100 and migrated.stamina==100
+		and migrated.training.spent==9 and migrated.training.learned(Journey.Training.FINISH)
+		and migrated.training.stats==[1,1,0,0] and migrated.bag.Wood==9,"Version 6 training migration")
+	# Use a separate directory to leave both original backup fixtures in place.
+	migrated.folder = test.folder.path_join("migrated-training")
+	var reloaded := Journey.new()
+	check(migrated.save() and reloaded.open(migrated.folder,3) and reloaded.training.spent==9
+		and reloaded.training.learned(Journey.Training.MOMENTUM),"Migrated rank costs did not persist")
 	legacy.version = 1
 	legacy.weapon = 0
 	legacy.bag = {"Wood": 9, "Herbs": 0, "Shells": 0, "Coins": 8000}
@@ -506,7 +527,7 @@ func _hunt() -> bool:
 	Input.action_press("guard")
 	await _frames(16)
 	game.player.hit(40, Vector3.LEFT)
-	check(game.player.guarding and game.journey.health == 110 and game.journey.stamina < 85,
+	check(game.player.guarding and game.journey.health == 100 and game.journey.stamina < 85,
 		"Front block must spend stamina")
 	Input.action_release("guard")
 	await _frames(62)
@@ -519,7 +540,7 @@ func _hunt() -> bool:
 	Input.action_press("guard")
 	await _frames(13)
 	Input.action_release("guard")
-	check(game.journey.health == 110 and wolf.stagger > 0.7, "Timed parry failed to stun charging wolf")
+	check(game.journey.health == 100 and wolf.stagger > 0.7, "Timed parry failed to stun charging wolf")
 	await _frames(1)
 	for i in 3:
 		if not is_instance_valid(wolf):
@@ -577,9 +598,22 @@ func _hunt() -> bool:
 	_key(KEY_B)
 	check(game.journey.max_stamina() == stamina + 40 and game.journey.defense() == defense + 9,
 		"Scout bonus or exclusive fighting styles")
+	_key(KEY_P)
+	game.tap_game(game.hud._stat_rect(2).get_center())
+	game.tap_game(game.hud._batch_rect(4).get_center())
+	game.tap_game(game.hud.BUY.get_center())
+	check(game.journey.max_health()==100 and game.hud.batch==4,"Overspent stat points from the Skills screen")
+	_key(KEY_1)
+	game.tap_game(game.hud.BUY.get_center())
+	game.tap_game(game.hud._node_rect(1).get_center())
+	check(game.journey.max_health()==118 and game.journey.training.spent==0,"Preview spent skill points")
+	_key(KEY_ENTER)
+	_key(KEY_BACKSPACE)
 	_key(KEY_I)
 	if not await _restart():
 		return false
+	check(game.journey.max_health()==118 and game.journey.training.learned(Journey.Training.AID),
+		"Stat and skill purchases did not persist")
 	check(game.journey.style == 3 and game.journey.bounty(site) == 3 and game.journey.reinforced and game.journey.inventory.held().rank == 2
 		and not _find("enemies", site + "/fang"), "Offline quest and equipment persistence")
 	_key(KEY_I)
@@ -716,16 +750,16 @@ func _growth() -> void:
 	data.experience({},80)
 	check(data.level == 3 and data.training.available(3,false)==2 and data.training.available(3,true)==2,"Two level gains")
 	data.learn(0,3)
-	check(data.training.paths[0]==0,"Skill skipped prerequisites")
+	check(data.training.spent==0,"Skill skipped prerequisites")
 	data.learn(0,1)
 	data.learn(0,2)
 	data.learn(0,3)
 	data.learn(2,0)
 	data.learn(3,0)
 	data.learn(0,0)
-	check(data.training.paths==[2,0,0,0] and data.training.stats==[0,0,1,1] and data.health==138 and data.stamina==125,
+	check(data.training.spent==1 and data.training.learned(Journey.Training.QUICK) and data.training.stats==[0,0,1,1] and data.health==118 and data.stamina==115,
 		"Stat or skill point accounting failed")
-	check(not Journey.Training.new().restore({"paths":[1,1,1,0],"stats":[0,0,0,0]},3),"Accepted overspent save")
+	check(not Journey.Training.new().restore({"paths":[1,1,1,0],"stats":[0,0,0,0]},3,true),"Accepted overspent save")
 	check(inv.exchange({},{"Berries":3,"Salt":1,"Iron":3,"Flax":4,"Resin":2,"Quartz":2,"Moonstone":1,"Herbs":1}),"Cannot add resources")
 	data.consume("Berries")
 	check(data.bag.Berries==3,"Full stamina wasted a berry")
@@ -742,7 +776,7 @@ func _growth() -> void:
 	data.consume("Bandage")
 	inv.wear(50)
 	data.consume("Repair kit")
-	check(data.stamina==125 and data.health==100 and inv.held().durability==70 and data.bag.Iron==0,"Field item use")
+	check(data.stamina==115 and data.health==100 and inv.held().durability==70 and data.bag.Iron==0,"Field item use")
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	World.Errands.advance(data,site,"Vale",1)
 	check(World.Errands.tracked(data).job==2,"Lamp quest was not tracked")
@@ -767,11 +801,85 @@ func _growth() -> void:
 	check(spawns.size()==9 and grades.size()>=8,"Unreachable materials or quality tiers")
 	check(inv.exchange({}, {},uncommon) and data.save(),"Save crafted gear")
 	var loaded := Journey.new()
-	check(loaded.open(data.folder,1) and loaded.training.paths==data.training.paths and loaded.training.stats==data.training.stats
+	check(loaded.open(data.folder,1) and loaded.training.ranks==data.training.ranks and loaded.training.stats==data.training.stats
 		and loaded.inventory.held()==inv.held() and loaded.inventory.pack.has(uncommon),"Training or rolled quality lost on reload")
 	loaded.restart_life()
-	check(loaded.training.stats==[0,0,0,0] and loaded.training.paths==[0,0,0,0],"Death retained training")
+	check(loaded.training.stats==[0,0,0,0] and loaded.training.spent==0 and loaded.training.ranks.count(0)==61,"Death retained training")
 	print("PASS: skill prerequisites, both point pools, crafting, berry, wick quest, 256 rarity boundaries, 4096 rolls and reload")
+
+
+func _long_progression() -> void:
+	var data := Journey.new()
+	data.open(game.journey.folder.path_join("long-progression"),1)
+	data.health = 42
+	data.stamina = 31
+	for target in [1000,10000,100000]:
+		data.experience({},10*(target*target-data.level*data.level))
+		check(data.level==target and data.xp==0 and data.target_xp()==20*target+10,"Incorrect XP threshold")
+		check(data.max_health()==100 and data.max_stamina()==100 and data.defense()==0 and data.power()==16
+			and data.health==42 and data.stamina==31,"Level gain changed stats or refilled resources")
+		check(data.training.available(target,false)==target-1 and data.training.available(target,true)==target-1,
+			"Lost points during a multi-level gain")
+	data.learn(0,0,10000)
+	data.learn(1,0,20000)
+	data.learn(2,0,40000)
+	data.learn(3,0,29999)
+	data.learn(0,0)
+	check(data.power()==40016 and data.defense()==60000 and data.health==720042 and data.stamina==450016
+		and data.training.available(data.level,false)==0,"Bulk stat assignment or overspending")
+	var item := Journey.Inventory.roll("high-test",data.level,true)
+	check(item.damage>199000 and data.inventory.exchange({}, {},item),"High-level drop")
+	for node in [1,2,3]:
+		data.learn(0,node)
+	data.learn(0,4)
+	check(data.training.spent==9 and not data.training.learned(Journey.Training.FINISH),"Branch or rank requirement")
+	data.learn(0,2)
+	data.learn(0,4)
+	check(data.training.spent==85 and data.training.learned(Journey.Training.FINISH),"Increasing skill price")
+	check(data.save(),"High-level save")
+	var fresh := Journey.new()
+	check(fresh.open(data.folder,1) and fresh.inventory.pack.has(item) and fresh.level==data.level
+		and fresh.training.spent==85 and fresh.training.stats==data.training.stats,"High-level reload")
+	var tree_data := Journey.Training.new()
+	for row in 4:
+		for node in range(1,16):
+			var id := row*15+node
+			for rank_now in 3:
+				tree_data.spend(Journey.MAX_LEVEL,row,node)
+				check(tree_data.ranks[id]==rank_now+1 and tree_data.effect(id)>0,"Unreachable skill rank")
+				var label: String = tree_data.SKILLS[id][1] % tree_data.effect(id)
+				check(not label.is_empty(),"Missing rank description")
+			tree_data.spend(Journey.MAX_LEVEL,row,node)
+	check(tree_data.spent==970600 and tree_data.spent>100000,"All skill costs or maximum rank")
+	var snapshot := tree_data.snapshot()
+	check(not Journey.Training.new().restore(snapshot,100000),"Accepted completed trees too early")
+	check(Journey.Training.new().restore(snapshot,970601),"Rejected earned ranks")
+	snapshot.ranks[0] = 0
+	check(not Journey.Training.new().restore(snapshot,Journey.MAX_LEVEL),"Accepted orphaned skill")
+	var old := Journey.Training.new()
+	check(old.restore({"stats":[1,1,0,0],"paths":[3,2,1,3]},10,true) and old.spent==9
+		and old.learned(old.FINISH) and old.learned(old.MOMENTUM),"Lost legacy training")
+	check(fresh.training.restore(old.snapshot(),10) and fresh.training.spent==9,"Repriced legacy training")
+	var hero = game.player
+	var previous: Journey = hero.journey
+	var sample := Journey.new()
+	sample.training = tree_data
+	hero.journey = sample
+	hero.stop_action()
+	check(hero.swing() and hero.swing_power==19 and sample.stamina==94 and hero.reach_for(2)>4.4
+		and hero.link_window()==0.25,"Weapon and timing branches")
+	hero.stop_action()
+	hero.hit(50,Vector3.RIGHT,null,true)
+	check(sample.health==59 and hero.invulnerable>1.0,"Ward or rebound failed")
+	sample.inventory.exchange({},{"Herbs":1,"Flax":2})
+	sample.stamina=0
+	sample.consume("Herbs")
+	check(sample.health==100 and sample.stamina==30,"Remedy or healing failed")
+	hero.affliction("snare",Vector3.ZERO)
+	check(hero.snared<0.9 and hero._actions(0.1,false)>5.9,"Mobility upgrades failed")
+	hero.journey = previous
+	hero.stop_action()
+	print("PASS: points only to level 100000, all 180 ranks, legacy prices, high-level loot and skill effects")
 
 
 func _full_bag() -> void:

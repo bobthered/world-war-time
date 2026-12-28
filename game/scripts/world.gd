@@ -577,7 +577,7 @@ func _command(key: Key) -> void:
 			hud.info = ""
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
 			if hud.page == "skills":
-				_feedback(journey.learn(hud.row,hud.col))
+				_feedback(journey.learn(hud.row,hud.col,hud.BATCHES[hud.batch] if hud.col==0 else 1))
 			else:
 				_feedback(journey.craft(hud.row))
 		else:
@@ -666,6 +666,7 @@ func _command(key: Key) -> void:
 			hud.page = "skills" if key == KEY_P else "recipes"
 			hud.row = 0
 			hud.col = 0
+			hud.batch = 0
 			hud.info = ""
 			return
 		if key == KEY_DELETE and not hud.banking:
@@ -830,12 +831,9 @@ func _can_hit(enemy: Beetle) -> bool:
 	diff.y = 0
 	var step: int = player.next_strike()
 	var reach: float = player.reach_for(step)
-	var cleave := journey.training.learned(Journey.Training.CLEAVE)
-	var angle := -0.18 if cleave else 0.18
-	if step == 2:
-		angle = 0.63 if cleave else 0.8
-	elif step == 3:
-		angle = -1.0
+	var arc := acos(0.8 if step == 2 else 0.18)
+	var extra := deg_to_rad(journey.training.effect(Journey.Training.CLEAVE)*0.5)
+	var angle := cos(arc+extra)
 	return enemy.reachable() and diff.length() <= reach \
 		and (step == 3 or player.direction.dot(diff.normalized()) >= angle) and clear_path(player.position, enemy.global_position)
 
@@ -1001,7 +999,7 @@ func _claim(chunk: Chunk, id: String, wolf: bool, level := -1) -> String:
 	if level < 0:
 		level = int(journey.changes.get(id+"/level",chunk.danger))
 	var loot := {"Fangs": 1, "Coins": 12} if wolf else {"Shells": 1, "Coins": 4}
-	loot.Coins += maxi(0,level-1)
+	loot.Coins += clampi(level-1,0,99)
 	if wolf and not id.ends_with("/fang") and posmod(id.hash(), 12) == 0:
 		loot.Sunstones = 1
 	var drop := Journey.Inventory.roll(chunk.sector_seed + id,level)
@@ -1065,15 +1063,25 @@ func _strike() -> void:
 			hit = true
 			sound.effect("hit", 0.95 if journey.weapon < 0 else (1.1 if journey.weapon == 0 else 0.8))
 			broken = journey.inventory.wear(1)
-			if player.combo == 3 and journey.training.learned(Journey.Training.MOMENTUM):
-				journey.restore_stamina(12)
+			if player.combo == 3:
+				journey.restore_stamina(journey.training.effect(Journey.Training.MOMENTUM))
+			elif player.combo == 2:
+				journey.restore_stamina(journey.training.effect(Journey.Training.RHYTHM))
 		var before := enemy.health
-		var killed := enemy.damage(player.swing_power,diff,player.element)
+		var extra := journey.training.effect(Journey.Training.DUEL) if contacts.size()==1 else 0
+		if enemy.opening():
+			extra += journey.training.effect(Journey.Training.OPENING)
+		if before*4 < enemy.max_hp:
+			extra += journey.training.effect(Journey.Training.REAPER)
+		if not enemy.alerted:
+			extra += journey.training.effect(Journey.Training.HUNT)
+		var killed := enemy.damage(roundi(player.swing_power*(1.0+extra/100.0)),diff,player.element)
 		if before > enemy.health and player.element == "Storm":
 			journey.restore_stamina(5)
 		if killed:
-			if journey.training.learned(Journey.Training.SIPHON):
-				journey.health = mini(journey.max_health(),journey.health+6)
+			journey.heal(journey.training.effect(Journey.Training.SIPHON) +
+				roundi(journey.max_health()*journey.training.effect(Journey.Training.HARVEST)/100.0))
+			journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
 			if arena:
 				var rank := journey.story.tier
 				journey.story.prize = rank

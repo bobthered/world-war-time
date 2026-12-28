@@ -186,7 +186,10 @@ func _run() -> void:
 	if not high or game.journey.level != 1:
 		return _fail("Offline visitor rescaled a high-level encounter")
 	var old := recipes[Vector2i.ZERO].duplicate(true) as Dictionary
-	old.difficulty.level = 101.0
+	old.difficulty.level = 100000.0
+	if not Cache._content_valid(old):
+		return _fail("Rejected high-level sector")
+	old.difficulty.level = 1000001.0
 	if Cache._content_valid(old):
 		return _fail("Accepted excessive difficulty")
 	old.difficulty.level = 13.0
@@ -417,6 +420,11 @@ func _regions(recipes: Dictionary) -> bool:
 	var counts := {}
 	var markers := [Vector2i(400,400),Vector2i(1200,400),Vector2i(1200,-400),Vector2i(400,400)]
 	var field := Terrain.Regions.new()
+	var unique_colors := {}
+	for color in field.colors:
+		unique_colors[color.to_html(false)] = true
+	if unique_colors.size()!=64:
+		return false
 	for point in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.UP,Vector2i(1,-1)]:
 		var r: Dictionary = recipes[point].duplicate(true)
 		r.terrain.biome = 1.25 if point != Vector2i.ZERO else 0.0
@@ -436,6 +444,23 @@ func _regions(recipes: Dictionary) -> bool:
 		var poly := World.Discovery.polygon(point)
 		var full := Terrain.Regions._area(poly,cell.normal,3000)
 		if absf(Terrain.Regions._area(poly,cell.normal,cell.cut)/full-0.75) > 0.0001:
+			return false
+		# Walk across the former 72 m color gradient in one-metre steps.
+		if point == Vector2i.ZERO:
+			continue
+		var center := Vector2(World.Discovery.site(point))
+		var crossing: Vector2 = center+cell.normal*(cell.cut-center.dot(cell.normal))
+		var seen := {}
+		for step in range(-36,37):
+			var sample := point*800+Vector2i((crossing+cell.normal*step).round())
+			if World.Discovery.region(Vector3.ZERO,sample)!=point:
+				continue
+			field.append(sample.x,sample.y)
+			var code := field.codes[-1]
+			if code not in [cell.low,cell.high] or field.tones[-1].to_html(false)!=field.colors[code].to_html(false):
+				return false
+			seen[code] = true
+		if seen.size()!=2:
 			return false
 	var chart := World.Journey.Cartography.new()
 	var cells := PackedByteArray()
@@ -469,7 +494,7 @@ func _regions(recipes: Dictionary) -> bool:
 			return false
 	if not clear or Cache._content_valid(wild):
 		return false
-	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, 2×2 route limited to two habitats per sector, 75/25 area and explored map recoloring")
+	print("PASS: 81 Voronoi cells, shared edges, 64 colors, 75/25 split with fixed tones and explored map recoloring")
 	return true
 
 

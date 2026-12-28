@@ -8,6 +8,10 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Each level now grants one stat point and one skill point. The four branching trees offer 60 skills and 180 ranks with increasing costs. Existing purchases carry over. Leveling leaves current health, stamina and stats unchanged.
+- Raised the discovery limit to level 1,000,000 and extended local progression, equipment saves and reward handling for high levels. Previously generated sectors retain their original difficulty.
+- Each biome in a sector now has a single base color on the ground and the player's map. The sector's original float still determines the area of up to two contiguous biomes.
+
 - Extended the isometric world to fill widescreen windows and fullscreen on desktop and web. Kept the HUD centered and documented proportional scaling in the project instructions.
 - Removed the movement cutoff during camera lag. The camera now catches up in larger whole-pixel steps during sprints, rolls and frame stalls.
 - Replaced the bottom controls strip with a clickable Menu and a Controls page. Added Back buttons and Backspace for fullscreen navigation and refreshed the phone screenshots.

@@ -210,7 +210,7 @@ try {
 	await shot('bag');
 	await tap('skills');
 	await mode('skills');
-	await canvasTap(235,193);
+	await canvasTap(249,190);
 	await tap('confirm');
 	await shot('skills');
 	await tap('back');

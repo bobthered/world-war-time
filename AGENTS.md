@@ -25,6 +25,7 @@
 ## Core difficulty and discovery
 
 - **World War Time should be very hard.** Keep exploration and combat demanding as the player levels up. Treat this as a core design requirement.
+- Leveling grants points to spend on stats and branching skills. Keep stats unchanged until the player invests points. Increase skill costs with depth and keep meaningful choices through level 100,000.
 - Death returns the player to the starting sector at level 1 with zero XP. Lose all carried and equipped items. Keep banked items safe within that playthrough. Never clear immutable recipes, verified assets or another slot.
 - Limit carried items through a finite inventory grid. Allow vault transfers at banks. Roll the type and combat stats of every weapon drop procedurally and preserve those rolls across saves.
 - Base each new sector's difficulty on the level of the player whose exploration first causes the server to generate it. This includes newly seeded neighbors in that player's 3×3 acquisition. A later visitor or level increase must never rescale an existing sector.
@@ -62,7 +63,7 @@
 - The client may procedurally generate terrain detail, grass, road appearance, hills, and decoration under reproducible rules and placement constraints.
 - Do not allow generated obstacles or terrain to invalidate required routes, entrances, or quest destinations.
 - Biomes, NPCs, enemies, quests, and other predefined content have weighted probabilities, including rare content.
-- Store one floating-point biome value per sector. Average known adjacent values, including diagonals, add positive or negative random variation and clamp. Represent at most two biomes in contiguous areas within a sector. Keep existing recipes permanent and preserve old readers and shared edges.
+- Store one floating-point biome value per sector. Average known adjacent values, including diagonals, add positive or negative random variation and clamp. Represent at most two biomes in contiguous areas within a sector. Give each biome in that sector one fixed base color from the sector's palette. Use the same colors on the explored map. Keep existing recipes permanent and preserve old readers and shared edges.
 - Visible biome boundaries should not expose the square storage grid. Regions can be designed independently of quadrant addressing.
 - New generation must honor previously established neighbor edges and corners without altering existing quadrants. Include connectivity and terrain continuity in validation.
 - Perlin noise, wave function collapse, and other algorithms are candidates, not mandated choices.

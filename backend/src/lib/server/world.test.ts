@@ -113,7 +113,7 @@ describe('missing-coordinate acquisition', () => {
 			expect(r.difficulty).toEqual({ level: 34, policy: 'discoverer-v1' });
 			expect(r.features?.some((f) => f.kind === 'arch')).toBe(false);
 		}
-		expect(await acquire(store, points, 100)).toEqual(result);
+		expect(await acquire(store, points, 100_000)).toEqual(result);
 		assertSeams(result);
 	});
 	it('rolls once at ten percent outside the guaranteed town and validates both layouts', async () => {
@@ -293,7 +293,10 @@ describe('request validation and assets', () => {
 		expect(readLevel(new Headers())).toBe(1);
 		expect(readLevel(new Headers({ 'X-WWT-Level': '100' }))).toBe(100);
 		expect(readLevel(new Headers({ 'X-WWT-Level': '0' }))).toBe(0);
-		for (const value of ['00', '101', '1e2', '-3', '2.5', '1,2', '']) {
+		for (const level of [101, 1000, 10_000, 100_000, 1_000_000]) {
+			expect(readLevel(new Headers({ 'X-WWT-Level': String(level) }))).toBe(level);
+		}
+		for (const value of ['00', '1000001', '0101', '1e2', '-3', '2.5', '1,2', '']) {
 			expect(() => readLevel(new Headers({ 'X-WWT-Level': value }))).toThrow();
 		}
 	});

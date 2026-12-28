@@ -123,16 +123,20 @@ func _spend(cost: float) -> bool:
 	if journey.stamina < cost:
 		return false
 	journey.stamina -= cost
-	recovery = 0.38
+	recovery = 0.38 - journey.training.effect(Training.RECOVER)/1000.0
 	return true
 
 
 func swing_duration(item: Dictionary) -> float:
-	return item.ms * SWING_SCALE * (0.88 if journey.training.learned(Training.QUICK) else 1.0)/1000.0
+	return item.ms * SWING_SCALE * (1.0-journey.training.effect(Training.QUICK)/100.0)/1000.0
+
+
+func link_window() -> float:
+	return LINK_WINDOW + journey.training.effect(Training.TIMING)/1000.0
 
 
 func link_ready() -> bool:
-	return swing_time <= 0 and chain_time > 0 and chain_time <= LINK_WINDOW and combo in [1,2]
+	return swing_time <= 0 and chain_time > 0 and chain_time <= link_window() and combo in [1,2]
 
 
 func next_strike() -> int:
@@ -142,7 +146,12 @@ func next_strike() -> int:
 
 
 func reach_for(step: int) -> float:
-	return Journey.Inventory.reach(journey.inventory.held()) * (1.32 if step == 2 else 1.0)
+	var extra := 0
+	if step == 2:
+		extra = journey.training.effect(Training.LUNGE)
+	elif step == 3:
+		extra = journey.training.effect(Training.SPIN)
+	return Journey.Inventory.reach(journey.inventory.held()) * (1.32 if step == 2 else 1.0) + extra/100.0
 
 
 func swing(chop := false) -> bool:
@@ -150,7 +159,7 @@ func swing(chop := false) -> bool:
 	if swing_time > 0 or (chain_time > 0 and not link_ready() and not chop):
 		chain_time = 0
 		return false
-	if guarding or roll_time > 0 or not _spend(weapon.cost):
+	if guarding or roll_time > 0 or not _spend(maxi(1,weapon.cost-journey.training.effect(Training.GRIP))):
 		return false
 	combo = 0 if chop else next_strike()
 	chopping = chop
@@ -163,12 +172,15 @@ func swing(chop := false) -> bool:
 	element = weapon.get("element","")
 	swing_time = swing_length
 	# A quick second beat, then a deliberate pause before committing to the spin.
-	chain_length = swing_length + (0.055 if combo == 1 else 0.145) + LINK_WINDOW
+	chain_length = swing_length + (0.055 if combo == 1 else 0.145) + link_window()
 	chain_time = chain_length if combo in [1,2] else 0.0
-	var finish := 2.25 if journey.training.learned(Training.FINISH) else 1.8
-	swing_power = roundi(journey.power() * [0.0,1.0,1.25,finish][combo])
+	var training := journey.training
+	var finish := training.effect(Training.FINISH,180)/100.0
+	var thrust := training.effect(Training.THRUST,125)/100.0
+	var specialty := training.effect(Training.BRAWL if journey.weapon<0 else (Training.SWORD if journey.weapon==0 else Training.AXE))
+	swing_power = roundi(journey.power() * [0.0,1.0,thrust,finish][combo] * (1.0+specialty/100.0))
 	if not chop and counter_time > 0:
-		swing_power = roundi(swing_power*1.6)
+		swing_power = roundi(swing_power*(1.0+training.effect(Training.RIPOSTE)/100.0))
 		counter_time = 0
 	return true
 
@@ -176,32 +188,40 @@ func swing(chop := false) -> bool:
 func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_attack := false) -> void:
 	if invulnerable > 0 or not controls_enabled:
 		return
+	var training := journey.training
 	if not ground_attack and guarding and direction.dot(-push.normalized()) > 0.35:
 		if parry_time > 0:
 			parry_time = 0
 			if attacker:
 				attacker.parried()
-			invulnerable = 0.25
-			journey.restore_stamina(12)
-			if journey.training.learned(Training.RIPOSTE):
-				counter_time = 1.1
-			if journey.training.learned(Training.WIND):
-				journey.health = mini(journey.max_health(),journey.health+8)
+			invulnerable = 0.25+training.effect(Training.COUNTER)/1000.0
+			journey.restore_stamina(12+training.effect(Training.FOCUS))
+			if training.learned(Training.RIPOSTE):
+				counter_time = 1.1+training.effect(Training.REVERSAL)/1000.0
+			journey.heal(training.effect(Training.WIND)+roundi(journey.max_health()*training.effect(Training.MEND)/100.0))
 			defense_feedback.emit("Parry!   Strike now")
 			return
-		if _spend(14 if journey.training.learned(Training.BRACE) else 22):
+		if _spend(training.effect(Training.BRACE,22)):
 			invulnerable = 0.22
-			impulse = push.normalized() * 3
+			impulse = push.normalized() * 3 * (1.0-training.effect(Training.ANCHOR)/100.0)
 			defense_feedback.emit("Blocked")
 			return
 		guarding = false
-		guard_delay = 0.8
+		guard_delay = 0.8*(1.0-training.effect(Training.BREAKER)/100.0)
 		defense_feedback.emit("Guard broken")
 	chain_time = 0
 	clear_buffer()
-	journey.health = maxi(0, journey.health - maxi(1, amount - journey.defense()))
-	invulnerable = 0.95
-	impulse = push.normalized() * 7.5
+	var reduction := training.effect(Training.WARD) if ground_attack else 0
+	if journey.armored:
+		reduction += training.effect(Training.PLATE)
+	if training.learned(Training.WALL) and journey.inventory.shield_defense():
+		reduction += training.effect(Training.WALL)
+	if journey.health*10 < journey.max_health()*3:
+		reduction += training.effect(Training.SHELTER)
+	var damage := roundi((amount-journey.defense())*(1.0-reduction/100.0))
+	journey.health = maxi(0, journey.health - maxi(1,damage))
+	invulnerable = 0.95+training.effect(Training.REBOUND)/1000.0
+	impulse = push.normalized() * 7.5*(1.0-training.effect(Training.GRIT)/100.0)
 	if journey.health == 0:
 		fallen.emit()
 
@@ -209,15 +229,15 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 func affliction(effect: String, push: Vector3) -> void:
 	# Only an unavoided signature can apply its effect. A roll stays available.
 	match effect:
-		"snare": snared = 1.45
+		"snare": snared = 1.45*(1.0-journey.training.effect(Training.ESCAPE)/100.0)
 		"gust": impulse = push*19
-		"chill": frost = 2.4
+		"chill": frost = 2.4*(1.0-journey.training.effect(Training.FLOW)/100.0)
 		"siphon": journey.stamina = maxf(0,journey.stamina-27)
-		"ignition": scorched = 2.5
+		"ignition": scorched = 2.5*(1.0-journey.training.effect(Training.PURIFY)/100.0)
 		"gravity": impulse = -push*15
 		"rupture":
 			guarding = false
-			guard_delay = 1.6
+			guard_delay = 1.6*(1.0-journey.training.effect(Training.BREAKER)/100.0)
 			parry_time = 0
 
 
@@ -263,7 +283,8 @@ func _actions(delta: float, walking: bool) -> float:
 		if swing_time == 0:
 			chopping = false
 	# A dodge can cancel only the recovery after contact. It cannot skip a hit.
-	var roll_cost := 17 if journey.training.learned(Training.ROLL) else 23
+	var training := journey.training
+	var roll_cost := training.effect(Training.ROLL,23)
 	if buffered == "roll" and roll_time == 0 and swing_time <= swing_length*0.45 and _spend(roll_cost):
 		chain_time = 0
 		roll_time = ROLL_DURATION
@@ -273,14 +294,14 @@ func _actions(delta: float, walking: bool) -> float:
 		chopping = false
 		invulnerable = maxf(invulnerable,0.33)
 		clear_buffer()
-	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend(5 * delta)
+	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend((5-training.effect(Training.STEADY))*delta)
 	if guarding:
 		chain_time = 0
 		clear_buffer()
 		if Input.is_action_just_pressed("guard") and guard_delay == 0:
-			parry_time = 0.24 if journey.training.learned(Training.PARRY) else 0.17
-			guard_delay = 0.64
-		return 0.94
+			parry_time = training.effect(Training.PARRY,170)/1000.0
+			guard_delay = 0.64-training.effect(Training.RESET)/1000.0
+		return 0.94*(1.0+training.effect(Training.GUARD_STEP)/100.0)
 	parry_time = 0
 	if roll_time == 0 and swing_time == 0:
 		if Input.is_action_just_pressed("interact") and not wait_for_release:
@@ -294,16 +315,17 @@ func _actions(delta: float, walking: bool) -> float:
 				return 0
 	chain_time = maxf(0, chain_time - delta)
 	if roll_time > 0:
-		return ROLL_SPEED
+		return ROLL_SPEED*(1.0+training.effect(Training.DRIVE)/100.0)
 	if journey.stamina >= 53:
 		exhausted = false
 	if walking and (auto_run or Input.is_action_pressed("stick_sprint")) and not exhausted and swing_time <= 0:
-		if journey.stamina >= roll_cost + 10*delta and _spend(10.0 * delta):
-			return SPRINT_SPEED
+		var drain := training.effect(Training.PACE,10)*delta
+		if journey.stamina >= roll_cost + drain and _spend(drain):
+			return SPRINT_SPEED*(1.0+training.effect(Training.STRIDE)/100.0)
 		exhausted = true
 	if recovery <= 0 and frost <= 0:
-		journey.restore_stamina(delta*(44 if journey.training.learned(Training.BREATH) else 32))
-	return 2.6 if swing_time > 0 else SPEED
+		journey.restore_stamina(delta*(training.effect(Training.BREATH,32)+journey.max_stamina()*training.effect(Training.RESERVE)/100.0))
+	return 2.6 if swing_time > 0 else SPEED*(1.0+training.effect(Training.DASH)/100.0)
 
 
 func _physics_process(delta: float) -> void:

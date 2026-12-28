@@ -26,10 +26,10 @@ static func step(data, site: String, job: int) -> int:
 
 
 static func reward(job: int, danger: int) -> Dictionary:
-	var scale := maxi(1,danger)
+	var scale := clampi(danger,1,100)
 	if job == 2:
-		return {"Coins":25+6*scale,"XP":50+7*scale}
-	return {"Coins":15+5*scale, "XP":40+5*scale} if job == 0 else {"Coins":45+10*scale, "XP":90+10*scale}
+		return {"Coins":25+6*scale,"XP":50+7*maxi(1,danger)}
+	return {"Coins":15+5*scale, "XP":40+5*maxi(1,danger)} if job == 0 else {"Coins":45+10*scale, "XP":90+10*maxi(1,danger)}
 
 
 static func task(data, site: String, job: int) -> Dictionary:

@@ -10,7 +10,7 @@ export function discoveryLevel(level: number) {
 export function readLevel(headers: Headers) {
 	const value = headers.get('X-WWT-Level');
 	if (value === null) return 1;
-	if (!/^(0|[1-9]\d{0,2})$/.test(value)) throw new InputError('Invalid discovery level.');
+	if (!/^(0|[1-9]\d{0,6})$/.test(value)) throw new InputError('Invalid discovery level.');
 	return discoveryLevel(Number(value));
 }
 export function coordinate(value: unknown): Coordinate {

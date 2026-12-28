@@ -14,7 +14,7 @@ The client computes the centered 3×3 neighborhood on entry and subtracts its lo
 
 For a player moving east from (0,0) to (1,0) with the first nine sectors cached, those three X=2 coordinates are the entire request body. Requests accept 1–9 unique coordinates in any order. Response recipes preserve request order. The server returns existing recipes unchanged and creates only requested recipes that do not exist.
 
-Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–100. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
+Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–1,000,000. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
 
 Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats and loot.
 
@@ -85,7 +85,7 @@ All seven content versions use the schema v1 envelope. Frontier recipes include 
 | `generator` | `"discovery-sites-v1"` |
 | `contentVersion` | `"frontier-v6"` on new inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
-| `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
+| `difficulty` | New sectors use `{level:0..1000000,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
 | `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
@@ -146,7 +146,7 @@ For the legacy field, use local coordinates u and v in [0, 1]. Blend the support
 
 ### Frontier v6 sector biome
 
-`terrain.biome` is a single number from 0 to 7. The order is meadow, forest, desert, ice, marsh, lava, ruins and rocky. An integer indicates one habitat. A fraction assigns that share of the Voronoi cell to the next habitat. For example, 1.25 gives 75% forest and 25% desert. The game clips the polygon once along a deterministic direction to match those areas. Each part is contiguous. The atlas shows the proportions by storage address. The game uses the Voronoi owner for ground, wildlife and exploration.
+`terrain.biome` is a single number from 0 to 7. The order is meadow, forest, desert, ice, marsh, lava, ruins and rocky. An integer indicates one habitat. A fraction assigns that share of the Voronoi cell to the next habitat. For example, 1.25 gives 75% forest and 25% desert. The game clips the polygon once along a deterministic direction to match those areas. Each part is contiguous. The atlas shows the proportions by storage address. The game uses the Voronoi owner for ground, wildlife and exploration. Each owner selects a fixed palette. Each habitat in that cell has one base color on both the ground and the explored map.
 
 At insertion, set (0, 0) to meadow. Else average the values of all known adjacent recipes, diagonals included. Without neighbors, start at 0 in the first ring and a uniform random value in [0, 7) farther away. Add uniform variation in [−1.65, +1.65), clamp to [0, 7] and snap to an integer when less than 0.20 away. Otherwise retain four decimal places. These values never rescale on later discoveries.
 

@@ -4,7 +4,8 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 6
+const VERSION := 7
+const MAX_LEVEL := preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL
 var old_chart := false
 var replacing := false
 const Training := preload("res://scripts/training.gd")
@@ -41,27 +42,27 @@ var yaw := PI / 4
 
 
 func max_health() -> int:
-	return 90 + level * 10 + training.bonus(2)
+	return 100 + training.bonus(2)
 
 
 func max_stamina() -> int:
-	return 95 + level * 5 + training.bonus(3) + (40 if style == 3 else 0)
+	return 100 + training.bonus(3) + (40 if style == 3 else 0)
 
 
 func power() -> int:
 	var item := inventory.held()
-	var base: int = training.bonus(0) + item.damage + maxi(0, level - 1) * 3 + [0, 7, 18][item.rank]
+	var base: int = training.bonus(0) + item.damage + [0, 7, 18][item.rank]
 	return roundi(base * 1.2) if style == 1 else base
 
 
 func defense() -> int:
-	return training.bonus(1) + maxi(0, level - 1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
+	return training.bonus(1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
 
 
-func learn(row: int, col: int) -> String:
+func learn(row: int, col: int, amount := 1) -> String:
 	var old_hp := max_health()
 	var old_energy := max_stamina()
-	var message := training.spend(level,row,col)
+	var message := training.spend(level,row,col,amount)
 	health += max_health()-old_hp
 	stamina += max_stamina()-old_energy
 	return message
@@ -69,6 +70,16 @@ func learn(row: int, col: int) -> String:
 
 func restore_stamina(amount: float) -> void:
 	stamina = minf(max_stamina(),stamina+amount)
+
+
+func heal(points: int) -> void:
+	if health*10 < max_health()*3:
+		points += roundi(points*training.effect(Training.TRIAGE)/100.0)
+	health = mini(max_health(),health+points)
+
+
+func berry_energy() -> int:
+	return training.effect(Training.FRUIT,55) + roundi(max_stamina()*training.effect(Training.REFRESH)/100.0)
 
 
 func consume(kind: String) -> String:
@@ -79,12 +90,17 @@ func consume(kind: String) -> String:
 		"Berries","Tonic":
 			if stamina >= max_stamina():
 				return "Full stamina."
-			restore_stamina(55 if kind == "Berries" else max_stamina())
+			restore_stamina(berry_energy() if kind == "Berries" else max_stamina())
+			if kind == "Tonic":
+				heal(roundi(max_health()*training.effect(Training.BREW)/100.0))
 		"Herbs","Bandage":
 			if health >= max_health():
 				return "Full health."
-			var heal := 55 if training.learned(Training.AID) else 35
-			health = mini(max_health(),health + (80 if kind == "Bandage" else heal))
+			if kind == "Bandage":
+				heal(training.effect(Training.DRESSING,80)+roundi(max_health()*training.effect(Training.MEDIC)/100.0))
+			else:
+				heal(training.effect(Training.AID,35)+roundi(max_health()*training.effect(Training.HERBALIST)/100.0))
+				restore_stamina(training.effect(Training.REMEDY))
 		"Repair kit":
 			if weapon < 0 or weapon_item.durability >= Inventory.DURABILITY[weapon_item.kind]:
 				return "Equip a worn weapon first."
@@ -119,6 +135,8 @@ func craft(index: int) -> String:
 			return "This weapon already has an element."
 	var name: String = RECIPES[index][0]
 	var output := {name:1} if index in [1,2,3,6] else {}
+	if name == "Bandage":
+		output[name] = training.effect(Training.STITCH,1)
 	if not inventory.exchange(RECIPES[index][1],output):
 		return "Check the ingredients and free bag space."
 	match index:
@@ -240,12 +258,23 @@ func experience(items: Dictionary, amount: int, drop := {}) -> String:
 	xp += amount
 	if amount > 0:
 		parts.append("+%d XP" % amount)
-	while xp >= target_xp():
-		xp -= target_xp()
-		level += 1
-		health = max_health()
-		stamina = max_stamina()
-		parts.append("Lv %d • +1 stat, +1 skill" % level)
+	# The XP required for n levels is 10*n*(2*level+n).
+	# Binary search keeps large rewards bounded and the calculation exact.
+	if xp >= target_xp():
+		var low := 0
+		var high := MAX_LEVEL-level
+		while low < high:
+			var n := (low+high+1)/2
+			if 10*n*(2*level+n) <= xp:
+				low = n
+			else:
+				high = n-1
+		xp -= 10*low*(2*level+low)
+		level += low
+		if level == MAX_LEVEL:
+			xp = mini(xp,target_xp()-1)
+		if low:
+			parts.append("Lv %d • +%d stat, +%d skill" % [level,low,low])
 	return "   ".join(parts)
 
 
@@ -273,8 +302,8 @@ func _read(number: int) -> Dictionary:
 			continue
 		if not data.changes is Dictionary or not data.get("reinforced", false) is bool:
 			continue
-		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, 1000000) \
-				or not Inventory._integer(data.health, 1, 30000000):
+		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, MAX_LEVEL) \
+				or not Inventory._integer(data.health, 1, 30000000) or not Inventory._integer(data.xp,0,9007199254740991):
 			continue
 		var storage := Inventory.new()
 		if not storage.restore(data):
@@ -282,10 +311,11 @@ func _read(number: int) -> Dictionary:
 		# Earlier death saves used level 0. Preserve any HP and stamina deficits.
 		if data.level == 0:
 			data.level = STARTING_LEVEL
-			data.health += 10
-			data.stamina += 5
+			if data.version < 7:
+				data.health += 10
+				data.stamina += 5
 		var progress := Training.new()
-		if data.version >= 5 and not progress.restore(data.get("training"),int(data.level)):
+		if data.version >= 5 and not progress.restore(data.get("training"),int(data.level),data.version < 7):
 			continue
 		data.training = progress
 		data.storage = storage
@@ -384,7 +414,7 @@ func _write_snapshot() -> bool:
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
 		"story": story.snapshot(),
-		"training": {"stats":training.stats, "paths":training.paths},
+		"training": training.snapshot(),
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "changes": changes,
 		"equipped": inventory.equipped, "pack": Inventory.snapshot(inventory.pack),

@@ -82,4 +82,4 @@ Keep SvelteKit 3, Svelte 5, Sveltewind, npm, Node and Mongoose. Preserve the v1 
 
 ## Decisions outside this delivery
 
-The first difficulty policy uses a bounded level of 1–100 and the first successful insert per coordinate. See [the API contract](api.md) for versioned features and terrain. Further balancing, content review, hosting, accounts, community submissions and multiplayer remain open. The game owns local caches, saves, rendering, movement and offline enforcement.
+The first difficulty policy uses a bounded level of 0–1,000,000 and the first successful insert per coordinate. See [the API contract](api.md) for versioned features and terrain. Further balancing, content review, hosting, accounts, community submissions and multiplayer remain open. The game owns local caches, saves, rendering, movement and offline enforcement.

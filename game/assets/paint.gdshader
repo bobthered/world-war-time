@@ -3,7 +3,6 @@ render_mode unshaded, cull_disabled;
 
 // glTF stores linear vertex colors. Compatibility renders to an sRGB target.
 varying vec3 world_position;
-varying float foliage;
 uniform vec3 traveler;
 uniform vec2 lamps[4];
 uniform int lamp_count;
@@ -15,9 +14,6 @@ uniform bool frost = false;
 
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Select a stable autumn palette from the tree's orientation and size.
-	// Only canopy vertices reach five metres in model space.
-	foliage = VERTEX.y > 5.0 ? fract(abs(MODEL_MATRIX[0].x) * 12.43) : 0.0;
 }
 
 void fragment() {
@@ -25,16 +21,11 @@ void fragment() {
 	if (cloth.a > 0.5 && paint.b > paint.r * 0.55) { paint = cloth.rgb * max(0.12, length(paint)); }
 	if (resource_tint.a > 0.5) { paint = resource_tint.rgb * (0.41 + length(paint)); }
 	if (frost) { paint = vec3(0.04, 0.39, 0.85) * (0.15 + 1.6 * max(paint.r, paint.b)); }
-	if (foliage > 0.0 && paint.r > 0.12) {
-		if (foliage > 0.82) {
-			paint = vec3(paint.r * 0.61, paint.g * 0.55, paint.b + paint.r * 0.19);
-		} else if (foliage > 0.60) {
-			paint = vec3(paint.r * 1.06, paint.g * 1.2 + paint.r * 0.28, paint.b * 0.55);
-		}
-	}
+	// A sector's vegetation keeps the palette of the ground beneath it.
+	// Brightness still comes from the model's hand-painted facets.
 	if (land_tint.a > 0.5) {
 		float lightness = max(paint.r,max(paint.g,paint.b));
-		paint = mix(paint, (land_tint.rgb + vec3(0.08))*lightness*1.8, 0.45);
+		paint = land_tint.rgb * (0.32 + 1.25*lightness);
 	}
 	vec3 relative = world_position - traveler;
 	vec3 view_offset = mat3(VIEW_MATRIX) * relative;

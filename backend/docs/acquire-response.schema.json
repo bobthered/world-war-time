@@ -288,7 +288,7 @@
           ],
           "properties": {
             "level": {
-              "type": "integer", "minimum": 0, "maximum": 100
+              "type": "integer", "minimum": 0, "maximum": 1000000
             },
             "policy": {
               "enum": ["fixed-prototype", "discoverer-v1"]

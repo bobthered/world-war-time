@@ -2,6 +2,7 @@ extends RefCounted
 ## Plan discovery in API metres. Godot's -Z points north and +X points east.
 const METRES := 800
 const LIMIT := 1000000
+const MAX_LEVEL := 1_000_000
 
 
 static func coordinate(position: Vector3, origin: Vector2i) -> Vector2i:

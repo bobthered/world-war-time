@@ -115,9 +115,7 @@ func _tile(key: Vector2i) -> Texture2D:
 		var px := x * RES
 		var py := (Chart.SIDE - 1 - y) * RES
 		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
-		# Match the legend across terrain palette changes within a habitat.
-		var tone: Color = regions.colors[(kind-Chart.LAND) / 8 * 8] if kind >= Chart.LAND else COLORS[kind]
-		tone = tone.darkened((seed_value % 5) * 0.024)
+		var tone: Color = regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind]
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:
 			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
@@ -136,14 +134,6 @@ func _tile(key: Vector2i) -> Texture2D:
 			image.fill_rect(Rect2i(px, py + seed_value % 4, 3, 1), Color("54b6bb"))
 		elif kind == Chart.TRAIL:
 			image.fill_rect(Rect2i(px, py + 3, 3, 1), tone.darkened(0.13))
-		elif seed_value % 3 == 0:
-			var tint := tone.lightened(0.24)
-			if kind == Chart.FOREST or (kind-Chart.LAND)/8 == 1:
-				image.fill_rect(Rect2i(px, py + 2, 3, 1), tone.darkened(0.33))
-				image.set_pixel(px + 1, py + 1, tint)
-			else:
-				image.set_pixel(px + 2, py + 1, tint)
-				image.set_pixel(px, py + 2, tint)
 	textures[key] = ImageTexture.create_from_image(image)
 	symbols[key] = icons
 	return textures[key]
@@ -270,6 +260,7 @@ func _frame() -> void:
 	_text(183,431,"Gate",HUD.PAPER)
 	for i in 8:
 		var x := 18+i*78
-		_box(x,451,10,10,regions.colors[i*8])
+		for palette in 8:
+			_box(x+3*(palette%4),451+5*(palette/4),3,5,regions.colors[i*8+palette])
 		_text(x+14,461,regions.TYPES[i].capitalize(),HUD.PAPER,12)
 	_text(560,431,"Slot %d" % slot,HUD.GOLD,13)

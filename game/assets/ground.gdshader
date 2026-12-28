@@ -2,6 +2,17 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform int lots = 3;
+uniform int site_count = 0;
+uniform vec2 sites[9];
+uniform vec4 cuts[9];
+uniform vec4 lower[9];
+uniform vec4 upper[9];
+varying vec2 local_metres;
+
+void vertex() {
+	local_metres = vec2(VERTEX.x,-VERTEX.z);
+}
+
 // Periodic cell noise keeps the dapple and paving continuous at sector edges.
 float hash_cell(vec2 p, float period) {
 	vec3 v = fract(mod(p, period).xyx * vec3(0.1031, 0.11369, 0.13787));
@@ -22,15 +33,36 @@ void fragment() {
 	vec2 p = UV;
 	float dapple = noise(p, 4.0) * 0.56 + noise(p, 1.0) * 0.31 + noise(p, 0.25) * 0.13;
 	float bands = floor(6.0 * dapple) / 6.0;
-	// RGB is a blended terrain palette. Alpha weights lava, UV2 ice and ruins.
-	vec3 tone = COLOR.rgb * (0.64 + bands * 0.64);
+	vec3 tone = COLOR.rgb;
+	float lava = COLOR.a;
+	float ice = UV2.x;
+	float ruins = UV2.y;
+	if (site_count > 0) {
+		int owner = 0;
+		float nearest = 1e10;
+		for (int i=0; i<site_count; i++) {
+			vec2 offset = local_metres - sites[i];
+			float d = dot(offset,offset);
+			if (d < nearest) {
+				owner = i;
+				nearest = d;
+			}
+		}
+		vec4 line = cuts[owner];
+		vec4 region = dot(line.xy,local_metres) > line.z ? upper[owner] : lower[owner];
+		tone = region.rgb;
+		ice = float(region.a == 3.0);
+		ruins = float(region.a == 6.0);
+		lava = float(region.a == 5.0);
+	}
+	tone *= 0.80 + bands * 0.42;
 	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
-	tone = mix(tone, ember, COLOR.a * seam);
-	tone = mix(tone, vec3(0.84,0.97,1.0), UV2.x * (0.12 + seam*0.8));
+	tone = mix(tone, ember, lava * seam);
+	tone = mix(tone, vec3(0.84,0.97,1.0), ice * (0.12 + seam*0.8));
 	vec2 joint = abs(fract(p*0.53 + vec2(0.5*floor(p.y*0.53),0.0))-0.5);
-	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*UV2.y; }
+	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*ruins; }
 
 	// Winding footpaths widen into a stone compass around each landmark.
 	vec2 turn = bend * sin(p.yx * (TAU / 200.0)) * smoothstep(vec2(40.0),vec2(120.0),abs(p.yx));
@@ -51,8 +83,8 @@ void fragment() {
 		if (ripple > 0.86) { tone = vec3(0.53,0.94,0.89); }
 		if (bank > -0.43) { tone = vec3(0.17,0.67,0.72); }
 		if (bank > -0.15) { tone = vec3(0.59,0.86,0.74); }
-		tone = mix(tone,vec3(0.48,0.81,0.95),UV2.x*0.6);
-		tone = mix(tone,ember * (0.6+ripple*0.62),COLOR.a);
+		tone = mix(tone,vec3(0.48,0.81,0.95),ice*0.6);
+		tone = mix(tone,ember * (0.6+ripple*0.62),lava);
 		if (bank > 0.0) { tone = mix(vec3(0.31,0.29,0.37),vec3(0.71,0.61,0.45),bands); }
 	}
 	// The settlement track connects the doors back to the main paths.
