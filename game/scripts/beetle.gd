@@ -6,6 +6,13 @@ const FORMS := {"beetle":MODEL,"wolf":WOLF,"jack":preload("res://assets/jack.glb
 	"hart":preload("res://assets/hart.glb"),"kite":preload("res://assets/kite.glb"),
 	"toad":preload("res://assets/toad.glb")}
 var species := ""
+var habitat := ""
+var signature := preload("res://scripts/signature.gd").new()
+var signature_name := ""
+var effect := ""
+var hue := Color.WHITE
+var moves: Array = []
+var hovering := false
 const MAX_HP := 44
 const REACH := 2.3
 
@@ -55,7 +62,7 @@ const CHAINS := {
 	"lift":["step","rush","step","rush","rush"],
 	"well":["fan","dive","burrow","fan"]
 }
-const DURATIONS := {"snap":0.16,"rush":0.43,"step":0.3,"fan":0.12,"jump":0.46,"burrow":0.64,"dive":0.52}
+const DURATIONS := {"snap":0.16,"rush":0.43,"step":0.3,"retreat":0.25,"fan":0.12,"jump":0.46,"burrow":0.64,"dive":0.52}
 var pattern := ""
 var move := ""
 var index := 0
@@ -90,7 +97,20 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	collision_layer = 2
 	collision_mask = 1
 	species = profile.get("name","Wolf" if wolf else ("Rime beetle" if behavior == "volley" else "Ember beetle"))
-	body = FORMS[profile.get("model", "wolf" if wolf else "beetle")].instantiate()
+	if profile.has("mesh"):
+		habitat = profile.habitat
+		effect = profile.effect
+		hue = Color(profile.color)
+		pattern = profile.model
+		moves = profile.sequence
+		signature_name = moves[1]
+		hovering = signature_name in ["flight","spiral","swarm","wake","eclipse","orbit","lance","hex","flutter"]
+		body = Node3D.new()
+		var shell := MeshInstance3D.new()
+		shell.mesh = profile.mesh
+		body.add_child(shell)
+	else:
+		body = FORMS[profile.get("model", "wolf" if wolf else "beetle")].instantiate()
 	if behavior == "volley":
 		paint.set_shader_parameter("frost", true)
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
@@ -115,7 +135,7 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	signal_ring.hide()
 	add_child(signal_ring)
 	bar = Sprite3D.new()
-	bar.position.y = 2.32 if wolf else 2.0
+	bar.position.y = 3.1 if habitat else (2.32 if wolf else 2.0)
 	bar.pixel_size = 1.0 / 12.0
 	bar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -227,10 +247,11 @@ func _signal() -> void:
 
 
 func _length() -> int:
-	return CHAINS[pattern].size() + (1 if tough and health * 2 <= max_hp else 0)
+	return (moves.size() if moves else CHAINS[pattern].size()) + (1 if tough and health * 2 <= max_hp else 0)
 
 
 func _expose(seconds: float) -> void:
+	signature.clear()
 	index = 0
 	cycle += 1
 	move = ""
@@ -284,6 +305,7 @@ func damage(amount: int, away: Vector3, element := "") -> bool:
 
 
 func _die(away: Vector3) -> void:
+	signature.clear()
 	remove_from_group("enemies")
 	collision_layer = 0
 	velocity = Vector3.ZERO
@@ -330,7 +352,7 @@ func _mark(radius: float) -> void:
 
 
 func _windup(to_player: Vector3, world: Node3D) -> void:
-	var sequence: Array = CHAINS[pattern]
+	var sequence: Array = moves if moves else CHAINS[pattern]
 	move = sequence[index] if index < sequence.size() else ("rush" if wolf else "dive")
 	aim = to_player.normalized() if to_player.length() > 0.01 else Vector3.FORWARD
 	landed = false
@@ -338,8 +360,15 @@ func _windup(to_player: Vector3, world: Node3D) -> void:
 	var quicker := minf(0.14,maxi(0,level-1)*0.009)
 	var first := index == 0
 	windup = maxf(0.26,(preparation if first else 0.45) - quicker)
+	if move == signature_name:
+		windup = maxf(0.56,preparation+0.11-quicker)
+		duration = signature.prepare(self,move,aim,to_player.length(),hue,world)
+		return
 	duration = DURATIONS[move]
 	match move:
+		"retreat":
+			aim = -aim
+			windup = 0.14
 		"step":
 			windup = 0.12
 			aim = aim.rotated(Vector3.UP,1.35 if cycle%2 == 0 else -1.35)
@@ -363,7 +392,23 @@ func impact_radius() -> float:
 	return 3.3 if tough else 2.45
 
 
+func signature_hit(target: CharacterBody3D, direction: Vector3) -> void:
+	if landed or target.invulnerable > 0 or not target.controls_enabled:
+		return
+	var hp: int = target.journey.health
+	target.hit(attack,direction,null,true)
+	if target.journey.health >= hp or not target.controls_enabled:
+		return
+	landed = true
+	if effect == "rebloom":
+		health = mini(max_hp,health+ceili(max_hp*0.22))
+		_health_bar()
+	else:
+		target.affliction(effect,direction)
+
+
 func _finish() -> void:
+	signature.clear()
 	if marker:
 		marker.hide()
 	body.position.y = 0
@@ -379,7 +424,7 @@ func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
 	var distance := offset.length()
 	var hit := false
 	match move:
-		"step": velocity = aim * 13
+		"step","retreat": velocity = aim * 13
 		"fan":
 			if not landed:
 				_volley()
@@ -398,6 +443,11 @@ func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
 			else:
 				body.position.y = -1.8 if fraction < 0.78 else -1.8*(1.0-fraction)/0.22
 			hit = fraction == 1.0 and (offset-velocity*delta).length() <= impact_radius()
+		_:
+			if move == signature_name:
+				signature.tick(delta,self,world)
+				body.rotation.y = atan2(aim.x,aim.z)+TAU*fraction
+				body.position.y = sin(PI*fraction)*0.51
 	charge = maxf(0,charge-delta)
 	if hit and not landed and world.clear_path(global_position,target.global_position):
 		landed = true
@@ -429,7 +479,8 @@ func tick(delta: float, world: Node3D) -> void:
 	chilled = maxf(0,chilled-delta)
 	cooldown = maxf(0,cooldown-delta)
 	stagger = maxf(0,stagger-delta)
-	if not warden and (distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17)):
+	var outside: bool = not habitat.is_empty() and distance < 23 and world.habitat_at(target.global_position) != habitat
+	if not warden and (outside or distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17)):
 		if alerted:
 			_expose(0)
 			stagger = 0
@@ -457,7 +508,10 @@ func tick(delta: float, world: Node3D) -> void:
 			velocity = -offset.normalized()*speed
 	elif alerted:
 		var range_limit := 10.0 if behavior in ["volley","swoop","ambush","bound"] else (6.5 if wolf else 2.0)
-		if tough or index > 0 or distance <= range_limit:
+		if moves:
+			range_limit = {"snap":2.25,"rush":7.6}.get(moves[0],9.5)
+		var approach := index == 1 and signature_name in ["shell","wheel","cleave","burst"] and distance > 3.65
+		if not approach and (tough or index > 0 or distance <= range_limit):
 			_windup(offset,world)
 		else:
 			var flank := offset.normalized().rotated(Vector3.UP, sin(phase*6)*0.4)
@@ -467,6 +521,8 @@ func tick(delta: float, world: Node3D) -> void:
 		velocity = (homeward+route).limit_length(3.6)
 	if velocity.length_squared() > 0.01 and stagger == 0:
 		body.rotation.y = atan2(velocity.x,velocity.z)
+	if hovering and windup == 0 and charge == 0:
+		body.position.y = sin(phase*4)*0.14
 	body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06*sin(phase*5)
 	body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
 	for wing in wings:
@@ -477,7 +533,7 @@ func tick(delta: float, world: Node3D) -> void:
 	var previous := global_position
 	move_and_slide()
 	var height: float = world.height_at(global_position)
-	if is_nan(height):
+	if is_nan(height) or (not habitat.is_empty() and world.habitat_at(global_position) != habitat):
 		global_position = previous
 	else:
 		global_position.y = height

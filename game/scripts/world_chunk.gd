@@ -62,6 +62,8 @@ const STARTER := {
 	"kite":{"model":"kite","behavior":"swoop","biome":"heath","name":"Glass kite","notice":14,"speed":4.7},
 	"toad":{"model":"toad","behavior":"ambush","biome":"fen","name":"Miretoad","notice":12,"speed":3.4}
 }
+var assets: Dictionary
+var waiting_pack := ""
 var wildlife := STARTER
 var dais: Mesh
 
@@ -69,12 +71,13 @@ var dais: Mesh
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
 		history: Dictionary, neighborhood := {}, materials := {}) -> void:
+	assets = content
 	palettes = materials
 	nearby = neighborhood
 	changes = history
 	prefix = "%d,%d/" % [key.x, key.y]
-	regional = recipe.contentVersion == "frontier-v5"
-	field = Terrain.new(key, recipe, content.regions if regional else Terrain.Regions.STARTER)
+	regional = recipe.contentVersion in ["frontier-v5","frontier-v6"]
+	field = Terrain.new(key, recipe, content.regions if regional else Terrain.Regions.STARTER, nearby)
 	paint = material
 	var local := Vector2i(posmod(field.start.x, 800), posmod(field.start.y, 800))
 	base = Vector2(local) - Vector2(400, 400)
@@ -83,7 +86,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	area = Vector2i(recipe.coordinate.x,recipe.coordinate.y)
 	sector_seed = recipe.seed
 	frontier = recipe.contentVersion != "prototype-v1"
-	modern = recipe.contentVersion in ["frontier-v4","frontier-v5"]
+	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
 	if frontier:
 		houses.clear()
@@ -102,9 +105,9 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground.set_shader_parameter("lots", houses.size())
 		if modern:
 			wildlife = content.wildlife
-		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5"]:
+		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
 			roster = content.enemies
-		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"]:
+		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
 			if town:
 				bank_mesh = content.bank
 			if has_relic:
@@ -495,21 +498,38 @@ func _wildlife() -> void:
 	var ranged := not roster.is_empty() and not in_village and not _owns(pond) and posmod((prefix + sector_seed).hash(), 3) == 0
 	var kind := "fang" if predator else ("rime" if ranged else "ember")
 	var id: String = prefix + ("wolf" if predator else kind)
-	if area != Vector2i.ZERO or (base+p).length() > 40:
-		kind = species_at(field.regions.habitat(p),posmod(prefix.hash(),4))
-	if not water(base+p):
+	if water(base+p):
+		return
+	if area == Vector2i.ZERO and (base+p).length() <= 40:
 		_enemy(p,id,kind)
+		return
+	var family := field.regions.habitat(p)
+	var bank := "fauna-"+family
+	if assets.has("bestiary") and assets.has(bank):
+		# Mixing the seed prevents rows of coordinates from sharing low hash bits.
+		var selector := RandomNumberGenerator.new()
+		selector.seed = (sector_seed+prefix+"/species").hash()
+		var profile := species_at(assets,family,selector.randi())
+		_enemy(p,id,profile.model,profile)
+	else:
+		waiting_pack = bank
+		# A previously cached sector can still be played before its first pack download.
+		var fallback: Dictionary = {"meadow":"jack","forest":"hart","desert":"kite","ice":"rime",
+			"marsh":"toad","lava":"ember","rocky":"fang"}
+		if fallback.has(family) and (fallback[family] != "rime" or roster.has("rime")):
+			_enemy(p,id,fallback[family])
 
 
-func species_at(habitat: String, roll: int) -> String:
-	var definitions := field.regions.catalog if field else Terrain.Regions.STARTER
-	var choices: Array = definitions.spawns[habitat]
-	var kind: String = choices[roll % choices.size()]
-	return "fang" if kind == "rime" and not roster.has("rime") else kind
+static func species_at(content: Dictionary, family: String, roll: int) -> Dictionary:
+	var group: Array = content.bestiary[family]
+	var profile: Dictionary = group[posmod(roll,group.size())].duplicate()
+	profile.mesh = content["fauna-"+family][profile.model]
+	profile.habitat = family
+	return profile
 
 
-func _enemy(p: Vector2, id: String, kind: String) -> void:
-	var fanged := kind in ["fang","hart"]
+func _enemy(p: Vector2, id: String, kind: String, profile := {}) -> void:
+	var fanged: bool = profile.get("fanged",kind in ["fang","hart"])
 	if changes.has(id + "/unclaimed"):
 		loot_chest(p, id, changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang")))
 	elif not changes.has(id):
@@ -522,7 +542,7 @@ func _enemy(p: Vector2, id: String, kind: String) -> void:
 			return
 		var foe := Beetle.new()
 		var level := int(nearby[owner].difficulty.level) if nearby.has(owner) else danger
-		foe.setup(id, point, shell, level, fanged, roster.get(kind,wildlife.get(kind,{})))
+		foe.setup(id, point, shell, level, fanged, profile if profile else roster.get(kind,wildlife.get(kind,{})))
 		add_child(foe)
 
 

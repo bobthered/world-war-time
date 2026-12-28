@@ -110,6 +110,9 @@ func _enter(next: Journey) -> void:
 		arena = null
 	book.hide()
 	journey = next
+	if journey.old_chart:
+		journey.chart.recolor(cache)
+		journey.old_chart = false
 	save_blocked = false
 	remember_slot = true
 	started = false
@@ -189,7 +192,11 @@ func _plan() -> void:
 	$Mist.visible = false
 	for key in chunks.keys():
 		var d: Vector2i = (key - center).abs()
-		if maxi(d.x, d.y) > RADIUS:
+		var existing := chunks[key] as Chunk
+		var region_data := existing.field.regions
+		var newly_ready := region_data.missing.keys().any(func(p):return cache.ready_at(p))
+		var upgraded := cache.content.has("bestiary") and cache.content.has(existing.waiting_pack)
+		if maxi(d.x, d.y) > RADIUS or newly_ready or upgraded:
 			chunks[key].queue_free()
 			chunks.erase(key)
 	if not cache.ready_at(sector) or not cache.ready_at(Discovery.coordinate(player.position,origin)):
@@ -680,6 +687,14 @@ func _physics_process(delta: float) -> void:
 		enemy.tick(delta, self)
 		if respawn:
 			break
+
+
+func habitat_at(pos: Vector3) -> String:
+	var chunk: Chunk = chunks.get(_key(pos,origin))
+	if not chunk:
+		return ""
+	var local := pos-chunk.position
+	return chunk.field.regions.habitat(Vector2(local.x,-local.z))
 
 
 func height_at(pos: Vector3) -> float:

@@ -263,6 +263,11 @@ def wall(m,x,y):
 
 
 import sys
+if "--bestiary" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("bestiary.py")), init_globals=globals())
+    sys.exit(0)
+
 if "--landscapes" in sys.argv:
     import runpy
     runpy.run_path(str(Path(__file__).with_name("landscapes.py")), init_globals=globals())

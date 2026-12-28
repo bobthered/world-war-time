@@ -31,6 +31,9 @@ var invulnerable := 0.0
 var recovery := 0.0
 var impulse := Vector3.ZERO
 var exhausted := false
+var snared := 0.0
+var frost := 0.0
+var scorched := 0.0
 var idle := 0.0
 var hand: Node3D
 var tools: Array[Node3D] = []
@@ -105,6 +108,9 @@ func stop_action() -> void:
 	invulnerable = 0
 	recovery = 0
 	exhausted = false
+	snared = 0
+	frost = 0
+	scorched = 0
 	model.visible = true
 	_pose(0, false)
 
@@ -174,7 +180,31 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		fallen.emit()
 
 
+func affliction(effect: String, push: Vector3) -> void:
+	# Only an unavoided signature can apply its effect. A roll stays available.
+	match effect:
+		"snare": snared = 1.45
+		"gust": impulse = push*19
+		"chill": frost = 2.4
+		"siphon": journey.stamina = maxf(0,journey.stamina-27)
+		"ignition": scorched = 2.5
+		"gravity": impulse = -push*15
+		"rupture":
+			guarding = false
+			guard_delay = 1.6
+			parry_time = 0
+
+
 func _actions(delta: float, walking: bool) -> float:
+	snared = maxf(0,snared-delta)
+	frost = maxf(0,frost-delta)
+	if scorched > 0:
+		var previous := scorched
+		scorched = maxf(0,scorched-delta)
+		if roll_time > 0:
+			scorched = 0
+		elif floori(previous) != floori(scorched):
+			journey.health = maxi(1,journey.health-6)
 	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack"):
 		wait_for_release = false
 	counter_time = maxf(0,counter_time-delta)
@@ -204,6 +234,8 @@ func _actions(delta: float, walking: bool) -> float:
 	var roll_cost := 17 if journey.training.learned(Training.ROLL) else 23
 	if buffered == "roll" and roll_time == 0 and swing_time <= swing_length*0.45 and _spend(roll_cost):
 		roll_time = ROLL_DURATION
+		snared = 0
+		scorched = 0
 		swing_time = 0
 		chopping = false
 		invulnerable = maxf(invulnerable,0.33)
@@ -233,7 +265,7 @@ func _actions(delta: float, walking: bool) -> float:
 		if journey.stamina >= roll_cost + 10*delta and _spend(10.0 * delta):
 			return SPRINT_SPEED
 		exhausted = true
-	if recovery <= 0:
+	if recovery <= 0 and frost <= 0:
 		journey.restore_stamina(delta*(44 if journey.training.learned(Training.BREATH) else 32))
 	return 2.6 if swing_time > 0 else SPEED
 
@@ -256,6 +288,8 @@ func _physics_process(delta: float) -> void:
 			if not controls_enabled:
 				return
 			speed = _actions(delta, input != Vector2.ZERO)
+			if snared > 0 and roll_time <= 0:
+				speed *= 0.46
 			if not controls_enabled:
 				return
 			if roll_time > 0:

@@ -72,7 +72,7 @@ The download route checks the media type, size and digest against the approved [
 
 ## Recipe structure
 
-All six content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
+All seven content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. Frontier v6 uses one number, `terrain.biome`, in place of both weight tables. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -83,21 +83,23 @@ All six content versions use the schema v1 envelope. Frontier recipes include `f
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v5"` on new inserts. Existing prototype and frontier v1–v4 records remain unchanged. |
+| `contentVersion` | `"frontier-v6"` on new inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
 | `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5 and `regions` in v5 |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
-| `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 and v5 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
-| `npcs`, `enemies`, `quests` | Frontier v4 and v5 have a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Frontier v5 towns also list `lamp-wick`. Both use the enemy and wildlife catalogs. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
+| `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 through v6 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
+| `npcs`, `enemies`, `quests` | Frontier v4 through v6 have a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Frontier v5 and v6 towns also list `lamp-wick`. V6 lists the seven legacy enemy IDs followed by the 32 or 64 model IDs for its habitats. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
-Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v5 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 through v5 require `enemies/1` (JSON). Frontier v4 and v5 also require `wildlife/1` (JSON). Frontier v5 adds `regions/1` (JSON). The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v6 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 through v6 require `enemies/1` (JSON). Frontier v4 through v6 also require `wildlife/1` (JSON). Frontier v5 and v6 also use `regions/1` (JSON). V6 adds `bestiary/1` and the GLB packs for its one or two habitats. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
 
 ### Enemy definitions
+
+`GET /api/assets/bestiary/1` returns the [roaming catalog](../content/bestiary-1.json). Each of the eight habitat keys maps to 32 profiles with a unique name, mesh ID, four-move sequence, hit effect, tint, stat group and combat parameters. The second move names a ground pattern. Godot interprets these patterns and hit effects locally. `GET /api/assets/fauna-<family>/1` returns 32 named meshes in one GLB, for example `/api/assets/fauna-marsh/1`. A v6 recipe has at most ten asset references. An acquisition envelope has at most sixteen distinct assets. Older recipes keep their original references. The client may cache optional packs matching those sectors.
 
 `GET /api/assets/wildlife/1` returns the [habitat catalog](../content/wildlife-1.json). Each species has a `biome`, a display name and the combat fields below. The client implements bound, gore, swoop and ambush behaviors for the Sunjack, Thornhart, Glass kite and Miretoad respectively.
 
@@ -126,7 +128,7 @@ elevation = sum(w * site.elevation) / sum(w)
 
 For a small evaluator test, take p=(0,0), radius 1000 m and just two contributing sites. Place a meadow at (0,0) with elevation 2 and forest at (600,0) with elevation 6. Any sites at or beyond 1000 m contribute zero. The two raw weights are 1 and 0.64⁴. Expect meadow 0.856331426843, forest 0.143668573157, heath 0 and elevation 2.574674292629 m. This is an arithmetic example. A persisted v1 recipe includes all 64 support cells.
 
-Iterate sites in ascending string-ID order, as stored. Blend independent categorical weights; never interpolate numeric biome IDs. The finite-support kernel and its vanishing derivatives at its support boundary create smooth blends and gentle terrain. Render the mixed weights continuously; choosing only the maximum-weight biome would introduce hard visual transitions.
+Iterate sites in ascending string-ID order, as stored. Blend the original categorical weights independently. The finite-support kernel and its vanishing derivatives at its support boundary create smooth blends and gentle terrain. Keep this support field separate from the sector biome below.
 
 All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. The map's thin grid lines are inspection overlays.
 
@@ -134,13 +136,21 @@ All sites influencing a shared edge or corner occur in both recipes, with identi
 
 For the first insert, take the arithmetic mean of each named share across known neighbors one sector away, including diagonals and winners of earlier inserts in this batch. Use the center sample for a neighbor that predates mixtures. With no neighbors, use the published weights. Add independent uniform variation in [−0.20, +0.20) to each share, floor at zero and divide by their sum. The stored `terrain.mix` contains meadow, forest, heath and fen floats summing to one. Existing sectors never recalculate their mix.
 
-In both renderers, use local coordinates u and v in [0, 1]. Blend the support field toward the stored mix with influence `(16 u (1−u) v (1−v))²`. The sector center has the exact mix. The influence and its slope vanish on all four edges. Elevation keeps the original kernel everywhere.
+For the legacy field, use local coordinates u and v in [0, 1]. Blend the support field toward the stored mix with influence `(16 u (1−u) v (1−v))²`. The sector center has the exact mix. The influence and its slope vanish on all four edges. Elevation keeps the original kernel everywhere.
 
 ### Frontier v5 regional shares
 
 `terrain.regions` stores normalized floats for meadow, forest, desert, ice, marsh, lava, ruins and rocky. Average each key across known adjacent recipes, diagonals included. With no neighbors start at 1/8 per key. For older neighbors, split meadow equally between meadow and desert, forest between forest and ruins, fen between marsh and ice, heath between rocky and lava. Use the original center sample when `mix` is absent. Add independent variation in [−0.105, +0.105) per key, clamp at zero and normalize. Compute these shares only on insertion.
 
-`GET /api/assets/regions/1` supplies [eight palette names, eight colors per family and roaming species](../content/regions-1.json). In Godot, global coordinates select neighboring patches. Their relative influence reflects the regional shares in the interior and the original support field at the edge. The atlas continues to display the four base weights. Existing recipes require no new download.
+`GET /api/assets/regions/1` supplies [eight palette names, eight colors per family and legacy spawn tables](../content/regions-1.json).
+
+### Frontier v6 sector biome
+
+`terrain.biome` is a single number from 0 to 7. The order is meadow, forest, desert, ice, marsh, lava, ruins and rocky. An integer indicates one habitat. A fraction assigns that share of the Voronoi cell to the next habitat. For example, 1.25 gives 75% forest and 25% desert. The game clips the polygon once along a deterministic direction to match those areas. Each part is contiguous. The atlas shows the proportions by storage address. The game uses the Voronoi owner for ground, wildlife and exploration.
+
+At insertion, set (0, 0) to meadow. Else average the values of all known adjacent recipes, diagonals included. Without neighbors, start at 0 in the first ring and a uniform random value in [0, 7) farther away. Add uniform variation in [−1.65, +1.65), clamp to [0, 7] and snap to an integer when less than 0.20 away. Otherwise retain four decimal places. These values never rescale on later discoveries.
+
+For old records, use meadow at the origin and the dominant regional share elsewhere. When only the original four shares exist, map meadow, forest, heath and fen to 0, 1, 7 and 4 respectively. When shares are absent, count stored support sites in each category. Resolve ties in catalog order. The projection is read-only. No legacy recipe, placement or edge data is rewritten.
 
 ### Storage and traversal
 

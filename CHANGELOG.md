@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Added 256 biome-exclusive roaming enemies built in Blender. Each has a four-move sequence and a distinctive timed ground attack. Added downloadable model packs, an illustrated field guide and automated checks across the full roster.
+- Replaced small habitat patches with a single floating-point value per new sector. The game and management atlas now agree on one or two contiguous habitats per sector. Updated the project rules and preserved older recipes. Existing maps recolor explored land without revealing any new ground.
+
 - Introduced 64 landscape variants across meadow, forest, desert, ice, marsh, lava, ruins and rocky terrain. Frontier v5 stores new regional shares and publishes palettes and habitat rosters. Earlier sectors remain readable offline.
 - Added a stat point and a separate skill point per level, four skill paths, faster combat and movement, buffered dodges, visual enemy cues, stamina berries and touch controls.
 - Added eight gathering tiers, weapon quality with halving odds and elemental effects, field recipes, repairs, upgrades and the lamplighter delivery. Added illustrated guides and checks for persistence, boundary continuity, combat, crafting, odds and phone navigation.

@@ -62,7 +62,7 @@
 - The client may procedurally generate terrain detail, grass, road appearance, hills, and decoration under reproducible rules and placement constraints.
 - Do not allow generated obstacles or terrain to invalidate required routes, entrances, or quest destinations.
 - Biomes, NPCs, enemies, quests, and other predefined content have weighted probabilities, including rare content.
-- Represent a sector's biome mixture with floating-point shares for named biomes. Average the shares of known adjacent sectors, including diagonals, add positive or negative random variation, clamp and normalize. Keep existing mixtures permanent. Preserve old readers and shared edges.
+- Store one floating-point biome value per sector. Average known adjacent values, including diagonals, add positive or negative random variation and clamp. Represent at most two biomes in contiguous areas within a sector. Keep existing recipes permanent and preserve old readers and shared edges.
 - Visible biome boundaries should not expose the square storage grid. Regions can be designed independently of quadrant addressing.
 - New generation must honor previously established neighbor edges and corners without altering existing quadrants. Include connectivity and terrain continuity in validation.
 - Perlin noise, wave function collapse, and other algorithms are candidates, not mandated choices.

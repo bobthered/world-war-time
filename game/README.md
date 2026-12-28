@@ -26,7 +26,7 @@ Godot exports a single-threaded WebGL build. The game stays at 640×480 and the 
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v5. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v6. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
@@ -166,19 +166,17 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 ### Biomes and wildlife
 
-Eight habitats each have eight palettes called Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Watch the location name and the ground change as you walk. You can cross several habitats within a sector. Lava fissures and icy ground are visual features. Water still requires a crossing. Roaming wildlife follows the habitat, while the starter beetles, bounty wolf and quest encounters have fixed sites.
+Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The ground blends across the divide. Each sector uses one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. The map uses one legend color per biome across all eight palettes.
 
-| Meadow · Ember beetle and Sunjack | Forest · Wolf and Thornhart |
-| --- | --- |
-| ![Dawn Meadow](docs/meadow.png) | ![Dusk Forest](docs/forest.png) |
-| **Desert · Sunjack and Glass kite** | **Ice · Rime beetle and wolf** |
-| ![Ash Desert](docs/desert.png) | ![Iris Ice](docs/ice.png) |
-| **Marsh · Miretoad** | **Lava · Ember beetle and Glass kite** |
-| ![Iris Marsh](docs/marsh.png) | ![Jade Lava](docs/lava.png) |
-| **Ruins · Glass kite and Thornhart** | **Rocky · Thornhart and wolf** |
-| ![Pale Ruins](docs/ruins.png) | ![Pale Rocky](docs/rocky.png) |
+**Continue** keeps the same playthrough. Older sectors use their strongest recorded habitat, with meadow at the origin. Previously explored land is recolored once. Unexplored ground stays hidden.
 
-A Sunjack leaps, flanks and leaps again. A Thornhart circles before rushing and snapping. A Glass kite fires a spread and dives. A Miretoad erupts from below, snaps and fires a spread. Rime beetles strafe between volleys.
+![Example of an explored four-sector loop with meadow, desert and rocky ground](docs/sector-route.png)
+
+This test traced a synthetic loop through an older world. Both eastern sectors show desert. The return leg passes through rocky terrain before reaching meadow.
+
+The [illustrated field guide](BESTIARY.md) lists 256 roaming enemies, 32 per biome. Leave the starting village and follow a road to find them. They stay in their native habitat. The starter beetles, bounty wolf and quest encounters keep their fixed sites. On older saves, connect once to download the wildlife for nearby sectors. New sectors cache their required packs on discovery.
+
+Each species has a four-move sequence. Its second move is a signature attack. The ground rings show where it will hit. Dodge or step out before they flash, then watch for the follow-up. A turquoise ring around an enemy marks a chance to counterattack. For example, the Tomb spider dives, traps the ground in a web, burrows and snaps. Its gust can throw you back, so leave room behind you.
 
 ### The Stolen Hours
 

@@ -31,7 +31,7 @@
         "$ref": "#/$defs/manifest"
       },
       "minItems": 1,
-      "maxItems": 9
+      "maxItems": 16
     }
   },
   "$defs": {
@@ -159,17 +159,29 @@
         "assets"
       ],
       "allOf": [{
+        "if": { "properties": { "contentVersion": { "enum": ["frontier-v5", "frontier-v6"] } } },
+        "then": { "properties": { "quests": { "enum": [[], ["wolf-bounty","satchel","patrol","lamp-wick"]] } } },
+        "else": { "properties": { "quests": { "not": { "const": ["wolf-bounty","satchel","patrol","lamp-wick"] } } } }
+      }, {
         "if": { "properties": { "contentVersion": { "const": "frontier-v5" } } },
-        "then": { "properties": { "quests": { "enum": [[], ["wolf-bounty","satchel","patrol","lamp-wick"]] }, "terrain": { "type": "object", "properties": { "regions": true }, "required": ["regions"] } } },
-        "else": { "properties": { "quests": { "not": { "const": ["wolf-bounty","satchel","patrol","lamp-wick"] } }, "terrain": { "type": "object", "properties": { "regions": false } } } }
+        "then": { "properties": { "terrain": { "type": "object", "properties": { "regions": true }, "required": ["regions"] } } },
+        "else": { "properties": { "terrain": { "type": "object", "properties": { "regions": false } } } }
+      }, {
+        "if": { "properties": { "contentVersion": { "const": "frontier-v6" } } },
+        "then": { "properties": {
+          "terrain": { "type": "object", "properties": { "biome": true, "mix": false }, "required": ["biome"] },
+          "assets": { "type": "array", "minItems": 7 },
+          "enemies": { "type": "array", "minItems": 39 }
+        } },
+        "else": { "properties": { "terrain": { "type": "object", "properties": { "biome": false } } } }
       }],
       "oneOf": [
         {
           "required": ["features"],
           "properties": {
-            "contentVersion": { "enum": ["frontier-v4", "frontier-v5"] },
+            "contentVersion": { "enum": ["frontier-v4", "frontier-v5", "frontier-v6"] },
             "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v1" } } },
-            "enemies": { "const": ["ember", "fang", "rime", "jack", "hart", "kite", "toad"] },
+            "enemies": { "type": "array", "minItems": 7, "maxItems": 71, "uniqueItems": true, "items": { "type": "string" } },
             "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
           },
           "if": { "properties": { "features": { "type": "array", "contains": { "type": "object", "properties": { "kind": { "const": "merchant" } } } } } },
@@ -261,7 +273,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4", "frontier-v5"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4", "frontier-v5", "frontier-v6"]
         },
         "createdAt": {
           "type": "string",
@@ -298,6 +310,7 @@
             "radius": {
               "const": 1000
             },
+            "biome": { "type": "number", "minimum": 0, "maximum": 7 },
             "regions": {
               "type": "object", "additionalProperties": false,
               "required": ["meadow","forest","desert","ice","marsh","lava","ruins","rocky"],
@@ -413,7 +426,7 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 7
+          "maxItems": 10
         }
       },
       "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"] } } },
@@ -424,11 +437,12 @@
         }
       },
       "else": {
-        "properties": {
+        "if": { "properties": { "contentVersion": { "not": { "const": "frontier-v6" } } } },
+        "then": { "properties": {
           "terrain": { "type": "object", "properties": { "mix": false } },
           "difficulty": { "type": "object", "properties": { "level": { "type": "integer", "minimum": 1 } } },
           "assets": { "type": "array", "maxItems": 1 }
-        }
+        } }
       }
     }
   }

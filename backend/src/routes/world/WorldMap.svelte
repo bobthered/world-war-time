@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { A, Canvas, Div, Span } from 'sveltewind/components';
-	import { BIOMES, BIOME_COLORS, COORDINATE_LIMIT, coordinateKey, QUADRANT_METERS, sampleTerrain, type Coordinate, type Recipe } from '#lib/world.js';
+	import { HABITAT_COLORS, sectorValue, sectorLabel, COORDINATE_LIMIT, coordinateKey, QUADRANT_METERS, sampleTerrain, type Coordinate, type Recipe } from '#lib/world.js';
 	import { Diamond, TriangleAlert } from '@lucide/svelte';
 
 	let { center, radius, layer, recipes, flagged, overlay, move }: {
@@ -22,7 +22,7 @@
 		});
 	});
 
-	const colors = BIOMES.map((b) => [1, 3, 5].map((i) => parseInt(BIOME_COLORS[b].slice(i, i + 2), 16)));
+	const colors = HABITAT_COLORS.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
 	$effect(() => {
 		const ctx = canvas?.getContext('2d');
 		if (!ctx) return;
@@ -30,16 +30,19 @@
 		const n = resolution;
 		for (const { recipe, point, col, row } of tiles) {
 			if (!recipe) continue;
+			const value = sectorValue(recipe);
 			for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
 				const wx = (point.x + (x + 0.5) / n) * QUADRANT_METERS;
 				const wy = (point.y + 1 - (y + 0.5) / n) * QUADRANT_METERS;
-				const { weights, elevation } = sampleTerrain(recipe, wx, wy);
+				const elevation = layer === 'elevation' ? sampleTerrain(recipe, wx, wy).elevation : 0;
+				// Show area fractions per storage address. The game uses the actual Voronoi hull.
+				const family = (x + .5) / n < 1 - (value % 1) ? Math.floor(value) : Math.ceil(value);
 				const i = 4 * ((row * n + y) * width + col * n + x);
 				const t = elevation / 8;
 				for (let k = 0; k < 3; k++) {
 					image.data[i + k] = layer === 'elevation'
 						? [31, 66, 91][k] * (1 - t) + [255, 222, 139][k] * t
-						: BIOMES.reduce((sum, biome, index) => sum + colors[index][k] * weights[biome], 0);
+						: colors[family][k];
 				}
 				image.data[i + 3] = 255;
 			}
@@ -81,7 +84,7 @@
 					<A href={'/world/' + tile.point.x + '/' + tile.point.y + '?radius=' + radius + '&layer=' + layer}
 						class="absolute inset-0 block p-0 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
 						aria-label={'Inspect quadrant ' + tile.point.x + ', ' + tile.point.y}
-						title={tile.key + ' · Level ' + tile.recipe.difficulty.level + ' · ' + tile.recipe.createdAt.slice(0, 10)}
+						title={tile.key + ' · ' + sectorLabel(tile.recipe) + ' · Level ' + tile.recipe.difficulty.level + ' · ' + tile.recipe.createdAt.slice(0, 10)}
 						onclick={(event) => { if (dragged && event.detail) event.preventDefault(); }}>
 						{#if overlay}
 							{#each tile.recipe.placements as item}

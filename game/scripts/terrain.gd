@@ -72,17 +72,18 @@ static func local_cover(s: Vector4, x: int, y: int) -> Vector4:
 	return Vector4(cover.x,cover.y,cover.z,s.w)
 
 
-func _init(key: Vector2i, recipe: Dictionary, catalog := Regions.STARTER) -> void:
+func _init(key: Vector2i, recipe: Dictionary, catalog := Regions.STARTER, nearby := {}) -> void:
 	regions = Regions.new(catalog)
 	start = key * SIZE
+	regions.prepare(start,recipe,nearby)
 	for j in ROW:
 		for i in ROW:
 			var x := start.x + i * STEP
 			var y := start.y + j * STEP
 			var raw := sample_field(recipe.terrain,x,y)
-			regions.append(x,y,raw,recipe.terrain.get("regions",{}))
+			regions.append(x,y)
 			original.append(raw)
-			samples.append(local_cover(raw,x,y))
+			samples.append(raw if recipe.terrain.has("biome") else local_cover(raw,x,y))
 
 
 func at(x: float, y: float, legacy := false) -> Vector4:

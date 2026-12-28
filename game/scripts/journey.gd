@@ -4,7 +4,8 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 5
+const VERSION := 6
+var old_chart := false
 const Training := preload("res://scripts/training.gd")
 var training := Training.new()
 const Inventory := preload("res://scripts/inventory.gd")
@@ -328,6 +329,7 @@ func open(directory: String, number: int) -> bool:
 	reinforced = data.get("reinforced", false)
 	style = int(data.get("style", 0))
 	changes = data.changes
+	old_chart = data.version < 6
 	chart.restore(data.get("map", {}))
 	level = int(data.level)
 	xp = int(data.xp)

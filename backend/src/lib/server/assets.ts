@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensure } from './integrity.js';
+import { habitats } from '../world.js';
 import type { AssetManifest, AssetRef, Recipe } from '../world.js';
 
 // A small original, immutable fixture. A new byte sequence requires a new revision.
@@ -62,14 +63,26 @@ const dais = published('sun-dais', 1, 'glb', '2005dcd2799ecb03adc2fb24b6815ce7d8
 const enemies = published('enemies', 1, 'json', '98083bbb8cbf07c13dd7eeb58b34397bc84c3c911463efc75f9491087aa39b5b');
 const wildlife = published('wildlife', 1, 'json', 'd3198bbabfede85da58554217ae6f28686bc1b9073f8f04f02739cb757a4d591');
 const regions = published('regions', 1, 'json', 'ad7eeb72c424c2674194749c9e44cc89a2ba1b53c4171bddcdfd9869b789b103');
-export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais, regions]);
+const bestiary = published('bestiary', 1, 'json', 'a08a05a06980bc55224f928fbc61ea0aa78c2cd0c51fa24bef62e41a2e05ccb4');
+const pack_desert = published('fauna-desert', 1, 'glb', '21b34dd74b9ff9c4b0c29d14c029371be2c47a176568a6de0c93c9e8aee479be');
+const pack_forest = published('fauna-forest', 1, 'glb', '43e5f7d6d77ed8773f524dfa1b73f3a1bd8e6e60561d8769fb8eafe7d0db7457');
+const pack_ice = published('fauna-ice', 1, 'glb', '351c30710da432176e797721fa9213ae3f7672005d2a0923c3658cb94d1bc645');
+const pack_lava = published('fauna-lava', 1, 'glb', '55dbf765a7737431ddd41b05a41ca399d20fef412d6a4de22725a7ff9700f0fe');
+const pack_marsh = published('fauna-marsh', 1, 'glb', 'ee557389588efd79209f08e072a6cd1b18581f68164dd79d0ff604c737821f21');
+const pack_meadow = published('fauna-meadow', 1, 'glb', '425e9a6b8782a81a4a56e8178310058d1f0f4226cf92e512856b14a25c01315d');
+const pack_rocky = published('fauna-rocky', 1, 'glb', 'f1fc2f5b49d5d43eb76af9573d1c7cfdd88fb6c6bad05149f4a3379446d76602');
+const pack_ruins = published('fauna-ruins', 1, 'glb', '105885fd0724660906cb8888f8910c5b48d3a32360ad5d18485b78ebe54b4583');
+const packs = { meadow: pack_meadow, forest: pack_forest, desert: pack_desert, ice: pack_ice,
+	marsh: pack_marsh, lava: pack_lava, ruins: pack_ruins, rocky: pack_rocky };
+export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais, regions, bestiary, ...Object.values(packs)]);
 
-export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true, withRegions = false): AssetRef[] {
+export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true, withRegions = false, biome?: number): AssetRef[] {
 	const entries = [biomes];
 	if (town) entries.push(bank);
 	if (includeEnemies) entries.push(enemies);
 	if (wild) entries.push(wildlife);
 	if (rare) entries.push(dais);
 	if (withRegions) entries.push(regions);
+	if (biome !== undefined) entries.push(bestiary, ...habitats(biome).map(key => packs[key]));
 	return [assetReference, ...entries.map(({ manifest: { id, revision, sha256 } }) => ({ id, revision, sha256 }))];
 }

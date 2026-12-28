@@ -1,6 +1,5 @@
 extends RefCounted
-## Coordinates are global integer metres. Keep the same palette on either side
-## of a storage boundary, including neighbors that predate landscape recipes.
+## One scalar per Voronoi sector. Global integer metres avoid drift at distant seams.
 const TYPES := ["meadow","forest","desert","ice","marsh","lava","ruins","rocky"]
 # Bundled regions/1 for already acquired recipes with no new dependencies.
 const STARTER := {
@@ -30,6 +29,8 @@ const STARTER := {
 var catalog: Dictionary
 var tones := PackedColorArray()
 var codes := PackedByteArray()
+var interior := false
+var cell_owner := Vector2i.ZERO
 var effects := PackedVector2Array()
 var colors := PackedColorArray()
 
@@ -41,69 +42,144 @@ func _init(definitions := STARTER) -> void:
 			colors.append(Color(rgb))
 
 
-static func variant(col: int, row: int) -> int:
-	# Permute one band of eight habitat sites before starting the next band.
-	var band := floori(col / 8.0)
-	var h := hash(Vector2i(band,row)) & 0x7fffffff
-	var order := posmod(col * (1 + 2*(h%4)) + (h >> 4), 8)
-	var palette := posmod(hash(Vector2i(col,row)),8)
-	return order * 8 + palette
+const Discovery := preload("res://scripts/quadrant_discovery.gd")
+const LEGACY := ["meadow","forest","heath","fen"]
+var start: Vector2i
+var layouts := {}
+var source: Dictionary
+var neighbors: Dictionary
+var missing := {}
 
 
-func append(x: int, y: int, base: Vector4, shares: Dictionary) -> void:
-	var u := (x - 400.0 + 33*sin(y/53.0) + 13*sin((x+y)/29.0)) / 151.0
-	var v := (y - 400.0 + 31*cos(x/64.0) - 12*sin((x-y)/36.0)) / 162.0
-	var col := floori(u)
-	var row := floori(v)
-	var a := smoothstep(0.26,0.74,u-col)
-	var b := smoothstep(0.26,0.74,v-row)
-	var influence := [(1-a)*(1-b),a*(1-b),(1-a)*b,a*b]
-	var wx := fposmod(x,800.0)/800
-	var wy := fposmod(y,800.0)/800
-	var taper := 16*wx*(1-wx)*wy*(1-wy)
-	# Fall back to the shared support field at seams. The normalized local
-	# shares bias the width of each patch without creating square edges.
-	var climate := [base.x,base.y,base.x,1-base.x-base.y-base.z,1-base.x-base.y-base.z,base.z,base.y,base.z]
-	var total := 0.0
-	var tone := Color(0,0,0,0)
-	var effect := Vector2.ZERO
-	var largest := -1.0
-	var code := 0
-	for i in 4:
-		if influence[i] == 0:
-			continue
-		var id := variant(col+i%2,row+i/2)
-		var family := id/8
-		var bias: float = climate[family]*0.5
-		if shares:
-			bias = lerpf(bias,shares[TYPES[family]],taper)
-		var weight: float = influence[i] * (0.11 + bias)
-		var color := colors[id]
-		color.a = 1 if family == 5 else 0
-		tone += color * weight
-		if family == 3:
-			effect.x += weight
-		if family == 6:
-			effect.y += weight
-		total += weight
-		if weight > largest:
-			largest = weight
-			code = id
-	tone /= total
-	effect /= total
-	if absi(x-400) < 102 and absi(y-400) < 102:
-		var t := smoothstep(43,91,Vector2(x-400,y-400).length())
-		tone = Color(colors[0],0).lerp(tone,t)
-		effect *= t
-		if t < 0.5:
-			code = 0
+# Stable projection of old immutable records, shared with sectorValue on the server.
+static func value(recipe: Dictionary) -> float:
+	var terrain: Dictionary = recipe.terrain
+	if terrain.has("biome"):
+		return terrain.biome
+	if recipe.coordinate.x == 0 and recipe.coordinate.y == 0:
+		return 0
+	var weights: Dictionary = terrain.get("regions",terrain.get("mix",{}))
+	var keys := TYPES if terrain.has("regions") else LEGACY
+	if weights.is_empty():
+		weights = {"meadow":0,"forest":0,"heath":0,"fen":0}
+		for site in terrain.sites:
+			weights[site.biome] += 1
+	var best := 0
+	for i in range(1,keys.size()):
+		if weights[keys[i]] > weights[keys[best]]:
+			best = i
+	return best if terrain.has("regions") else [0,1,7,4][best]
+
+
+static func families(number: float) -> Array:
+	return TYPES.slice(floori(number),ceili(number)+1)
+
+
+# Intersect the convex cell with one half-plane. An area quantile gives a
+# single connected patch on each side, even for a very skewed cell.
+static func _area(polygon: PackedVector2Array, normal: Vector2, cut: float) -> float:
+	var prev := polygon[-1]
+	var last := Vector2.ZERO
+	var first := Vector2.ZERO
+	var area := 0.0
+	var begun := false
+	for curr in polygon:
+		var a := prev.dot(normal)-cut
+		var b := curr.dot(normal)-cut
+		if (a > 0) != (b > 0):
+			var hit := prev.lerp(curr,a/(a-b))
+			if not begun:
+				first = hit
+				begun = true
+			area += last.cross(hit)
+			last = hit
+		if b <= 0:
+			if not begun:
+				first = curr
+				begun = true
+			area += last.cross(curr)
+			last = curr
+		prev = curr
+	return absf(area+last.cross(first))*0.5
+
+
+static func layout(owner: Vector2i, number: float) -> Dictionary:
+	var palette := 0 if owner == Vector2i.ZERO else posmod(hash(owner),8)
+	var low := floori(number)*8+palette
+	var high := ceili(number)*8+palette
+	if low == high:
+		return {"low":low,"high":high}
+	var normal := Vector2.from_angle(posmod(hash(owner+Vector2i(37,91)),360)*PI/180)
+	var shape := Discovery.polygon(owner)
+	var target := _area(shape,normal,3000)*(1.0-fposmod(number,1.0))
+	var a := -3000.0
+	var b := 3000.0
+	for iteration in 19:
+		var mid := (a+b)*0.5
+		if _area(shape,normal,mid) < target:
+			a = mid
+		else:
+			b = mid
+	return {"low":low,"high":high,"normal":normal,"cut":(a+b)*0.5}
+
+
+func prepare(anchor: Vector2i, recipe: Dictionary, nearby: Dictionary) -> void:
+	start = anchor
+	# Every owner encountered by this 32 m chunk lies in the supplied window.
+	# Prepare lazily so a little chunk never clips the entire neighborhood.
+	layouts.clear()
+	missing.clear()
+	source = recipe
+	neighbors = nearby
+	cell_owner = Discovery.region(Vector3.ZERO,start)
+	interior = [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(dir):return Discovery.region(Vector3.ZERO,start+dir*32)==cell_owner)
+
+
+func _at(owner: Vector2i) -> Dictionary:
+	if not layouts.has(owner):
+		if neighbors.has(owner):
+			layouts[owner] = layout(owner,value(neighbors[owner]))
+		elif source.coordinate.x == owner.x and source.coordinate.y == owner.y:
+			layouts[owner] = layout(owner,value(source))
+		else:
+			# Unavailable land at the outer rim may appear in the mist. Never
+			# borrow different habitats from the two adjoining storage tiles.
+			missing[owner] = true
+			layouts[owner] = layout(owner,0.0)
+	return layouts[owner]
+
+
+func append(x: int, y: int) -> void:
+	var point := Vector2i(x,y)
+	var owner := Discovery.region(Vector3.ZERO,point)
+	var cell := _at(owner)
+	var ratio := 0.0
+	if cell.low != cell.high:
+		var distance := Vector2(point-owner*800).dot(cell.normal)-float(cell.cut)
+		ratio = smoothstep(-36,36,distance)
+	var tone := colors[cell.low].lerp(colors[cell.high],ratio)
+	var effects_a := _materials(cell.low/8)
+	var effects_b := _materials(cell.high/8)
+	var material := effects_a.lerp(effects_b,ratio)
+	tone.a = material.z
 	tones.append(tone)
-	effects.append(effect)
-	codes.append(code)
+	effects.append(Vector2(material.x,material.y))
+	codes.append(cell.high if ratio > 0.5 else cell.low)
+
+
+static func _materials(family: int) -> Vector3:
+	return Vector3(1 if family==3 else 0,1 if family==6 else 0,1 if family==5 else 0)
 
 
 func code_at(p: Vector2) -> int:
-	return codes[clampi(roundi(p.x/4),0,8)+9*clampi(roundi(p.y/4),0,8)]
+	var owner := cell_owner if interior and p.x>=0 and p.y>=0 and p.x<=32 and p.y<=32 else Discovery.region(Vector3(p.x,0,-p.y),start)
+	return classify(_at(owner),Vector2(start-owner*800)+p)
+
+
+static func classify(cell: Dictionary, local: Vector2) -> int:
+	if cell.high == cell.low:
+		return cell.low
+	return cell.high if local.dot(cell.normal) > cell.cut else cell.low
 
 
 func habitat(p: Vector2) -> String:

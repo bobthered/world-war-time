@@ -127,7 +127,7 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"] else 1) or d.level > 100:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else 1) or d.level > 100:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
@@ -135,11 +135,17 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	if not recipe.get("contentVersion") is String:
 		return false
 	var version: String = recipe.contentVersion
-	var wild := version in ["frontier-v4","frontier-v5"]
-	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4","frontier-v5"] else ["ember","fang"]
+	var wild := version in ["frontier-v4","frontier-v5","frontier-v6"]
+	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else ["ember","fang"]
 	if wild:
 		enemies.append_array(["jack","hart","kite","toad"])
-	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5"] or d.get("policy") != "discoverer-v1" \
+	if version == "frontier-v6":
+		if not recipe.get("terrain") is Dictionary or not recipe.terrain.get("biome") is float or not (recipe.terrain.biome >= 0 and recipe.terrain.biome <= 7):
+			return false
+		for family in Content.Regions.families(recipe.terrain.biome):
+			for move in Content.MOVES:
+				enemies.append(family+"-"+move)
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") != "discoverer-v1" \
 			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
 	var known := {
@@ -172,7 +178,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 			return coord is Dictionary and (coord.get("x") != 0 or coord.get("y") != 0) \
 				and recipe.get("npcs") == ["scout"] and recipe.get("quests") == []
 		var expected := ["wolf-bounty","satchel","patrol"]
-		if version == "frontier-v5":
+		if version in ["frontier-v5","frontier-v6"]:
 			expected.append("lamp-wick")
 		if recipe.get("npcs") != preload("res://scripts/people.gd").ROLES or recipe.get("quests") != expected:
 			return false
@@ -203,6 +209,14 @@ func _dependencies(center: Vector2i) -> Array:
 			for ref in recipes[point].assets:
 				if not content.has(ref.id):
 					needed[ref.id] = true
+	# Legacy recipes remain playable offline with their starter enemies. Upgrade
+	# only the habitats actually acquired, without modifying their asset lists.
+	for point in Discovery.missing(center,{}):
+		if recipes.has(point) and recipes[point].contentVersion != "frontier-v6":
+			var family: String = Content.Regions.TYPES[int(Content.Regions.value(recipes[point]))]
+			for id in ["bestiary","fauna-"+family]:
+				if not content.has(id):
+					needed[id] = true
 	return needed.keys()
 
 
@@ -215,14 +229,21 @@ func _restore_assets(center: Vector2i) -> void:
 				content[id] = value
 
 
-func _fetch_assets(center: Vector2i) -> String:
+func _fetch_assets(center: Vector2i, upgrades := false) -> String:
 	var failure := ""
+	var mandatory := {}
+	for recipe in recipes.values():
+		for ref in recipe.assets:
+			mandatory[ref.id] = true
 	for id in _dependencies(center):
+		if not mandatory.has(id) and not upgrades:
+			continue
 		downloading.emit(id)
 		var bytes: PackedByteArray = await api.get_asset_bytes(Content.url(id), Content.INDEX[id][1])
 		var value: Variant = Content.decode(id, bytes)
 		if value == null:
-			failure = "Missing or damaged content • " + id
+			if mandatory.has(id):
+				failure = "Missing or damaged content • " + id
 		elif not _write(asset_path(id), bytes):
 			failure = "Cannot save content • " + id
 		else:
@@ -260,8 +281,6 @@ func acquire(center: Vector2i, level := 1) -> String:
 	if not error.is_empty():
 		return error
 	var points := Discovery.missing(center, recipes)
-	if points.is_empty():
-		return ""
 	if not points.is_empty():
 		if not world_id.is_empty():
 			var identity: Dictionary = await api.get_world()
@@ -299,4 +318,4 @@ func acquire(center: Vector2i, level := 1) -> String:
 				return "Cannot save sector %s." % point
 			recipes[point] = recipe
 	_restore_assets(center)
-	return await _fetch_assets(center)
+	return await _fetch_assets(center,true)

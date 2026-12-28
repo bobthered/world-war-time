@@ -112,7 +112,9 @@ try {
 	assert.ok(requests.includes('api/assets/bank/1'));
 	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
 	assert.equal(requests.filter(p => p === 'api/assets/wildlife/1').length,1);
-	assert.equal(requests.filter(p => p === 'api/assets/regions/1').length,1);
+	for (const id of ['regions','bestiary','fauna-meadow']) {
+		assert.equal(requests.filter(p => p === 'api/assets/' + id + '/1').length,1);
+	}
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();

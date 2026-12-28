@@ -114,7 +114,8 @@ func _tile(key: Vector2i) -> Texture2D:
 		var px := x * RES
 		var py := (Chart.SIDE - 1 - y) * RES
 		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
-		var tone: Color = regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind]
+		# Match the legend across terrain palette changes within a habitat.
+		var tone: Color = regions.colors[(kind-Chart.LAND) / 8 * 8] if kind >= Chart.LAND else COLORS[kind]
 		tone = tone.darkened((seed_value % 5) * 0.024)
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:

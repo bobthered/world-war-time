@@ -2,7 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { A, Alert, Button, Div, Form, H1, H2, Input, Label, Main, P, Span } from 'sveltewind/components';
 	import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Minus, Plus, Map, Mountain, Grid2X2, Compass, Diamond } from '@lucide/svelte';
-	import { BIOMES, BIOME_COLORS, COORDINATE_LIMIT, coordinateKey } from '#lib/world.js';
+	import { REGIONS, HABITAT_COLORS, COORDINATE_LIMIT, coordinateKey } from '#lib/world.js';
 	import WorldMap from './WorldMap.svelte';
 	import type { PageProps } from './$types';
 
@@ -85,8 +85,9 @@
 				<Div class="flex flex-wrap items-center justify-between gap-3 p-3 text-xs">
 					<Div class="flex flex-wrap items-center gap-3">
 						{#if data.layer === 'biomes'}
-							{#each BIOMES as biome}
-								<Span class="flex items-center gap-1 capitalize"><Span class="size-3 rounded-sm" style={'background:' + BIOME_COLORS[biome]} />{biome}</Span>
+							<Span>Sector shares by address</Span>
+							{#each REGIONS as biome, i}
+								<Span class="flex items-center gap-1 capitalize"><Span class="size-3 rounded-sm" style={'background:' + HABITAT_COLORS[i]} />{biome}</Span>
 							{/each}
 						{:else}
 							0 m <Span class="h-3 w-28 rounded-sm bg-gradient-to-r from-[#1f425b] to-[#ffde8b]" /> 8 m

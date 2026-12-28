@@ -103,8 +103,9 @@ try {
 	assert.equal((await request('/api/quadrants?radius=5')).status, 400);
 	const inspect = await (await request('/api/quadrants?x=0&y=0&radius=2')).json();
 	assert.equal(inspect.quadrants.length, 12);
-	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v5' && r.terrain.regions && r.terrain.mix && r.enemies.includes('kite')));
-	for (const id of ['prototype-landmark','biomes','bank','wildlife','regions']) assert.ok(initial.assets.some(a => a.id === id));
+	assert.ok(initial.recipes.every((r) => r.contentVersion === 'frontier-v6' && Number.isFinite(r.terrain.biome)
+		&& !r.terrain.regions && !r.terrain.mix && r.assets.filter(a => a.id.startsWith('fauna-')).length === (Number.isInteger(r.terrain.biome) ? 1 : 2)));
+	for (const id of ['prototype-landmark','biomes','bank','wildlife','regions','bestiary','fauna-meadow']) assert.ok(initial.assets.some(a => a.id === id));
 	for (const asset of initial.assets) {
 		const stored = await connection.collection('asset_revisions').findOne({ _id: asset.id + '/' + asset.revision });
 		assert.equal(stored.sha256, asset.sha256);

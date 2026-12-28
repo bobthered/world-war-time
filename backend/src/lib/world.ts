@@ -7,6 +7,11 @@ export const INFLUENCE_RADIUS = 1000;
 export const BIOMES = ['meadow', 'forest', 'heath', 'fen'] as const;
 export type Biome = typeof BIOMES[number];
 export const REGIONS = ['meadow', 'forest', 'desert', 'ice', 'marsh', 'lava', 'ruins', 'rocky'] as const;
+export function habitats(value: number) {
+	return REGIONS.slice(Math.floor(value), Math.ceil(value) + 1);
+}
+
+export const HABITAT_COLORS = ['#9bc956','#21654e','#e0a650','#a4e6ff','#478a91','#d14637','#a89579','#776693'];
 export type RegionMix = Record<typeof REGIONS[number], number>;
 export type Mix = Record<Biome, number>;
 export const BIOME_COLORS: Record<Biome, string> = { meadow: '#9ab875', forest: '#326554', heath: '#b490ad', fen: '#498c99' };
@@ -23,11 +28,11 @@ export type Recipe = {
 	dimensions: { width: number; height: number; unit: 'meter' };
 	seed: string;
 	generator: 'discovery-sites-v1';
-	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4' | 'frontier-v5';
+	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4' | 'frontier-v5' | 'frontier-v6';
 	features?: Feature[];
 	createdAt: string;
 	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' };
-	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[]; mix?: Mix; regions?: RegionMix };
+	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[]; mix?: Mix; regions?: RegionMix; biome?: number };
 	placements: { id: string; kind: 'landmark'; x: number; y: number; blocking: false; asset: AssetRef }[];
 	traversal: { policy: 'open-ground-v1'; obstacles: [] };
 	npcs: string[]; enemies: string[]; quests: string[];
@@ -68,4 +73,27 @@ export function sampleTerrain(recipe: Recipe, worldX: number, worldY: number) {
 		for (const biome of BIOMES) weights[biome] += influence * (recipe.terrain.mix[biome] - weights[biome]);
 	}
 	return { weights, elevation: elevation / total };
+}
+
+
+// Same projection as Godot for old worlds. Neither reader changes the stored recipe.
+export function sectorValue(recipe: Recipe): number {
+	const { coordinate, terrain } = recipe;
+	if (terrain.biome !== undefined) return terrain.biome;
+	if (!coordinate.x && !coordinate.y) return 0;
+	const weights = terrain.regions;
+	if (weights) return REGIONS.indexOf(REGIONS.reduce((a,b) => weights[a] >= weights[b] ? a : b));
+	const mix = terrain.mix;
+	if (mix) return [0, 1, 7, 4][BIOMES.indexOf(BIOMES.reduce((a,b) => mix[a] >= mix[b] ? a : b))];
+	// The oldest maps have only immutable support sites. Count votes in stable order.
+	const counts = { meadow: 0, forest: 0, heath: 0, fen: 0 };
+	for (const site of terrain.sites) counts[site.biome]++;
+	return [0, 1, 7, 4][BIOMES.indexOf(BIOMES.reduce((a,b) => counts[a] >= counts[b] ? a : b))];
+}
+
+export function sectorLabel(recipe: Recipe): string {
+	const n = sectorValue(recipe);
+	const percent = (n % 1) * 100;
+	return habitats(n).map((family, i) =>
+		family + ' ' + Number((i ? percent : 100 - percent).toFixed(2)) + '%').join(' · ');
 }

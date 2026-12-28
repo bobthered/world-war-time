@@ -119,14 +119,15 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(27, 12)] as Node3D
 	var layout := _layout(first)
-	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife","regions"]
+	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife","regions","bestiary"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v5":
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v6":
 			return _fail("Unexpected initial difficulty or content")
-		var mix: Dictionary = recipe.terrain.mix
-		var sample := Terrain.sample_field(recipe.terrain, recipe.coordinate.x * 800 + 400, recipe.coordinate.y * 800 + 400)
-		if not Vector3(sample.x, sample.y, sample.z).is_equal_approx(Vector3(mix.meadow, mix.forest, mix.heath)):
-			return _fail("Wrong biome mix at center")
+		if recipe.terrain.has("mix") or recipe.terrain.has("regions"):
+			return _fail("Multiple sources of habitat")
+		for family in Terrain.Regions.families(recipe.terrain.biome):
+			if not expected.has("fauna-"+family):
+				expected.append("fauna-"+family)
 		if recipe.assets.any(func(a):return a.id == "sun-dais") and not expected.has("sun-dais"):
 			expected.append("sun-dais")
 	expected.sort()
@@ -181,7 +182,7 @@ func _run() -> void:
 		return _fail("Failed to open level 13 sector offline")
 	var high := false
 	for enemy in get_nodes_in_group("enemies"):
-		if game.is_ancestor_of(enemy) and enemy.id.ends_with("/ember"):
+		if game.is_ancestor_of(enemy) and enemy.habitat != "" and enemy.habitat == game.habitat_at(enemy.global_position):
 			high = enemy.level == 13 and enemy.max_hp > 160 and enemy.attack >= 84
 			if high:
 				break
@@ -363,28 +364,42 @@ func _regions(recipes: Dictionary) -> bool:
 						return false
 	if shapes.size() < 3:
 		return false
-	# Use actual client samples on the route east, even when all
-	# server-side shares favor a single biome.
-	var seen := {}
-	var local := World.Chunk.new()
-	local.wildlife = game.cache.content.wildlife
-	local.roster = game.cache.content.enemies
-	var variants := {}
-	for j in range(-24,24):
-		for i in range(-24,24):
-			var id := Terrain.Regions.variant(i,j)
-			variants[id] = true
-	var regions := Terrain.Regions.new(game.cache.content.regions)
-	for x in range(400,2801,4):
-		regions.append(x,400,Vector4(1,0,0,2),{})
-		var habitat: String = regions.TYPES[regions.codes[-1]/8]
-		var key := local.species_at(habitat,1)
-		if key not in regions.catalog.spawns[habitat]:
-			local.free()
+	# Measure the route in the player's screenshot, including both diagonals.
+	var simulated := {}
+	var counts := {}
+	var markers := [Vector2i(400,400),Vector2i(1200,400),Vector2i(1200,-400),Vector2i(400,400)]
+	var field := Terrain.Regions.new()
+	for point in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.UP,Vector2i(1,-1)]:
+		var r: Dictionary = recipes[point].duplicate(true)
+		r.terrain.biome = 1.25 if point != Vector2i.ZERO else 0.0
+		simulated[point] = r
+		counts[point] = {}
+	field.prepare(Vector2i.ZERO,simulated[Vector2i.ZERO],simulated)
+	for i in range(1,markers.size()):
+		for step in 801:
+			var pos := Vector2(markers[i-1]).lerp(Vector2(markers[i]),step/800.0)
+			var owner := World.Discovery.region(Vector3(pos.x,0,-pos.y),Vector2i.ZERO)
+			var code := field.code_at(pos)
+			counts[owner][code] = true
+			if counts[owner].size()>2 or field.habitat(pos) not in Terrain.Regions.families(simulated[owner].terrain.biome):
+				return false
+	for point: Vector2i in simulated:
+		var cell := Terrain.Regions.layout(point,1.25)
+		var poly := World.Discovery.polygon(point)
+		var full := Terrain.Regions._area(poly,cell.normal,3000)
+		if absf(Terrain.Regions._area(poly,cell.normal,cell.cut)/full-0.75) > 0.0001:
 			return false
-		seen[habitat] = true
-	local.free()
-	if variants.size() != 64 or seen.size() != 8:
+	var chart := World.Journey.Cartography.new()
+	var cells := PackedByteArray()
+	cells.resize(256)
+	cells[0] = chart.LAND + 57
+	cells[1] = chart.LAND + 35
+	cells[2] = chart.WATER
+	cells[3] = chart.SHRINE
+	chart.restore({"12,12":Marshalls.raw_to_base64(cells)})
+	chart.recolor(game.cache)
+	var saved: PackedByteArray = chart.tiles[Vector2i(12,12)]
+	if saved[0]!=chart.LAND or saved[1]!=chart.LAND or saved[2]!=chart.WATER or saved[3]!=chart.SHRINE or saved.count(0)!=252:
 		return false
 	var wild := recipes[Vector2i.RIGHT].duplicate(true) as Dictionary
 	wild.features = []
@@ -401,9 +416,19 @@ func _regions(recipes: Dictionary) -> bool:
 			clear = false
 	block.free()
 	wild.coordinate = {"x":0.0,"y":0.0}
+	var book: Dictionary = game.cache.content.bestiary
+	var reached := {}
+	for i in range(25):
+		for j in range(25):
+			var selector := RandomNumberGenerator.new()
+			selector.seed = (wild.seed+"%d,%d//species"%[i,j]).hash()
+			var profile := World.Chunk.species_at(game.cache.content,"meadow",selector.randi())
+			reached[profile.name] = true
+	if reached.size() != book.meadow.size():
+		return false
 	if not clear or Cache._content_valid(wild):
 		return false
-	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, 64 variants sampled and eight habitats en route to (3,0)")
+	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, 2×2 route limited to two habitats per sector, 75/25 area and explored map recoloring")
 	return true
 
 
@@ -435,13 +460,16 @@ func _seams_match(recipes: Dictionary) -> bool:
 				continue
 			var left := Terrain.Regions.new()
 			var right := Terrain.Regions.new()
+			left.prepare(point*800,recipes[point],recipes)
+			right.prepare(neighbor*800,recipes[neighbor],recipes)
 			for i in range(0, 801, 4):
 				var p := neighbor * 800 + Vector2i(direction.y, direction.x) * i
 				var a := Terrain.sample_field(recipes[point].terrain, p.x, p.y)
 				var b := Terrain.sample_field(recipes[neighbor].terrain, p.x, p.y)
-				left.append(p.x,p.y,a,recipes[point].terrain.regions)
-				right.append(p.x,p.y,b,recipes[neighbor].terrain.regions)
+				left.append(p.x,p.y)
+				right.append(p.x,p.y)
 				if left.tones[-1] != right.tones[-1] or left.effects[-1] != right.effects[-1] or left.codes[-1] != right.codes[-1]:
+					push_error("Landscape seam mismatch at " + str(p))
 					return false
 				if a != b or Terrain.local_cover(a,p.x,p.y) != Terrain.local_cover(b,p.x,p.y):
 					return false

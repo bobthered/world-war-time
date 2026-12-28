@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { REGIONS, type RegionMix, BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
+import { sectorValue, habitats, BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
 	type Coordinate, type Feature, type Mix, type Recipe, type Site } from '../world.js';
 import definitions from '../../../content/biomes-1.json';
+import bestiary from '../../../content/bestiary-1.json';
 import enemies from '../../../content/enemies-1.json';
 import wildlife from '../../../content/wildlife-1.json';
 import { assetReference, frontierAssets } from './assets.js';
@@ -62,56 +63,46 @@ export function sectorMix(known: Recipe[], rng = random): Mix {
 	return mix;
 }
 
-// The eight landscape shares vary independently of the original four
-// support weights. Older neighbors seed the closest pairs of habitats.
-export function regionMix(known: Recipe[], rng = random): RegionMix {
-	const sources = known.map((recipe) => {
-		const { terrain, coordinate: p } = recipe;
-		if (terrain.regions) return terrain.regions;
-		const m = terrain.mix ?? sampleTerrain(recipe, (p.x + 0.5) * QUADRANT_METERS, (p.y + 0.5) * QUADRANT_METERS).weights;
-		return { meadow: m.meadow / 2, desert: m.meadow / 2, forest: m.forest / 2, ruins: m.forest / 2,
-			marsh: m.fen / 2, ice: m.fen / 2, rocky: m.heath / 2, lava: m.heath / 2 };
-	});
-	const mix = {} as RegionMix;
-	let total = 0;
-	for (const key of REGIONS) {
-		const mean = sources.length ? sources.reduce((sum, m) => sum + m[key], 0) / sources.length : 1 / REGIONS.length;
-		mix[key] = Math.max(0, mean + (2 * rng() - 1) * 0.105);
-		total += mix[key];
-	}
-	for (const key of REGIONS) mix[key] /= total;
-	return mix;
+export function sectorBiome(point: Coordinate, known: Recipe[], rng = random): number {
+	if (!point.x && !point.y) return 0;
+	const mean = known.length ? known.reduce((total, recipe) => total + sectorValue(recipe), 0) / known.length
+		: Math.max(Math.abs(point.x), Math.abs(point.y)) === 1 ? 0 : rng() * 7;
+	const value = Math.max(0, Math.min(7, mean + (rng() * 2 - 1) * 1.65));
+	// Avoid narrow slivers of secondary habitat. Keep four decimal places for stable readers.
+	return Math.abs(Math.round(value) - value) < 0.20 ? Math.round(value) : Math.round(value * 10000) / 10000;
 }
 
 export function hasTown(point: Coordinate, rng = random) {
 	return (point.x === 0 && point.y === 0) || rng() < 0.10;
 }
 
-export function frontierLayout(plan: number, rare: boolean, town: boolean, regions = false) {
+export function frontierLayout(plan: number, rare: boolean, town: boolean, regions = false, biome?: number) {
 	const features = frontierFeatures(plan, rare).filter(({ kind }) =>
 		kind !== 'arch' && (town || kind === 'relic'));
 	return {
 		features,
 		npcs: town ? ['mira', 'Nell', 'Orrin', 'Vale', 'runner', 'medic', 'miner', 'scout'] : ['scout'],
 		quests: town ? ['wolf-bounty', 'satchel', 'patrol', ...(regions ? ['lamp-wick'] : [])] : [],
-		enemies: [...Object.keys(enemies), ...Object.keys(wildlife)],
-		assets: frontierAssets(rare, true, true, town, regions)
+		enemies: [...Object.keys(enemies), ...Object.keys(wildlife),
+			...(biome === undefined ? [] : habitats(biome).flatMap(key => bestiary[key].map(row => row.model)))],
+		assets: frontierAssets(rare, true, true, town, regions, biome)
 	};
 }
 
 export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = []): Recipe {
 	const id = `${worldId}:${coordinateKey(point)}`;
+	const biome = sectorBiome(point, known);
 	const rare = random() < 0.12;
 	const plan = point.x === 0 && point.y === 0 ? 0 : Math.floor(random() * 3);
 	return {
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
-		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v5',
+		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
 		createdAt: new Date().toISOString(), difficulty: { level, policy: 'discoverer-v1' },
-		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, mix: sectorMix(known), regions: regionMix(known),
+		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome,
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
 		traversal: { policy: 'open-ground-v1', obstacles: [] },
-		...frontierLayout(plan, rare, hasTown(point), true)
+		...frontierLayout(plan, rare, hasTown(point), true, biome)
 	};
 }

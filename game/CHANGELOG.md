@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Built 256 original roaming models in Blender across 32 body plans, with 32 species per biome. Added verified mesh loading, local habitat checks for spawning and pursuit, four-move sequences, timed impact warnings, eight hit effects and an [illustrated field guide](BESTIARY.md). Tested each model, attack sequence, hit area and dodge.
+- Added frontier-v6 support and one area-based split per mixed Voronoi sector. Ground, scenery, wildlife and map now use the same habitat. Continuing older saves recolors only known land and can download matching wildlife without replacing existing recipes. Added coverage for four-sector routes, mixed-version seams and offline play.
+
 - Rendered eight habitats in eight palettes with blended terrain, chart colors, local wildlife, ice, tiled ruins and glowing lava. Added original Blender models for cacti, spires, vents, columns, crags and berries. Preserved older chart codes and offline access.
 - Added one stat and one skill point per level, twelve linked skills, older-save credit, spending checks and per-life reset. Added keyboard and touch controls for Skills, Recipes and stamina berries.
 - Accelerated movement and swings, buffered attacks and rolls, allowed dodges during swing recovery and reserved sprint stamina for a roll. Replaced enemy action words with animated warning and opening rings.

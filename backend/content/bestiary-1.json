@@ -1,0 +1,4882 @@
+{
+  "meadow": [
+    {
+      "model": "meadow-cross",
+      "name": "Honeycomb",
+      "sequence": [
+        "rush",
+        "cross",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 54,
+      "attack": 31,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-horns",
+      "name": "Pasture ram",
+      "sequence": [
+        "snap",
+        "horns",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 67,
+      "attack": 38,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-pincer",
+      "name": "Seed thief",
+      "sequence": [
+        "step",
+        "pincer",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 80,
+      "attack": 45,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-flight",
+      "name": "Skylark",
+      "sequence": [
+        "fan",
+        "flight",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 93,
+      "attack": 33,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-drill",
+      "name": "Burdock mole",
+      "sequence": [
+        "jump",
+        "drill",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 62,
+      "attack": 40,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-blades",
+      "name": "Straw mantis",
+      "sequence": [
+        "burrow",
+        "blades",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 75,
+      "attack": 47,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-web",
+      "name": "Dew scuttler",
+      "sequence": [
+        "dive",
+        "web",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 88,
+      "attack": 35,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-hunt",
+      "name": "Foxtail",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "jump",
+        "snap"
+      ],
+      "effect": "rebloom",
+      "hp": 57,
+      "attack": 42,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-spores",
+      "name": "Milkweed",
+      "sequence": [
+        "rush",
+        "spores",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 70,
+      "attack": 49,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-stampede",
+      "name": "Barley bison",
+      "sequence": [
+        "snap",
+        "stampede",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 83,
+      "attack": 37,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-shell",
+      "name": "Briarback",
+      "sequence": [
+        "step",
+        "shell",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 96,
+      "attack": 44,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-coil",
+      "name": "Bell adder",
+      "sequence": [
+        "fan",
+        "coil",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 65,
+      "attack": 32,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-spiral",
+      "name": "Wind dancer",
+      "sequence": [
+        "jump",
+        "spiral",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 78,
+      "attack": 39,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-fault",
+      "name": "Haystack",
+      "sequence": [
+        "burrow",
+        "fault",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 91,
+      "attack": 46,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-swarm",
+      "name": "Pollen mite",
+      "sequence": [
+        "dive",
+        "swarm",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 60,
+      "attack": 34,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-wake",
+      "name": "Cloud calf",
+      "sequence": [
+        "retreat",
+        "wake",
+        "jump",
+        "fan"
+      ],
+      "effect": "rebloom",
+      "hp": 73,
+      "attack": 41,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-petals",
+      "name": "Buttercup",
+      "sequence": [
+        "rush",
+        "petals",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 86,
+      "attack": 48,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-antlers",
+      "name": "Orchard ox",
+      "sequence": [
+        "snap",
+        "antlers",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 55,
+      "attack": 36,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-eclipse",
+      "name": "Kite mouse",
+      "sequence": [
+        "step",
+        "eclipse",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 68,
+      "attack": 43,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-wheel",
+      "name": "Wheel weevil",
+      "sequence": [
+        "fan",
+        "wheel",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 81,
+      "attack": 31,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-ricochet",
+      "name": "Cricket king",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 94,
+      "attack": 38,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-cleave",
+      "name": "Meadow reaper",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 63,
+      "attack": 45,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-talons",
+      "name": "Starling",
+      "sequence": [
+        "dive",
+        "talons",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 76,
+      "attack": 33,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-scissors",
+      "name": "Nest guard",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "jump",
+        "rush"
+      ],
+      "effect": "rebloom",
+      "hp": 89,
+      "attack": 40,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-burst",
+      "name": "Honey jar",
+      "sequence": [
+        "rush",
+        "burst",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 58,
+      "attack": 47,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-thrust",
+      "name": "Clover knight",
+      "sequence": [
+        "snap",
+        "thrust",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 71,
+      "attack": 35,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-orbit",
+      "name": "Harvest moon",
+      "sequence": [
+        "step",
+        "orbit",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 84,
+      "attack": 42,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-mortar",
+      "name": "Rainmaker",
+      "sequence": [
+        "fan",
+        "mortar",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 97,
+      "attack": 49,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-lance",
+      "name": "Grass pike",
+      "sequence": [
+        "jump",
+        "lance",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 66,
+      "attack": 37,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-hex",
+      "name": "Marigold",
+      "sequence": [
+        "burrow",
+        "hex",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 79,
+      "attack": 44,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-staff",
+      "name": "Bloom shepherd",
+      "sequence": [
+        "dive",
+        "staff",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 92,
+      "attack": 32,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "ffb915"
+    },
+    {
+      "model": "meadow-flutter",
+      "name": "Poppy moth",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "jump",
+        "jump"
+      ],
+      "effect": "rebloom",
+      "hp": 61,
+      "attack": 39,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "ffb915"
+    }
+  ],
+  "forest": [
+    {
+      "model": "forest-cross",
+      "name": "Bark borer",
+      "sequence": [
+        "rush",
+        "cross",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 61,
+      "attack": 42,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-horns",
+      "name": "Stag of yew",
+      "sequence": [
+        "snap",
+        "horns",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 74,
+      "attack": 49,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-pincer",
+      "name": "Twig prowler",
+      "sequence": [
+        "step",
+        "pincer",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 87,
+      "attack": 37,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-flight",
+      "name": "Nightjar",
+      "sequence": [
+        "fan",
+        "flight",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 56,
+      "attack": 44,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-drill",
+      "name": "Root breaker",
+      "sequence": [
+        "jump",
+        "drill",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 69,
+      "attack": 32,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-blades",
+      "name": "Leafcutter",
+      "sequence": [
+        "burrow",
+        "blades",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 82,
+      "attack": 39,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-web",
+      "name": "Pine widow",
+      "sequence": [
+        "dive",
+        "web",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 95,
+      "attack": 46,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-hunt",
+      "name": "Moss lynx",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "step",
+        "snap"
+      ],
+      "effect": "snare",
+      "hp": 64,
+      "attack": 34,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-spores",
+      "name": "Toadstool",
+      "sequence": [
+        "rush",
+        "spores",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 77,
+      "attack": 41,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-stampede",
+      "name": "Wild aurochs",
+      "sequence": [
+        "snap",
+        "stampede",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 90,
+      "attack": 48,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-shell",
+      "name": "Log turtle",
+      "sequence": [
+        "step",
+        "shell",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 59,
+      "attack": 36,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-coil",
+      "name": "Viperoot",
+      "sequence": [
+        "fan",
+        "coil",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 72,
+      "attack": 43,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-spiral",
+      "name": "Glade wisp",
+      "sequence": [
+        "jump",
+        "spiral",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 85,
+      "attack": 31,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-fault",
+      "name": "Oak elder",
+      "sequence": [
+        "burrow",
+        "fault",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 54,
+      "attack": 38,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-swarm",
+      "name": "Gall wasp",
+      "sequence": [
+        "dive",
+        "swarm",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 67,
+      "attack": 45,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-wake",
+      "name": "Cedar calf",
+      "sequence": [
+        "retreat",
+        "wake",
+        "step",
+        "fan"
+      ],
+      "effect": "snare",
+      "hp": 80,
+      "attack": 33,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-petals",
+      "name": "Foxglove",
+      "sequence": [
+        "rush",
+        "petals",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 93,
+      "attack": 40,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-antlers",
+      "name": "Crown elk",
+      "sequence": [
+        "snap",
+        "antlers",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 62,
+      "attack": 47,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-eclipse",
+      "name": "Bat squirrel",
+      "sequence": [
+        "step",
+        "eclipse",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 75,
+      "attack": 35,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-wheel",
+      "name": "Acorn wheel",
+      "sequence": [
+        "fan",
+        "wheel",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 88,
+      "attack": 42,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-ricochet",
+      "name": "Fern hopper",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 57,
+      "attack": 49,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-cleave",
+      "name": "Woodcutter",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 70,
+      "attack": 37,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-talons",
+      "name": "Canopy owl",
+      "sequence": [
+        "dive",
+        "talons",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 83,
+      "attack": 44,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-scissors",
+      "name": "Bramble crab",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "step",
+        "rush"
+      ],
+      "effect": "snare",
+      "hp": 96,
+      "attack": 32,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-burst",
+      "name": "Sap pot",
+      "sequence": [
+        "rush",
+        "burst",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 65,
+      "attack": 39,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-thrust",
+      "name": "Briar squire",
+      "sequence": [
+        "snap",
+        "thrust",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 78,
+      "attack": 46,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-orbit",
+      "name": "Witch ring",
+      "sequence": [
+        "step",
+        "orbit",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 91,
+      "attack": 34,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-mortar",
+      "name": "Hollow stump",
+      "sequence": [
+        "fan",
+        "mortar",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 60,
+      "attack": 41,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-lance",
+      "name": "Leaf lance",
+      "sequence": [
+        "jump",
+        "lance",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 73,
+      "attack": 48,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-hex",
+      "name": "Ash imp",
+      "sequence": [
+        "burrow",
+        "hex",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 86,
+      "attack": 36,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-staff",
+      "name": "Dryad",
+      "sequence": [
+        "dive",
+        "staff",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 55,
+      "attack": 43,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "88ce39"
+    },
+    {
+      "model": "forest-flutter",
+      "name": "Ghost silk",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "step",
+        "jump"
+      ],
+      "effect": "snare",
+      "hp": 68,
+      "attack": 31,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "88ce39"
+    }
+  ],
+  "desert": [
+    {
+      "model": "desert-cross",
+      "name": "Sun scarab",
+      "sequence": [
+        "rush",
+        "cross",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 68,
+      "attack": 34,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-horns",
+      "name": "Oryx",
+      "sequence": [
+        "snap",
+        "horns",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 81,
+      "attack": 41,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-pincer",
+      "name": "Salt jackal",
+      "sequence": [
+        "step",
+        "pincer",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 94,
+      "attack": 48,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-flight",
+      "name": "Dust vulture",
+      "sequence": [
+        "fan",
+        "flight",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 63,
+      "attack": 36,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-drill",
+      "name": "Dune driller",
+      "sequence": [
+        "jump",
+        "drill",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 76,
+      "attack": 43,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-blades",
+      "name": "Sand shear",
+      "sequence": [
+        "burrow",
+        "blades",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 89,
+      "attack": 31,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-web",
+      "name": "Tomb spider",
+      "sequence": [
+        "dive",
+        "web",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 58,
+      "attack": 38,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-hunt",
+      "name": "Fennec",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "burrow",
+        "snap"
+      ],
+      "effect": "gust",
+      "hp": 71,
+      "attack": 45,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-spores",
+      "name": "Cactus cap",
+      "sequence": [
+        "rush",
+        "spores",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 84,
+      "attack": 33,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-stampede",
+      "name": "Pack bull",
+      "sequence": [
+        "snap",
+        "stampede",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 97,
+      "attack": 40,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-shell",
+      "name": "Oasis tortoise",
+      "sequence": [
+        "step",
+        "shell",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 66,
+      "attack": 47,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-coil",
+      "name": "Sidewinder",
+      "sequence": [
+        "fan",
+        "coil",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 79,
+      "attack": 35,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-spiral",
+      "name": "Mirage",
+      "sequence": [
+        "jump",
+        "spiral",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 92,
+      "attack": 42,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-fault",
+      "name": "Mesa giant",
+      "sequence": [
+        "burrow",
+        "fault",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 61,
+      "attack": 49,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-swarm",
+      "name": "Sand gnat",
+      "sequence": [
+        "dive",
+        "swarm",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 74,
+      "attack": 37,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-wake",
+      "name": "Windsail",
+      "sequence": [
+        "retreat",
+        "wake",
+        "burrow",
+        "fan"
+      ],
+      "effect": "gust",
+      "hp": 87,
+      "attack": 44,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-petals",
+      "name": "Aloe maw",
+      "sequence": [
+        "rush",
+        "petals",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 56,
+      "attack": 32,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-antlers",
+      "name": "Longhorn",
+      "sequence": [
+        "snap",
+        "antlers",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 69,
+      "attack": 39,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-eclipse",
+      "name": "Sand bat",
+      "sequence": [
+        "step",
+        "eclipse",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 82,
+      "attack": 46,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-wheel",
+      "name": "Tumble thorn",
+      "sequence": [
+        "fan",
+        "wheel",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 95,
+      "attack": 34,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-ricochet",
+      "name": "Locust",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 64,
+      "attack": 41,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-cleave",
+      "name": "Sickle priest",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 77,
+      "attack": 48,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-talons",
+      "name": "Sand ibis",
+      "sequence": [
+        "dive",
+        "talons",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 90,
+      "attack": 36,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-scissors",
+      "name": "Dune scorpion",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "burrow",
+        "rush"
+      ],
+      "effect": "gust",
+      "hp": 59,
+      "attack": 43,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-burst",
+      "name": "Water urn",
+      "sequence": [
+        "rush",
+        "burst",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 72,
+      "attack": 31,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-thrust",
+      "name": "Brass guard",
+      "sequence": [
+        "snap",
+        "thrust",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 85,
+      "attack": 38,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-orbit",
+      "name": "Sun dial",
+      "sequence": [
+        "step",
+        "orbit",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 54,
+      "attack": 45,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-mortar",
+      "name": "Glass kiln",
+      "sequence": [
+        "fan",
+        "mortar",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 67,
+      "attack": 33,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-lance",
+      "name": "Sawfish",
+      "sequence": [
+        "jump",
+        "lance",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 80,
+      "attack": 40,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-hex",
+      "name": "Cinder mask",
+      "sequence": [
+        "burrow",
+        "hex",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 93,
+      "attack": 47,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-staff",
+      "name": "Dowsing rod",
+      "sequence": [
+        "dive",
+        "staff",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 62,
+      "attack": 35,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "ffab48"
+    },
+    {
+      "model": "desert-flutter",
+      "name": "Mosaic moth",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "burrow",
+        "jump"
+      ],
+      "effect": "gust",
+      "hp": 75,
+      "attack": 42,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "ffab48"
+    }
+  ],
+  "ice": [
+    {
+      "model": "ice-cross",
+      "name": "Rime tick",
+      "sequence": [
+        "rush",
+        "cross",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 75,
+      "attack": 45,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-horns",
+      "name": "Glacier ibex",
+      "sequence": [
+        "snap",
+        "horns",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 88,
+      "attack": 33,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-pincer",
+      "name": "White fang",
+      "sequence": [
+        "step",
+        "pincer",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 57,
+      "attack": 40,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-flight",
+      "name": "Snow petrel",
+      "sequence": [
+        "fan",
+        "flight",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 70,
+      "attack": 47,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-drill",
+      "name": "Ice auger",
+      "sequence": [
+        "jump",
+        "drill",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 83,
+      "attack": 35,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-blades",
+      "name": "Shard claw",
+      "sequence": [
+        "burrow",
+        "blades",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 96,
+      "attack": 42,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-web",
+      "name": "Flake spinner",
+      "sequence": [
+        "dive",
+        "web",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 65,
+      "attack": 49,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-hunt",
+      "name": "Aurora cat",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "fan",
+        "snap"
+      ],
+      "effect": "chill",
+      "hp": 78,
+      "attack": 37,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-spores",
+      "name": "Frost cap",
+      "sequence": [
+        "rush",
+        "spores",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 91,
+      "attack": 44,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-stampede",
+      "name": "Woolly yak",
+      "sequence": [
+        "snap",
+        "stampede",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 60,
+      "attack": 32,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-shell",
+      "name": "Ice floe",
+      "sequence": [
+        "step",
+        "shell",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 73,
+      "attack": 39,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-coil",
+      "name": "Floe eel",
+      "sequence": [
+        "fan",
+        "coil",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 86,
+      "attack": 46,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-spiral",
+      "name": "Polar light",
+      "sequence": [
+        "jump",
+        "spiral",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 55,
+      "attack": 34,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-fault",
+      "name": "Drift giant",
+      "sequence": [
+        "burrow",
+        "fault",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 68,
+      "attack": 41,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-swarm",
+      "name": "Hail fly",
+      "sequence": [
+        "dive",
+        "swarm",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 81,
+      "attack": 48,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-wake",
+      "name": "Ice narwhal",
+      "sequence": [
+        "retreat",
+        "wake",
+        "fan",
+        "fan"
+      ],
+      "effect": "chill",
+      "hp": 94,
+      "attack": 36,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-petals",
+      "name": "Snowdrop",
+      "sequence": [
+        "rush",
+        "petals",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 63,
+      "attack": 43,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-antlers",
+      "name": "Tundra musk ox",
+      "sequence": [
+        "snap",
+        "antlers",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 76,
+      "attack": 31,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-eclipse",
+      "name": "Cave bat",
+      "sequence": [
+        "step",
+        "eclipse",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 89,
+      "attack": 38,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-wheel",
+      "name": "Ice wheel",
+      "sequence": [
+        "fan",
+        "wheel",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 58,
+      "attack": 45,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-ricochet",
+      "name": "Glacier flea",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 71,
+      "attack": 33,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-cleave",
+      "name": "Winter axe",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 84,
+      "attack": 40,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-talons",
+      "name": "Crown penguin",
+      "sequence": [
+        "dive",
+        "talons",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 97,
+      "attack": 47,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-scissors",
+      "name": "Fjord crab",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "fan",
+        "rush"
+      ],
+      "effect": "chill",
+      "hp": 66,
+      "attack": 35,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-burst",
+      "name": "Snow globe",
+      "sequence": [
+        "rush",
+        "burst",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 79,
+      "attack": 42,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-thrust",
+      "name": "Blue lancer",
+      "sequence": [
+        "snap",
+        "thrust",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 92,
+      "attack": 49,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-orbit",
+      "name": "Halo",
+      "sequence": [
+        "step",
+        "orbit",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 61,
+      "attack": 37,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-mortar",
+      "name": "Ice cannon",
+      "sequence": [
+        "fan",
+        "mortar",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 74,
+      "attack": 44,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-lance",
+      "name": "Frozen spear",
+      "sequence": [
+        "jump",
+        "lance",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 87,
+      "attack": 32,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-hex",
+      "name": "Sleet imp",
+      "sequence": [
+        "burrow",
+        "hex",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 56,
+      "attack": 39,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-staff",
+      "name": "North wind",
+      "sequence": [
+        "dive",
+        "staff",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 69,
+      "attack": 46,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "54daed"
+    },
+    {
+      "model": "ice-flutter",
+      "name": "Snow silk",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "fan",
+        "jump"
+      ],
+      "effect": "chill",
+      "hp": 82,
+      "attack": 34,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "54daed"
+    }
+  ],
+  "marsh": [
+    {
+      "model": "marsh-cross",
+      "name": "Mud skipper",
+      "sequence": [
+        "rush",
+        "cross",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 82,
+      "attack": 37,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-horns",
+      "name": "Reed stag",
+      "sequence": [
+        "snap",
+        "horns",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 95,
+      "attack": 44,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-pincer",
+      "name": "Fen hound",
+      "sequence": [
+        "step",
+        "pincer",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 64,
+      "attack": 32,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-flight",
+      "name": "Bog crane",
+      "sequence": [
+        "fan",
+        "flight",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 77,
+      "attack": 39,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-drill",
+      "name": "Peat snout",
+      "sequence": [
+        "jump",
+        "drill",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 90,
+      "attack": 46,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-blades",
+      "name": "Pond skater",
+      "sequence": [
+        "burrow",
+        "blades",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 59,
+      "attack": 34,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-web",
+      "name": "Raft spider",
+      "sequence": [
+        "dive",
+        "web",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 72,
+      "attack": 41,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-hunt",
+      "name": "Otterling",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "snap",
+        "snap"
+      ],
+      "effect": "siphon",
+      "hp": 85,
+      "attack": 48,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-spores",
+      "name": "Spore bell",
+      "sequence": [
+        "rush",
+        "spores",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 54,
+      "attack": 36,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-stampede",
+      "name": "Bog buffalo",
+      "sequence": [
+        "snap",
+        "stampede",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 67,
+      "attack": 43,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-shell",
+      "name": "Snapping lid",
+      "sequence": [
+        "step",
+        "shell",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 80,
+      "attack": 31,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-coil",
+      "name": "Marsh cobra",
+      "sequence": [
+        "fan",
+        "coil",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 93,
+      "attack": 38,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-spiral",
+      "name": "Will o dew",
+      "sequence": [
+        "jump",
+        "spiral",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 62,
+      "attack": 45,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-fault",
+      "name": "Silt ogre",
+      "sequence": [
+        "burrow",
+        "fault",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 75,
+      "attack": 33,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-swarm",
+      "name": "Blood gnat",
+      "sequence": [
+        "dive",
+        "swarm",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 88,
+      "attack": 40,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-wake",
+      "name": "Mire ray",
+      "sequence": [
+        "retreat",
+        "wake",
+        "snap",
+        "fan"
+      ],
+      "effect": "siphon",
+      "hp": 57,
+      "attack": 47,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-petals",
+      "name": "Fly trap",
+      "sequence": [
+        "rush",
+        "petals",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 70,
+      "attack": 35,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-antlers",
+      "name": "Mangrove bull",
+      "sequence": [
+        "snap",
+        "antlers",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 83,
+      "attack": 42,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-eclipse",
+      "name": "Flying frog",
+      "sequence": [
+        "step",
+        "eclipse",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 96,
+      "attack": 49,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-wheel",
+      "name": "Water wheel",
+      "sequence": [
+        "fan",
+        "wheel",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 65,
+      "attack": 37,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-ricochet",
+      "name": "Cane toad",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 78,
+      "attack": 44,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-cleave",
+      "name": "Swamp hook",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 91,
+      "attack": 32,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-talons",
+      "name": "Reed heron",
+      "sequence": [
+        "dive",
+        "talons",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 60,
+      "attack": 39,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-scissors",
+      "name": "Fiddler",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "snap",
+        "rush"
+      ],
+      "effect": "siphon",
+      "hp": 73,
+      "attack": 46,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-burst",
+      "name": "Bog jar",
+      "sequence": [
+        "rush",
+        "burst",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 86,
+      "attack": 34,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-thrust",
+      "name": "Rust diver",
+      "sequence": [
+        "snap",
+        "thrust",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 55,
+      "attack": 41,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-orbit",
+      "name": "Lily ring",
+      "sequence": [
+        "step",
+        "orbit",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 68,
+      "attack": 48,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-mortar",
+      "name": "Geyser",
+      "sequence": [
+        "fan",
+        "mortar",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 81,
+      "attack": 36,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-lance",
+      "name": "Needle gar",
+      "sequence": [
+        "jump",
+        "lance",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 94,
+      "attack": 43,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-hex",
+      "name": "Algae mask",
+      "sequence": [
+        "burrow",
+        "hex",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 63,
+      "attack": 31,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-staff",
+      "name": "Bog witch",
+      "sequence": [
+        "dive",
+        "staff",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 76,
+      "attack": 38,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "24c39b"
+    },
+    {
+      "model": "marsh-flutter",
+      "name": "Lantern moth",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "snap",
+        "jump"
+      ],
+      "effect": "siphon",
+      "hp": 89,
+      "attack": 45,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "24c39b"
+    }
+  ],
+  "lava": [
+    {
+      "model": "lava-cross",
+      "name": "Coal hopper",
+      "sequence": [
+        "rush",
+        "cross",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 89,
+      "attack": 48,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-horns",
+      "name": "Furnace ram",
+      "sequence": [
+        "snap",
+        "horns",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 58,
+      "attack": 36,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-pincer",
+      "name": "Scoria hound",
+      "sequence": [
+        "step",
+        "pincer",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 71,
+      "attack": 43,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-flight",
+      "name": "Firebird",
+      "sequence": [
+        "fan",
+        "flight",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 84,
+      "attack": 31,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-drill",
+      "name": "Blast bore",
+      "sequence": [
+        "jump",
+        "drill",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 97,
+      "attack": 38,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-blades",
+      "name": "Hot tongs",
+      "sequence": [
+        "burrow",
+        "blades",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 66,
+      "attack": 45,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-web",
+      "name": "Magma crawler",
+      "sequence": [
+        "dive",
+        "web",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 79,
+      "attack": 33,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-hunt",
+      "name": "Soot cougar",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "rush",
+        "snap"
+      ],
+      "effect": "ignition",
+      "hp": 92,
+      "attack": 40,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-spores",
+      "name": "Smoke cap",
+      "sequence": [
+        "rush",
+        "spores",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 61,
+      "attack": 47,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-stampede",
+      "name": "Boiler ox",
+      "sequence": [
+        "snap",
+        "stampede",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 74,
+      "attack": 35,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-shell",
+      "name": "Basalt shell",
+      "sequence": [
+        "step",
+        "shell",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 87,
+      "attack": 42,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-coil",
+      "name": "Lava worm",
+      "sequence": [
+        "fan",
+        "coil",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 56,
+      "attack": 49,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-spiral",
+      "name": "Fire sprite",
+      "sequence": [
+        "jump",
+        "spiral",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 69,
+      "attack": 37,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-fault",
+      "name": "Crucible",
+      "sequence": [
+        "burrow",
+        "fault",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 82,
+      "attack": 44,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-swarm",
+      "name": "Spark fly",
+      "sequence": [
+        "dive",
+        "swarm",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 95,
+      "attack": 32,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-wake",
+      "name": "Coal whale",
+      "sequence": [
+        "retreat",
+        "wake",
+        "rush",
+        "fan"
+      ],
+      "effect": "ignition",
+      "hp": 64,
+      "attack": 39,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-petals",
+      "name": "Flare bud",
+      "sequence": [
+        "rush",
+        "petals",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 77,
+      "attack": 46,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-antlers",
+      "name": "Pyre horns",
+      "sequence": [
+        "snap",
+        "antlers",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 90,
+      "attack": 34,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-eclipse",
+      "name": "Ember bat",
+      "sequence": [
+        "step",
+        "eclipse",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 59,
+      "attack": 41,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-wheel",
+      "name": "Fire wheel",
+      "sequence": [
+        "fan",
+        "wheel",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 72,
+      "attack": 48,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-ricochet",
+      "name": "Furnace flea",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 85,
+      "attack": 36,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-cleave",
+      "name": "Iron smith",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 54,
+      "attack": 43,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-talons",
+      "name": "Phoenix chick",
+      "sequence": [
+        "dive",
+        "talons",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 67,
+      "attack": 31,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-scissors",
+      "name": "Slag claw",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "rush",
+        "rush"
+      ],
+      "effect": "ignition",
+      "hp": 80,
+      "attack": 38,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-burst",
+      "name": "Pitch jug",
+      "sequence": [
+        "rush",
+        "burst",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 93,
+      "attack": 45,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-thrust",
+      "name": "Kiln guard",
+      "sequence": [
+        "snap",
+        "thrust",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 62,
+      "attack": 33,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-orbit",
+      "name": "Eclipse",
+      "sequence": [
+        "step",
+        "orbit",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 75,
+      "attack": 40,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-mortar",
+      "name": "Mortar",
+      "sequence": [
+        "fan",
+        "mortar",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 88,
+      "attack": 47,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-lance",
+      "name": "Hot poker",
+      "sequence": [
+        "jump",
+        "lance",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 57,
+      "attack": 35,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.15,
+      "fanged": true,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-hex",
+      "name": "Cinder devil",
+      "sequence": [
+        "burrow",
+        "hex",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 70,
+      "attack": 42,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-staff",
+      "name": "Flame keeper",
+      "sequence": [
+        "dive",
+        "staff",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 83,
+      "attack": 49,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.15,
+      "fanged": false,
+      "color": "e12e1f"
+    },
+    {
+      "model": "lava-flutter",
+      "name": "Ash moth",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "rush",
+        "jump"
+      ],
+      "effect": "ignition",
+      "hp": 96,
+      "attack": 37,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.94,
+      "fanged": false,
+      "color": "e12e1f"
+    }
+  ],
+  "ruins": [
+    {
+      "model": "ruins-cross",
+      "name": "Clock tick",
+      "sequence": [
+        "rush",
+        "cross",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 96,
+      "attack": 40,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-horns",
+      "name": "Bronze ram",
+      "sequence": [
+        "snap",
+        "horns",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 65,
+      "attack": 47,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-pincer",
+      "name": "Courtyard dog",
+      "sequence": [
+        "step",
+        "pincer",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 78,
+      "attack": 35,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-flight",
+      "name": "Gargoyle",
+      "sequence": [
+        "fan",
+        "flight",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 91,
+      "attack": 42,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-drill",
+      "name": "Bell drill",
+      "sequence": [
+        "jump",
+        "drill",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 60,
+      "attack": 49,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-blades",
+      "name": "Compass",
+      "sequence": [
+        "burrow",
+        "blades",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 73,
+      "attack": 37,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-web",
+      "name": "Gear walker",
+      "sequence": [
+        "dive",
+        "web",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 86,
+      "attack": 44,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-hunt",
+      "name": "Sphinx",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "retreat",
+        "snap"
+      ],
+      "effect": "gravity",
+      "hp": 55,
+      "attack": 32,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-spores",
+      "name": "Brass bell",
+      "sequence": [
+        "rush",
+        "spores",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 68,
+      "attack": 39,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-stampede",
+      "name": "War engine",
+      "sequence": [
+        "snap",
+        "stampede",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 81,
+      "attack": 46,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-shell",
+      "name": "Reliquary",
+      "sequence": [
+        "step",
+        "shell",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 94,
+      "attack": 34,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-coil",
+      "name": "Chain wyrm",
+      "sequence": [
+        "fan",
+        "coil",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 63,
+      "attack": 41,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-spiral",
+      "name": "Lost hour",
+      "sequence": [
+        "jump",
+        "spiral",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 76,
+      "attack": 48,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-fault",
+      "name": "Stone sentinel",
+      "sequence": [
+        "burrow",
+        "fault",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 89,
+      "attack": 36,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-swarm",
+      "name": "Key fly",
+      "sequence": [
+        "dive",
+        "swarm",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 58,
+      "attack": 43,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-wake",
+      "name": "Airship",
+      "sequence": [
+        "retreat",
+        "wake",
+        "retreat",
+        "fan"
+      ],
+      "effect": "gravity",
+      "hp": 71,
+      "attack": 31,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-petals",
+      "name": "Glass rose",
+      "sequence": [
+        "rush",
+        "petals",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 84,
+      "attack": 38,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-antlers",
+      "name": "Idol ox",
+      "sequence": [
+        "snap",
+        "antlers",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 97,
+      "attack": 45,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-eclipse",
+      "name": "Vault bat",
+      "sequence": [
+        "step",
+        "eclipse",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 66,
+      "attack": 33,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-wheel",
+      "name": "Cogwheel",
+      "sequence": [
+        "fan",
+        "wheel",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 79,
+      "attack": 40,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-ricochet",
+      "name": "Watch spring",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 92,
+      "attack": 47,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-cleave",
+      "name": "Headsman",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 61,
+      "attack": 35,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-talons",
+      "name": "Raven scribe",
+      "sequence": [
+        "dive",
+        "talons",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 74,
+      "attack": 42,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-scissors",
+      "name": "Locksmith",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "retreat",
+        "rush"
+      ],
+      "effect": "gravity",
+      "hp": 87,
+      "attack": 49,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-burst",
+      "name": "Amphora",
+      "sequence": [
+        "rush",
+        "burst",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 56,
+      "attack": 37,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-thrust",
+      "name": "Warden pawn",
+      "sequence": [
+        "snap",
+        "thrust",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 69,
+      "attack": 44,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-orbit",
+      "name": "Astrolabe",
+      "sequence": [
+        "step",
+        "orbit",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 82,
+      "attack": 32,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-mortar",
+      "name": "Siege tower",
+      "sequence": [
+        "fan",
+        "mortar",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 95,
+      "attack": 39,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-lance",
+      "name": "Ballista",
+      "sequence": [
+        "jump",
+        "lance",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 64,
+      "attack": 46,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 0.8,
+      "fanged": true,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-hex",
+      "name": "Masquerade",
+      "sequence": [
+        "burrow",
+        "hex",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 77,
+      "attack": 34,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-staff",
+      "name": "Time keeper",
+      "sequence": [
+        "dive",
+        "staff",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 90,
+      "attack": 41,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 0.8,
+      "fanged": false,
+      "color": "d3a348"
+    },
+    {
+      "model": "ruins-flutter",
+      "name": "Tapestry",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "retreat",
+        "jump"
+      ],
+      "effect": "gravity",
+      "hp": 59,
+      "attack": 48,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 1.01,
+      "fanged": false,
+      "color": "d3a348"
+    }
+  ],
+  "rocky": [
+    {
+      "model": "rocky-cross",
+      "name": "Ore beetle",
+      "sequence": [
+        "rush",
+        "cross",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 59,
+      "attack": 32,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-horns",
+      "name": "Crag goat",
+      "sequence": [
+        "snap",
+        "horns",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 72,
+      "attack": 39,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-pincer",
+      "name": "Quarry dog",
+      "sequence": [
+        "step",
+        "pincer",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 85,
+      "attack": 46,
+      "speed": 4.29,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-flight",
+      "name": "Cliff hawk",
+      "sequence": [
+        "fan",
+        "flight",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 54,
+      "attack": 34,
+      "speed": 4.46,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-drill",
+      "name": "Flint drill",
+      "sequence": [
+        "jump",
+        "drill",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 67,
+      "attack": 41,
+      "speed": 4.63,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-blades",
+      "name": "Shale slicer",
+      "sequence": [
+        "burrow",
+        "blades",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 80,
+      "attack": 48,
+      "speed": 3.1,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-web",
+      "name": "Quartz spider",
+      "sequence": [
+        "dive",
+        "web",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 93,
+      "attack": 36,
+      "speed": 3.27,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-hunt",
+      "name": "Slate cat",
+      "sequence": [
+        "retreat",
+        "hunt",
+        "dive",
+        "snap"
+      ],
+      "effect": "rupture",
+      "hp": 62,
+      "attack": 43,
+      "speed": 3.44,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-spores",
+      "name": "Geode",
+      "sequence": [
+        "rush",
+        "spores",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 75,
+      "attack": 31,
+      "speed": 3.61,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-stampede",
+      "name": "Boulder bison",
+      "sequence": [
+        "snap",
+        "stampede",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 88,
+      "attack": 38,
+      "speed": 3.78,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-shell",
+      "name": "Shieldback",
+      "sequence": [
+        "step",
+        "shell",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 57,
+      "attack": 45,
+      "speed": 3.95,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-coil",
+      "name": "Gravel snake",
+      "sequence": [
+        "fan",
+        "coil",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 70,
+      "attack": 33,
+      "speed": 4.12,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-spiral",
+      "name": "Lodestone",
+      "sequence": [
+        "jump",
+        "spiral",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 83,
+      "attack": 40,
+      "speed": 4.29,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-fault",
+      "name": "Rock troll",
+      "sequence": [
+        "burrow",
+        "fault",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 96,
+      "attack": 47,
+      "speed": 4.46,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-swarm",
+      "name": "Copper fly",
+      "sequence": [
+        "dive",
+        "swarm",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 65,
+      "attack": 35,
+      "speed": 4.63,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-wake",
+      "name": "Sky boulder",
+      "sequence": [
+        "retreat",
+        "wake",
+        "dive",
+        "fan"
+      ],
+      "effect": "rupture",
+      "hp": 78,
+      "attack": 42,
+      "speed": 3.1,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-petals",
+      "name": "Stone flower",
+      "sequence": [
+        "rush",
+        "petals",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 91,
+      "attack": 49,
+      "speed": 3.27,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-antlers",
+      "name": "Flint ox",
+      "sequence": [
+        "snap",
+        "antlers",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 60,
+      "attack": 37,
+      "speed": 3.44,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-eclipse",
+      "name": "Crystal bat",
+      "sequence": [
+        "step",
+        "eclipse",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 73,
+      "attack": 44,
+      "speed": 3.61,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-wheel",
+      "name": "Grindstone",
+      "sequence": [
+        "fan",
+        "wheel",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 86,
+      "attack": 32,
+      "speed": 3.78,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-ricochet",
+      "name": "Crag jumper",
+      "sequence": [
+        "jump",
+        "ricochet",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 55,
+      "attack": 39,
+      "speed": 3.95,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-cleave",
+      "name": "Pick bearer",
+      "sequence": [
+        "burrow",
+        "cleave",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 68,
+      "attack": 46,
+      "speed": 4.12,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-talons",
+      "name": "Stone rook",
+      "sequence": [
+        "dive",
+        "talons",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 81,
+      "attack": 34,
+      "speed": 4.29,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-scissors",
+      "name": "Fault claw",
+      "sequence": [
+        "retreat",
+        "scissors",
+        "dive",
+        "rush"
+      ],
+      "effect": "rupture",
+      "hp": 94,
+      "attack": 41,
+      "speed": 4.46,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-burst",
+      "name": "Clay flask",
+      "sequence": [
+        "rush",
+        "burst",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 63,
+      "attack": 48,
+      "speed": 4.63,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-thrust",
+      "name": "Onyx guard",
+      "sequence": [
+        "snap",
+        "thrust",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 76,
+      "attack": 36,
+      "speed": 3.1,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-orbit",
+      "name": "Orbit",
+      "sequence": [
+        "step",
+        "orbit",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 89,
+      "attack": 43,
+      "speed": 3.27,
+      "notice": 12,
+      "windup": 0.6,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-mortar",
+      "name": "Quarry gun",
+      "sequence": [
+        "fan",
+        "mortar",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 58,
+      "attack": 31,
+      "speed": 3.44,
+      "notice": 13,
+      "windup": 0.64,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-lance",
+      "name": "Flint arrow",
+      "sequence": [
+        "jump",
+        "lance",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 71,
+      "attack": 38,
+      "speed": 3.61,
+      "notice": 14,
+      "windup": 0.68,
+      "recovery": 0.87,
+      "fanged": true,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-hex",
+      "name": "Coal sprite",
+      "sequence": [
+        "burrow",
+        "hex",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 84,
+      "attack": 45,
+      "speed": 3.78,
+      "notice": 12,
+      "windup": 0.48,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-staff",
+      "name": "Prospector",
+      "sequence": [
+        "dive",
+        "staff",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 97,
+      "attack": 33,
+      "speed": 3.95,
+      "notice": 13,
+      "windup": 0.52,
+      "recovery": 0.87,
+      "fanged": false,
+      "color": "a88bc6"
+    },
+    {
+      "model": "rocky-flutter",
+      "name": "Cave moth",
+      "sequence": [
+        "retreat",
+        "flutter",
+        "dive",
+        "jump"
+      ],
+      "effect": "rupture",
+      "hp": 66,
+      "attack": 40,
+      "speed": 4.12,
+      "notice": 14,
+      "windup": 0.56,
+      "recovery": 1.08,
+      "fanged": false,
+      "color": "a88bc6"
+    }
+  ]
+}

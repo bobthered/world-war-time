@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Added frontier-v6 generation, persistence and validation for a single biome value per sector, derived from neighboring values with signed variation. Kept previous recipes intact. Updated the management atlas, inspector and API documentation to show the resulting habitat proportions.
+- Published a 256-entry enemy catalog and eight versioned Blender GLB packs. Each new recipe lists only the roaming species and mesh packs for its one or two habitats. Extended contract, generation, HTTP and mobile download tests.
+
 - Added frontier-v5 inserts with normalized shares for eight habitats, including older-neighbor conversion. Kept the original terrain field and v1–v4 readers. Added the lamp wick quest to new town recipes.
 - Published the regions/1 palette and wildlife catalog for acquisition and download. Updated the storage model, validators, response schema and API guide.
 - Extended generator, HTTP and mobile browser checks for regional shares, required asset bytes, new content versions and navigation of Skills and Recipes.

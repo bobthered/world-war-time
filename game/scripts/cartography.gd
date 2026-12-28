@@ -65,6 +65,31 @@ func restore(data: Dictionary) -> void:
 				sectors[Discovery.region(Vector3.ZERO,key*SIZE+p)] = true
 
 
+# Repaint only explored land from older saves. Do not reveal cells, move
+# landmarks or fetch anything. A missing local recipe leaves its pixels alone.
+func recolor(cache) -> void:
+	var palettes := {}
+	for owner in sectors:
+		var path: String = cache.recipe_path(owner)
+		if not FileAccess.file_exists(path):
+			continue
+		var recipe: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if cache._valid(recipe,owner):
+			palettes[owner] = Chunk.Terrain.Regions.layout(owner,Chunk.Terrain.Regions.value(recipe))
+	for key: Vector2i in tiles:
+		var cells: PackedByteArray = tiles[key]
+		var first := Discovery.region(Vector3.ZERO,key*SIZE)
+		var single := [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(dir):return Discovery.region(Vector3.ZERO,(key+dir)*SIZE)==first)
+		for i in cells.size():
+			if cells[i] < LAND and cells[i] not in [MEADOW,FOREST,HEATH,FEN]:
+				continue
+			var pos := key*SIZE+Vector2i(i%SIDE,i/SIDE)*STEP+Vector2i.ONE
+			var owner := first if single else Discovery.region(Vector3.ZERO,pos)
+			if palettes.has(owner):
+				cells[i] = LAND + Chunk.Terrain.Regions.classify(palettes[owner],Vector2(pos-owner*800))
+		encoded.erase(_name(key))
+
+
 func snapshot() -> Dictionary:
 	for key in tiles:
 		var name := _name(key)

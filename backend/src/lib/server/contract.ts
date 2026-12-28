@@ -30,18 +30,21 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
-	const regions = recipe.contentVersion === 'frontier-v5';
+	const biome = recipe.terrain.biome;
+	const scalar = recipe.contentVersion === 'frontier-v6';
+	const regions = scalar || recipe.contentVersion === 'frontier-v5';
+	if (scalar && !point.x && !point.y) ensure(biome === 0, 'Starting meadow required.');
 	const shares = recipe.terrain.regions;
-	ensure(regions ? shares && Math.abs(Object.values(shares).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
+	ensure(regions && !scalar ? shares && Math.abs(Object.values(shares).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
 		!shares, 'Invalid landscape shares.');
 	const wild = regions || recipe.contentVersion === 'frontier-v4';
 	const town = !wild || recipe.features!.some(f => f.kind === 'merchant');
 	const roster = wild || recipe.contentVersion === 'frontier-v3';
 	const modern = roster || recipe.contentVersion === 'frontier-v2';
 	const mix = recipe.terrain.mix;
-	ensure(modern ? mix && Math.abs(Object.values(mix).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
+	ensure(scalar ? !mix : modern ? mix && Math.abs(Object.values(mix).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
 		!mix && recipe.difficulty.level >= 1, 'Invalid sector mix or difficulty.');
-	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic'), roster, wild, town, regions) : [assetReference];
+	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic'), roster, wild, town, regions, biome) : [assetReference];
 	ensure(recipe.assets.length === expectedAssets.length && expectedAssets.every(({ id, revision, sha256 }, i) =>
 		recipe.assets[i].id === id && recipe.assets[i].revision === revision && recipe.assets[i].sha256 === sha256),
 		'Incompatible sector content.');
@@ -49,7 +52,7 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 		const actual = recipe.features!;
 		const rare = actual.some((item) => item.kind === 'relic');
 		if (wild) {
-			const refs = frontierLayout(0, rare, town, regions);
+			const refs = frontierLayout(0, rare, town, regions, biome);
 			ensure(town || point.x !== 0 || point.y !== 0, 'Missing starting settlement.');
 			for (const key of ['enemies', 'npcs', 'quests'] as const) {
 				ensure(JSON.stringify(recipe[key]) === JSON.stringify(refs[key]), 'Unexpected wilderness content.');

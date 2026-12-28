@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { A, Badge, Card, Div, H1, H2, Main, P, Pre, Span } from 'sveltewind/components';
 	import { page } from '$app/state';
-	import { BIOMES, BIOME_COLORS } from '#lib/world.js';
+	import { sectorValue, sectorLabel } from '#lib/world.js';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 	const recipe = $derived(data.recipe);
@@ -22,12 +22,9 @@
 		<Card class="space-y-3 bg-white p-6">
 			<H2 class="text-lg font-semibold">Terrain at center</H2>
 			<P>{data.sample.elevation.toFixed(2)} m elevation · {recipe.terrain.sites.length} support sites</P>
-			{#each BIOMES as biome}
-				<Div class="flex items-center gap-2 text-sm capitalize">
-					<Span class="size-3 rounded-sm" style={'background:' + BIOME_COLORS[biome]}/>
-					{biome} · {(100 * data.sample.weights[biome]).toFixed(2)}%
-				</Div>
-			{/each}
+			<H2 class="text-lg font-semibold">Sector habitat</H2>
+			<P class="capitalize">{sectorLabel(recipe)}</P>
+			<P>Biome value {sectorValue(recipe)} · {recipe.contentVersion}</P>
 		</Card>
 		<Card class="min-w-0 space-y-3 bg-white p-6">
 			<H2 class="text-lg font-semibold">Placements and assets</H2>

@@ -187,6 +187,14 @@ func _draw() -> void:
 	if data.training.available(data.level,false) or data.training.available(data.level,true):
 		_box(9,72,146,20,INK)
 		_text(16,86,"+   Bag   /   Skills",GOLD,13)
+	if world.player.scorched > 0:
+		_tag(372,"Burning   •   Roll to extinguish",GOLD)
+	elif world.player.snared > 0:
+		_tag(372,"Entangled   •   Roll to escape",PAPER)
+	elif world.player.frost > 0:
+		_tag(372,"Chilled   •   Stamina recovery paused",MINT)
+	elif world.player.guard_delay > 0.8:
+		_tag(372,"Fractured   •   Parry unavailable",GOLD)
 	if world.player.guarding:
 		_tag(394,"PARRY" if world.player.parry_time > 0 else "GUARD",MINT)
 	elif world.player.chain_time > 0 and world.player.combo > 0:
