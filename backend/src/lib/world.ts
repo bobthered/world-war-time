@@ -21,7 +21,7 @@ export type Recipe = {
 	dimensions: { width: number; height: number; unit: 'meter' };
 	seed: string;
 	generator: 'discovery-sites-v1';
-	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3';
+	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4';
 	features?: Feature[];
 	createdAt: string;
 	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' };

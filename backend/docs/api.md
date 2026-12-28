@@ -66,13 +66,13 @@ The download route checks the media type, size and digest against the approved [
 
 `GET /api/bosses/{tier}` returns a world-specific definition for a positive tier. It returns 404 before world creation and 400 for an invalid tier in an existing world. Reading a definition never generates terrain or reveals it on a map.
 
-- The server uses [four authored encounters](../content/wardens-1.json) and a [versioned route](../src/lib/server/bosses.ts). The first entrance is the settlement arch in (0, 0). Later tiers spiral into neighboring sectors and reverse at the coordinate limit to keep every entrance reachable. Level increases by two per tier and the interval between hazards decreases to a floor of 2.4 seconds.
-- Each response includes `worldId`, `version`, `tier`, `id`, `level`, `entrance` with sector coordinates and feature key, `gate`, `arena`, `color`, `beast`, `hazardSeconds`, `name`, `lore`, `warning`, `hint` and `requirement`. Riddles also include a question, three choices and a zero-based answer. Gate types are cave, grove, lift and well.
-- Godot caches each definition by world, version and tier. Talks, quest progress, inventory checks, riddle answers, arena combat and rewards stay in the playthrough. The gate resolves to the existing arch in that recipe or the local village arch in a legacy sector.
+- The server uses [four authored encounters](../content/wardens-1.json) and a [versioned route](../src/lib/server/bosses.ts). Version 2 starts with the Bell Hound's cave at (0, 0), the grove at (1, 0) and the lift at (1, 1). Subsequent tiers take every third site on the spiral, reversing at the coordinate limit. Later Hound encounters require two fangs. Level increases by two per tier and the interval between hazards decreases to a floor of 2.4 seconds.
+- Each response includes `worldId`, `version`, `tier`, `id`, `level`, `entrance` with sector coordinates and feature key, `gate`, `arena`, `color`, `beast`, `hazardSeconds`, `name`, `lore`, `warning`, `hint` and `requirement`. Riddles also include a question, three choices and a zero-based answer. Gate types are cave, grove, lift, well, arch and hole.
+- Godot caches each definition by world, version and tier. Talks, quest progress, inventory checks, riddle answers, arena combat and rewards stay in the playthrough. Only the active tier has an entrance. Godot places it near the lantern, using the old arch coordinates when present. Existing cached v1 definitions remain readable.
 
 ## Recipe structure
 
-All four content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 and v3 include `terrain.mix` and a bank. Frontier v3 also pins the enemy catalog.
+All five content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v4 include `terrain.mix`. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -83,21 +83,23 @@ All four content versions use the schema v1 envelope. Frontier recipes include `
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v3"` on new inserts. Existing `"prototype-v1"`, `"frontier-v1"` and `"frontier-v2"` records stay unchanged. |
+| `contentVersion` | `"frontier-v4"` on new inserts. Existing prototype and frontier v1–v3 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
 | `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 and v3 |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v4 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
-| `features` | Stored local `{key,kind,x,y}` entries for cottages, a ruined arch, merchant, wolf and optional sunstone. Frontier v2 adds a bank at local (406, 397). Keys are scoped to the recipe ID. |
-| `npcs`, `enemies`, `quests` | `["mira"]`, `["ember","fang","rime"]`, `["wolf-bounty"]` for frontier v3. Frontier v1 and v2 omit rime. Prototype lists remain empty. |
+| `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
+| `npcs`, `enemies`, `quests` | Frontier v4 has a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Both use the enemy and wildlife catalogs. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
-Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 and v3 also require `biomes/1` (JSON ground colors, vegetation, display names and generation weights) and `bank/1` (GLB). Frontier v3 requires `enemies/1` (JSON). Only sectors with a relic in v2 or v3 require the `sun-dais/1` GLB. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v4 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 and v4 require `enemies/1` (JSON). Frontier v4 also requires `wildlife/1` (JSON). The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
 
 ### Enemy definitions
+
+`GET /api/assets/wildlife/1` returns the [habitat catalog](../content/wildlife-1.json). Each species has a `biome`, a display name and the combat fields below. The client implements bound, gore, swoop and ambush behaviors for the Sunjack, Thornhart, Glass kite and Miretoad respectively.
 
 `GET /api/assets/enemies/1` returns the [published catalog](../content/enemies-1.json) keyed by enemy ID. Each record selects a bundled `model` (beetle or wolf) and a local `behavior` (bite, charge or volley). It sets base `hp`, `attack`, movement `speed` in metres per second, `notice` in metres and `windup` and `recovery` in seconds. Godot applies sector difficulty, chooses stable spawns and runs combat locally. No scripts are downloaded. See [adding an enemy](../../game/CONTENT.md#adding-an-enemy) for publication steps.
 
@@ -134,7 +136,7 @@ For the first insert, take the arithmetic mean of each named share across known 
 
 In both renderers, use local coordinates u and v in [0, 1]. Blend the support field toward the stored mix with influence `(16 u (1−u) v (1−v))²`. The sector center has the exact mix. The influence and its slope vanish on all four edges. Elevation keeps the original kernel everywhere.
 
-The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each new sector has a 12% chance of a sunstone near the arch. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
+The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each other new recipe has a 10% chance of a town, rolled once on insertion. Sunstones have an independent 12% chance near the lantern. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
 
 MongoDB stores insert-only recipes, sites and world identity. Coordinate/site keys are unique `_id` values. Competing inserts read and return the winning record; no upsert that mutates an existing record is used. The batch reads requested keys together, skips creation on hits, and unions support cells across missing points. Before inserting new sites it checks shared values against stored recipes within three quadrants (eight support cells per axis, stepping two cells per quadrant). Only requested recipe keys can be created. A recipe is saved only after all required sites exist. Mongoose rejects updates, replacements, deletes, bulk mutations and saves of existing records. Database administrators with direct database access can bypass application safeguards; no claim of database-level tamper-proof storage is made.
 

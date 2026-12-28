@@ -120,6 +120,49 @@ func cycle() -> void:
 			return
 
 
+const VALUES := {"Wood":1,"Herbs":2,"Shells":3,"Fangs":6,"Sunstones":15}
+
+
+func quote(index: int, repair: bool) -> int:
+	var item: Variant = pack[anchor(pack,index)]
+	if not item or item.kind == "Coins":
+		return 0
+	if item.kind in WEAPONS:
+		var max_wear: int = DURABILITY[item.kind]
+		if repair:
+			return ceili((max_wear-item.durability) / 5.0)
+		return maxi(1,floori((item.damage*0.5 + item.rank*5)*item.durability/max_wear))
+	if repair:
+		return 0
+	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
+
+
+func service(index: int, repair: bool) -> String:
+	index = anchor(pack,index)
+	var amount := quote(index,repair)
+	var item: Variant = pack[index]
+	if not amount:
+		return "Choose a worn weapon." if repair else "Choose something to sell."
+	if repair:
+		if not exchange({"Coins":amount}):
+			return "Not enough coins."
+		pack[index].durability = DURABILITY[item.kind]
+		return "%s restored for %d coins." % [item.kind,amount]
+	# Remove from the selected stack only. A failed payout consumes nothing.
+	var next := pack.duplicate(true)
+	if item.get("count",1) > 1:
+		next[index].count -= 1
+	else:
+		_clear(next,index)
+	if not _put(next,"Coins",amount):
+		return "Make space for the coins first."
+	pack = next
+	if equipped == index:
+		equipped = -1
+		cycle()
+	return "Sold one unit of %s for %d coins." % [item.kind,amount]
+
+
 func totals() -> Dictionary:
 	var result := {}
 	for kind in LIMIT:

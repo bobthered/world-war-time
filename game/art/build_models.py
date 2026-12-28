@@ -262,6 +262,12 @@ def wall(m,x,y):
                 m.gem(px+.06*(-1)**k,.68,1.57-k*.14,.11,.1,.19,"318573",5)
 
 
+import sys
+if "--wildlife" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("wildlife.py")), init_globals=globals())
+    sys.exit(0)
+
 traveler()
 for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall)]:
     reset()

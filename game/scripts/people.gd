@@ -64,9 +64,16 @@ static func introduction(data, site: String, role: String) -> String:
 	var miner: String = profile(site,"miner").first
 	match role:
 		"mira":
-			var plea := "The truce bell rang twice. We needed three. A wolf cut off the west road before our messenger could warn the army. Will you clear it?"
+			var plea := "The Bell Hound silenced the third bell. They're still shelling the hospital. A wolf took our messenger on the west road. His key opens the Hound's cave."
+			if data.story.tier > 1:
+				plea = "I can still hear the bell you brought back. We need the west road clear for the wounded. Will you hunt the wolf?"
 			if area(site) != Vector2i.ZERO:
 				plea = "Our supply wagons are stranded outside %s. There's a wolf west of the shrine. I'll pay you a sunstone and twenty coins to kill it." % town(area(site))
+			elif data.story.tier == 1:
+				return [plea,
+					"The road wolf has the key on its collar. It's smaller than the Bell Hound. Wait for the second rush, then strike.",
+					"You found the key! Claim the bounty at my counter and I'll show you the cave.",
+					"Take the key northeast of the shrine. The Bell Hound guards the belfry under the rocks. Kill it before we lose the hospital."][stage]
 			return [plea,
 				"The wolf is still out there. Wait for its second rush or parry the first. Bring me word when the road is clear.",
 				"You cleared the west road! Come to the counter. I've set aside your pay and a sunstone.",
@@ -74,12 +81,15 @@ static func introduction(data, site: String, role: String) -> String:
 		"Nell":
 			if area(site) != Vector2i.ZERO:
 				return "Fever's spreading in %s. Our runner %s missed the handoff at the ford. Will you take two herbs out east?" % [town(area(site)),runner]
-			return "Our field hospital is running out of medicine. %s was carrying the last herbs across the river. Can you look along the east road?" % runner
+			return "The Bell Hound took our last hour of daylight. My ward filled up before I could light the lamps. %s never came back with the medicine. Will you look east?" % runner if data.story.tier == 1 else "The runners still haven't reached my ward. Will you look for %s on the east road?" % runner
 		"Orrin":
 			if area(site) != Vector2i.ZERO:
 				return "The relief column never reached %s. The last witness was a miner named %s. Can you find out what happened?" % [town(area(site)),miner]
-			return "We lost a patrol on the west road. %s saw what dragged the last man off his horse." % miner
-		"Vale": return "I tend the lamps outside %s. The wounded follow them home when the clocks fail." % town(area(site))
+			return "We sent a patrol for the Bell Hound. They never made it to the cave. %s saw what dragged the last man off his horse." % miner if data.story.tier == 1 else "We lost a patrol on the west road. %s saw what dragged the last man off his horse." % miner
+		"Vale":
+			if area(site) == Vector2i.ZERO and data.story.tier == 1:
+				return "The Bell Hound used to sleep at my feet. When the clock struck twice, it dragged the bell rope into the cave northeast of the shrine."
+			return "I tend the lamps outside %s. The wounded follow them home when the clocks fail." % town(area(site))
 		"runner": return "My satchel tore at the crossing. I lost the medicine in the water. Could you spare two herbs for the hospital?"
 		"medic": return "This used to be a toll station. Now it's the last dressing station before the front."
 		"miner": return "I was hauling ore when the horses bolted. I followed the tracks to a nest on the west road."
@@ -92,10 +102,10 @@ static func account(data, role: String) -> String:
 	match chapter:
 		1:
 			match role:
-				"Nell","medic": return "The truce was due at noon. I bandaged the same soldier twice that morning. The second time, he had no scar."
-				"Orrin","miner": return "Both sides agreed to lay down their arms at noon. Our watches went straight from eleven to one. No one heard the order."
-				"Vale","scout": return "The truce signal was three bells. I heard two. Every clock lost an hour before the third could ring."
-				_: return "The armies agreed to stop at noon. Then noon vanished. Now the same battle starts at dawn, and every day we bury more of our own."
+				"Nell","medic": return "Yesterday I buried a boy with a red scarf. At dawn he was on my table again, begging me to stop the guns. Free the third bell from the Bell Hound."
+				"Orrin","miner": return "I gave the order myself. Three strokes at noon meant cease fire. The Bell Hound swallowed the third. Now my men die on the same hill every morning."
+				"Vale","scout": return "Three bells meant peace. The keeper sent the Bell Hound to fetch the missing hour. It came back with two shadows. Watch for two charges."
+				_: return "At dawn the dead wake up and march back to the guns. Only the third bell can stop them. You must reach the Bell Hound below Lantern Vale."
 	var witness := ROLES.find(role) % 4
 	match (chapter-1) % 4:
 		1:

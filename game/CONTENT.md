@@ -6,9 +6,13 @@ The backend selects and stores terrain samples and significant features once. It
 
 The [API contract](../backend/docs/api.md) describes the content versions. `prototype-v1` retains its original level, three biome types, landmark and settlement layout. Godot supplies a local merchant and wolf encounter in those villages so existing saves can access the quest. `frontier-v1` adds the fen biome, three settlement plans, per-sector roads, wilderness wolves and a possible relic. `frontier-v2` adds a bank, floating-point biome shares and downloadable dependencies. Player actions stay local.
 
+Frontier v4 rolls for a settlement once per new recipe. Only town recipes include the bank and local errands. A boss entrance belongs to the active tier. Keep the 800-metre storage grid and stable object keys when changing the [Voronoi cells](scripts/quadrant_discovery.gd). The player map and wildlife sample the same [local habitats](scripts/terrain.gd) over the server terrain field.
+
 ## Adding an enemy
 
-Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors keep their built-in encounters. [Local attack sequences](scripts/beetle.gd) turn the approved bite, charge and volley profiles into combinations. Wardens select a sequence from the gate kind in the server definition. The Ashwing guards a local quest site. Each sequence has a recovery window and uses local collision checks.
+Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors use built-in definitions. [Local attack sequences](scripts/beetle.gd) turn the approved bite, charge and volley profiles into combinations. Wardens select a sequence from the gate kind in the server definition. The Ashwing guards a local quest site. Each sequence has a recovery window and uses local collision checks.
+
+Frontier v4 also pins [wildlife/1](../backend/content/wildlife-1.json). Its `biome` selects a habitat for roaming encounters. Godot supplies local equivalents for cached worlds. The four models and two landscape props can be rebuilt from the repository root with `blender --background --factory-startup --python game/art/build_models.py -- --wildlife`.
 
 1. Create a new catalog revision. Keep existing IDs and use a permanent key for each new enemy. Choose a reviewed model and attack behavior, then set the [combat parameters](../backend/docs/api.md#enemy-definitions). New behavior code and models must ship with Godot first.
 2. Pin the new revision and hash on both sides using the downloadable asset steps below. Add a content version with the new roster in the generator, validator, schema and client reader. Keep the older catalogs available by revision.

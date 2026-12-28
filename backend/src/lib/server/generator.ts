@@ -3,6 +3,7 @@ import { BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey,
 	type Coordinate, type Feature, type Mix, type Recipe, type Site } from '../world.js';
 import definitions from '../../../content/biomes-1.json';
 import enemies from '../../../content/enemies-1.json';
+import wildlife from '../../../content/wildlife-1.json';
 import { assetReference, frontierAssets } from './assets.js';
 
 export const random = () => randomBytes(4).readUInt32BE() / 0x1_0000_0000;
@@ -61,6 +62,22 @@ export function sectorMix(known: Recipe[], rng = random): Mix {
 	return mix;
 }
 
+export function hasTown(point: Coordinate, rng = random) {
+	return (point.x === 0 && point.y === 0) || rng() < 0.10;
+}
+
+export function frontierV4(plan: number, rare: boolean, town: boolean) {
+	const features = frontierFeatures(plan, rare).filter(({ kind }) =>
+		kind !== 'arch' && (town || kind === 'relic'));
+	return {
+		features,
+		npcs: town ? ['mira', 'Nell', 'Orrin', 'Vale', 'runner', 'medic', 'miner', 'scout'] : ['scout'],
+		quests: town ? ['wolf-bounty', 'satchel', 'patrol'] : [],
+		enemies: [...Object.keys(enemies), ...Object.keys(wildlife)],
+		assets: frontierAssets(rare, true, true, town)
+	};
+}
+
 export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = []): Recipe {
 	const id = `${worldId}:${coordinateKey(point)}`;
 	const rare = random() < 0.12;
@@ -68,13 +85,12 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 	return {
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
-		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v3',
+		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v4',
 		createdAt: new Date().toISOString(), difficulty: { level, policy: 'discoverer-v1' },
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, mix: sectorMix(known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
 		traversal: { policy: 'open-ground-v1', obstacles: [] },
-		features: frontierFeatures(plan, rare),
-		npcs: ['mira'], enemies: Object.keys(enemies), quests: ['wolf-bounty'], assets: frontierAssets(rare)
+		...frontierV4(plan, rare, hasTown(point))
 	};
 }

@@ -10,7 +10,6 @@ const COLORS := [
 	Color("227b9a"), Color("d8b67a"), Color("ab5740"), Color("f9d375"), Color("b3a9a2"), Color("589f96")
 ]
 const FOG := Color("171d32")
-const GRID := Color("222c42")
 const AXES := Vector2(1, -1)
 const RES := 4
 var journal: Chart
@@ -19,6 +18,7 @@ var slot: int
 var anchor: Vector2i
 var traveler: Vector2
 var goal := {}
+var active_gate := {}
 var facing: Vector2
 var focus: Vector2
 var bounds: Rect2
@@ -27,8 +27,10 @@ var textures := {}
 var symbols := {}
 
 
-func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3, objective := {}) -> void:
+func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3,
+		objective := {}, entrance := {}) -> void:
 	journal = data.chart
+	active_gate = entrance
 	goal = objective if objective.has("metres") and journal.revealed(objective.metres) else {}
 	slot = data.slot
 	sector = current
@@ -102,6 +104,10 @@ func _tile(key: Vector2i) -> Texture2D:
 		var kind := cells[i]
 		if kind == Chart.UNKNOWN:
 			continue
+		if kind == Chart.ARCH:
+			var area := Chart.Discovery.coordinate(Vector3.ZERO,key*Chart.SIZE)
+			if not active_gate or area != Vector2i(active_gate.x,active_gate.y):
+				kind = Chart.TRAIL
 		var x := i % Chart.SIDE
 		var y := i / Chart.SIDE
 		var px := x * RES
@@ -171,11 +177,6 @@ func _draw() -> void:
 	_box(0, 0, 640, 480, FOG)
 	var center := CENTER - (focus * _scale()).round()
 	var size := int(_scale() * Chart.SIZE)
-	var grid := clampi(size, 32, 96)
-	for x in range(posmod(int(center.x), grid), 640, grid):
-		_box(x, 0, 1, 480, GRID)
-	for y in range(posmod(int(center.y), grid), 480, grid):
-		_box(0, y, 640, 1, GRID)
 	var icons := []
 	for key: Vector2i in journal.tiles:
 		var corner := center + Vector2(key - anchor) * AXES * size
@@ -191,12 +192,17 @@ func _draw() -> void:
 			var relative := point * Chart.Discovery.METRES - anchor * Chart.SIZE
 			var bottom := center + Vector2(relative) * AXES * _scale()
 			var span := Chart.Discovery.METRES * _scale()
-			var rect := Rect2(bottom - Vector2(0, span), Vector2.ONE * span)
+			var rect := Rect2(bottom - Vector2(span, 2*span), Vector2.ONE * span * 3)
 			if not rect.intersects(Rect2(0, 50, 640, 355)):
 				continue
-			draw_rect(rect, Color("56617c"), false, 1)
+			var border := Chart.Discovery.polygon(point)
+			for i in border.size():
+				border[i] = (bottom + border[i] * AXES * _scale()).round()
+			border.append(border[0])
+			draw_polyline(border,Color("697594"),1)
+			var label := bottom + Vector2(Chart.Discovery.site(point)) * AXES * _scale()
 			var caption := "%d, %d" % [point.x, point.y]
-			_text(rect.position.x + 6, rect.position.y + 16, caption, HUD.SOFT, 11)
+			_text(label.x - 14, label.y - 12, caption, HUD.PAPER, 11)
 	for icon in icons:
 		var p: Vector2 = icon[0]
 		if icon[1] == Chart.SHRINE:
@@ -260,7 +266,7 @@ func _frame() -> void:
 		_box(x, 421, 10, 10, COLORS[i + 1])
 		_text(x + 15, 431, names[i], HUD.PAPER, 12)
 	_arch(Vector2(24, 458))
-	_text(37, 463, "Ruin", HUD.PAPER)
+	_text(37, 463, "Gate", HUD.PAPER)
 	_box(86, 453, 10, 10, COLORS[Chart.FEN])
 	_text(102, 463, "Fen", HUD.PAPER)
 	var hint := "Drag to pan    •    + / − to zoom    •    Back to close" if PlaytestControls.touch else "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close"

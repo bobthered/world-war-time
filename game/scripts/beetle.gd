@@ -2,6 +2,10 @@ extends CharacterBody3D
 ## Local attack patterns for both bundled encounters and reviewed enemy profiles.
 const MODEL := preload("res://assets/beetle.glb")
 const WOLF := preload("res://assets/wolf.glb")
+const FORMS := {"beetle":MODEL,"wolf":WOLF,"jack":preload("res://assets/jack.glb"),
+	"hart":preload("res://assets/hart.glb"),"kite":preload("res://assets/kite.glb"),
+	"toad":preload("res://assets/toad.glb")}
+var species := ""
 const MAX_HP := 44
 const REACH := 2.3
 
@@ -34,11 +38,17 @@ var shards: Array[MeshInstance3D] = []
 # The roster selects the normal attack family. Wardens use the gate kind from the
 # immutable encounter definition. Every sequence ends in an exposed window.
 const CHAINS := {
+	"bound":["jump","step","jump"],
+	"gore":["step","rush","snap"],
+	"swoop":["fan","dive","step"],
+	"ambush":["burrow","snap","fan"],
 	"bite":["snap","jump"],
 	"charge":["rush","step","rush"],
 	"volley":["fan","step","fan"],
 	"ashwing":["dive","fan","dive"],
 	"cave":["rush","step","rush","jump"],
+	"arch":["rush","step","jump","rush"],
+	"hole":["burrow","fan","burrow","jump"],
 	"grove":["burrow","fan","jump"],
 	"lift":["step","rush","step","rush","rush"],
 	"well":["fan","dive","burrow","fan"]
@@ -79,7 +89,8 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	motion_mode = MOTION_MODE_FLOATING
 	collision_layer = 2
 	collision_mask = 1
-	body = (WOLF if profile.get("model", "wolf" if wolf else "beetle") == "wolf" else MODEL).instantiate()
+	species = profile.get("name","Wolf" if wolf else ("Rime beetle" if behavior == "volley" else "Ember beetle"))
+	body = FORMS[profile.get("model", "wolf" if wolf else "beetle")].instantiate()
 	if behavior == "volley":
 		paint.set_shader_parameter("frost", true)
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
@@ -158,6 +169,8 @@ func elite(kind: String) -> void:
 	pattern = kind
 	tough = true
 	warden = kind != "ashwing"
+	if not warden:
+		species = "Ashwing"
 	max_hp *= 5 if warden else 4
 	health = max_hp
 	attack += 16 if warden else 10
@@ -436,7 +449,7 @@ func tick(delta: float, world: Node3D) -> void:
 		if pattern == "volley" and distance < 4.0:
 			velocity = -offset.normalized()*speed
 	elif alerted:
-		var range_limit := 10.0 if behavior == "volley" else (6.5 if wolf else 2.0)
+		var range_limit := 10.0 if behavior in ["volley","swoop","ambush","bound"] else (6.5 if wolf else 2.0)
 		if tough or index > 0 or distance <= range_limit:
 			_windup(offset,world)
 		else:

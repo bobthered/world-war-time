@@ -160,6 +160,18 @@
       ],
       "oneOf": [
         {
+          "required": ["features"],
+          "properties": {
+            "contentVersion": { "const": "frontier-v4" },
+            "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v1" } } },
+            "enemies": { "const": ["ember", "fang", "rime", "jack", "hart", "kite", "toad"] },
+            "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
+          },
+          "if": { "properties": { "features": { "type": "array", "contains": { "type": "object", "properties": { "kind": { "const": "merchant" } } } } } },
+          "then": { "properties": { "npcs": { "const": ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"] }, "quests": { "const": ["wolf-bounty","satchel","patrol"] } } },
+          "else": { "properties": { "npcs": { "const": ["scout"] }, "quests": { "const": [] } } }
+        },
+        {
           "properties": {
             "contentVersion": { "const": "prototype-v1" },
             "difficulty": { "const": { "policy": "fixed-prototype", "level": 1 } },
@@ -171,6 +183,7 @@
           "required": ["features"],
           "properties": {
             "contentVersion": { "enum": ["frontier-v1", "frontier-v2", "frontier-v3"] },
+            "features": { "type": "array", "minItems": 5 },
             "difficulty": {
               "type": "object",
               "properties": { "policy": { "const": "discoverer-v1" } }
@@ -243,7 +256,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4"]
         },
         "createdAt": {
           "type": "string",
@@ -360,7 +373,7 @@
           }
         },
         "features": {
-          "type": "array", "minItems": 5, "maxItems": 9,
+          "type": "array", "maxItems": 9,
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["key", "kind", "x", "y"],
@@ -381,10 +394,10 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 5
+          "maxItems": 6
         }
       },
-      "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3"] } } },
+      "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3","frontier-v4"] } } },
       "then": {
         "properties": {
           "terrain": { "type": "object", "properties": { "mix": true }, "required": ["mix"] },

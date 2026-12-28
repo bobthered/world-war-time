@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Added frontier v4 with a guaranteed starting town, a 10% town chance elsewhere and a separate relic roll. Wilderness recipes omit town features and bank downloads. Added the versioned wildlife catalog and kept older recipes readable.
+- Spaced later boss destinations along the spiral, added arch and hole variants and made later hunts accessible without a town. Documented the new contracts and extended generator, persistence, HTTP and touch tests.
 - Extended the isolated mobile playtest to capture and select the journal route and check that Web Audio fades overlap for more than 1.5 seconds during the switch to battle music in Chromium.
 - Added the versioned `enemies/1` catalog to the asset store and frontier-v3 recipes. Profiles select local bite, charge and volley attacks with authored stats and timings. Updated the acquisition schema and API guide and preserved all earlier recipe versions.
 - Extended recipe and HTTP tests for the new dependency and prior encounters. The mobile playtest now checks battle music, the single action button, conversation replies and shop access after death.

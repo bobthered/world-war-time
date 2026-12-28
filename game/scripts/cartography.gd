@@ -12,6 +12,7 @@ enum { UNKNOWN, MEADOW, FOREST, HEATH, WATER, TRAIL, HOUSE, SHRINE, ARCH, FEN }
 var tiles := {}
 var sectors := {}
 var last_cell: Vector2i
+var last_region: Vector2i
 var has_position := false
 var encoded := {}
 
@@ -50,7 +51,17 @@ func restore(data: Dictionary) -> void:
 	for name in data:
 		var key := _point(name)
 		tiles[key] = Marshalls.base64_to_raw(data[name])
-		sectors[Discovery.coordinate(Vector3.ZERO, key * SIZE)] = true
+		var cells: PackedByteArray = tiles[key]
+		# Interior tiles overwhelmingly belong to one region. Only inspect
+		# individual explored pixels if a Voronoi edge intersects the tile.
+		var first := Discovery.region(Vector3.ZERO,key*SIZE)
+		if [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(dir):return Discovery.region(Vector3.ZERO,(key+dir)*SIZE)==first):
+			sectors[first] = true
+			continue
+		for i in cells.size():
+			if cells[i] != UNKNOWN:
+				var p := Vector2i(i % SIDE, i / SIDE) * STEP + Vector2i.ONE
+				sectors[Discovery.region(Vector3.ZERO,key*SIZE+p)] = true
 
 
 func snapshot() -> Dictionary:
@@ -71,7 +82,7 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 	var p := chunk.base + local
 	if p == Vector2(1, 1):
 		return SHRINE
-	if p == (chunk.ruin / 2).floor() * 2 + Vector2.ONE:
+	if chunk.gate and p == (chunk.ruin / 2).floor() * 2 + Vector2.ONE:
 		return ARCH
 	for house: Vector2 in chunk.houses:
 		var offset := (p - house).abs()
@@ -95,8 +106,9 @@ func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dict
 	# Keep global coordinates integral even far from the starting sector.
 	var center := Vector2i(floori(position.x / STEP), floori(-position.z / STEP))
 	var cell := origin / STEP + center
-	if has_position and last_cell == cell:
+	if has_position and last_cell == cell and sectors.has(sector) and last_region == sector:
 		return false
+	last_region = sector
 	has_position = true
 	last_cell = cell
 	var first := not sectors.has(sector)
@@ -105,7 +117,7 @@ func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dict
 	for y in range(-1, 2):
 		for x in range(-1, 2):
 			var key := anchor + Vector2i(x, y)
-			if not chunks.has(key) or Discovery.coordinate(Vector3.ZERO, key * SIZE) != sector:
+			if not chunks.has(key):
 				continue
 			var chunk: Chunk = chunks[key]
 			var cells: PackedByteArray = tiles.get(key, PackedByteArray())
@@ -116,12 +128,16 @@ func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dict
 			for j in SIDE:
 				for i in SIDE:
 					var index := j * SIDE + i
-					if cells[index] != UNKNOWN:
-						continue
 					var delta := Vector2i(i, j) - focus
 					if delta.length_squared() > (RADIUS / STEP) ** 2:
 						continue
-					cells[index] = _sample(chunk, Vector2(i, j) * STEP + Vector2.ONE)
+					var sample := Vector2i(i,j) * STEP + Vector2i.ONE
+					if cells[index] == UNKNOWN and Discovery.region(Vector3.ZERO,key*SIZE+sample) != sector:
+						continue
+					var code := _sample(chunk,Vector2(sample))
+					if cells[index] == code:
+						continue
+					cells[index] = code
 					changed = true
 			if changed:
 				tiles[key] = cells

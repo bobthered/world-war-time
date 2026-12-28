@@ -43,7 +43,9 @@ func boss(rank: int) -> Dictionary:
 		return bosses[rank]
 	if not _valid_id(world_id):
 		return {}
-	var path := _folder() + "warden-1-%d.json" % rank
+	var path := _folder() + "warden-2-%d.json" % rank
+	if not FileAccess.file_exists(path):
+		path = _folder() + "warden-1-%d.json" % rank
 	if FileAccess.file_exists(path):
 		var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if preload("res://scripts/story.gd").valid(value, world_id, rank):
@@ -60,7 +62,7 @@ func fetch_boss(rank: int) -> void:
 	fetching.erase(rank)
 	if not result.ok or not preload("res://scripts/story.gd").valid(result.data, world_id, rank):
 		return
-	var path := _folder() + "warden-1-%d.json" % rank
+	var path := _folder() + "warden-%d-%d.json" % [result.data.version,rank]
 	if _write(path, JSON.stringify(result.data).to_utf8_buffer()):
 		bosses[rank] = result.data
 
@@ -125,15 +127,20 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3"] else 1) or d.level > 100:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4"] else 1) or d.level > 100:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
 			and recipe.get("npcs") == [] and recipe.get("enemies") == [] and recipe.get("quests") == []
-	var enemies := ["ember", "fang", "rime"] if recipe.get("contentVersion") == "frontier-v3" else ["ember", "fang"]
-	if recipe.get("contentVersion") not in ["frontier-v1", "frontier-v2", "frontier-v3"] or d.get("policy") != "discoverer-v1" \
-			or recipe.get("npcs") != ["mira"] or recipe.get("enemies") != enemies \
-			or recipe.get("quests") != ["wolf-bounty"] or not recipe.get("features") is Array:
+	if not recipe.get("contentVersion") is String:
+		return false
+	var version: String = recipe.contentVersion
+	var wild := version == "frontier-v4"
+	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4"] else ["ember","fang"]
+	if wild:
+		enemies.append_array(["jack","hart","kite","toad"])
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4"] or d.get("policy") != "discoverer-v1" \
+			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
 	var known := {
 		"house-0": ["cottage", 385, 410], "house-1": ["cottage", 394, 412],
@@ -159,6 +166,19 @@ static func _content_valid(recipe: Dictionary) -> bool:
 			return false
 		seen[obj.key] = true
 	seen.erase("sunstone")
+	if wild:
+		if seen.is_empty():
+			var coord: Variant = recipe.get("coordinate")
+			return coord is Dictionary and (coord.get("x") != 0 or coord.get("y") != 0) \
+				and recipe.get("npcs") == ["scout"] and recipe.get("quests") == []
+		if recipe.get("npcs") != preload("res://scripts/people.gd").ROLES or recipe.get("quests") != ["wolf-bounty","satchel","patrol"]:
+			return false
+		for lots in [["house-0","house-1","house-2"],["house-0","house-3"],["house-0","house-1","house-3","house-4"]]:
+			if seen.has_all(["bank","mira","fang"] + lots) and seen.size() == lots.size()+3:
+				return true
+		return false
+	if recipe.get("npcs") != ["mira"] or recipe.get("quests") != ["wolf-bounty"]:
+		return false
 	if seen.erase("bank") != (recipe.contentVersion in ["frontier-v2","frontier-v3"]):
 		return false
 	return seen.has_all(["gate", "mira", "fang"] + layout) and seen.size() == layout.size() + 3

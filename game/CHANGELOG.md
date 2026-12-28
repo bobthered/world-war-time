@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Used Voronoi cells for sector borders, acquisition, danger and the exploration map. Added wilderness without town services, local habitat changes, firs, amethyst and four new Blender creatures with distinct attacks and roadside spawns.
+- Added sale quotes, confirmation and weapon repairs to outfitters on desktop and touch. Showed the shell vest recipe and upgrade costs. Added mobile and gameplay coverage for inventory transactions.
+- Gave the Bell Hound a visible opening objective, witness accounts and a key tied to Mira's bounty. Added six entrance designs and their encounter patterns, hid inactive gates and moved unclaimed shields to lantern shrines.
+- Documented trading, crafting, the story route and habitats with gameplay captures. Tested both sides of Voronoi boundaries, the route east and cached play.
 - Gave each resident a persistent identity and a name tied to one location. Added roadside couriers, medics, miners and scouts, 32 painted pixel portraits, chapter-specific accounts of the war and dialogue that responds to completed tasks.
 - Added The torn satchel and The missing patrol, with chained handoffs, a diving Ashwing, scaled coin and XP payouts, a sunstone reward for the hunt and saved task tracking. Added journal selection for the compass and updated the illustrated play guide.
 - Routed the main objective to each next entrance independently of random whispers. A cleared arch identifies the next gate and sector, including the lift after the Cinder Regent.

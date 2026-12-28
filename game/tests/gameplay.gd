@@ -440,6 +440,16 @@ func _hunt() -> bool:
 	check(game.book.visible and game.book.speaker == "Mira", "Primary action should start a conversation")
 	_key(KEY_1)
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
+	_key(KEY_5)
+	_key(KEY_ENTER)
+	check(game.hud.confirm_sale and game.hud.service == "sell","A sale must wait for confirmation")
+	_key(KEY_RIGHT)
+	check(not game.hud.confirm_sale,"Changing the selected cell did not cancel a sale")
+	_key(KEY_ESCAPE)
+	_key(KEY_6)
+	check(game.hud.service == "repair","Missing repair counter")
+	_key(KEY_ESCAPE)
+	check(game.hud.shop == site and not game.hud.service,"Back should return to shop")
 	_key(KEY_1)
 	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den", "Quest should point west")
 	_key(KEY_3)
@@ -644,6 +654,29 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 
 
 func _full_bag() -> void:
+	var stock := Journey.Inventory.new()
+	stock.wear(13)
+	stock.held().rank = 1
+	check(stock.quote(8,true) == 3 and stock.service(8,true).contains("enough") and stock.held().durability == 67,
+		"Weapon should remain worn if payment fails")
+	stock.exchange({},{"Coins":7,"Wood":2})
+	stock.service(8,true)
+	check(stock.held().durability == 80 and stock.held().rank == 1 and stock.held().damage == 16 and stock.totals().Coins == 4,
+		"Repair changed the roll or charged incorrectly")
+	stock.service(0,true)
+	stock.service(3,false)
+	check(stock.totals().Coins == 4,"Sold coins or paid for an undamaged item")
+	stock.service(4,false)
+	check(stock.totals().Coins == 5 and stock.totals().Wood == 1,"Stack sale removed too many units")
+	stock.service(8,false)
+	check(stock.held().kind == "Axe" and stock.pack[0] == null and stock.pack[8] == null and stock.totals().Coins == 18,
+		"Selling an equipped multi-cell weapon lost the payout or left a ghost")
+	var crowded := Journey.Inventory.new(false)
+	crowded.exchange({},{"Wood":1280})
+	crowded.service(0,false)
+	check(crowded.totals().Wood == 1280 and not crowded.totals().Coins,"A failed coin payout removed goods")
+	if not failed:
+		print("PASS: repair, sale confirmation, stack pricing, equipment coverage and failed payment rollback")
 	var weapons := Journey.Inventory.new()
 	var old_save := {"version": 3, "pack": weapons.snapshot(weapons.pack), "vault": weapons.snapshot(weapons.vault), "equipped": 0}
 	old_save.pack[0].erase("durability")
@@ -834,12 +867,12 @@ func _patterns(hound: World.Beetle) -> void:
 	# beyond a roaming enemy's leash, without consuming the test save's life.
 	game.player.invulnerable = 80
 	hound.remove_from_group("enemies")
-	for pattern in ["cave","grove","lift","well","ashwing"]:
+	for pattern in ["cave","grove","lift","well","arch","hole","ashwing"]:
 		var enemy := World.Beetle.new()
 		var spawn := Vector3.LEFT * 10
 		if pattern == "ashwing":
 			spawn = Vector3.LEFT * 3
-		enemy.setup("test",spawn,game.paint.duplicate(),3,pattern in ["cave","lift"])
+		enemy.setup("test",spawn,game.paint.duplicate(),3,pattern in ["cave","lift","arch"])
 		enemy.elite(pattern)
 		game.arena.add_child(enemy)
 		game.player.position = Vector3.RIGHT*10
@@ -861,7 +894,7 @@ func _patterns(hound: World.Beetle) -> void:
 		await _frames(1)
 	hound.add_to_group("enemies")
 	game.player.invulnerable = 0
-	print("PASS: all four wardens and Ashwing complete attack chains and expose a recovery window")
+	print("PASS: all six entrance patterns and Ashwing complete attack chains and expose a recovery window")
 
 
 func riddle() -> bool:
@@ -884,10 +917,7 @@ func riddle() -> bool:
 		and route.target.z < game.player.position.z and is_equal_approx(route.target.x,game.player.position.x),
 		"After two victories, the lift should be tracked without requiring whispers")
 	var old_gate := _find("interactions",game.cache.recipes[Vector2i(1,0)].id + "/gate")
-	_place(old_gate.global_position + Vector3.BACK)
-	game._nearest()
-	check(game.primary_label == "Read" and game.hud.prompt.contains("Next lift in (1, 1)"),
-		"Cleared arch still prompts the player to enter")
+	check(not old_gate,"Cleared gate still spawned in an inactive sector")
 	logbook.speak("test",0.01)
 	# Jump to the third gate in the cached northeastern sector.
 	player.anchor = Vector2i(1184,1184)

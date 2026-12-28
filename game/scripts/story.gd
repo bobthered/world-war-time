@@ -64,7 +64,8 @@ func restore(data: Variant) -> bool:
 
 static func blocked(boss: Dictionary, journey, settlement: String) -> bool:
 	match boss.requirement:
-		"hunt": return journey.bounty(settlement) != 3
+		"hunt": return journey.bounty(settlement) != 3 if boss.tier == 1 else journey.bag.Fangs < 2
+		"fangs": return journey.bag.Fangs < 2
 		"sunstone": return journey.bag.Sunstones < 1
 		"shells": return journey.bag.Shells < 2
 		"riddle": return false
@@ -72,8 +73,8 @@ static func blocked(boss: Dictionary, journey, settlement: String) -> bool:
 
 
 static func valid(b: Variant, world_id: String, rank: int) -> bool:
-	if not b is Dictionary or b.get("version") != 1 or b.get("tier") != rank \
-			or b.get("worldId") != world_id or b.get("id") != "%s:warden-v1:%d" % [world_id,rank] \
+	if not b is Dictionary or (b.get("version") != 1 and b.get("version") != 2) or b.get("tier") != rank \
+			or b.get("worldId") != world_id or b.get("id") != "%s:warden-v%d:%d" % [world_id,b.version,rank] \
 			or not b.get("level") is float or b.level < 1 or b.level != int(b.level) or not b.get("hazardSeconds") is float \
 			or b.hazardSeconds < 1 or not b.get("entrance") is Dictionary or b.entrance.get("feature") != "gate":
 		return false
@@ -85,10 +86,10 @@ static func valid(b: Variant, world_id: String, rank: int) -> bool:
 		if not b.get(key) is String or b[key].length() > 240:
 			return false
 	if b.color.length() != 6 or not b.color.is_valid_hex_number(false) \
-			or b.get("gate") not in ["cave", "grove", "well", "lift"] or b.get("beast") not in ["wolf","beetle"]:
+			or b.get("gate") not in ["cave","grove","well","lift","arch","hole"] or b.get("beast") not in ["wolf","beetle"]:
 		return false
 	if b.get("requirement") == "riddle":
 		return b.get("question") is String and b.get("choices") is Array and b.choices.size() == 3 \
 			and b.choices.all(func(c): return c is String) and b.get("answer") is float \
 			and b.answer == int(b.answer) and b.answer >= 0 and b.answer < 3
-	return b.get("requirement") in ["hunt", "sunstone", "shells"]
+	return b.get("requirement") in ["hunt","sunstone","shells","fangs"]

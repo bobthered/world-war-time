@@ -100,38 +100,43 @@ func _run() -> void:
 	var before: Dictionary = await api.get_world_stats()
 	if not before.ok or before.data.recipes != 0:
 		return _fail("This test requires a fresh empty demo. No coordinates requested.")
-	if not await _open(api, Vector2i(794, 400)):
+	# At northing 400 the first Voronoi edge is at x=886, across the
+	# storage seam. Both sides lie in the same 32 m render chunk.
+	var start := Vector2i(882,400)
+	if not await _open(api, start):
 		return _fail("Starting acquisition failed: " + game.problem)
 	var initial: Dictionary = await api.get_world_stats()
 	if not initial.ok or initial.data.recipes != 9 or requests.size() != 1 or requests[0].size() != 9:
 		return _fail("Expected exactly nine starting recipes")
 	var chart := game.journey.chart
-	if game.sound.current != "field":
-		return _fail("Exploration away from town should use field music")
-	if chart.sectors.keys() != [Vector2i.ZERO] or chart.tiles.has(Vector2i(25, 12)):
+	if game.sound.current != ("battle" if game.battle_hold > 0 else "field"):
+		return _fail("Incorrect music away from town " + game.sound.current)
+	if chart.sectors.keys() != [Vector2i.ZERO] or chart.revealed(Vector2i(889,401)):
 		return _fail("Prefetched eastern sector leaked onto the map")
-	if chart.tiles.has(Vector2i(12, 12)) or not chart.tiles.has(Vector2i(24, 12)):
+	if chart.tiles.has(Vector2i(12, 12)) or not chart.tiles.has(Vector2i(27, 12)):
 		return _fail("The map must show only explored ground within the sector")
 	var recipes := game.cache.recipes.duplicate(true)
 	var world_id := game.cache.world_id
-	var first := game.chunks[Vector2i(24, 12)] as Node3D
+	var first := game.chunks[Vector2i(27, 12)] as Node3D
 	var layout := _layout(first)
-	var expected := ["prototype-landmark", "biomes", "bank", "enemies"]
+	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v3":
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v4":
 			return _fail("Unexpected initial difficulty or content")
 		var mix: Dictionary = recipe.terrain.mix
 		var sample := Terrain.sample_field(recipe.terrain, recipe.coordinate.x * 800 + 400, recipe.coordinate.y * 800 + 400)
 		if not Vector3(sample.x, sample.y, sample.z).is_equal_approx(Vector3(mix.meadow, mix.forest, mix.heath)):
 			return _fail("Wrong biome mix at center")
-		if recipe.assets.size() == 5 and not expected.has("sun-dais"):
+		if recipe.assets.any(func(a):return a.id == "sun-dais") and not expected.has("sun-dais"):
 			expected.append("sun-dais")
+	expected.sort()
+	downloads.sort()
 	if downloads != expected or not game.cache.content.bank is Mesh:
 		return _fail("Did not download exactly the required content once " + str(downloads))
 	game.journey.level = 13
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
-		return _fail("Eastward discovery failed")
-	if chart.sectors.size() != 2 or not chart.tiles.has(Vector2i(25, 12)):
+		return _fail("Eastward discovery failed at %s in %s" % [game.player.position,game.origin])
+	if chart.sectors.size() != 2 or not chart.revealed(Vector2i(889,401)):
 		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
 	for point in EAST_STRIP:
@@ -145,7 +150,7 @@ func _run() -> void:
 	print("Crossed east, requested ", requests[1], " for ", east.data.areaKm2, " km²")
 	if not await _walk(false) or game.sector != Vector2i.ZERO:
 		return _fail("Return trip failed")
-	if chart.sectors.size() != 2 or not chart.tiles.has(Vector2i(25, 12)):
+	if chart.sectors.size() != 2 or not chart.revealed(Vector2i(889,401)):
 		return _fail("Backtracking lost a previously visited sector")
 	var after: Dictionary = await api.get_world_stats()
 	if requests.size() != 2 or recipes.size() != 12 or not after.ok or after.data != east.data:
@@ -163,10 +168,12 @@ func _run() -> void:
 		return _fail("Unexpected seam report: " + str(report))
 	if not _seams_match(recipes):
 		return _fail("Client terrain seam mismatch")
+	if not _regions(recipes):
+		return _fail("Irregular region or wildlife mismatch")
 
 	var offline := Disconnected.new()
 	root.add_child(offline)
-	if not await _open(offline, Vector2i(794, 400)) or _layout(game.chunks[Vector2i(24, 12)]) != layout:
+	if not await _open(offline, start) or _layout(game.chunks[Vector2i(27, 12)]) != layout:
 		return _fail("Cached layout did not survive a reload")
 	if not await _walk(true) or offline.calls != 0:
 		return _fail("Cached crossing should require no network calls")
@@ -174,11 +181,13 @@ func _run() -> void:
 		return _fail("Failed to open level 13 sector offline")
 	var high := false
 	for enemy in get_nodes_in_group("enemies"):
-		if game.is_ancestor_of(enemy) and enemy.id.ends_with("/fang"):
-			high = enemy.level == 13 and enemy.max_hp == 336 and enemy.attack == 118
+		if game.is_ancestor_of(enemy) and enemy.id.ends_with("/ember"):
+			high = enemy.level == 13 and enemy.max_hp > 160 and enemy.attack >= 84
+			if high:
+				break
 	if not high or game.journey.level != 1:
 		return _fail("Offline visitor rescaled a high-level encounter")
-	var old := game.cache.recipes[Vector2i(2, 0)].duplicate(true) as Dictionary
+	var old := recipes[Vector2i.ZERO].duplicate(true) as Dictionary
 	old.difficulty.level = 101.0
 	if Cache._content_valid(old):
 		return _fail("Accepted excessive difficulty")
@@ -186,7 +195,7 @@ func _run() -> void:
 	old.features[0].x = 400.0
 	if Cache._content_valid(old):
 		return _fail("Unsupported house placement accepted")
-	print("PASS: offline level 1 visitor faces the original level 13 wolf")
+	print("PASS: offline level 1 visitor faces the original level 13 wildlife")
 	if not await _open(offline, Vector2i(2399, 400)) or await _walk(true) or not game.blocked:
 		return _fail("Missing terrain should stop the player")
 	if not game.player.controls_enabled or game.sector != Vector2i(2, 0):
@@ -198,11 +207,11 @@ func _run() -> void:
 	if not game.problem.contains("world changed") or requests.size() != 2:
 		return _fail("A new server identity must stop further acquisition")
 	offline.changed_world = false
-	if not await _open(offline, Vector2i(-1, -1)):
+	if not await _open(offline, Vector2i(-400, -400)):
 		return _fail("Could not load negative coordinates for map check")
 	var restored := World.Journey.Cartography.new()
 	restored.restore(game.journey.chart.snapshot())
-	if restored.sectors.keys() != [Vector2i(-1, -1)] or not restored.tiles.has(Vector2i(-1, -1)):
+	if restored.sectors.keys() != [Vector2i(-1, -1)] or not restored.tiles.has(Vector2i(-13, -13)):
 		return _fail("Negative map coordinates did not round-trip")
 	print("PASS: map reveals only visited ground, including offline and negative coordinates")
 	# Simulate damaged bytes only in this run's private cache.
@@ -229,7 +238,7 @@ func _run() -> void:
 		while game.cache.fetching.has(tier):
 			await process_frame
 		if game.cache.boss(tier).is_empty():
-			return _fail("Boss definition missing")
+			return _fail("Boss definition missing at tier " + str(tier))
 	print("PASS: two POSTs, 12 original recipes, 301 boundary samples, offline replay and asset repair")
 	game.cache.api = offline
 	var gameplay := preload("res://tests/gameplay.gd").new()
@@ -338,6 +347,60 @@ func _layout(chunk: Node3D) -> Array:
 	return result
 
 
+func _regions(recipes: Dictionary) -> bool:
+	var shapes := {}
+	for x in range(-4,5):
+		for y in range(-4,5):
+			var point := Vector2i(x,y)
+			var poly := World.Discovery.polygon(point)
+			shapes[poly.size()] = true
+			for i in poly.size():
+				var edge := poly[i].lerp(poly[(i+1)%poly.size()],0.5)
+				var center := Vector2(World.Discovery.site(point))
+				for inside in [false,true]:
+					var sample := edge.lerp(center,0.01 if inside else -0.01)
+					if (World.Discovery.region(Vector3(sample.x,0,-sample.y),point*800) == point) != inside:
+						return false
+	if shapes.size() < 3:
+		return false
+	# Use actual client samples on the route east, even when all
+	# server-side shares favor a single biome.
+	var seen := {}
+	var local := World.Chunk.new()
+	local.wildlife = game.cache.content.wildlife
+	local.roster = game.cache.content.enemies
+	for x in range(400,2801,4):
+		var sample := Terrain.local_cover(Vector4(1,0,0,2),x,400)
+		var habitat := Terrain.habitat(sample)
+		var key := local.species_at(habitat,1)
+		if sample.w != 2 or local.wildlife[key].biome != habitat:
+			local.free()
+			return false
+		seen[key] = true
+	local.free()
+	if seen.size() != 4:
+		return false
+	var wild := recipes[Vector2i.RIGHT].duplicate(true) as Dictionary
+	wild.features = []
+	wild.quests = []
+	wild.npcs = ["scout"]
+	wild.assets = wild.assets.filter(func(a):return a.id not in ["bank","sun-dais"])
+	if not Cache._content_valid(wild) or not Cache.Content.valid_recipe(wild):
+		return false
+	var block := World.Chunk.new()
+	block.build(Vector2i(37,12),wild,game.paint,game.ground,game.grass,game.cache.content,{})
+	var clear := not block.town and block.houses.is_empty() and not block.gate
+	for obj in block.get_children():
+		if obj.has_meta("action") and obj.get_meta("action") in ["Open vault","Inspect arch"]:
+			clear = false
+	block.free()
+	wild.coordinate = {"x":0.0,"y":0.0}
+	if not clear or Cache._content_valid(wild):
+		return false
+	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, four habitats and species en route to (3,0)")
+	return true
+
+
 func _seams_match(recipes: Dictionary) -> bool:
 	var fen := Terrain.sample_field({"radius": 1000, "sites": [
 		{"x": 0, "y": 0, "biome": "fen", "elevation": 5},
@@ -368,6 +431,6 @@ func _seams_match(recipes: Dictionary) -> bool:
 				var p := neighbor * 800 + Vector2i(direction.y, direction.x) * i
 				var a := Terrain.sample_field(recipes[point].terrain, p.x, p.y)
 				var b := Terrain.sample_field(recipes[neighbor].terrain, p.x, p.y)
-				if a != b:
+				if a != b or Terrain.local_cover(a,p.x,p.y) != Terrain.local_cover(b,p.x,p.y):
 					return false
 	return true

@@ -17,7 +17,8 @@
 		bag: [['craft', 'style', 'swap', 'heal', 'title'], ['up', 'left', 'right', 'down', 'confirm', 'drop', 'back']],
 		bank: [['tab'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		map: [['minus', 'plus'], ['center', 'back']],
-		shop: [['journal'], ['one', 'two', 'three', 'four', 'back']],
+		shop: [['journal','sell','repair'], ['one', 'two', 'three', 'four', 'back']],
+		counter: [[], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		journal: [['left'], ['right', 'confirm', 'retry', 'back']],
 		talk: [[], ['up', 'confirm', 'down', 'back']],
 		gate: [['one', 'two', 'three'], ['confirm', 'retry', 'back']]
@@ -218,6 +219,7 @@
 			const label = action === 'confirm' && mode === 'bag' ? 'Equip / use'
 				: action === 'confirm' && mode === 'bank' ? 'Move'
 				: action === 'confirm' && mode === 'gate' ? 'Enter'
+				: action === 'confirm' && mode === 'counter' ? 'Confirm'
 				: action === 'journal' && mode === 'shop' ? 'Story'
 				: names[action] || action[0].toUpperCase() + action.slice(1);
 			if (icons[action]) node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + icons[action] + '"/></svg>';
@@ -286,7 +288,7 @@
 		}
 	};
 	if (touch) canvas.addEventListener('pointerdown', event => {
-		if (!['title','bag','bank','shop','talk'].includes(mode) || !event.isPrimary) return;
+		if (!['title','bag','bank','shop','counter','talk'].includes(mode) || !event.isPrimary) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
 		send('tap', (event.clientX - rect.left) * 640 / rect.width,

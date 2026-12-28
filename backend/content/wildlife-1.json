@@ -1,0 +1,6 @@
+{
+  "jack": {"name":"Sunjack","biome":"meadow","model":"jack","behavior":"bound","hp":52,"attack":35,"speed":4.3,"notice":13,"windup":0.55,"recovery":0.95},
+  "hart": {"name":"Thornhart","biome":"forest","model":"hart","behavior":"gore","hp":95,"attack":50,"speed":4.2,"notice":13,"windup":0.66,"recovery":1.05},
+  "kite": {"name":"Glass kite","biome":"heath","model":"kite","behavior":"swoop","hp":60,"attack":32,"speed":4.7,"notice":14,"windup":0.72,"recovery":1.1},
+  "toad": {"name":"Miretoad","biome":"fen","model":"toad","behavior":"ambush","hp":75,"attack":44,"speed":3.4,"notice":12,"windup":0.66,"recovery":1.05}
+}

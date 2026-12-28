@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Changed the playable sectors and map to Voronoi cells while preserving server storage, existing towns and save addresses. New sectors beyond Lantern Vale have a 10% town chance.
+- Added distinct meadow, forest, heath and fen scenery, four habitat-specific enemies and roadside encounters. Added item sales, weapon repairs and visible crafting costs at outfitters and in the bag.
+- Reworked the opening around the Bell Hound and the missing ceasefire. Only the current warden has an entrance. Later destinations are farther apart and can use six entrance types.
 - Reworked conversations around the missing hour, the current warden and completed tasks. Added 32 pixel portraits and distinct residents in each settlement and on the roads.
 - Added two saved quest chains with medicine deliveries, a winged field miniboss, reports and rewards that scale with danger. The journal and compass track a selected job or the next story entrance, even without a random clue. Cleared arches point onward.
 - Gave enemies attack sequences, visible warnings, recovery windows and animated deaths. Wardens pursue across the arena, guard between openings, add an attack at half health and trigger more frequent hazards.

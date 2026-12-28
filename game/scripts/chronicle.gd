@@ -108,7 +108,7 @@ func handle(key: Key) -> void:
 		note = "Wait for the roads to settle."
 		return
 	if story.prize > 0:
-		note = "Free four adjacent bag cells and collect your shield first."
+		note = "Collect your shield at a lantern shrine first."
 		return
 	if world._save():
 		close()
@@ -133,7 +133,7 @@ func _choices() -> Dictionary:
 	if role == "mira":
 		options.shop = "Show me your wares and bounties."
 	var chapter: int = world.journey.story.tier
-	options.tale = ["What happened to the ceasefire?", "Did you hear the third bell?",
+	options.tale = ["Why must I stop the Bell Hound?", "Did you hear the third bell?",
 		"What did you find after the fire?", "Where did the soldiers go?", "Has the fighting stopped?"][0 if chapter == 1 else 1+(chapter-2)%4]
 	if tier:
 		options.clue = "Tell me about the warden." if tier >= world.journey.story.tier else "What do you know of the fallen warden?"
@@ -183,6 +183,8 @@ func _journal() -> void:
 	if main or task:
 		var goal: Dictionary = world.main_goal() if main else entry
 		var title: String = "The stolen hours    •    Tier %d" % rank if main else Errands.TITLES[entry.job] + "    •    Step %d" % entry.step
+		if main and rank == 1:
+			title = "The stolen hours    /    The Bell Hound"
 		_line(132,title,GOLD,17)
 		if goal:
 			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
@@ -192,7 +194,11 @@ func _journal() -> void:
 				var pay := Errands.reward(entry.job,int(data.changes[id]))
 				_line(275,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if entry.job else ""),SOFT)
 			else:
-				_line(279,"Ask the nurse or veteran for work. Follow the gold needle to your tracked task.",SOFT,14)
+				var chapter: String = ["Three bells mean ceasefire. The Hound stole the third. At dawn the dead march back to the guns.",
+					"The bell rang. The white flags burned before either army saw them. Follow the ash to the Regent.",
+					"The fire is out. The missing veterans rode a lift into the earth and came back as children.",
+					"The freed watchmen remember a well where the sun casts no shadow. Recover the lost hour."][(rank-1)%4]
+				_line(271,chapter,SOFT,14)
 			_line(329,"Tracking on compass" if tracked else "Select / Enter    Track this route",MINT)
 		else:
 			_line(196,"Leave through the arena arch to follow the next route.",PAPER)
@@ -212,9 +218,10 @@ func _journal() -> void:
 
 
 static func requirement(boss: Dictionary) -> String:
+	if boss.requirement == "hunt" and boss.tier > 1:
+		return "Carry two fangs from wolves or Thornharts."
 	if boss.requirement == "hunt":
-		var source := "%s:%d,%d" % [boss.worldId,boss.entrance.x,boss.entrance.y]
-		return "Claim %s's wolf bounty at this settlement." % People.profile(source,"mira").first
+		return "Claim the bell keeper's key with Mira's wolf bounty."
 	return boss.hint
 
 
@@ -246,6 +253,8 @@ func _conversation() -> void:
 				words = "You defeated %s. %s" % [boss.name,boss.lore]
 			else:
 				words = "%s waits in sector (%d, %d). %s %s" % [boss.name,boss.entrance.x,boss.entrance.y,boss.lore,requirement(boss)]
+	elif role == "scout" and world.cache.recipes[People.area(site)].get("npcs") == ["scout"]:
+		words = "I'm the only one left at this crossing. The road leads back to Lantern Vale at (0, 0). Rest at a lantern if you need to."
 	draw_rect(Rect2(0,0,640,480),Color("070921ae"))
 	draw_rect(Rect2(54,63,532,169),INK)
 	draw_rect(Rect2(54,63,532,3),GOLD)
@@ -283,26 +292,28 @@ func _draw() -> void:
 	if mode == "journal":
 		_journal()
 		return
-	_line(94,"The hour gate",GOLD,22)
-	_line(120,"THE STOLEN HOURS    •    %d wardens slain" % (story.tier-1),MINT,12)
+	_line(94,"The stolen hours",GOLD,22)
+	_line(120,"Wardens slain    %d" % (story.tier-1),MINT,12)
 	var boss: Dictionary = world.cache.boss(tier) if tier > 0 else {}
 	if boss.is_empty():
 		_line(175,"Tier %d    •    " % tier + ("Listening…" if world.cache.fetching.has(tier) else "Reconnect and press R to recover this account."),PAPER)
 	elif not _here(boss):
-		_line(171,"This arch is dormant.",PAPER,19)
+		_line(171,"The trail leads elsewhere.",PAPER,19)
 		_line(210,"The next gate is the %s in sector (%d, %d)." % [boss.gate,boss.entrance.x,boss.entrance.y],MINT,16)
 		_line(260,requirement(boss),PAPER)
 		_line(325,"Open the journal and select The stolen hours to track it.",SOFT,14)
 	else:
 		_line(156,"Tier %d    /    %s" % [tier,boss.name],PAPER,19)
 		_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
-		_line(223,requirement(boss))
+		var locked: bool = story.blocked(boss,world.journey,site)
+		_line(223,requirement(boss) if locked or boss.requirement == "riddle" else boss.lore,PAPER,14)
 		if boss.requirement == "riddle":
 			_line(257,boss.question,SOFT,14)
 			_line(306,"1   %s      2   %s      3   %s" % boss.choices,GOLD)
-		elif not story.blocked(boss,world.journey,site):
+		elif not locked:
 			_line(289,"Enter    Cross the threshold",GOLD,18)
 		else:
 			_line(289,"Sealed",GOLD,18)
-		_line(351,note if note else boss.warning,SOFT,13)
+		var warning: String = "Dodge the two rushes and the leap. Strike when OPEN appears." if tier == 1 else boss.warning
+		_line(351,note if note else warning,SOFT,13)
 	_line(405,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)

@@ -26,11 +26,11 @@ Godot exports a single-threaded WebGL build. The game stays at 640×480 and the 
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v3. New sectors use server-authored biome and enemy definitions and bank meshes. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v4. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
-The server's 800-metre sectors are split into 32-metre chunks. A moving 5×5 window renders terrain sampled every four metres from the same weighted biome and elevation field as the atlas. The player follows the mesh surface. Nearby chunks share an integer origin to keep movement precise far from spawn.
+Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-The landmark stays passable. Godot adds local obstacles, pickups and wildlife using stable chunk coordinates and object keys. New sectors have one of three settlement plans, varied roads, a ruined arch and a chance of a sunstone. Cypress Fen joins meadow, forest and heath. Cottages have solid exteriors, streams and ponds are shallow, and the main trails stay open. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+Lantern Vale at (0, 0) is guaranteed. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for paved crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
 **Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–100. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
 
@@ -40,7 +40,7 @@ Press **M** during play to pause and open the north-up map. The arrow shows the 
 
 In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for paved crossings to get past water.
 
-Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. Zoom out to see the coordinates of sectors you have entered. The map records paths, water, biomes, houses, shrines and ruins as you discover them. Opening or panning the map never requests recipes.
+Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. Zoom out to see the coordinates of sectors you have entered. The map records paths, water, biomes, houses, shrines and the current boss entrance as you discover them. Opening or panning the map never requests recipes.
 
 Map history lives in the playthrough's local saves and stays available offline, even for distant areas. A save made before the map existed begins charting at its saved position. Previously downloaded sectors are shared across slots and cannot establish where that traveler walked.
 
@@ -67,6 +67,7 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | L | Read the field journal, or talk to Mira at her stall |
 | Left or Right in journal | Turn the page |
 | T in inventory | Save and return to the title |
+| 5 or 6 at an outfitter | Sell items or repair weapons |
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
 | H | Consume an herb to restore up to 35 HP |
@@ -80,7 +81,7 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 
 A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. A stack holds up to 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
-Look for the **Bank** sign just southeast of each shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
+Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
 **Death returns you to sector (0, 0) at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
@@ -95,11 +96,18 @@ Each swing that hits an enemy costs one durability, even if it hits multiple ene
 
 Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
+### Selling, repairs and crafting
+
+Talk to Mira or another outfitter and choose **Show me your wares and bounties**. [See the shop on mobile](docs/shop.png).
+
+- **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Worn weapons fetch less.
+- **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
+- **Bag → Craft** (**I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
+- **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.
+
 ### The Western Hunt
 
 Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf signals **RUSH**, charges, sidesteps and charges again. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
-
-In the wilderness of newly generated frontier-v3 sectors, watch for blue rime beetles. They fire a fan of ice shards, strafe and fire a second fan. Dodge across the spread or parry a shard to create an opening.
 
 Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 
@@ -107,15 +115,27 @@ Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per li
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
+### Biomes and wildlife
+
+Look for changes in the ground, trees and rocks as you travel. Habitat changes can happen within a single sector. Roaming species use the local habitat. The starter beetles, bounty wolf and quest encounters have fixed sites.
+
+| Meadow | Forest |
+| --- | --- |
+| ![Meadow and golden maples](docs/meadow.png) | ![Forest and dark firs](docs/forest.png) |
+| A **Sunjack** leaps, flanks and leaps again. Watch for ember beetles too. | A **Thornhart** circles before rushing and snapping. It drops fangs, as do wolves. |
+| **Heath** | **Cypress Fen** |
+| ![Pink heath and amethyst](docs/heath.png) | ![Cypress Fen](docs/fen.png) |
+| A **Glass kite** fires a spread and dives. Rime beetles strafe between volleys. | A **Miretoad** erupts from below, snaps and fires a spread. |
+
 ### The Stolen Hours
 
 The warring armies agreed to lay down their weapons at noon. Someone stole the hour. In Lantern Vale, talk to Mira, Nell, Orrin and Vale to piece together what happened. Their accounts change as you free each hour. Other settlements have their own residents with persistent names, jobs and clothing. Towns draw on 32 [portraits](art/portraits.md), with separate casts for adjacent towns. Each villager gets one 10% chance per life to share a boss lead. Returning to the same villager repeats the outcome. Only successful leads advance the sequence. For lead number *n*, start at tier 1 and add one for every time you can divide *n* evenly by two. That gives **1, 2, 1, 3, 1, 2, 1, 4** for the first eight. **L** opens the journal. Clues can point ahead, and hearing one is optional.
 
-Find the glowing arch near the starting shrine and press **E** after claiming Mira's bounty. Press **Enter** to cross into the Sunken Belfry. The four encounter types require a local bounty, a carried sunstone, a riddle answer (**1–3**) or two carried shells. Required items stay in the bag. The server places each next entrance in a neighboring settlement along an outward spiral. Four authored wardens recur at rising levels, with stronger attacks and more frequent floor hazards.
+The Bell Hound silenced the third bell, the signal for a ceasefire. The hospital is still under fire. Claim Mira's wolf bounty to recover the bell keeper's key, then follow the compass to [the Hound's cave](docs/cave.png) near the starting shrine. Press **E** and **Enter** to enter the Sunken Belfry. Only the current entrance appears. Look for a grove, lift, well, arch or hole on later hunts. The next gates require a sunstone, a riddle answer (**1–3**) and two shells in turn. Later Hound encounters require two fangs. Required items stay in the bag. After the first three tiers, new destinations skip two sites at a time along the spiral. Previously cached routes remain available.
 
-Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and inspect an arch to collect it. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
+Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and collect it at any lantern shrine. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
 
-The main route automatically follows the next server-defined entrance after victory. From the Cinder Regent in (1, 0), go north to the lift at (1, 1) and answer the keeper's riddle. A dormant arch also tells you where to go. Only explored ground appears on the map.
+The main route automatically follows the next server-defined entrance after victory. From the Cinder Regent in (1, 0), go north to the lift at (1, 1) and answer the keeper's riddle. Only explored ground appears on the map.
 
 | Warden | Watch for |
 | --- | --- |

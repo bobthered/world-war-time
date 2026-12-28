@@ -202,18 +202,18 @@ func _draw() -> void:
 			var lines := ["WASD / arrows    Walk      Shift    Sprint      Space    Dodge",
 				"J or click    Attack, gather, chop or talk     K    Guard",
 				"Q    Switch    H    Heal    I    Bag    M    Map    L    Journal",
-				"Use arrows and Enter in your bag. Tab switches bank grids.",
+				"In Bag, C makes a vest from 3 wood and 2 shells.",
 				"Roll away from red rings. Strike when OPEN appears.",
 				"Death resets you to level 1. Only banked items survive.",
-				"Press T in your bag to save and return here."]
+				"Visit an outfitter to sell (5) or repair (6). T in Bag saves."]
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Face a foe and tap Strike. Hold Guard or tap Roll.",
 					"Strike changes to Talk, Gather, Chop or Open nearby.",
-					"Tap a cell, then use Equip or Move. Drop asks twice.",
+					"Bag → Craft makes a vest from 3 wood and 2 shells.",
 					"Track quests in Journal. Strike when OPEN appears.",
 					"Death resets you to level 1. Banked items survive.",
-					"Use Bag, then Title to save before leaving Safari."]
+					"Sell or repair at a shop. Bag → Title saves before exit."]
 			for i in lines.size():
 				label(88,149+27*i,lines[i],MINT if i in [2,5] else IVORY,14)
 	var rows := _rows()

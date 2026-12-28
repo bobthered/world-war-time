@@ -16,6 +16,8 @@ var withdraw := false
 var cell := 0
 var discard_pending := false
 var shop := ""
+var service := ""
+var confirm_sale := false
 var message := ""
 var remaining := 0.0
 var prompt := ""
@@ -125,7 +127,10 @@ func _draw() -> void:
 		return
 	var data = world.journey
 	if not shop.is_empty():
-		_merchant(data)
+		if service:
+			_counter(data)
+		else:
+			_merchant(data)
 		return
 	var minutes := int(data.hour * 60.0)
 	_box(9,9,179,42,INK)
@@ -163,11 +168,20 @@ func _draw() -> void:
 			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
 			if next:
 				_tag(77,"Next   •   %s   /   %s in sector (%d, %d)" % [next.name,next.gate,next.entrance.x,next.entrance.y],MINT)
+			var ending: String = [
+				"The third bell rings. The guns stop. Then the orchard catches fire.",
+				"The fire dies. A child's hand grips a veteran's medal by the lift.",
+				"The watchmen come home. Each draws the same well in the dust.",
+				"Noon returns. A courier brings yesterday's plea from another front."
+			][(data.story.tier-2)%4]
+			_tag(364,ending,PAPER)
 	elif world.cache.recipes.has(world.sector):
 		var recipe: Dictionary = world.cache.recipes[world.sector]
 		var level := int(recipe.difficulty.level)
 		_text(476,60,"Danger   Lv %d" % level,RED if level > data.level else GOLD,12)
 		_compass(world.objective())
+		if world.opponent:
+			_tag(82,world.opponent,PAPER)
 	if world.player.guarding:
 		_tag(394,"PARRY" if world.player.parry_time > 0 else "GUARD",MINT)
 	elif world.player.chain_time > 0 and world.player.combo > 0:
@@ -275,7 +289,8 @@ func _inventory(data) -> void:
 		_text(273,106,"EQUIPPED",MINT,12)
 		_text(273,130,"Q    " + data.gear(),PAPER,14)
 		_text(273,152,"H    Use herb   +35 HP       •       %d held" % data.bag.Herbs,SOFT)
-		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else "C    Craft vest    3 wood + 2 shells",SOFT)
+		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
+		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
 		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
 			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
 		_text(273,223,"1 / 2 / 3    SAVE AND SWITCH",MINT,12)
@@ -313,6 +328,38 @@ func _inventory(data) -> void:
 		_text(60,436,info if info else hint,GOLD,13)
 
 
+func _counter(data) -> void:
+	var inv: Inventory = data.inventory
+	var repair := service == "repair"
+	var item: Variant = inv.pack[Inventory.anchor(inv.pack,cell)]
+	var amount := inv.quote(cell,repair)
+	_box(0,0,640,480,Color("08081bc7"))
+	_box(38,22,564,436,INK)
+	_box(38,22,564,3,GOLD)
+	_text(60,58,"Weapon repair" if repair else "Sell from bag",GOLD,22)
+	_text(470,54,"Back    Shop" if PlaytestControls.touch else "Esc    Shop",SOFT)
+	_text(60,92,"PICK AN ITEM",MINT,13)
+	_grid(inv.pack,60,Inventory.PACK_COLS,true,inv.equipped)
+	_box(278,113,298,198,PANEL)
+	_text(294,139,"%d coins available" % data.bag.Coins,GOLD,14)
+	_text(294,174,("Equipped   •   " if inv.equipped == Inventory.anchor(inv.pack,cell) else "") + (item.kind if item else "Empty cell"),PAPER,17)
+	if item and item.kind in Inventory.WEAPONS:
+		_text(294,203,"%s   •   %d damage" % [data.RANKS[item.rank],item.damage+[0,7,18][item.rank]],SOFT)
+		_text(294,229,"Durability    %d / %d" % [item.durability,Inventory.DURABILITY[item.kind]],SOFT)
+	elif item and item.kind == "Shield":
+		_text(294,203,"Defense   +%d" % item.defense,SOFT)
+	elif item:
+		_text(294,203,"Quantity    %d" % item.count,SOFT)
+	if amount:
+		_text(294,279,("Restore fully   •   −%d coins" if repair else "Sell one   •   +%d coins") % amount,MINT,16)
+	else:
+		_text(294,279,"Select a damaged weapon" if repair else "Select goods to sell",SOFT,14)
+	var hint := "A broken weapon is lost. Repair it before zero." if repair else "Sell one item at a time. Gear sales are permanent."
+	_text(60,351,hint,SOFT,14)
+	_text(60,385,"Confirm again to sell this item." if confirm_sale else info,GOLD,14)
+	_text(60,428,"Tap a cell, then Confirm." if PlaytestControls.touch else "Arrow keys    Select      Enter    Confirm      Esc    Return",MINT,14)
+
+
 func _merchant(data) -> void:
 	_box(0,0,640,480,Color(0.03,0.025,0.10,0.68))
 	_box(52,46,536,388,INK)
@@ -324,11 +371,18 @@ func _merchant(data) -> void:
 		data.bag.Coins,data.bag.Wood,data.bag.Fangs,data.bag.Sunstones],MINT,14)
 	_box(74,128,492,96,PANEL)
 	var stage: int = data.bounty(shop)
-	_text(88,151,"THE WESTERN HUNT",GOLD)
-	_text(88,176,["A wolf stalks the road west of the shrine. Will you hunt it?",
+	var opening: bool = data.story.tier == 1 and world.People.area(shop) == Vector2i.ZERO
+	_text(88,151,"THE BELL HOUND    /    Retrieve the keeper's key" if opening else "THE WESTERN HUNT",GOLD)
+	var bounty: Array = ["A wolf stalks the road west of the shrine. Will you hunt it?",
 		"Go west past the pond. Watch for its charge and parry late.",
 		"The road is safe again. You earned this sunstone.",
-		"Thanks to you, the western road is open."][stage],PAPER)
+		"Thanks to you, the western road is open."]
+	if opening:
+		bounty = ["The west road wolf took the key. Bring it back to open the cave.",
+			"Hunt the road wolf west of the shrine. Watch for two rushes.",
+			"That's the keeper's key. Claim it with your pay.",
+			"Enter the cave northeast of the shrine. Bring back the third bell."]
+	_text(88,176,bounty[stage],PAPER)
 	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and 30 XP",
 		"Bounty active     •     Defeat the wolf and return to "+outfitter,
 		"1    Claim bounty     •     20 coins, 1 sunstone and 30 XP",
@@ -339,6 +393,7 @@ func _merchant(data) -> void:
 	_text(324,285,["10 coins, 3 wood, 1 fang", "25 coins, 1 sunstone", "Fully upgraded"][data.inventory.held().rank] if data.weapon >= 0 else "—",GOLD)
 	_text(74,317,"4    Reinforce shell vest",PAPER,14)
 	_text(324,317,"Reinforced" if data.reinforced else "20 coins, 2 fangs",GOLD)
-	_box(74,340,492,1,LINE)
-	_text(74,369,info if info else "I work on the weapon you carry. Switch with Q before trading.",MINT)
-	_text(74,407,"Tempered  +7 attack     Sunforged  +18 attack     Reinforce  +9 defense",SOFT,12)
+	for i in 2:
+		_box(74+i*250,334,242,37,PANEL)
+		_text(88+i*250,358,["5    Sell items","6    Repair weapons"][i],MINT,15)
+	_text(74,405,info if info else "Craft a vest in Bag with 3 wood and 2 shells. Upgrades use equipped gear.",GOLD,12)

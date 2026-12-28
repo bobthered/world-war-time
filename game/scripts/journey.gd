@@ -87,7 +87,11 @@ func trade(site: String, choice: int) -> String:
 					changes[site + "/hunt"] = true
 					return "Follow the western road. Look near the pond."
 				1: return "Hunt the wolf west of this shrine."
-				2: return reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, 30)
+				2:
+					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, 30)
+					if bounty(site) == 3 and story.tier == 1 and site.ends_with(":0,0"):
+						return "Key recovered. Enter the cave northeast of the shrine."
+					return result
 				3: return "This bounty has been paid."
 		2:
 			if bag.Coins < 6:

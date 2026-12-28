@@ -6,6 +6,7 @@ const STEP := 4
 const ROW := 1 + SIZE / STEP
 
 var samples := PackedVector4Array()
+var original := PackedVector4Array()
 var start: Vector2i
 
 
@@ -49,25 +50,62 @@ static func is_fen(s: Vector4) -> bool:
 	return fen_weight(s) > maxf(s.x, maxf(s.y, s.z))
 
 
+# Broad, immutable biome shares drive a finer mosaic. The four habitat
+# types take turns along each row. A continuous warp bends their borders.
+const HABITATS := ["meadow","forest","heath","fen"]
+const PATCHES := [Vector3(1,0,0),Vector3(0,1,0),Vector3(0,0,1),Vector3.ZERO]
+
+
+static func habitat(s: Vector4) -> String:
+	if is_fen(s):
+		return "fen"
+	return HABITATS[Vector3(s.x,s.y,s.z).max_axis_index()]
+
+
+static func local_cover(s: Vector4, x: int, y: int) -> Vector4:
+	var u := (x - 320.0 + 32*sin(y/53.0) + 14*sin((x+y)/29.0)) / 156.0
+	var v := (y - 320.0 + 31*cos(x/64.0) - 12*sin((x-y)/36.0)) / 161.0
+	var col := floori(u)
+	var row := floori(v)
+	var horizontal := smoothstep(0.34,0.66,u-col)
+	var vertical := smoothstep(0.34,0.66,v-row)
+	var a := posmod(col + row*3 + row/3,4)
+	var b := posmod(col + (row+1)*3 + (row+1)/3,4)
+	var lower: Vector3 = PATCHES[a].lerp(PATCHES[(a+1)%4],horizontal)
+	var upper: Vector3 = PATCHES[b].lerp(PATCHES[(b+1)%4],horizontal)
+	var patch := lower.lerp(upper,vertical)
+	var strength := 0.74
+	# The starter clearing keeps the tutorial resources close to Mira.
+	if absi(x-400) < 100 and absi(y-400) < 100:
+		patch = Vector3.RIGHT.lerp(patch,smoothstep(40,85,Vector2(x-400,y-400).length()))
+	var cover := Vector3(s.x,s.y,s.z).lerp(patch,strength)
+	return Vector4(cover.x,cover.y,cover.z,s.w)
+
+
 func _init(key: Vector2i, recipe: Dictionary) -> void:
 	start = key * SIZE
 	for j in ROW:
 		for i in ROW:
-			samples.append(sample_field(recipe.terrain, start.x + i * STEP, start.y + j * STEP))
+			var x := start.x + i * STEP
+			var y := start.y + j * STEP
+			var raw := sample_field(recipe.terrain,x,y)
+			original.append(raw)
+			samples.append(local_cover(raw,x,y))
 
 
-func at(x: float, y: float) -> Vector4:
+func at(x: float, y: float, legacy := false) -> Vector4:
 	# Interpolate on the same triangles used by the visible surface.
 	var i := clampi(floori(x / STEP), 0, ROW - 2)
 	var j := clampi(floori(y / STEP), 0, ROW - 2)
 	var h := i + j * ROW
 	var u := x / STEP - i
 	var v := y / STEP - j
-	var b := samples[h + 1]
-	var c := samples[h + ROW]
+	var values := original if legacy else samples
+	var b := values[h + 1]
+	var c := values[h + ROW]
 	if u + v <= 1:
-		return samples[h] * (1 - u - v) + b * u + c * v
-	return samples[h + ROW + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u)
+		return values[h] * (1 - u - v) + b * u + c * v
+	return values[h + ROW + 1] * (u + v - 1) + b * (1 - v) + c * (1 - u)
 
 
 func mesh() -> ArrayMesh:

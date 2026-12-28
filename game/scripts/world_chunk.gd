@@ -3,6 +3,9 @@ extends Node3D
 const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
 const MAPLE := preload("res://assets/maple.glb")
+const FIR := preload("res://assets/fir.glb")
+const CRYSTAL := preload("res://assets/amethyst.glb")
+const TREES := [MAPLE, FIR, preload("res://assets/cypress.glb")]
 const CYPRESS := preload("res://assets/cypress.glb")
 const MERCHANT := preload("res://assets/merchant.glb")
 const RELIC := preload("res://assets/relic.glb")
@@ -28,6 +31,7 @@ var houses := HOUSES.duplicate()
 var ruin := RUIN
 var bend := 0.0
 var danger := 1
+var nearby: Dictionary
 var frontier := false
 var settlement: String
 var area: Vector2i
@@ -39,13 +43,25 @@ var bank_mesh: Mesh
 var counter := Vector2(6, -3)
 var biomes := {}
 var roster := {}
+var town := true
+var gate: Node3D
+var modern := false
+# Earlier recipes can use the bundled starter animals without a new download.
+const STARTER := {
+	"jack":{"model":"jack","behavior":"bound","biome":"meadow","name":"Sunjack","notice":13,"speed":4.3},
+	"hart":{"model":"hart","behavior":"gore","biome":"forest","name":"Thornhart","notice":13,"speed":4.2},
+	"kite":{"model":"kite","behavior":"swoop","biome":"heath","name":"Glass kite","notice":14,"speed":4.7},
+	"toad":{"model":"toad","behavior":"ambush","biome":"fen","name":"Miretoad","notice":12,"speed":3.4}
+}
+var wildlife := STARTER
 var tints := [Color("61a078"), Color("1c6671"), Color("c4709b"), Color("70c3ac")]
 var dais: Mesh
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
-		history: Dictionary) -> void:
+		history: Dictionary, neighborhood := {}) -> void:
+	nearby = neighborhood
 	changes = history
 	prefix = "%d,%d/" % [key.x, key.y]
 	field = Terrain.new(key, recipe)
@@ -57,6 +73,8 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	area = Vector2i(recipe.coordinate.x,recipe.coordinate.y)
 	sector_seed = recipe.seed
 	frontier = recipe.contentVersion != "prototype-v1"
+	modern = recipe.contentVersion == "frontier-v4"
+	town = not modern or recipe.npcs.has("mira")
 	if frontier:
 		houses.clear()
 		for item in recipe.features:
@@ -72,10 +90,13 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground = ground.duplicate()
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
-		if recipe.contentVersion == "frontier-v3":
+		if modern:
+			wildlife = content.wildlife
+		if recipe.contentVersion in ["frontier-v3","frontier-v4"]:
 			roster = content.enemies
-		if recipe.contentVersion in ["frontier-v2", "frontier-v3"]:
-			bank_mesh = content.bank
+		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4"]:
+			if town:
+				bank_mesh = content.bank
 			if has_relic:
 				dais = content["sun-dais"]
 			biomes = content.biomes
@@ -161,11 +182,11 @@ func _interactive(model: Node3D, action: String, id: String) -> void:
 func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: String) -> void:
 	var id := prefix + key
 	if changes.has(id):
-		if scene == MAPLE or scene == CYPRESS:
+		if scene in TREES:
 			_prop(STUMP, p, size, yaw)
 		return
 	var model := _prop(scene, p, size, yaw)
-	if scene == MAPLE or scene == CYPRESS:
+	if scene in TREES:
 		_solid(model, Vector2(0.62 * size, 0))
 		_interactive(model, "Chop tree", id)
 	elif scene == CHEST:
@@ -206,13 +227,59 @@ func _downloaded(mesh: Mesh, p: Vector2) -> Node3D:
 	return model
 
 
-# A gate only changes for the current life. The settlement itself stays intact.
+# Only the current server-designated entrance exists in the overworld.
+func reveal_gate(boss: Dictionary) -> void:
+	if gate or not _owns(ruin) or boss.is_empty() or area != Vector2i(boss.entrance.x,boss.entrance.y):
+		return
+	var p := ruin - base
+	if boss.gate == "arch":
+		gate = _prop(ARCH,p,1.0,0)
+	else:
+		gate = Node3D.new()
+		gate.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+		add_child(gate)
+	gate.rotation.y = PI/4
+	_interactive(gate,"Enter " + boss.gate,settlement+"/gate")
+	light_gate(gate,boss)
+	for side in [-1,1]:
+		match boss.gate:
+			"cave","grove":
+				for i in 3:
+					var tree: bool = boss.gate == "grove"
+					var stone := (FIR if tree else ROCK).instantiate() as Node3D
+					stone.position = Vector3(side*(2.68+i*0.45),0,-i*1.35-0.22)
+					stone.scale *= Vector3.ONE*(0.62+i*0.12) if tree else Vector3(1.48,2.62+i*0.7,1.6)
+					for part in stone.find_children("*","MeshInstance3D",true,false):
+						part.material_override = paint
+					gate.add_child(stone)
+			"lift":
+				var rail := BoxMesh.new()
+				rail.size = Vector3(0.45,5,0.55)
+				_gate_piece(gate,rail,Vector3(1.75*side,2.5,0),Color("79666b"))
+	if boss.gate == "cave":
+		var cap := ROCK.instantiate() as Node3D
+		cap.position = Vector3(0,3.05,-0.75)
+		cap.scale *= Vector3(2.9,1.45,2.1)
+		for part in cap.find_children("*","MeshInstance3D",true,false):
+			part.material_override = paint
+		gate.add_child(cap)
+	if boss.gate == "lift":
+		var lintel := BoxMesh.new()
+		lintel.size = Vector3(4.3,0.75,1.4)
+		_gate_piece(gate,lintel,Vector3(0,3.63,0),Color("cb9342"))
+	if boss.gate == "well":
+		for i in 12:
+			var brick := BoxMesh.new()
+			brick.size = Vector3(0.88,0.85,0.46)
+			var angle := i*TAU/12
+			_gate_piece(gate,brick,Vector3(1.65*sin(angle),0.42,1.65*cos(angle)),Color("82617f") if i%2 else Color("b58590")).rotation.y = angle
+
+
 static func light_gate(arch: Node3D, boss: Dictionary) -> void:
-	arch.remove_from_group("hour_gates")
 	var tint := Color(boss.color)
 	var rim := tint.lightened(0.55)
 	var shadow := tint.darkened(0.75)
-	var well: bool = boss.gate == "well"
+	var well: bool = boss.gate in ["well","hole"]
 	var center := Vector3(0,0.16,0) if well else Vector3(0,1.8,0)
 	var size := Vector3(2.9,0.16,2.9) if well else Vector3(3,3.7,0.2)
 	for i in 3:
@@ -237,7 +304,7 @@ static func light_gate(arch: Node3D, boss: Dictionary) -> void:
 		var point := Vector3((i-2)*0.5,1.8,0.17)
 		match boss.gate:
 			"lift": detail.size = Vector3(0.09,3.3,0.09)
-			"well":
+			"well","hole":
 				detail.size = Vector3(0.15,0.15,0.15)
 				point.y = 0.5 + (i%3)*0.3
 			"grove":
@@ -262,6 +329,15 @@ static func _gate_piece(arch: Node3D, mesh: PrimitiveMesh, center: Vector3, tint
 
 
 func _village() -> void:
+	if has_relic and _owns(Vector2(11, 25)):
+		if dais:
+			_downloaded(dais, Vector2(11, 25) - base)
+		_gatherable(RELIC, Vector2(11, 25) - base, 1, 0, "sunstone")
+	if not town:
+		var post := People.post(settlement,"scout")
+		if _owns(post):
+			_resident("scout",post)
+		return
 	if _owns(counter):
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
 		_interactive(bank, "Open vault", settlement + "/bank")
@@ -279,12 +355,6 @@ func _village() -> void:
 			var house := _prop(COTTAGE, point - base, 1, 0)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
-	if _owns(ruin):
-		var arch := _prop(ARCH, ruin - base, 1, 0)
-		_interactive(arch, "Inspect arch", settlement + "/gate")
-		arch.add_to_group("hour_gates")
-		for side in [-1, 1]:
-			_solid(arch, Vector2(1.4, 1.4), Vector3(side * 2.12, 0, 0))
 	for role: String in People.ROLES:
 		var post := trader if role == "mira" else People.post(settlement,role)
 		if _owns(post):
@@ -301,10 +371,6 @@ func _village() -> void:
 		add_child(beast)
 	if _owns(wolf):
 		_enemy(wolf - base, settlement + "/fang", "fang")
-	if has_relic and _owns(Vector2(11, 25)):
-		if dais:
-			_downloaded(dais, Vector2(11, 25) - base)
-		_gatherable(RELIC, Vector2(11, 25) - base, 1, 0, "sunstone")
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
 		if _owns(entry[1]):
@@ -354,9 +420,22 @@ func _wildlife() -> void:
 		var herb := Vector2(local_rng.randf_range(2, 30), local_rng.randf_range(2, 30))
 		if not _wet(base + herb):
 			_gatherable(HERB, herb, 1.0, 0, "herb")
-		if local_rng.randf() > 0.48 or _path(base + Vector2(16,16)) < 3.0:
-			return
 		p = Vector2(16, 16)
+		var chance := local_rng.randf()
+		if _path(base+p) < 3.0:
+			# A staggered line of nests beside the travel lanes.
+			var east := absf(base.y+p.y) < 15
+			var axis := int(base.x+p.x if east else base.y+p.y)
+			if absi(axis) < 60 or posmod(axis / 32,2) == 1:
+				return
+			# The middle of each trail chunk is protected from solid props.
+			var nest := p + (Vector2.UP if east else Vector2.RIGHT) * (7 if axis > 0 else -7)
+			for child in get_children():
+				if child is StaticBody3D and child.position.distance_to(Vector3(nest.x,child.position.y,-nest.y)) < 2.0:
+					return
+			p = nest
+		elif chance > 0.48:
+			return
 	if not Rect2(Vector2.ZERO, Vector2.ONE * Terrain.SIZE).has_point(p):
 		return
 	# Choose the original species before moving a flooded nest so its save ID stays stable.
@@ -373,18 +452,42 @@ func _wildlife() -> void:
 				break
 	var ranged := not roster.is_empty() and not in_village and not _owns(pond) and posmod((prefix + sector_seed).hash(), 3) == 0
 	var kind := "fang" if predator else ("rime" if ranged else "ember")
-	_enemy(p, prefix + ("wolf" if predator else kind), kind)
+	var id: String = prefix + ("wolf" if predator else kind)
+	if area != Vector2i.ZERO or (base+p).length() > 40:
+		kind = species_at(Terrain.habitat(field.at(p.x,p.y)),posmod(prefix.hash(),4))
+	if not water(base+p):
+		_enemy(p,id,kind)
+
+
+func species_at(habitat: String, roll: int) -> String:
+	if roll == 0:
+		match habitat:
+			"forest": return "fang"
+			"meadow": return "ember"
+			"heath":
+				if roster.has("rime"):
+					return "rime"
+	for key: String in wildlife:
+		if wildlife[key].biome == habitat:
+			return key
+	return ""
 
 
 func _enemy(p: Vector2, id: String, kind: String) -> void:
+	var fanged := kind in ["fang","hart"]
 	if changes.has(id + "/unclaimed"):
-		loot_chest(p, id, kind == "fang")
+		loot_chest(p, id, changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang")))
 	elif not changes.has(id):
-		var foe := Beetle.new()
 		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
-		foe.setup(id, Vector3(p.x, field.at(p.x, p.y).w, -p.y), shell, danger, kind == "fang", roster.get(kind, {}))
+		var point := Vector3(p.x, field.at(p.x, p.y).w, -p.y)
+		var owner := preload("res://scripts/quadrant_discovery.gd").region(point,field.start)
+		if not nearby.is_empty() and not nearby.has(owner):
+			return
+		var foe := Beetle.new()
+		var level := int(nearby[owner].difficulty.level) if nearby.has(owner) else danger
+		foe.setup(id, point, shell, level, fanged, roster.get(kind,wildlife.get(kind,{})))
 		add_child(foe)
 
 
@@ -420,6 +523,8 @@ func _turn(axis: float) -> float:
 
 
 func lane(p: Vector2) -> bool:
+	if not town:
+		return false
 	var west := -16.4 if houses.size() == 3 else -24.4
 	if absf(p.y - 6.4) < 1.4 and p.x > west and p.x < 4.4:
 		return true
@@ -437,7 +542,8 @@ func _scatter_props() -> void:
 			var offset := base + p
 			if _path(offset) < 3.4 or offset.length() < 8:
 				continue
-			var biome := field.at(p.x, p.y)
+			var biome := field.at(p.x, p.y, not modern)
+			var habitat := Terrain.habitat(field.at(p.x,p.y))
 			var roll := rng.randf()
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
 			if not biomes.is_empty():
@@ -458,13 +564,13 @@ func _scatter_props() -> void:
 				var size := rng.randf_range(0.7, 1.16)
 				var yaw := rng.randf() * TAU
 				if not reserved:
-					var tree := CYPRESS if Terrain.is_fen(biome) else MAPLE
+					var tree := CYPRESS if habitat == "fen" else (FIR if habitat in ["forest","heath"] else MAPLE)
 					_gatherable(tree, p, size, yaw, "tree%d" % (i * 4 + j))
 			elif roll < chance + 0.14:
 				var size := rng.randf_range(0.55, 1.3)
 				var yaw := rng.randf() * TAU
 				if not reserved:
-					var rock := _prop(ROCK, p, size, yaw)
+					var rock := _prop(CRYSTAL if habitat == "heath" else ROCK, p, size, yaw)
 					_solid(rock, Vector2(size, 0))
 
 
@@ -477,8 +583,7 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 			continue
 		var s := field.at(p.x, p.y)
 		var tint: Color = tints[0].lerp(tints[1], s.y).lerp(tints[2], s.z)
-		if frontier:
-			tint = tint.lerp(tints[3], Terrain.fen_weight(s))
+		tint = tint.lerp(tints[3], Terrain.fen_weight(s))
 		tint *= rng.randf_range(0.6, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:

@@ -111,6 +111,7 @@ try {
 	assert.equal(requests.filter(p => p === 'api/quadrants/acquire').length,1);
 	assert.ok(requests.includes('api/assets/bank/1'));
 	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
+	assert.equal(requests.filter(p => p === 'api/assets/wildlife/1').length,1);
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();
@@ -258,6 +259,21 @@ try {
 	await canvasTap(260,272);
 	await mode('shop');
 	console.log('PASS: contextual Talk, touch replies and merchant access');
+	await page.waitForTimeout(400);
+	await shot('shop');
+	await tap('sell');
+	await mode('counter');
+	await canvasTap(76,150);
+	await tap('back');
+	await mode('shop');
+	await tap('repair');
+	await mode('counter');
+	await tap('confirm');
+	await page.waitForTimeout(400);
+	await shot('repair');
+	await tap('back');
+	await mode('shop');
+	console.log('PASS: sell, repair, grid selection and return to shop');
 	await tap('back');
 	await mode('play');
 	await tap('map');

@@ -68,7 +68,7 @@ void fragment() {
 		lane = min(lane, max(abs(p.x+fork)-0.9,abs(p.y-11.0)-5.0));
 		lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+fork+1.5)-3.0));
 	}
-	if (lane + dapple * 0.55 < 0.4) { tone = mix(vec3(0.22,0.21,0.30),vec3(0.59,0.46,0.37), bands); }
+	if (lots > 0 && lane + dapple * 0.55 < 0.4) { tone = mix(vec3(0.22,0.21,0.30),vec3(0.59,0.46,0.37), bands); }
 	float edge = min(dist - 1.55, r - 5.6) + (dapple - 0.5) * 2.8;
 	if (bank < 0.63) { edge = dist <= 1.55 ? -1.0 : 1.0; }
 	if (edge < 0.25) {
