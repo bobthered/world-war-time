@@ -21,6 +21,7 @@ const MIST := Color("b5bbd6")
 var card := 0
 var motion := true
 var done := false
+var campaign := false
 var replay := false
 
 
@@ -98,10 +99,13 @@ func _draw() -> void:
 		var tone := GOLD if i <= card else Color("494561")
 		rect(516+26*i,313,18,3,tone)
 	var lines: PackedStringArray = CARDS[card][2].split("\n")
+	if campaign and card==CARDS.size()-1:
+		lines = PackedStringArray(["“A beast ran Tess off the west road. Her wagon is red.",
+			"Find her. Then come to my shop for the keeper’s key.”"])
 	for i in lines.size():
 		label(26,347+25*i,lines[i],Color("f2f0e9"),19)
 	if card == CARDS.size()-1:
-		label(26,402,"Find Mira west of the shrine. Take her wolf bounty.",Color("86e4cc"),17)
+		label(26,402,"Search the west road for Tess." if campaign else "Find Mira west of the shrine. Take her wolf bounty.",Color("86e4cc"),17)
 	rect(24,414,592,1,Color("403b53"))
 	label(28,451,"Skip intro",MIST,15)
 	if card > 0:

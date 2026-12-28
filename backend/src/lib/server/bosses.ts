@@ -71,20 +71,34 @@ function pilgrimage(index: number) {
 	});
 }
 
-export function bossAt(worldId: string, value: string) {
+export function bossAt(worldId: string, value: string, hours = false) {
 	const tier = Number(value);
 	if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(2 * tier + 1)) throw new InputError('Expected a positive tier.');
 	const index = tier - 1;
 	const cycle = Math.floor(index / wardens.length);
 	const template = wardens[index % wardens.length];
 	const gate = cycle % 2 && index % 4 === 0 ? 'arch' : cycle % 2 && index % 4 === 3 ? 'hole' : template.gate;
+	const beyond = hours && index >= 4;
+	const underways = ['Sunken Belfry','Ash Orchard','Last Lift','Hollow Dial','Frozen Cathedral','Ember Catacombs'];
+	const passage = tier <= 6 ? tier-1 : (tier + Math.floor(tier/6))%6;
+	const echoes = ['Siege of Glass','The Unfought War','Winter Republic','The Drowned Fleet','Empire of Dust'];
+	const echo = echoes[(index - 4) % echoes.length];
+	const fracture = [
+		'The people shelter behind windows made of frozen seconds. Every cracked pane releases an arrow.',
+		'Two armies keep surrendering to each other. Their officers disappear before they can sign the truce.',
+		'In a city where spring never came, the watch is cutting firewood from its own gates.',
+		'The sea has drained away. The admiral still orders a sailor overboard at every bell.',
+		'A courier brought a sealed letter from a kingdom that weathered away in a single afternoon.'
+	][(index - 4) % echoes.length];
 	const hunt = index > 0 && template.requirement === 'hunt';
 	const [east,north] = [[0,-250],[250,0],[0,250],[-250,0]][index % 4];
 	return {
 		...template, worldId, version: 3, tier, gate, level: 3 + index * 2,
+		...(hours && tier === 4 ? { lore: 'The Architect broke the dial to spare the dead. The world cannot reach noon until you choose whose time to return.' } : {}),
 		requirement: hunt ? 'fangs' : template.requirement,
 		hint: hunt ? 'Carry two fangs from wolves.' : template.hint,
-		id: `${worldId}:warden-v3:${tier}`, name: template.name + (cycle ? ' · ' + (cycle + 1) : ''),
+		id: `${worldId}:warden-v3:${tier}`, ...(beyond ? { arena: underways[passage], lore: fracture } : {}),
+		name: beyond ? echo + ' · ' + tier : hours && tier === 4 ? 'The Architect' : template.name + (cycle ? ' · ' + (cycle + 1) : ''),
 		entrance: { ...destination(index), feature: 'gate', ...(index ? { east, north } : {}) },
 		trials: pilgrimage(index),
 		hazardSeconds: Math.max(2.4, 5 - index * 0.18),

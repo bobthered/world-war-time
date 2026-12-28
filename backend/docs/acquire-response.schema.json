@@ -31,7 +31,7 @@
         "$ref": "#/$defs/manifest"
       },
       "minItems": 1,
-      "maxItems": 16
+      "maxItems": 17
     }
   },
   "$defs": {
@@ -159,7 +159,7 @@
         "assets"
       ],
       "allOf": [{
-        "if": { "properties": { "contentVersion": { "enum": ["frontier-v5", "frontier-v6"] } } },
+        "if": { "properties": { "contentVersion": { "enum": ["frontier-v5", "frontier-v6", "frontier-v7"] } } },
         "then": { "properties": { "quests": { "enum": [[], ["wolf-bounty","satchel","patrol","lamp-wick"]] } } },
         "else": { "properties": { "quests": { "not": { "const": ["wolf-bounty","satchel","patrol","lamp-wick"] } } } }
       }, {
@@ -167,7 +167,7 @@
         "then": { "properties": { "terrain": { "type": "object", "properties": { "regions": true }, "required": ["regions"] } } },
         "else": { "properties": { "terrain": { "type": "object", "properties": { "regions": false } } } }
       }, {
-        "if": { "properties": { "contentVersion": { "const": "frontier-v6" } } },
+        "if": { "properties": { "contentVersion": { "enum": ["frontier-v6", "frontier-v7"] } } },
         "then": { "properties": {
           "terrain": { "type": "object", "properties": { "biome": true, "mix": false }, "required": ["biome"] },
           "assets": { "type": "array", "minItems": 7 },
@@ -179,7 +179,7 @@
         {
           "required": ["features"],
           "properties": {
-            "contentVersion": { "enum": ["frontier-v4", "frontier-v5", "frontier-v6"] },
+            "contentVersion": { "enum": ["frontier-v4", "frontier-v5", "frontier-v6", "frontier-v7"] },
             "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v1" } } },
             "enemies": { "type": "array", "minItems": 7, "maxItems": 71, "uniqueItems": true, "items": { "type": "string" } },
             "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
@@ -273,7 +273,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4", "frontier-v5", "frontier-v6"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4", "frontier-v5", "frontier-v6", "frontier-v7"]
         },
         "createdAt": {
           "type": "string",
@@ -405,13 +405,13 @@
           }
         },
         "features": {
-          "type": "array", "maxItems": 9,
+          "type": "array", "maxItems": 32,
           "items": {
             "type": "object", "additionalProperties": false,
             "required": ["key", "kind", "x", "y"],
             "properties": {
               "key": { "type": "string", "minLength": 1 },
-              "kind": { "enum": ["cottage", "arch", "merchant", "wolf", "relic", "bank"] },
+              "kind": { "enum": ["cottage", "arch", "merchant", "wolf", "relic", "bank", "district", "discovery"] },
               "x": { "type": "integer", "minimum": 0, "maximum": 799 },
               "y": { "type": "integer", "minimum": 0, "maximum": 799 }
             }
@@ -426,7 +426,7 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 10
+          "maxItems": 11
         }
       },
       "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"] } } },
@@ -437,7 +437,7 @@
         }
       },
       "else": {
-        "if": { "properties": { "contentVersion": { "not": { "const": "frontier-v6" } } } },
+        "if": { "properties": { "contentVersion": { "not": { "enum": ["frontier-v6", "frontier-v7"] } } } },
         "then": { "properties": {
           "terrain": { "type": "object", "properties": { "mix": false } },
           "difficulty": { "type": "object", "properties": { "level": { "type": "integer", "minimum": 1 } } },

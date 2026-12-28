@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Added a separate Broken Hours world with immutable v7 recipes, regional climate bands, ten district plans, selective banks, sixteen roadside placements per sector and a verified Blender model pack. Added campaign boss definitions and timeline variants, per-world API reads, contract checks and mobile coverage.
+
 - Extended the mobile browser playtest to open Waypoints from the map and Enhance from the bag, select a crystal by touch and return to the previous screens.
 - Extended the mobile playtest to cover sorting and the separate Stats, Armor, Skills and Recipes screens. Adjusted movement input for the faster sprint and the approach to Mira.
 - Updated the mobile playtest to verify one bestiary and meadow pack download and exclude the inactive forest pack and legacy wildlife catalog.

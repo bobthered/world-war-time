@@ -53,6 +53,8 @@ func _process(_delta: float) -> void:
 			bridge.setPrimary(primary)
 		if scene.respawn:
 			next = "fallen"
+		elif scene.hours.visible:
+			next = "talk"
 		elif scene.hud.pause_page:
 			next = scene.hud.pause_page
 		elif scene.book.visible:

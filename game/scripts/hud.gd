@@ -243,9 +243,11 @@ func _pause_menu() -> void:
 	_box(51,39,538,3,GOLD)
 	_text(77,82,"Controls",PAPER,24)
 	_button(HELP_BACK,"‹   Back")
-	var rows := TOUCH if PlaytestControls.touch else KEYS
+	var rows := (TOUCH if PlaytestControls.touch else KEYS).duplicate()
+	if world.cache.campaign:
+		rows.append(["Chronos" if PlaytestControls.touch else "Z","Choose a time power"])
 	for i in rows.size():
-		var y := 124+i*27
+		var y := 121+i*(24 if world.cache.campaign else 27)
 		if i%2 == 0:
 			_box(73,y-19,494,26,PANEL)
 		_text(85,y,rows[i][0],GOLD,14)
@@ -337,7 +339,7 @@ func _draw() -> void:
 	var off_map: bool = world.arena != null or world.room != null
 	var place := biome if off_map else Names.at(world.sector)
 	_text(476,26,place,MINT,fitted_size(place,148,13))
-	_text(476,43,"Off map" if off_map else biome,PAPER,11)
+	_text(476,43,"Off map" if off_map else biome,PAPER,fitted_size(biome,99,11))
 	if not world.arena:
 		_text(599,43,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
 	_text(602,43 if world.arena else 60,"Slot %d" % data.slot,SOFT,11,true)
@@ -349,13 +351,23 @@ func _draw() -> void:
 		var tier := "Tier %d   •   Lv %d" % [arena.definition.tier,arena.definition.level]
 		_text(476,60,tier,GOLD,fitted_size(tier,150,12))
 		_box(193,9,265,42,INK)
-		if is_instance_valid(arena.guardian) and arena.guardian.health > 0:
+		if arena.dungeon:
+			var d = arena.dungeon
+			_text(325,26,d.NAMES[d.kind],GOLD,14,true)
+			if d.stage==1 and is_instance_valid(d.guard):
+				_bar(205,35,240,d.guard.health,d.guard.max_hp,RED)
+			else:
+				_text(325,43,d.status(),MINT,12,true)
+			_tag(77,d.hint(),PAPER)
+		elif is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			_text(325,27,arena.definition.name,GOLD,14,true)
 			_bar(205,35,240,arena.guardian.health,arena.guardian.max_hp,RED)
 		else:
 			_text(325,34,"Victory    •    Leave through the arch",GOLD,13,true)
 			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
-			if next.get("trials",[]):
+			if world.cache.campaign and world.hours.goal():
+				_tag(77,"Next   •   "+world.hours.goal().label,MINT)
+			elif next.get("trials",[]):
 				_tag(77,"%s    •    First lead    /    %s" % [next.name,next.trials[0].label],MINT)
 			elif next:
 				_tag(77,"Next   •   %s   /   %s in %s" % [next.name,next.gate,Names.from_site(next.entrance)],MINT)
@@ -365,7 +377,7 @@ func _draw() -> void:
 				"The watchmen come home. Each draws the same well in the dust.",
 				"Noon returns. A courier brings yesterday's plea from another front."
 			][(data.story.tier-2)%4]
-			_tag(364,ending,PAPER)
+			_tag(364,world.hours.chapter() if world.cache.campaign else ending,PAPER)
 	elif world.room:
 		_text(476,60,"Indoors",MINT,12)
 	elif world.cache.recipes.has(world.sector):
@@ -409,6 +421,14 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
+		if world.cache.campaign and not world.paused and not world.room:
+			world.hours.weather.draw(self)
+			var power = world.hours.clock
+			var timer := maxf(power.phase,maxf(power.haste,power.stop))
+			if timer>0:
+				var effect := "Shift" if timer==power.phase else ("Haste" if timer==power.haste else "Stop")
+				_text(16,429,"%s   %.1f s"%[effect,timer],MINT,13)
+			_button(world.hours.CLOCK,("Chronos  " if PlaytestControls.touch else "Z   Chronos  ")+str(world.hours.clock.charge(world)),true)
 		if Waypoints.nearby(world) and not world.paused:
 			_button(TRAVEL,"Travel" if PlaytestControls.touch else "F   Fast travel",true)
 		_button(MENU_BUTTON,"    Menu")

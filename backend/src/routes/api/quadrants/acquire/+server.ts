@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { worldConnection } from '#lib/server/world-runtime.js';
+import { worldConnection, brokenHours } from '#lib/server/world-runtime.js';
 import { mongoWorldStore } from '#lib/server/world-store.js';
 import { publishAssets } from '#lib/server/models/asset-revision.js';
 import { acquire } from '#lib/server/world-service.js';
@@ -15,8 +15,9 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	try {
 		const coordinates = await readAcquisition(request);
 		const level = readLevel(request.headers);
+		const campaign = brokenHours(request);
 		const db = await worldConnection();
-		const recipes = await acquire(mongoWorldStore(db), coordinates, level);
+		const recipes = await acquire(mongoWorldStore(db, campaign), coordinates, level);
 		const required = assets.required(recipes);
 		await publishAssets(db, required);
 		return json({ schemaVersion: 1, worldId: recipes[0].worldId, recipes, assets: required }, { headers: { 'cache-control': 'no-store' } });

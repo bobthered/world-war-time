@@ -72,11 +72,12 @@ const pack_marsh = published('fauna-marsh', 1, 'glb', 'ee557389588efd79209f08e07
 const pack_meadow = published('fauna-meadow', 1, 'glb', '425e9a6b8782a81a4a56e8178310058d1f0f4226cf92e512856b14a25c01315d');
 const pack_rocky = published('fauna-rocky', 1, 'glb', 'f1fc2f5b49d5d43eb76af9573d1c7cfdd88fb6c6bad05149f4a3379446d76602');
 const pack_ruins = published('fauna-ruins', 1, 'glb', '105885fd0724660906cb8888f8910c5b48d3a32360ad5d18485b78ebe54b4583');
+const hours = published('hours', 1, 'glb', '6450397f433c7576f8457f9dbe0152ac68963067414c525b5b33355385fc12b3');
 const packs = { meadow: pack_meadow, forest: pack_forest, desert: pack_desert, ice: pack_ice,
 	marsh: pack_marsh, lava: pack_lava, ruins: pack_ruins, rocky: pack_rocky };
-export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais, regions, bestiary, ...Object.values(packs)]);
+export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais, regions, bestiary, ...Object.values(packs), hours]);
 
-export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true, withRegions = false, biome?: number): AssetRef[] {
+export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true, withRegions = false, biome?: number, campaign = false): AssetRef[] {
 	const entries = [biomes];
 	if (town) entries.push(bank);
 	if (includeEnemies) entries.push(enemies);
@@ -84,5 +85,6 @@ export function frontierAssets(rare: boolean, includeEnemies = true, wild = fals
 	if (rare) entries.push(dais);
 	if (withRegions) entries.push(regions);
 	if (biome !== undefined) entries.push(bestiary, ...habitats(biome).map(key => packs[key]));
+	if (campaign) entries.push(hours);
 	return [assetReference, ...entries.map(({ manifest: { id, revision, sha256 } }) => ({ id, revision, sha256 }))];
 }

@@ -79,7 +79,7 @@ static func profile(site: String, role: String) -> Dictionary:
 	if role.begins_with("home"):
 		var house := role.trim_prefix("home").to_int()
 		var portrait := 8 + 8*posmod(p.x+2*p.y+1,3) + posmod(3*p.x+5*p.y+house,8)
-		var given: String = ["Robin","Kit","Morgan","Reed"][house%4]
+		var given: String = ["Robin","Kit","Morgan","Reed","Agnes","Emil","Cleo","Ember","Otis","Rue"][house%10]
 		var surname := "" if p==Vector2i.ZERO else " "+_family(p.x)+"-"+_family(p.y)
 		return {"name":given+surname,"first":given,"face":portrait,"tint":Color.WHITE}
 	var face := index
@@ -121,6 +121,8 @@ static func introduction(data, site: String, role: String) -> String:
 	match role:
 		"mira":
 			var plea := "The Bell Hound silenced the third bell. They're still shelling the hospital. A wolf took our messenger on the west road. His key opens the Hound's cave."
+			if data.changes.has("hours/intro"):
+				plea = "Tess lost the belfry key. A wolf with a gold collar took it west, past the ridge. Take my bounty and bring the key back before dawn."
 			if data.story.tier > 1:
 				plea = "I can still hear the bell you brought back. We need the west road clear for the wounded. Will you hunt the wolf?"
 			if area(site) != Vector2i.ZERO:

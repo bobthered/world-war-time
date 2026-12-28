@@ -47,6 +47,8 @@ var glide := Vector3.ZERO
 var heat_time := 0.0
 var burning := false
 var idle := 0.0
+var time_speed := 1.0
+var concealed := false
 var hand: Node3D
 var tools: Array[Node3D] = []
 var chopping := false
@@ -465,6 +467,8 @@ func _physics_process(delta: float) -> void:
 				return
 			if roll_time > 0:
 				input = Vector2(direction.dot(right), direction.dot(down))
+		if roll_time<=0:
+			speed *= time_speed
 		velocity = ground_velocity((right * input.x + down * input.y) * speed,delta) + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)
 	var previous := position

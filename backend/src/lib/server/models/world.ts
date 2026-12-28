@@ -67,18 +67,19 @@ function immutableModel<T>(connection: Connection, name: string, collection: str
 	return connection.model<Stored<T>>(name, schema, collection);
 }
 
-export function worldModels(connection: Connection) {
+export function worldModels(connection: Connection, campaign = false) {
+	const prefix = campaign ? 'hours_' : '';
 	return {
-		quadrants: immutableModel<Recipe>(connection, 'QuadrantRecipe', 'quadrant_recipes', records.recipe, (key, value) => {
+		quadrants: immutableModel<Recipe>(connection, prefix + 'QuadrantRecipe', prefix + 'quadrant_recipes', records.recipe, (key, value) => {
 			checkRecipe(value, value.worldId, value.coordinate);
 			ensure(key === coordinateKey(value.coordinate), 'Invalid recipe key.');
 		}),
-		sites: immutableModel<Site>(connection, 'BoundarySite', 'boundary_sites', records.site, (key, value) => {
+		sites: immutableModel<Site>(connection, prefix + 'BoundarySite', prefix + 'boundary_sites', records.site, (key, value) => {
 			const [x, y] = key.split(',').map(Number);
 			ensure(Number.isSafeInteger(x) && Number.isSafeInteger(y) && value.id === key, 'Invalid site key.');
 			checkSite(value, { x, y });
 		}),
-		world: immutableModel<WorldIdentity>(connection, 'WorldIdentity', 'world_identity', records.identity, (key, value) => {
+		world: immutableModel<WorldIdentity>(connection, prefix + 'WorldIdentity', prefix + 'world_identity', records.identity, (key, value) => {
 			ensure(key === 'world', 'Invalid world key.');
 			checkWorld(value.id);
 		})

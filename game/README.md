@@ -4,6 +4,22 @@
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
+## Broken Hours
+
+[Lantern Vale](docs/broken-hours-farm.png) · [Belfry puzzle](docs/broken-hours-belfry.png) · [Opening mission on mobile](docs/broken-hours-mobile.png)
+
+Select **Classic** on the title screen or press **Tab** to switch worlds. **Broken Hours → New game** opens three independent slots. You can switch back to Classic at any time from the title. The server, world cache, journal, bank, map and characters for each world stay separate. The same level 1 death reset applies in both worlds. Banked equipment survives death within the slot. Unbanked gear, campaign decisions, powers and dungeon checkpoints belong to the current life.
+
+1. Start in Bellmarch. Follow the compass west to the red wagon, defeat the attacker and check the wagon. Tess returns to Lantern Vale. Talk to Mira for the keeper’s key quest.
+2. Watch for the district bell and local supplies. Lantern Vale has a bank. Outside it, look for a trading city, fort or college to deposit valuables. Approach discoveries to record their locations on your explored map. Zoom in for names. Dim squares mark resolved sites.
+3. **Journal** tracks campaign objectives. Your actions in the orchard change the people you meet at home. Follow the veterans to the lift and decide what the last hour is worth. Further fractures remain playable after the ending.
+4. Each gate opens onto a detached puzzle chamber before the warden. Dodge the warning circles. Solve the mechanism, beat the guard and search for the socketed weapon before taking the upper arch. The lower arch returns to the surface. Reloading puts you outside the entrance and keeps completed locks, slain guards and claimed caches.
+5. Tap **Chronos** or press **Z** to pause and select an unlocked power. Rewind restores up to three seconds of movement and health while alive. Echo repeats recent hits. Time Stop freezes ordinary foes. Acceleration doubles movement speed. Decay exposes nearby enemies and breaks seals. Restoration repairs and heals. Time Shift opens seals and grants eight seconds of protection. Recharge at lanterns, by parrying or by killing enemies.
+
+The first trip east crosses several climate bands. Watch for tall grass, woodland ambushes, dust storms, blizzards, bogs, eruptions, pressure plates and rockfalls. Some discoveries require nightfall, supplies, a fight or a time power. The same events can reappear in different sectors.
+
+To exercise the campaign against a disposable database, start `npm run demo` from `backend/`, set `WWT_API_BASE_URL=http://127.0.0.1:43128` and run Godot with `--headless --path game --script res://tests/campaign.gd` from the project root. The test uses isolated local slots and scripted victories. It refuses other API URLs.
+
 ## Playtesting on iPhone
 
 ![Landscape playtest in mobile WebKit with side controls](docs/phone.png)

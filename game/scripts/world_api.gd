@@ -1,4 +1,6 @@
 extends Node
+
+var campaign := false
 ## HTTP transport only. Calling acquire_quadrants can create server recipes.
 
 
@@ -82,6 +84,8 @@ func _request_json(
 	request.max_redirects = 0
 	add_child(request)
 	var headers := PackedStringArray(["Accept: application/json"])
+	if campaign:
+		headers.append("X-WWT-World: broken-hours")
 	var body := ""
 	if method == HTTPClient.METHOD_POST:
 		headers.append("Content-Type: application/json")

@@ -1,3 +1,5 @@
+import { climate, hoursFeatures, plans, thresholds } from './hours.js';
+import { bossAt } from './bosses.js';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { BIOMES, habitats, REGIONS, sectorValue, sectorLabel, coordinateKey, missingNeighborhood, neighborhood, QUADRANT_METERS, sampleTerrain, type Coordinate, type Recipe, type Site } from '../world.js';
@@ -420,5 +422,46 @@ describe('inspection, compatibility and integrity checks', () => {
 		recipes[0].placements[0].asset = { ...assetReference, revision: 2 };
 		recipes[0].assets = [assetReference];
 		expect(() => registry.required(recipes)).toThrow('undeclared');
+	});
+});
+
+describe('Broken Hours', () => {
+	it('keeps independent immutable recipes, fixed asset references and discoverer levels', async () => {
+		const classic = memoryStore();
+		const hours = Object.assign(memoryStore(), { campaign: true });
+		const point = { x:0,y:0 };
+		const [old] = await acquire(classic,[point]);
+		const first = await acquire(hours,neighborhood(point),17);
+		expect(old.contentVersion).toBe('frontier-v6');
+		expect(first.every(r=>r.worldId!==old.worldId && r.contentVersion==='frontier-v7' && r.difficulty.level===17)).toBe(true);
+		for (const recipe of first) {
+			checkRecipe(recipe,recipe.worldId,recipe.coordinate);
+			expect(recipe.assets.at(-1)?.id).toBe('hours');
+			expect(recipe.features?.filter(f=>f.kind==='discovery')).toHaveLength(16);
+		}
+		expect(await acquire(hours,neighborhood(point),99)).toEqual(first);
+		const origin = first.find(r=>r.coordinate.x===0 && r.coordinate.y===0)!;
+		expect(origin.features?.some(f=>f.key==='caravan-0')).toBe(true);
+		origin.features![0].x++;
+		expect(()=>checkRecipe(origin,origin.worldId,point)).toThrow();
+	});
+	it('covers all ten districts with selective vaults and the shared discovery curve', () => {
+		for (const [i,key] of Object.keys(plans).entries()) {
+			const features = hoursFeatures({x:5,y:0},i.toString(16).padStart(4,'0'),true,true,2);
+			expect(features[0].key).toBe(key);
+			expect(features.some(f=>f.kind==='bank')).toBe(['market','fort','college'].includes(key));
+			expect(new Set(features.map(f=>f.key)).size).toBe(features.length);
+		}
+		expect(thresholds[0]).toBe(50_000_000);
+		expect(thresholds.at(-2)).toBe(99_990_000);
+		expect(thresholds.at(-1)).toBe(100_000_000);
+	});
+	it('moves away from an initial plateau and continues after the finale', () => {
+		const samples = Array.from({length:15},(_,x)=>climate({x,y:0},[],()=>.5));
+		expect(new Set(samples.map(n=>Math.round(n))).size).toBe(8);
+		expect(bossAt('world','4',true).name).toBe('The Architect');
+		expect(bossAt('world','5',true).arena).toBe('Frozen Cathedral');
+		expect(bossAt('world','6',true).arena).toBe('Ember Catacombs');
+		expect(bossAt('world','4').name).toBe('Keeper of Noon');
 	});
 });

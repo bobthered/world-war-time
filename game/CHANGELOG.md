@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added a title-screen world switch with separate slots, a four-act campaign with two endings, returning characters, branching missions, local town changes and continued play after the finale.
+- Added biome hazards and exploration rewards, discovered map markers, district services, six puzzle chambers with guards and socketed caches, and seven Chronos powers for desktop and touch. Preserved Classic saves and generation.
+
 - Added a live FPS counter to the lower-right corner during play. The location panel now shows the sector name above its town or biome.
 - Replaced grid labels with stable place names on the map, compass, travel screen, waypoint notifications, journal, boss gates, NPC clues and terrain error messages. Added names for the early story route and a deterministic naming system for the rest of the world. Existing saves, map discovery and server recipes keep their addresses.
 - Added checks for unique sector names, long labels and offline destinations. Isolated the fare checks from random wildlife near the eastern shrine while retaining the combat restriction test.

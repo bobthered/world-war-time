@@ -16,7 +16,7 @@ export type RegionMix = Record<typeof REGIONS[number], number>;
 export type Mix = Record<Biome, number>;
 export const BIOME_COLORS: Record<Biome, string> = { meadow: '#9ab875', forest: '#326554', heath: '#b490ad', fen: '#498c99' };
 export const MAX_DISCOVERY_LEVEL = 1_000_000;
-export type Feature = { key: string; kind: 'cottage' | 'arch' | 'merchant' | 'relic' | 'wolf' | 'bank'; x: number; y: number };
+export type Feature = { key: string; kind: 'cottage' | 'arch' | 'merchant' | 'relic' | 'wolf' | 'bank' | 'district' | 'discovery'; x: number; y: number };
 export type Site = { id: string; x: number; y: number; biome: Biome; elevation: number };
 export type AssetRef = { id: string; revision: number; sha256: string };
 export type AssetManifest = AssetRef & { url: string; mediaType: string; bytes: number };
@@ -28,7 +28,7 @@ export type Recipe = {
 	dimensions: { width: number; height: number; unit: 'meter' };
 	seed: string;
 	generator: 'discovery-sites-v1';
-	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4' | 'frontier-v5' | 'frontier-v6';
+	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4' | 'frontier-v5' | 'frontier-v6' | 'frontier-v7';
 	features?: Feature[];
 	createdAt: string;
 	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' };

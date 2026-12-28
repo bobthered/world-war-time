@@ -8,6 +8,7 @@ const MOVES := ["cross","horns","pincer","flight","drill","blades","web","hunt",
 const EFFECTS := ["rebloom","snare","gust","chill","siphon","ignition","gravity","rupture"]
 const COMMON := ["rush","snap","step","fan","jump","burrow","dive","retreat"]
 const INDEX := {
+	"hours": ["6450397f433c7576f8457f9dbe0152ac68963067414c525b5b33355385fc12b3", 222848, ".glb", "model/gltf-binary"],
 	"bestiary": ["a08a05a06980bc55224f928fbc61ea0aa78c2cd0c51fa24bef62e41a2e05ccb4", 92575, ".json", "application/json"],
 	"fauna-desert": ["21b34dd74b9ff9c4b0c29d14c029371be2c47a176568a6de0c93c9e8aee479be", 802648, ".glb", "model/gltf-binary"],
 	"fauna-forest": ["43e5f7d6d77ed8773f524dfa1b73f3a1bd8e6e60561d8769fb8eafe7d0db7457", 897068, ".glb", "model/gltf-binary"],
@@ -38,8 +39,8 @@ static func matches(ref: Variant, id: String) -> bool:
 
 static func valid_recipe(recipe: Dictionary) -> bool:
 	var ids := ["prototype-landmark"]
-	if recipe.contentVersion in ["frontier-v2", "frontier-v3", "frontier-v4","frontier-v5","frontier-v6"]:
-		if recipe.contentVersion != "frontier-v6":
+	if recipe.contentVersion in ["frontier-v2", "frontier-v3", "frontier-v4","frontier-v5","frontier-v6","frontier-v7"]:
+		if recipe.contentVersion not in ["frontier-v6","frontier-v7"]:
 			var mix: Variant = recipe.terrain.get("mix")
 			if not mix is Dictionary or mix.size() != 4:
 				return false
@@ -53,9 +54,9 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		ids.append("biomes")
 		if recipe.features.any(func(f): return f.kind == "bank"):
 			ids.append("bank")
-		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
+		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"]:
 			ids.append("enemies")
-		if recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]:
+		if recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6","frontier-v7"]:
 			ids.append("wildlife")
 		if recipe.features.any(func(f): return f.kind == "relic"):
 			ids.append("sun-dais")
@@ -75,7 +76,7 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		ids.append("regions")
 	elif recipe.terrain.has("regions"):
 		return false
-	if recipe.contentVersion == "frontier-v6":
+	if recipe.contentVersion in ["frontier-v6","frontier-v7"]:
 		var value: Variant = recipe.terrain.get("biome")
 		if not value is float or not is_finite(value) or value < 0 or value > 7 or recipe.terrain.has("mix"):
 			return false
@@ -84,6 +85,8 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		ids.append_array(["regions","bestiary"])
 		for family in Regions.families(value):
 			ids.append("fauna-"+family)
+		if recipe.contentVersion == "frontier-v7":
+			ids.append("hours")
 	elif recipe.terrain.has("biome"):
 		return false
 	if not recipe.get("assets") is Array or recipe.assets.size() != ids.size():
@@ -143,11 +146,13 @@ static func decode(id: String, bytes: PackedByteArray) -> Variant:
 					var meshes := root.find_children("*", "MeshInstance3D", true, false)
 					if root is MeshInstance3D:
 						meshes.append(root)
-					if id.begins_with("fauna-"):
+					if id == "hours" or id.begins_with("fauna-"):
 						var pack := {}
 						for part in meshes:
 							pack[str(part.name)] = part.mesh
 						root.free()
+						if id == "hours":
+							return pack if pack.has_all(["farm","fishery","mine","fort","market","abbey","refuge","outlaws","ghost","college","wagon","canvas","lintel","bell","dial"]) else null
 						if pack.size() != MOVES.size():
 							return null
 						for move in MOVES:

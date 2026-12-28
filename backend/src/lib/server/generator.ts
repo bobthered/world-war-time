@@ -1,3 +1,4 @@
+import { climate, hoursFeatures } from './hours.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sectorValue, habitats, BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
 	type Coordinate, type Feature, type Mix, type Recipe, type Site } from '../world.js';
@@ -89,20 +90,27 @@ export function frontierLayout(plan: number, rare: boolean, town: boolean, regio
 	};
 }
 
-export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = []): Recipe {
+export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = [], campaign = false): Recipe {
 	const id = `${worldId}:${coordinateKey(point)}`;
-	const biome = sectorBiome(point, known);
+	const biome = campaign ? climate(point, known, random) : sectorBiome(point, known);
 	const rare = random() < 0.12;
 	const plan = point.x === 0 && point.y === 0 ? 0 : Math.floor(random() * 3);
+	const seed = randomUUID();
+	const town = hasTown(point);
+	const layout = frontierLayout(plan, rare, town, true, biome);
+	if (campaign) {
+		layout.features = hoursFeatures(point, seed, rare, town, biome);
+		layout.assets = frontierAssets(rare, true, true, layout.features.some(f => f.kind === 'bank'), true, biome, true);
+	}
 	return {
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
-		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
+		seed, generator: 'discovery-sites-v1', contentVersion: campaign ? 'frontier-v7' : 'frontier-v6',
 		createdAt: new Date().toISOString(), difficulty: { level, policy: 'discoverer-v1' },
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome,
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
 		traversal: { policy: 'open-ground-v1', obstacles: [] },
-		...frontierLayout(plan, rare, hasTown(point), true, biome)
+		...layout
 	};
 }

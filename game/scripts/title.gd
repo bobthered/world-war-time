@@ -45,12 +45,29 @@ func _ready() -> void:
 	if config.has_section_key("display","fullscreen"):
 		_display(config.get_value("display","fullscreen",false))
 	if cache == null:
-		cache = Cache.new(get_node("/root/WorldApi"))
+		var api := get_node("/root/WorldApi")
+		api.campaign = config.get_value("world","hours",false)
+		cache = Cache.new(api)
 	_scan_slots()
 	cursor = 1 if last_slot else 0
 
 
+const WORLD := Rect2(332,357,264,66)
+
+
+func _switch_world() -> void:
+	cache.api.campaign = not cache.campaign
+	config.set_value("world","hours",cache.api.campaign)
+	config.save(settings_file)
+	cache = Cache.new(cache.api)
+	_scan_slots()
+	cursor = 1 if last_slot else 0
+	message = ""
+	queue_redraw()
+
+
 func _scan_slots() -> void:
+	folder = ""
 	slots.clear()
 	last_slot = 0
 	var reader := Journey.new()
@@ -129,6 +146,9 @@ func _back() -> void:
 
 
 func tap(point: Vector2) -> void:
+	if screen == "title" and WORLD.has_point(point):
+		_switch_world()
+		return
 	if prologue:
 		prologue.tap(point)
 		return
@@ -155,6 +175,9 @@ func _input(event: InputEvent) -> void:
 	if screen == "splash":
 		if click or press:
 			_back()
+		return
+	if screen == "title" and ((click and WORLD.has_point(event.position-position)) or (press and event.keycode == KEY_TAB)):
+		_switch_world()
 		return
 	if event is InputEventMouseMotion or click:
 		for i in _rows().size():
@@ -213,6 +236,7 @@ func _choose() -> void:
 	elif screen == "guide":
 		prologue = Prologue.new()
 		prologue.replay = true
+		prologue.campaign = cache.campaign
 		prologue.motion = motion
 		add_child(prologue)
 		await prologue.finished
@@ -270,6 +294,10 @@ func _draw() -> void:
 		return
 	landscape()
 	if screen == "title":
+		draw_rect(WORLD,Color("10132bef"))
+		draw_rect(WORLD,GOLD,false,1)
+		label(464,385,"‹   Broken Hours   ›" if cache.campaign else "‹   Classic   ›",GOLD,20,true)
+		label(464,408,("Tap" if PlaytestControls.touch else "Tab")+" to switch   •   Separate saves",IVORY,13,true)
 		lettering(48,64,"WORLD",6)
 		lettering(48,119,"WAR TIME",5)
 		rect(49,177,209,1,Color("ad6a4d"))
