@@ -1,9 +1,9 @@
 extends RefCounted
 ## Optional contracts use existing per-life change flags. No task mutates the shared recipe.
 const People := preload("res://scripts/people.gd")
-const TITLES := ["The torn satchel", "The missing patrol"]
-const STARTERS := ["Nell","Orrin"]
-const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"]]
+const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit"]
+const STARTERS := ["Nell","Orrin","Vale"]
+const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"],["Vale"]]
 const TRACK := "errands/tracked"
 
 
@@ -27,6 +27,8 @@ static func step(data, site: String, job: int) -> int:
 
 static func reward(job: int, danger: int) -> Dictionary:
 	var scale := maxi(1,danger)
+	if job == 2:
+		return {"Coins":25+6*scale,"XP":50+7*scale}
 	return {"Coins":15+5*scale, "XP":40+5*scale} if job == 0 else {"Coins":45+10*scale, "XP":90+10*scale}
 
 
@@ -42,6 +44,7 @@ static func task(data, site: String, job: int) -> Dictionary:
 	match role:
 		"runner": detail = "Find %s on the east road. Bring two herbs for the torn satchel." % name
 		"medic": detail = "Deliver the sealed satchel to %s at the north aid station." % name
+		"Vale": detail = "Gather 2 flax and 1 resin. Make a lamp wick in Recipes and give it to %s." % name
 		"Nell": detail = "Return to %s in town with the medic's receipt." % name
 		"miner": detail = "Find %s on the west road. Ask about the missing patrol." % name
 		"nest":
@@ -55,7 +58,7 @@ static func task(data, site: String, job: int) -> Dictionary:
 static func active(data) -> Array:
 	var jobs := []
 	for change: String in data.changes:
-		if change.ends_with("/errand-0") or change.ends_with("/errand-1"):
+		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2"):
 			var current := task(data,change.get_base_dir(),int(change.right(1)))
 			if current:
 				jobs.append(current)
@@ -70,10 +73,10 @@ static func tracked(data) -> Dictionary:
 
 
 static func option(data, site: String, role: String, danger: int) -> Dictionary:
-	for job in 2:
+	for job in ROUTES.size():
 		var current := task(data,site,job)
 		if current and current.role == role:
-			var label: String = {"runner":"Give two herbs to fill the satchel.", "medic":"Deliver the sealed satchel.",
+			var label: String = {"Vale":"Hand over the lamp wick.", "runner":"Give two herbs to fill the satchel.", "medic":"Deliver the sealed satchel.",
 				"Nell":"Hand over the medic's receipt.", "miner":"What happened to the patrol?",
 				"scout":"The Ashwing is dead. Send the carts.", "Orrin":"Deliver the scout's report."}[role]
 			return {"label":label,"job":job}
@@ -95,11 +98,20 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 		var items := {"Coins":pay.Coins}
 		if job == 1:
 			items.Sunstones = 1
-		var result: String = data.reward(id+"/paid",items,pay.XP)
+		var result: String
+		if job == 2:
+			if not data.inventory.exchange({"Lamp wick":1},items):
+				return "I need a lamp wick. Use 2 flax and 1 resin in Recipes. Leave room for coins."
+			data.changes[id+"/paid"] = true
+			result = data.experience(items,pay.XP)
+		else:
+			result = data.reward(id+"/paid",items,pay.XP)
 		if not data.changes.has(id+"/paid"):
 			return result + " Come back for your pay."
 		if data.changes.get(TRACK) == id:
 			data.changes.erase(TRACK)
+		if job == 2:
+			return "The wounded can see the way home again. " + result
 		return ("The patients will make it through the night. " if job == 0 else "The first cart just arrived. You saved the convoy. ") + result
 	if stage < 0:
 		# Keep the promised reward visible beyond the cached 3×3 neighborhood.
@@ -117,9 +129,15 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 
 
 static func greeting(data, site: String, role: String) -> String:
-	for job in 2:
+	for job in ROUTES.size():
 		var stage := step(data,site,job)
 		if role == STARTERS[job]:
+			if job == 2:
+				if stage == -2:
+					return "The lamps stayed lit all night. We brought six more soldiers home."
+				if stage == -1:
+					return People.introduction(data,site,role) + " My last wick is burning out."
+				return "Did you make a lamp wick? You'll need two flax and one resin."
 			if stage == -1:
 				return People.introduction(data,site,role)
 			if stage == -2:

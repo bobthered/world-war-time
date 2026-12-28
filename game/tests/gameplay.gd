@@ -184,7 +184,10 @@ func run(scene: World) -> bool:
 	var chest := _find("interactions", prefix + "cache")
 	_place(chest.global_position + Vector3.BACK * 1.5)
 	await _action("attack")
-	check(game.journey.bag.Coins == 12 and game.journey.bag.Herbs == 2, "Chest loot")
+	check(game.journey.bag.Coins == 12 and game.journey.bag.Herbs == 2 and game.journey.bag.Berries == 2, "Chest loot")
+	game.journey.stamina = 1
+	_key(KEY_V)
+	check(game.journey.stamina == 56 and game.journey.bag.Berries == 1,"Quick stamina control")
 	_place(start)
 	game.journey.stamina = 100
 	Input.action_press("sprint")
@@ -216,7 +219,8 @@ func run(scene: World) -> bool:
 		await _frames(1)
 		if foe.cooldown > 0:
 			break
-	check(foe.opening(), "The bite and leap must leave an opening")
+	check(foe.opening() and foe.signal_ring.visible and foe.ring_paint.albedo_color.is_equal_approx(Color("50ffce")),
+		"The bite and leap must signal an opening")
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	await _action("attack")
@@ -284,6 +288,7 @@ func run(scene: World) -> bool:
 		return false
 	if not await _bank_and_death(start, initial_map):
 		return false
+	_growth()
 	_full_bag()
 	if not await _recover_loot():
 		return false
@@ -398,6 +403,7 @@ func _encounters(start: Vector3) -> bool:
 	game.player.direction = Vector3.RIGHT
 	check(not game._can_hit(foe) and foe.behavior == "volley", "Melee range or enemy profile changed")
 	await _frames(12)
+	check(foe.signal_ring.visible and foe.find_children("*","Label3D",true,false).is_empty(),"Wordless windup missing")
 	check(foe.windup > 0 and game.sound.current == "battle", "Missing ranged tell or battle music")
 	await _frames(43)
 	check(foe.shards.size() == 3, "Rime should launch three projectiles")
@@ -416,6 +422,14 @@ func _encounters(start: Vector3) -> bool:
 	await _action("roll")
 	await _frames(28)
 	check(game.player.position.distance_to(start) > 7.0, "Roll did not clear seven metres on open ground")
+	game.player.stop_action()
+	game.journey.stamina = 100
+	check(game.player.swing(), "Failed to start a swing before dodging")
+	await _frames(5)
+	await _action("roll")
+	await _frames(5)
+	check(game.player.roll_time > 0 and game.player.swing_time == 0, "Buffered roll did not cancel swing recovery")
+	game.player.stop_action()
 	# Restore the pre-test state before gameplay save assertions.
 	_place(start)
 	game.journey.health = 100
@@ -651,6 +665,71 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		"Death crossed playthroughs")
 	print("PASS: deposit, withdrawal, weapon stats, level 1 reset, vault and both backups")
 	return not failed
+
+
+func _growth() -> void:
+	var data := Journey.new()
+	data.open(game.journey.folder.path_join("training-test"),1)
+	var inv := data.inventory
+	data.experience({},80)
+	check(data.level == 3 and data.training.available(3,false)==2 and data.training.available(3,true)==2,"Two level gains")
+	data.learn(0,3)
+	check(data.training.paths[0]==0,"Skill skipped prerequisites")
+	data.learn(0,1)
+	data.learn(0,2)
+	data.learn(0,3)
+	data.learn(2,0)
+	data.learn(3,0)
+	data.learn(0,0)
+	check(data.training.paths==[2,0,0,0] and data.training.stats==[0,0,1,1] and data.health==138 and data.stamina==125,
+		"Stat or skill point accounting failed")
+	check(not Journey.Training.new().restore({"paths":[1,1,1,0],"stats":[0,0,0,0]},3),"Accepted overspent save")
+	check(inv.exchange({},{"Berries":3,"Salt":1,"Iron":3,"Flax":4,"Resin":2,"Quartz":2,"Moonstone":1,"Herbs":1}),"Cannot add resources")
+	data.consume("Berries")
+	check(data.bag.Berries==3,"Full stamina wasted a berry")
+	data.stamina=10
+	data.consume("Berries")
+	check(data.stamina==65 and data.bag.Berries==2,"Berry restore")
+	for recipe in range(1,7):
+		data.craft(recipe)
+	var blade := inv.held()
+	check(data.bag.Tonic==1 and data.bag.Bandage==1 and data.bag["Repair kit"]==1 and blade.damage==22 and blade.element!="",
+		"Field crafting did not produce goods or upgrade weapon")
+	data.consume("Tonic")
+	data.health=20
+	data.consume("Bandage")
+	inv.wear(50)
+	data.consume("Repair kit")
+	check(data.stamina==125 and data.health==100 and inv.held().durability==70 and data.bag.Iron==0,"Field item use")
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	World.Errands.advance(data,site,"Vale",1)
+	check(World.Errands.tracked(data).job==2,"Lamp quest was not tracked")
+	World.Errands.advance(data,site,"Vale",1)
+	World.Errands.advance(data,site,"Vale",1)
+	check(data.bag.Coins==31 and not data.bag["Lamp wick"] and World.Errands.step(data,site,2)==-2,"Lamp payment or duplication")
+	var counts := [0,0,0,0,0,0,0,0,0]
+	for bits in 256:
+		counts[mini(8,inv.tier(bits)-1)] += 1
+	check(counts==[128,64,32,16,8,4,2,1,1],"Geometric rarity boundaries")
+	var spawns := {}
+	var grades := {}
+	var uncommon := {}
+	for i in 4096:
+		var source := "test-site/%d" % i
+		var item := inv.roll(source,1,true)
+		grades[item.grade] = true
+		spawns[inv.forage(source)] = true
+		if item.grade >= 4:
+			check(item.element and inv.reach(item)>3 and item.damage>=26,"Missing rare gear benefits")
+			uncommon = item
+	check(spawns.size()==9 and grades.size()>=8,"Unreachable materials or quality tiers")
+	check(inv.exchange({}, {},uncommon) and data.save(),"Save crafted gear")
+	var loaded := Journey.new()
+	check(loaded.open(data.folder,1) and loaded.training.paths==data.training.paths and loaded.training.stats==data.training.stats
+		and loaded.inventory.held()==inv.held() and loaded.inventory.pack.has(uncommon),"Training or rolled quality lost on reload")
+	loaded.restart_life()
+	check(loaded.training.stats==[0,0,0,0] and loaded.training.paths==[0,0,0,0],"Death retained training")
+	print("PASS: skill prerequisites, both point pools, crafting, berry, wick quest, 256 rarity boundaries, 4096 rolls and reload")
 
 
 func _full_bag() -> void:

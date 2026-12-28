@@ -89,8 +89,8 @@ func _run() -> void:
 	last = camera.unproject_position(marker)
 	Input.action_press("move_right")
 	var lead := 0.0
-	# End the straight-line check before the faster walk reaches the north wall at 30 FPS.
-	for frame in 65:
+	# Stop before the wall at z = -9. A longer 30 FPS run now slides along it.
+	for frame in 58:
 		await process_frame
 		var point := camera.unproject_position(marker)
 		check(absf(point.x - last.x) <= 1.001, "Horizontal camera jumped")

@@ -201,17 +201,17 @@ func _draw() -> void:
 		if screen == "guide":
 			var lines := ["WASD / arrows    Walk      Shift    Sprint      Space    Dodge",
 				"J or click    Attack, gather, chop or talk     K    Guard",
-				"Q    Switch    H    Heal    I    Bag    M    Map    L    Journal",
-				"In Bag, C makes a vest from 3 wood and 2 shells.",
-				"Roll away from red rings. Strike when OPEN appears.",
+				"Q    Switch    H    Heal    V    Berry    I    Bag    M    Map    L    Journal",
+				"Bag    C Craft    R Recipes    P Skills",
+				"Roll away from red rings. Strike on mint rings.",
 				"Death resets you to level 1. Only banked items survive.",
 				"Visit an outfitter to sell (5) or repair (6). T in Bag saves."]
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Face a foe and tap Strike. Hold Guard or tap Roll.",
 					"Strike changes to Talk, Gather, Chop or Open nearby.",
-					"Bag → Craft makes a vest from 3 wood and 2 shells.",
-					"Track quests in Journal. Strike when OPEN appears.",
+					"Bag → Skills spends points. Berries restore stamina.",
+					"Track quests in Journal. Strike on mint rings.",
 					"Death resets you to level 1. Banked items survive.",
 					"Sell or repair at a shop. Bag → Title saves before exit."]
 			for i in lines.size():

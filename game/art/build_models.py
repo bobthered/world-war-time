@@ -263,6 +263,11 @@ def wall(m,x,y):
 
 
 import sys
+if "--landscapes" in sys.argv:
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("landscapes.py")), init_globals=globals())
+    sys.exit(0)
+
 if "--wildlife" in sys.argv:
     import runpy
     runpy.run_path(str(Path(__file__).with_name("wildlife.py")), init_globals=globals())

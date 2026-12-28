@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Added
 
+- Introduced 64 landscape variants across meadow, forest, desert, ice, marsh, lava, ruins and rocky terrain. Frontier v5 stores new regional shares and publishes palettes and habitat rosters. Earlier sectors remain readable offline.
+- Added a stat point and a separate skill point per level, four skill paths, faster combat and movement, buffered dodges, visual enemy cues, stamina berries and touch controls.
+- Added eight gathering tiers, weapon quality with halving odds and elemental effects, field recipes, repairs, upgrades and the lamplighter delivery. Added illustrated guides and checks for persistence, boundary continuity, combat, crafting, odds and phone navigation.
 - Changed the playable sectors and map to Voronoi cells while preserving server storage, existing towns and save addresses. New sectors beyond Lantern Vale have a 10% town chance.
 - Added distinct meadow, forest, heath and fen scenery, four habitat-specific enemies and roadside encounters. Added item sales, weapon repairs and visible crafting costs at outfitters and in the bag.
 - Reworked the opening around the Bell Hound and the missing ceasefire. Only the current warden has an entrance. Later destinations are farther apart and can use six entrance types.

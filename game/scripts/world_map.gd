@@ -12,6 +12,7 @@ const COLORS := [
 const FOG := Color("171d32")
 const AXES := Vector2(1, -1)
 const RES := 4
+var regions := Chart.Chunk.Terrain.Regions.new()
 var journal: Chart
 var sector: Vector2i
 var slot: int
@@ -113,7 +114,8 @@ func _tile(key: Vector2i) -> Texture2D:
 		var px := x * RES
 		var py := (Chart.SIDE - 1 - y) * RES
 		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
-		var tone: Color = COLORS[kind].darkened((seed_value % 5) * 0.024)
+		var tone: Color = regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind]
+		tone = tone.darkened((seed_value % 5) * 0.024)
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:
 			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
@@ -134,7 +136,7 @@ func _tile(key: Vector2i) -> Texture2D:
 			image.fill_rect(Rect2i(px, py + 3, 3, 1), tone.darkened(0.13))
 		elif seed_value % 3 == 0:
 			var tint := tone.lightened(0.24)
-			if kind == Chart.FOREST:
+			if kind == Chart.FOREST or (kind-Chart.LAND)/8 == 1:
 				image.fill_rect(Rect2i(px, py + 2, 3, 1), tone.darkened(0.33))
 				image.set_pixel(px + 1, py + 1, tint)
 			else:
@@ -260,14 +262,11 @@ func _frame() -> void:
 	_diamond(Vector2(91, 426), 7, HUD.GOLD)
 	_diamond(Vector2(91, 426), 3, HUD.INK)
 	_text(105, 431, "Shrine", HUD.PAPER)
-	var names := ["Meadow", "Forest", "Heath", "Water", "Trail", "House"]
-	for i in names.size():
-		var x: int = [173, 264, 344, 420, 493, 561][i]
-		_box(x, 421, 10, 10, COLORS[i + 1])
-		_text(x + 15, 431, names[i], HUD.PAPER, 12)
-	_arch(Vector2(24, 458))
-	_text(37, 463, "Gate", HUD.PAPER)
-	_box(86, 453, 10, 10, COLORS[Chart.FEN])
-	_text(102, 463, "Fen", HUD.PAPER)
-	var hint := "Drag to pan    •    + / − to zoom    •    Back to close" if PlaytestControls.touch else "WASD / drag   Pan       + − / wheel   Zoom       Space   Center       M / Esc   Close"
-	_text(149, 463, hint, HUD.SOFT, 13)
+	_arch(Vector2(171, 426))
+	_text(183,431,"Gate",HUD.PAPER)
+	for i in 8:
+		var x := 18+i*78
+		_box(x,451,10,10,regions.colors[i*8])
+		_text(x+14,461,regions.TYPES[i].capitalize(),HUD.PAPER,12)
+	var hint := "Drag to pan    •    + / − to zoom    •    Back to close" if PlaytestControls.touch else "WASD   Pan     + −   Zoom     Space   Center     M   Close"
+	_text(244,431,hint,HUD.SOFT,13)

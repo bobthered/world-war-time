@@ -6,7 +6,20 @@ const ROWS := 8
 const PACK_SIZE := PACK_COLS * ROWS
 const VAULT_SIZE := VAULT_COLS * ROWS
 const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
-const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 99, "Fangs": 10, "Sunstones": 5}
+const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 99, "Fangs": 10, "Sunstones": 5,
+	"Berries": 15, "Flax": 20, "Iron": 12, "Resin": 10, "Salt": 10, "Quartz": 8, "Moonstone": 5,
+	"Tonic": 5, "Bandage": 8, "Repair kit": 5, "Lamp wick": 10}
+const FORAGE := ["Herbs","Berries","Flax","Iron","Resin","Salt","Quartz","Moonstone"]
+const COLORS := ["ff5960","43e7f6","ffc95e","a9b9d7","ff8c38","fff9cd","ef9eff","8aaaff"]
+const QUALITY := ["Common","Fine","Rare","Epic","Legendary","Mythic","Astral","Eternal"]
+const ELEMENTS := ["","Ember","Frost","Storm"]
+const USES := {
+	"Herbs":"Restore HP or make bandages", "Berries":"Restore 55 stamina or brew tonic",
+	"Flax":"Bandages, repairs and lamp wicks", "Iron":"Repair kits and blade honing",
+	"Resin":"Lamp oil and repair kits", "Salt":"Brew stamina tonic",
+	"Quartz":"Hone a weapon", "Moonstone":"Awaken a weapon element",
+	"Lamp wick":"Deliver to the village lamplighter", "Tonic":"Restore full stamina", "Bandage":"Restore 80 HP", "Repair kit":"Restore equipped weapon by 40"
+}
 const WEAPONS := ["Sword", "Axe"]
 const DURABILITY := {"Sword": 80, "Axe": 100}
 const FISTS := {"kind": "Fists", "damage": 8, "cost": 6, "ms": 300, "rank": 0}
@@ -82,6 +95,31 @@ static func snapshot(slots: Array) -> Array:
 	return slots.map(func(item): return item if item is Dictionary else null)
 
 
+# Each trial stops at the first one bit. One more zero halves the odds.
+static func tier(bits: int) -> int:
+	var value := 1
+	while value <= 32 and (bits & 1) == 0:
+		value += 1
+		bits >>= 1
+	return value
+
+
+static func forage(source: String) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = source.hash()
+	var quality := tier(rng.randi())
+	return FORAGE[quality-1] if quality <= FORAGE.size() else ""
+
+
+static func rarity(item: Dictionary) -> String:
+	var grade: int = item.get("grade",1)
+	return QUALITY[grade-1] if grade <= QUALITY.size() else "Eternal +%d" % (grade-QUALITY.size())
+
+
+static func reach(item: Dictionary) -> float:
+	return 1.9 if item.kind == "Fists" else 3.0 + 0.14*mini(7,item.get("grade",1)-1)
+
+
 static func roll(source: String, danger: int, guaranteed := false) -> Dictionary:
 	# A full bag or a reload must never let the same drop reroll.
 	var rng := RandomNumberGenerator.new()
@@ -89,11 +127,19 @@ static func roll(source: String, danger: int, guaranteed := false) -> Dictionary
 	if not guaranteed and rng.randf() >= 0.25:
 		return {}
 	var axe := rng.randi_range(0, 1)
-	var quality := rng.randf()
-	return {"kind": WEAPONS[axe], "rank": 2 if quality < 0.02 else (1 if quality < 0.15 else 0),
+	var grade := 1
+	var bits := rng.randi()
+	while bits == 0:
+		grade += 32
+		bits = rng.randi()
+	grade += tier(bits)-1
+	var bonus := mini(grade-1,12)
+	var element: String = ELEMENTS[rng.randi_range(1,3)] if grade >= 4 else ""
+	return {"kind": WEAPONS[axe], "rank": 0, "grade": grade, "element":element,
 		"durability": DURABILITY[WEAPONS[axe]],
-		"damage": rng.randi_range(14, 22) + 9 * axe + maxi(0, danger - 1) * 2,
-		"cost": rng.randi_range(7, 12) + 5 * axe, "ms": rng.randi_range(31, 43) * 10 + 160 * axe}
+		"damage": rng.randi_range(14,22) + 9*axe + maxi(0,danger-1)*2 + bonus*4,
+		"cost": maxi(5,rng.randi_range(7,12) + 5*axe - bonus/2),
+		"ms": rng.randi_range(31,43)*10 + 160*axe - mini(7,bonus)*16}
 
 
 func held() -> Dictionary:
@@ -120,7 +166,9 @@ func cycle() -> void:
 			return
 
 
-const VALUES := {"Wood":1,"Herbs":2,"Shells":3,"Fangs":6,"Sunstones":15}
+const VALUES := {"Wood":1,"Herbs":2,"Shells":3,"Fangs":6,"Sunstones":15,
+	"Berries":2,"Flax":3,"Iron":5,"Resin":7,"Salt":10,"Quartz":18,"Moonstone":32,
+	"Tonic":11,"Bandage":6,"Repair kit":14,"Lamp wick":11}
 
 
 func quote(index: int, repair: bool) -> int:
@@ -131,7 +179,7 @@ func quote(index: int, repair: bool) -> int:
 		var max_wear: int = DURABILITY[item.kind]
 		if repair:
 			return ceili((max_wear-item.durability) / 5.0)
-		return maxi(1,floori((item.damage*0.5 + item.rank*5)*item.durability/max_wear))
+		return maxi(1,floori((item.damage*0.5 + item.rank*5 + (item.get("grade",1)-1)*4)*item.durability/max_wear))
 	if repair:
 		return 0
 	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
@@ -278,13 +326,18 @@ func restore(data: Dictionary) -> bool:
 					return false
 				item.defense = int(item.defense)
 			elif item.kind in WEAPONS:
+				if not _integer(item.get("grade",1),1,2147483647) or item.get("element","") not in ELEMENTS \
+						or not item.get("honed",false) is bool:
+					return false
+				if item.has("grade"):
+					item.grade = int(item.grade)
 				if data.version < 4 and not item.has("durability"):
 					item.durability = DURABILITY[item.kind]
 				if not _integer(item.get("durability"), 1, DURABILITY[item.kind]):
 					return false
 				item.durability = int(item.durability)
 				for key in ["rank", "damage", "cost", "ms"]:
-					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else 1000):
+					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else (1006 if key == "damage" else 1000)):
 						return false
 					item[key] = int(item[key])
 			else:

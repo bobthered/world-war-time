@@ -11,6 +11,9 @@ const RED := Color("f05c60")
 const Inventory := preload("res://scripts/inventory.gd")
 
 var menu := false
+var page := ""
+var row := 0
+var col := 0
 var banking := false
 var withdraw := false
 var cell := 0
@@ -150,7 +153,7 @@ func _draw() -> void:
 	else:
 		_text(17,64,"Fists    •    Punch",PAPER,12)
 	_box(466,9,165,60,INK)
-	_text(476,26,biome,PAPER,13)
+	_text(476,26,biome,PAPER,12)
 	if not world.arena:
 		_text(599,26,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
 	_text(476,43,"Off map" if world.arena else "Sector %d, %d" % [world.sector.x, world.sector.y],SOFT,11)
@@ -162,7 +165,6 @@ func _draw() -> void:
 		if is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			_text(325,27,arena.definition.name,GOLD,14,true)
 			_bar(205,35,240,arena.guardian.health,arena.guardian.max_hp,RED)
-			_tag(77,arena.guardian.cue(),MINT if arena.guardian.opening() else GOLD)
 		else:
 			_text(325,34,"Victory    •    Leave through the arch",GOLD,13,true)
 			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
@@ -182,6 +184,9 @@ func _draw() -> void:
 		_compass(world.objective())
 		if world.opponent:
 			_tag(82,world.opponent,PAPER)
+	if data.training.available(data.level,false) or data.training.available(data.level,true):
+		_box(9,72,146,20,INK)
+		_text(16,86,"+   Bag   /   Skills",GOLD,13)
 	if world.player.guarding:
 		_tag(394,"PARRY" if world.player.parry_time > 0 else "GUARD",MINT)
 	elif world.player.chain_time > 0 and world.player.combo > 0:
@@ -196,9 +201,12 @@ func _draw() -> void:
 	if PlaytestControls.touch:
 		_text(320,470,"Drag to walk   •   Push to the rim to sprint   •   Hold Guard to block",PAPER,14,true)
 	else:
-		_text(13,470,"Shift Run   Space Roll   J " + world.primary_label + "   K Guard   Q Switch   H Heal   I Bag   M Map   L Journal",PAPER,12)
+		_text(13,470,"Shift Run   Space Roll   J " + world.primary_label + "   K Guard   Q Swap   H Heal   V Berry   I Bag   M Map   L Log",PAPER,12)
 	if menu:
-		_inventory(data)
+		if page:
+			_training_page(data)
+		else:
+			_inventory(data)
 
 
 func navigate(key: Key) -> bool:
@@ -221,6 +229,17 @@ func navigate(key: Key) -> bool:
 
 # Hand-drawn silhouettes on a three-pixel grid.
 const ICONS := {
+	"Berries":["      mm","  m  mm","   mm"," gg  gg","gwgggwgg"," ggg gg","   gg","  gwgg","   gg"],
+	"Flax":["   g g","g  g g  g"," g g g g","  ggggg","   ggg","  mmmmm","   ggg","  g g g"," g  g  g"],
+	"Iron":["    ww","  wwggg"," ggggggg","wgggccggg","wggccgggg"," ggccggg","  ccccc"],
+	"Resin":["   g","   gg","  ggg","  gwgg"," gwgggg"," ggggggg","  ggggg","   ggg"],
+	"Salt":["    g","   gwg"," ggwwg"," gwwgggg","gggggcggg","ccgggccgg"," ccccccc"],
+	"Quartz":["    g","   gwg","  ggwgg","  ggwgg","  gcwgg","  gcggg","  gcggg","   ggg","    g"],
+	"Moonstone":["   ggg","  gwg"," ggg"," gwg"," ggg   w"," ggg","  ggg  g","   gggg"],
+	"Tonic":["   bbb","   cwc","   c c","  c   c"," cmmmmmw"," cmmwmmc"," cmmmmmw","  ccccc"],
+	"Bandage":[" wwccwww","wwccwwwcc","wwcrwwccw","ccrrrccww","ccwrccwww","wwccwwwcc"," wwccwww"],
+	"Repair kit":["    c c","w   ccc"," w  cc","  wcc","   cw","  c  b"," c    b","c      b"],
+	"Lamp wick":["   g","  grg","  gyg","   g","   w","   c","   w","    w","     w"],
 	"Shield": ["    g","  ggwwg","ggmmmwwgg","gmmgmwmmg","gmmgggmmg"," gmgmmmg"," gmmmmmg","  gmmmg","    g"],
 	"Sword": ["       cc","      cwc","     cwc","    cwc"," g cwc","  gwc","   g","  b g"," g"],
 	"Axe": ["    g","   cgbb","  cccgbb","  ccccgbb","   cbccw","   b  w","  b"," b","g"],
@@ -250,18 +269,22 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 		_box(x+1,y+1,w-2,h-2,Color("514054") if hot else PANEL)
 		if item:
 			var icon: Array = ICONS[item.kind]
+			var resource := Inventory.FORAGE.find(item.kind)
+			var accent := Color(Inventory.COLORS[resource]) if resource >= 0 else MINT
 			var scale_px := 4 if footprint.x == 2 else 2
 			for row in icon.size():
 				for col in icon[row].length():
 					var pixel: String = icon[row][col]
 					if pixel != " ":
-						_box(x+w/2+(col-4)*scale_px-1,y+h/2+(row-4)*scale_px-1,scale_px,scale_px,PAINT[pixel])
+						_box(x+w/2+(col-4)*scale_px-1,y+h/2+(row-4)*scale_px-1,scale_px,scale_px,accent if pixel == "g" and resource > 0 else PAINT[pixel])
 			if item.has("count"):
 				_box(x+7,y+12,16,11,INK)
 				_text(x+15,y+21,str(item.count) if item.count <= 99 else "+",PAPER,10,true)
 			else:
 				for star in int(item.get("rank", 0)):
 					_box(x+5+star*7,y+h-6,5,4,GOLD)
+			if item.get("grade",1) > 1:
+				_box(x+2,y+2,w-4,2,Color(Inventory.COLORS[mini(item.grade-1,7)]))
 			if i == equipped:
 				_box(x+1,y+2,3,h-4,MINT)
 	if focused:
@@ -288,7 +311,7 @@ func _inventory(data) -> void:
 	else:
 		_text(273,106,"EQUIPPED",MINT,12)
 		_text(273,130,"Q    " + data.gear(),PAPER,14)
-		_text(273,152,"H    Use herb   +35 HP       •       %d held" % data.bag.Herbs,SOFT)
+		_text(273,152,"H    Herbs × %d      V    Berries × %d   +55 SP" % [data.bag.Herbs,data.bag.Berries],SOFT)
 		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
 		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
 		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
@@ -301,23 +324,28 @@ func _inventory(data) -> void:
 			_text(306,246+i*23,saves[i],PAPER if selected else SOFT,12)
 		var options := "Equip / use      •      Drop twice to discard" if PlaytestControls.touch else "Enter    Equip or use      •      Del    Discard"
 		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
-		_text(60,402,"Death takes everything you carry. Store valuables at the bank.",SOFT)
+		_box(60,386,266,29,PANEL)
+		_box(332,386,246,29,PANEL)
+		_text(70,406,"P   Skills    •    %d stat    %d skill points" % [data.training.available(data.level,false),data.training.available(data.level,true)],GOLD,13)
+		_text(346,406,"R   Recipes    /    Craft and upgrade",MINT,13)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
 	var item: Variant = slots[Inventory.anchor(slots, cell)]
 	var detail := "Empty cell"
 	if item and item.has("count"):
-		detail = "%s   × %d     •     Stack limit %d" % [item.kind,item.count,inv.LIMIT[item.kind]]
+		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.USES.get(item.kind,"Stack limit %d" % inv.LIMIT[item.kind])]
 	elif item and item.kind == "Shield":
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
-		detail = "%s %s   •   %d dmg   %d stamina   %.2f s   •   Durability %d/%d" % [
-			data.RANKS[item.rank],item.kind,item.damage + [0,7,18][item.rank],item.cost,item.ms*world.player.SWING_SCALE/1000.0,
+		var special: String = {"":"", "Ember":"Ember adds fire damage", "Frost":"Frost slows pursuit", "Storm":"Storm +5 SP per hit"}[item.get("element","")]
+		_text(60,333,"%s %s  ·  %s   %s" % [Inventory.rarity(item),item.kind,["Plain","Tempered","Sunforged"][item.rank],special],GOLD,13)
+		detail = "%d dmg    %d SP    %.2f s    %.2f m    Wear %d/%d" % [
+			item.damage+[0,7,18][item.rank],item.cost,world.player.swing_duration(item),Inventory.reach(item),
 			item.durability,Inventory.DURABILITY[item.kind]]
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)
-		detail += "    •    %d×%d" % [footprint.x, footprint.y]
-	_text(60,344,detail,PAPER,13)
+		detail += "   •   %d×%d" % [footprint.x,footprint.y]
+	_text(60,352,detail,PAPER,13)
 	if discard_pending:
 		var warning := "Tap Drop again to discard. Select another cell to cancel." if PlaytestControls.touch else "Press Del again to destroy this stack. Any other key cancels."
 		_text(60,436,warning,RED,13)
@@ -344,7 +372,7 @@ func _counter(data) -> void:
 	_text(294,139,"%d coins available" % data.bag.Coins,GOLD,14)
 	_text(294,174,("Equipped   •   " if inv.equipped == Inventory.anchor(inv.pack,cell) else "") + (item.kind if item else "Empty cell"),PAPER,17)
 	if item and item.kind in Inventory.WEAPONS:
-		_text(294,203,"%s   •   %d damage" % [data.RANKS[item.rank],item.damage+[0,7,18][item.rank]],SOFT)
+		_text(294,203,"%s   •   %d damage" % [Inventory.rarity(item),item.damage+[0,7,18][item.rank]],SOFT)
 		_text(294,229,"Durability    %d / %d" % [item.durability,Inventory.DURABILITY[item.kind]],SOFT)
 	elif item and item.kind == "Shield":
 		_text(294,203,"Defense   +%d" % item.defense,SOFT)
@@ -397,3 +425,77 @@ func _merchant(data) -> void:
 		_box(74+i*250,334,242,37,PANEL)
 		_text(88+i*250,358,["5    Sell items","6    Repair weapons"][i],MINT,15)
 	_text(74,405,info if info else "Craft a vest in Bag with 3 wood and 2 shells. Upgrades use equipped gear.",GOLD,12)
+
+
+func page_key(key: Key) -> void:
+	var count: int = 4 if page == "skills" else world.journey.RECIPES.size()
+	match key:
+		KEY_UP, KEY_W: row = posmod(row-1,count)
+		KEY_DOWN, KEY_S: row = (row+1)%count
+		KEY_LEFT, KEY_A: col = posmod(col-1,4)
+		KEY_RIGHT, KEY_D: col = (col+1)%4
+	info = ""
+
+
+func page_tap(point: Vector2) -> void:
+	if page == "skills" and Rect2(58,124,528,200).has_point(point):
+		col = floori((point.x-58)/132)
+		row = floori((point.y-124)/50)
+	elif page == "recipes" and Rect2(58,112,524,231).has_point(point):
+		row = floori((point.y-112)/33)
+	info = ""
+
+
+func _training_page(data) -> void:
+	var skills := page == "skills"
+	var training = data.training
+	_box(0,0,640,480,Color("0b0c21cb"))
+	_box(36,20,568,440,INK)
+	_box(36,20,568,3,GOLD)
+	_text(58,59,"Skills   /   Level %d" % data.level if skills else "Field recipes",PAPER,22)
+	_text(478,55,"Back    Bag" if PlaytestControls.touch else "Esc    Bag",SOFT,14)
+	if skills:
+		_text(58,87,"Stat points    %d" % training.available(data.level,false),GOLD,15)
+		_text(214,87,"Skill points    %d" % training.available(data.level,true),MINT,15)
+		_text(58,114,"STATS",GOLD,12)
+		_text(190,114,"SKILLS    /    Learn each path from left to right",MINT,12)
+		for i in 4:
+			var y := 124+i*50
+			var values := [data.power(),data.defense(),data.max_health(),data.max_stamina()]
+			for j in 4:
+				var x := 58+j*132
+				var selected := i==row and j==col
+				var known: bool = j>0 and j<=training.paths[i]
+				var locked: bool = j>training.paths[i]+1
+				if j>1:
+					_box(x-11,y+20,11,3,MINT if training.paths[i]>=j-1 else LINE)
+				_box(x,y,121,41,GOLD if selected else (MINT if known else LINE))
+				_box(x+2,y+2,117,37,Color("463649") if selected else PANEL)
+				if not j:
+					_text(x+9,y+26,training.STATS[i],PAPER,14)
+					_text(x+94,y+26,str(values[i]),GOLD,14,true)
+				else:
+					_text(x+60,y+18,training.SKILLS[i][j-1],SOFT if locked else PAPER,13,true)
+					_text(x+60,y+33,"Learned" if known else ("Locked" if locked else "1 point"),MINT if known else SOFT,11,true)
+		var description: String = training.DETAILS[row][col-1] if col else "Add %d %s. You have spent %d points here." % [training.GAINS[row],training.STATS[row].to_lower(),training.stats[row]]
+		_text(58,349,description,PAPER,15)
+		_text(58,376,"Each level grants 1 stat and 1 skill point. Death resets both.",SOFT,13)
+	else:
+		_text(58,90,"Choose a recipe     /     Held and required ingredients",MINT,14)
+		var bag: Dictionary = data.bag
+		for i: int in data.RECIPES.size():
+			var y := 112+i*33
+			var recipe: Array = data.RECIPES[i]
+			_box(58,y,524,30,Color("453446") if row==i else PANEL)
+			if row==i:
+				_box(58,y,3,30,GOLD)
+			_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
+			var x := 197
+			for kind in recipe[1]:
+				var cost: int = recipe[1][kind]
+				_text(x,y+21,"%d/%d %s" % [bag[kind],cost,kind],MINT if bag[kind]>=cost else SOFT,13)
+				x += 122
+		_text(58,371,data.RECIPES[row][2],PAPER,15)
+	_text(58,407,info,GOLD,14)
+	var action := ("Spend" if skills else "Make") if PlaytestControls.touch else "Enter"
+	_text(58,437,("Tap a choice" if PlaytestControls.touch else "Arrow keys    Select") + "      •      " + action + ("    Invest point" if skills else "    Craft once"),MINT,13)

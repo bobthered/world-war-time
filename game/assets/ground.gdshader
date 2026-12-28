@@ -2,15 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform int lots = 3;
-uniform vec3 meadow_low = vec3(0.11,0.26,0.28);
-uniform vec3 meadow_high = vec3(0.38,0.66,0.37);
-uniform vec3 forest_low = vec3(0.07,0.09,0.22);
-uniform vec3 forest_high = vec3(0.06,0.38,0.38);
-uniform vec3 heath_low = vec3(0.24,0.14,0.32);
-uniform vec3 heath_high = vec3(0.75,0.38,0.58);
-uniform vec3 fen_low = vec3(0.05,0.17,0.28);
-uniform vec3 fen_high = vec3(0.19,0.61,0.62);
-
 // Periodic cell noise keeps the dapple and paving continuous at sector edges.
 float hash_cell(vec2 p, float period) {
 	vec3 v = fract(mod(p, period).xyx * vec3(0.1031, 0.11369, 0.13787));
@@ -31,13 +22,15 @@ void fragment() {
 	vec2 p = UV;
 	float dapple = noise(p, 4.0) * 0.56 + noise(p, 1.0) * 0.31 + noise(p, 0.25) * 0.13;
 	float bands = floor(6.0 * dapple) / 6.0;
-	vec3 meadow = mix(meadow_low, meadow_high, bands);
-	vec3 forest = mix(forest_low, forest_high, bands);
-	vec3 heath = mix(heath_low, heath_high, bands);
-	vec3 fen = mix(fen_low, fen_high, bands);
-	vec4 weights = COLOR * COLOR;
-	vec3 tone = (meadow * weights.r + forest * weights.g + heath * weights.b + fen * weights.a)
-		/ max(0.01, dot(weights, vec4(1.0)));
+	// RGB is a blended terrain palette. Alpha weights lava, UV2 ice and ruins.
+	vec3 tone = COLOR.rgb * (0.64 + bands * 0.64);
+	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
+	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
+	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
+	tone = mix(tone, ember, COLOR.a * seam);
+	tone = mix(tone, vec3(0.84,0.97,1.0), UV2.x * (0.12 + seam*0.8));
+	vec2 joint = abs(fract(p*0.53 + vec2(0.5*floor(p.y*0.53),0.0))-0.5);
+	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*UV2.y; }
 
 	// Winding footpaths widen into a stone compass around each landmark.
 	vec2 turn = bend * sin(p.yx * (TAU / 200.0)) * smoothstep(vec2(40.0),vec2(120.0),abs(p.yx));
@@ -58,6 +51,8 @@ void fragment() {
 		if (ripple > 0.86) { tone = vec3(0.53,0.94,0.89); }
 		if (bank > -0.43) { tone = vec3(0.17,0.67,0.72); }
 		if (bank > -0.15) { tone = vec3(0.59,0.86,0.74); }
+		tone = mix(tone,vec3(0.48,0.81,0.95),UV2.x*0.6);
+		tone = mix(tone,ember * (0.6+ripple*0.62),COLOR.a);
 		if (bank > 0.0) { tone = mix(vec3(0.31,0.29,0.37),vec3(0.71,0.61,0.45),bands); }
 	}
 	// The settlement track connects the doors back to the main paths.

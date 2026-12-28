@@ -8,6 +8,11 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Added
 
+- Rendered eight habitats in eight palettes with blended terrain, chart colors, local wildlife, ice, tiled ruins and glowing lava. Added original Blender models for cacti, spires, vents, columns, crags and berries. Preserved older chart codes and offline access.
+- Added one stat and one skill point per level, twelve linked skills, older-save credit, spending checks and per-life reset. Added keyboard and touch controls for Skills, Recipes and stamina berries.
+- Accelerated movement and swings, buffered attacks and rolls, allowed dodges during swing recovery and reserved sprint stamina for a roll. Replaced enemy action words with animated warning and opening rings.
+- Added eight wild resource tiers, halving weapon grades, reach, speed, stamina and damage bonuses, three elements, consumables, field repairs, honing, awakening and a lamp wick quest. Saved rolled and crafted properties in the bag and vault.
+- Added gameplay screenshots and tests for region sampling and seams, rolling through recovery, prerequisites, save migration, crafting, rewards and rarity boundaries.
 - Used Voronoi cells for sector borders, acquisition, danger and the exploration map. Added wilderness without town services, local habitat changes, firs, amethyst and four new Blender creatures with distinct attacks and roadside spawns.
 - Added sale quotes, confirmation and weapon repairs to outfitters on desktop and touch. Showed the shell vest recipe and upgrade costs. Added mobile and gameplay coverage for inventory transactions.
 - Gave the Bell Hound a visible opening objective, witness accounts and a key tied to Mira's bounty. Added six entrance designs and their encounter patterns, hid inactive gates and moved unclaimed shields to lantern shrines.

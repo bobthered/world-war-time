@@ -26,7 +26,7 @@ Godot exports a single-threaded WebGL build. The game stays at 640×480 and the 
 
 A new playthrough starts six metres south of the landmark in sector (0, 0). Continue highlights the last active slot. Press **T** in the bag to save and return to the title. The first visit requests a 3×3 neighborhood. Starting the game and exploring can permanently create missing server recipes. Complete neighborhoods load from disk. Missing boss definitions are fetched separately. Walking east into (1, 0) with the first nine sectors cached requests only (2, −1), (2, 0) and (2, 1).
 
-Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v4. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
+Recipes and verified content live under `user://worlds/`, grouped by backend URL, world identity and schema. The reader supports prototype-v1 and frontier-v1 through frontier-v5. New sectors use server-authored biome and enemy definitions and download bank meshes only for towns. Sectors with a relic also use a downloadable pedestal. A damaged or missing asset can be downloaded independently. An unexpected server world identity stops new discovery and preserves existing local content. Cached ground remains playable offline. Mist marks missing sectors. Reconnect and press **R** to continue. Player position, inventory and timeline changes are outside this cache.
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
@@ -46,9 +46,9 @@ Map history lives in the playthrough's local saves and stays available offline, 
 
 ## Your first playthrough
 
-Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a weapon or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
+Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when you can land a hit facing them, within 3 metres with a common weapon (up to 3.98 metres with rarer drops) or 1.9 metres with fists. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when **OPEN** appears. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
+Approach the red maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two ember beetles near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -58,7 +58,7 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Cycle through weapons in the bag |
 | WASD or arrows in a grid | Select a cell |
-| Enter or E in the bag | Equip a weapon or consume an herb |
+| Enter or E in the bag | Equip a weapon or use a consumable |
 | Delete twice in the bag | Discard the selected stack. Another key cancels. |
 | Tab at a bank | Switch between bag and vault |
 | Enter or E at a bank | Deposit or withdraw the selected item or stack |
@@ -70,7 +70,8 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 | 5 or 6 at an outfitter | Sell items or repair weapons |
 | 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
-| H | Consume an herb to restore up to 35 HP |
+| H / V | Use an herb for 35 HP or blue berries for 55 stamina |
+| P / R in the bag | Open Skills or Recipes |
 | M | Open or close the world map |
 | I or Esc | Pause and open or close the inventory and playthrough menu |
 | C in inventory | Craft and equip the shell vest for five extra defense |
@@ -79,13 +80,11 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 
 ### Inventory, banks and death
 
-A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. A stack holds up to 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 99 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Press **Esc** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
 **Death returns you to sector (0, 0) at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
-
-Every chest rolls a weapon. Ordinary enemies have a 25% weapon chance. The sector seed and loot source determine sword or axe, damage, stamina cost, swing duration and rank. The roll survives reloads. Inspect each item before equipping it.
 
 Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. A broken weapon frees its grid cells and equips the next available weapon. With empty hands, use **J** or **Punch** at close range.
 
@@ -107,25 +106,79 @@ Talk to Mira or another outfitter and choose **Show me your wares and bounties**
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf signals **RUSH**, charges, sidesteps and charges again. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf crouches, charges, sidesteps and charges again. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+
+Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Attack and roll inputs stay queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
 Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 
-Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (Rare, +7 attack). A sunstone and coins upgrade it to Sunforged (Epic, +18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
+### Skills and recipes
+
+Each level after the first gives **one stat point and one skill point**. Continuing an older save grants points for levels already gained in this life. Both reset on death. Open **Bag → Skills** (**I**, then **P**). Select a stat or skill with the arrows and press **Enter**, or tap a tile and choose **Spend**. Stats are repeatable. Each of the four skill paths unlocks from left to right, independently of stat choices.
+
+| Stat per point | First skill | Second skill | Third skill |
+| --- | --- | --- | --- |
+| Attack +4 | Quick edge shortens swings by 12% | Cleaving arc widens a swing | Execution raises finisher damage to 225% |
+| Defense +3 | Brace reduces block cost to 14 | Perfect guard extends parries to 0.24 s | Riposte boosts the next strike after a parry by 60% |
+| Health +18 | First aid makes herbs heal 55 HP | Second wind heals 8 HP on parry | Siphon heals 6 HP on a kill |
+| Stamina +15 | Footwork reduces roll cost from 23 to 17 | Breath restores 44 stamina per second | Momentum refunds 12 stamina on a connected finisher |
+
+![Level eight skill selection](docs/skills.png)
+
+Open **Bag → Recipes** (**I**, then **R**). Highlight a recipe to see your supplies, then press **Enter** or tap **Make**. Use consumables from the bag. Equip a weapon before honing, awakening or using a repair kit.
+
+| Recipe | Supplies | Effect |
+| --- | --- | --- |
+| Shell vest | 3 wood, 2 shells | Equip for +5 defense |
+| Bandage | 1 herb, 1 flax | Heal 80 HP |
+| Tonic | 2 berries, 1 salt | Refill stamina |
+| Repair kit | 1 iron, 1 flax, 1 resin | Restore 40 durability |
+| Hone edge | 2 iron, 1 quartz | Add 6 damage once per weapon |
+| Awaken | 1 moonstone, 1 quartz | Grant an element to a weapon that lacks one |
+| Lamp wick | 2 flax, 1 resin | Supply the lamplighter |
+
+![Checking bandage ingredients on a phone](docs/recipes.png)
+
+### Gathering and weapon rarity
+
+Each wild gathering spot and each dropped weapon rolls a tier with probability 1/2ⁿ for tier n. A town chest always rolls a weapon. An ordinary enemy has a 25% chance to drop one. For example, the chance of an Epic weapon from an ordinary enemy is 1/4 × 1/16, or **1 in 64**. Starter supplies, quest rewards, wood from trees and species-specific materials have their own sources.
+
+| Chance | Wild resource | Weapon quality |
+| --- | --- | --- |
+| 1/2 | Herbs | Common |
+| 1/4 | Blue berries | Fine |
+| 1/8 | Flax | Rare |
+| 1/16 | Iron | Epic |
+| 1/32 | Resin | Legendary |
+| 1/64 | Salt | Mythic |
+| 1/128 | Quartz | Astral |
+| 1/256 | Moonstone | Eternal |
+
+The remaining 1/256 leaves a gathering spot empty. Weapon rolls continue into Eternal +1, +2 and beyond. The source determines each roll, so reloading or freeing bag space preserves the result. Forging and honing are independent of quality.
+
+Every tier above Common adds 4 damage up to +48. Every two tiers reduce the stamina cost by one, down to a minimum cost of 5 and a maximum discount of 6. The first seven increases also add 0.14 metres of reach and subtract 16 ms from base swing time each, before the combat speed multiplier. Inspect the actual swing time, reach and damage in the bag.
+
+Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plus the target's level. **Frost** slows pursuit for 1.5 seconds. **Storm** recovers 5 stamina per enemy damaged.
+
 ### Biomes and wildlife
 
-Look for changes in the ground, trees and rocks as you travel. Habitat changes can happen within a single sector. Roaming species use the local habitat. The starter beetles, bounty wolf and quest encounters have fixed sites.
+Eight habitats each have eight palettes called Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Watch the location name and the ground change as you walk. You can cross several habitats within a sector. Lava fissures and icy ground are visual features. Water still requires a crossing. Roaming wildlife follows the habitat, while the starter beetles, bounty wolf and quest encounters have fixed sites.
 
-| Meadow | Forest |
+| Meadow · Ember beetle and Sunjack | Forest · Wolf and Thornhart |
 | --- | --- |
-| ![Meadow and golden maples](docs/meadow.png) | ![Forest and dark firs](docs/forest.png) |
-| A **Sunjack** leaps, flanks and leaps again. Watch for ember beetles too. | A **Thornhart** circles before rushing and snapping. It drops fangs, as do wolves. |
-| **Heath** | **Cypress Fen** |
-| ![Pink heath and amethyst](docs/heath.png) | ![Cypress Fen](docs/fen.png) |
-| A **Glass kite** fires a spread and dives. Rime beetles strafe between volleys. | A **Miretoad** erupts from below, snaps and fires a spread. |
+| ![Dawn Meadow](docs/meadow.png) | ![Dusk Forest](docs/forest.png) |
+| **Desert · Sunjack and Glass kite** | **Ice · Rime beetle and wolf** |
+| ![Ash Desert](docs/desert.png) | ![Iris Ice](docs/ice.png) |
+| **Marsh · Miretoad** | **Lava · Ember beetle and Glass kite** |
+| ![Iris Marsh](docs/marsh.png) | ![Jade Lava](docs/lava.png) |
+| **Ruins · Glass kite and Thornhart** | **Rocky · Thornhart and wolf** |
+| ![Pale Ruins](docs/ruins.png) | ![Pale Rocky](docs/rocky.png) |
+
+A Sunjack leaps, flanks and leaps again. A Thornhart circles before rushing and snapping. A Glass kite fires a spread and dives. A Miretoad erupts from below, snaps and fires a spread. Rime beetles strafe between volleys.
 
 ### The Stolen Hours
 
@@ -144,14 +197,15 @@ The main route automatically follows the next server-defined entrance after vict
 | Lost Watch | Two flanking moves and three rushes |
 | Keeper of Noon | Two volleys around a dive and an eruption |
 
-Wardens stay engaged across the arena. Their guard breaks after a sequence or a timed parry. Land up to three blows during **OPEN**, then get clear. At half health each gains another attack. Red ground impacts bypass guard. Move or roll away from the marked area.
+Wardens stay engaged across the arena. Their guard breaks after a sequence or a timed parry. Land up to three blows while the mint ring pulses, then get clear. At half health each gains another attack. Red ground impacts bypass guard. Move or roll away from the marked area.
 
 ### Field work
 
-Look for **!** above the nurse and veteran. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Each settlement offers its own version of these two chains.
+Look for **!** above the nurse, veteran and lamplighter. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Each settlement offers its own version of these jobs.
 
 - **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 45 XP.
 - **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 100 XP and a sunstone in addition to the kill XP.
+- **Keep the lamps lit** starts with Vale. Gather two flax and one resin, make a lamp wick in Recipes and deliver it for coins and XP.
 
 Rewards increase with sector danger. A full bag leaves the payment available. Quest steps and tracking persist with the current life.
 
@@ -169,7 +223,7 @@ Both 3D and UI render at 640×480. The window starts at 1280×960 and keeps the 
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
-The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. The traveler walks at 4.5 m/s and sprints at 7.5 m/s. The camera can trail behind during a sprint or at lower frame rates. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
+The view spans 40 metres vertically in the image plane (12 pixels per metre). The camera rounds the target in that plane and moves at most one native pixel on each axis per rendered frame. The traveler walks at 5.35 m/s and sprints at 8.6 m/s. The camera can trail behind during a sprint or at lower frame rates. Movement away from the camera center is limited at 15% of the viewport width or height so the traveler stays visible.
 
 The courtyard measures 64 metres between opposing wall centers. The traveler stands about 1.86 metres tall, the stone lanterns reach 3 metres and the maples inside the walls range from roughly 11 to 17 metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 

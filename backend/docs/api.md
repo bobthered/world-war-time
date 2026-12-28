@@ -58,7 +58,7 @@ Native clients need no Origin header. Browser acquisition requires same-origin J
 
 ## Published assets
 
-An explicit `POST /api/quadrants/acquire` inserts the required catalog revisions into the configured database's `asset_revisions` collection. Each document has an `_id` of `{id}/{revision}`, a binary `payload`, `mediaType` and `sha256`. All sectors that need that revision share one document. Examples include `bank/1` (Blender GLB), `biomes/1` (JSON) and `sun-dais/1` (GLB). Publish a changed file under a new revision and keep the old catalog entry and source file.
+An explicit `POST /api/quadrants/acquire` inserts the required catalog revisions into the configured database's `asset_revisions` collection. Each document has an `_id` of `{id}/{revision}`, a binary `payload`, `mediaType` and `sha256`. All sectors that need that revision share one document. Examples include `bank/1` (Blender GLB), `biomes/1` and `regions/1` (JSON) and `sun-dais/1` (GLB). Publish a changed file under a new revision and keep the old catalog entry and source file.
 
 The download route checks the media type, size and digest against the approved [catalog](../src/lib/server/assets.ts). An absent row falls back to its approved bytes to support repairs before a legacy world's next acquisition. Conflicting data returns HTTP 409. GET requests leave the collection untouched.
 
@@ -72,7 +72,7 @@ The download route checks the media type, size and digest against the approved [
 
 ## Recipe structure
 
-All five content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v4 include `terrain.mix`. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
+All six content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -83,19 +83,19 @@ All five content versions use the schema v1 envelope. Frontier recipes include `
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v4"` on new inserts. Existing prototype and frontier v1–v3 records remain unchanged. |
+| `contentVersion` | `"frontier-v5"` on new inserts. Existing prototype and frontier v1–v4 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
 | `difficulty` | New sectors use `{level:0..100,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v4 |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5 and `regions` in v5 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
-| `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
-| `npcs`, `enemies`, `quests` | Frontier v4 has a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Both use the enemy and wildlife catalogs. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
+| `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 and v5 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
+| `npcs`, `enemies`, `quests` | Frontier v4 and v5 have a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Frontier v5 towns also list `lamp-wick`. Both use the enemy and wildlife catalogs. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
-Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v4 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 and v4 require `enemies/1` (JSON). Frontier v4 also requires `wildlife/1` (JSON). The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v5 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 through v5 require `enemies/1` (JSON). Frontier v4 and v5 also require `wildlife/1` (JSON). Frontier v5 adds `regions/1` (JSON). The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
 
 ### Enemy definitions
 
@@ -130,11 +130,19 @@ Iterate sites in ascending string-ID order, as stored. Blend independent categor
 
 All sites influencing a shared edge or corner occur in both recipes, with identical immutable values. Extra sites have zero weight there. Thus all existing neighbors constrain the same field simultaneously, including diagonal neighbors. The map's thin grid lines are inspection overlays.
 
-### Frontier v2 and v3 biome shares
+### Frontier v2 through v5 biome shares
 
 For the first insert, take the arithmetic mean of each named share across known neighbors one sector away, including diagonals and winners of earlier inserts in this batch. Use the center sample for a neighbor that predates mixtures. With no neighbors, use the published weights. Add independent uniform variation in [−0.20, +0.20) to each share, floor at zero and divide by their sum. The stored `terrain.mix` contains meadow, forest, heath and fen floats summing to one. Existing sectors never recalculate their mix.
 
 In both renderers, use local coordinates u and v in [0, 1]. Blend the support field toward the stored mix with influence `(16 u (1−u) v (1−v))²`. The sector center has the exact mix. The influence and its slope vanish on all four edges. Elevation keeps the original kernel everywhere.
+
+### Frontier v5 regional shares
+
+`terrain.regions` stores normalized floats for meadow, forest, desert, ice, marsh, lava, ruins and rocky. Average each key across known adjacent recipes, diagonals included. With no neighbors start at 1/8 per key. For older neighbors, split meadow equally between meadow and desert, forest between forest and ruins, fen between marsh and ice, heath between rocky and lava. Use the original center sample when `mix` is absent. Add independent variation in [−0.105, +0.105) per key, clamp at zero and normalize. Compute these shares only on insertion.
+
+`GET /api/assets/regions/1` supplies [eight palette names, eight colors per family and roaming species](../content/regions-1.json). In Godot, global coordinates select neighboring patches. Their relative influence reflects the regional shares in the interior and the original support field at the edge. The atlas continues to display the four base weights. Existing recipes require no new download.
+
+### Storage and traversal
 
 The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each other new recipe has a 10% chance of a town, rolled once on insertion. Sunstones have an independent 12% chance near the lantern. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
 

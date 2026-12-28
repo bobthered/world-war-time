@@ -2,6 +2,11 @@ extends Node3D
 ## Stable local prop identities are independent of load order and save slot.
 const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
+const FEATURES := {
+	"desert":preload("res://assets/cactus.glb"), "ice":preload("res://assets/glacier.glb"),
+	"lava":preload("res://assets/chimney.glb"), "ruins":preload("res://assets/column.glb"),
+	"rocky":preload("res://assets/crag.glb")
+}
 const MAPLE := preload("res://assets/maple.glb")
 const FIR := preload("res://assets/fir.glb")
 const CRYSTAL := preload("res://assets/amethyst.glb")
@@ -15,6 +20,8 @@ const COTTAGE := preload("res://assets/cottage.glb")
 const ARCH := preload("res://assets/arch.glb")
 const STUMP := preload("res://assets/stump.glb")
 const CHEST := preload("res://assets/chest.glb")
+const Inventory := preload("res://scripts/inventory.gd")
+const BERRIES := preload("res://assets/berries.glb")
 const HERB := preload("res://assets/herb.glb")
 const Beetle := preload("res://scripts/beetle.gd")
 const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
@@ -24,6 +31,7 @@ const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("67ffdf"), Color("ebab
 var field: Terrain
 var rng := RandomNumberGenerator.new()
 var paint: ShaderMaterial
+var palettes := {}
 var base: Vector2
 var changes: Dictionary
 var prefix: String
@@ -46,6 +54,7 @@ var roster := {}
 var town := true
 var gate: Node3D
 var modern := false
+var regional := false
 # Earlier recipes can use the bundled starter animals without a new download.
 const STARTER := {
 	"jack":{"model":"jack","behavior":"bound","biome":"meadow","name":"Sunjack","notice":13,"speed":4.3},
@@ -54,17 +63,18 @@ const STARTER := {
 	"toad":{"model":"toad","behavior":"ambush","biome":"fen","name":"Miretoad","notice":12,"speed":3.4}
 }
 var wildlife := STARTER
-var tints := [Color("61a078"), Color("1c6671"), Color("c4709b"), Color("70c3ac")]
 var dais: Mesh
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
-		history: Dictionary, neighborhood := {}) -> void:
+		history: Dictionary, neighborhood := {}, materials := {}) -> void:
+	palettes = materials
 	nearby = neighborhood
 	changes = history
 	prefix = "%d,%d/" % [key.x, key.y]
-	field = Terrain.new(key, recipe)
+	regional = recipe.contentVersion == "frontier-v5"
+	field = Terrain.new(key, recipe, content.regions if regional else Terrain.Regions.STARTER)
 	paint = material
 	var local := Vector2i(posmod(field.start.x, 800), posmod(field.start.y, 800))
 	base = Vector2(local) - Vector2(400, 400)
@@ -73,7 +83,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	area = Vector2i(recipe.coordinate.x,recipe.coordinate.y)
 	sector_seed = recipe.seed
 	frontier = recipe.contentVersion != "prototype-v1"
-	modern = recipe.contentVersion == "frontier-v4"
+	modern = recipe.contentVersion in ["frontier-v4","frontier-v5"]
 	town = not modern or recipe.npcs.has("mira")
 	if frontier:
 		houses.clear()
@@ -92,19 +102,14 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground.set_shader_parameter("lots", houses.size())
 		if modern:
 			wildlife = content.wildlife
-		if recipe.contentVersion in ["frontier-v3","frontier-v4"]:
+		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5"]:
 			roster = content.enemies
-		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4"]:
+		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"]:
 			if town:
 				bank_mesh = content.bank
 			if has_relic:
 				dais = content["sun-dais"]
 			biomes = content.biomes
-			tints = [Color(biomes.meadow.grass), Color(biomes.forest.grass), Color(biomes.heath.grass), Color(biomes.fen.grass)]
-			for biome in biomes:
-				for i in 2:
-					var rgb: Array = biomes[biome].ground[i]
-					ground.set_shader_parameter(biome + ["_low", "_high"][i], Vector3(rgb[0], rgb[1], rgb[2]))
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 	_mesh(field.mesh(), ground)
 	_scatter_props()
@@ -126,11 +131,19 @@ func _mesh(data: ArrayMesh, material: Material) -> void:
 
 func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
 	var model := scene.instantiate() as Node3D
+	var variant := field.regions.code_at(p)
+	var tint := paint
+	if (scene in TREES or scene in FEATURES.values()) and variant%8 != 0:
+		if not palettes.has(variant):
+			var colored := paint.duplicate()
+			colored.set_shader_parameter("land_tint",field.regions.colors[variant].srgb_to_linear())
+			palettes[variant] = colored
+		tint = palettes[variant]
 	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
 	model.rotation.y = yaw
 	model.scale *= size
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = paint
+		mesh.material_override = tint
 	add_child(model)
 	return model
 
@@ -389,8 +402,8 @@ func _resident(role: String, point: Vector2) -> void:
 		_glow(npc,Vector3.UP*1.7)
 	var tag := Label3D.new()
 	tag.text = person.first
-	if role in ["Nell","Orrin"]:
-		npc.set_meta("job",0 if role == "Nell" else 1)
+	if role in ["Nell","Orrin","Vale"]:
+		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
 		npc.set_meta("nameplate",tag)
 		npc.set_meta("first",person.first)
 	tag.font_size = 16
@@ -409,6 +422,27 @@ func _glow(node: Node3D, offset: Vector3) -> void:
 	node.add_child(light)
 
 
+func _forage(p: Vector2, key: String) -> void:
+	var id := prefix + key
+	var kind := Inventory.forage(sector_seed + id)
+	if kind.is_empty() or changes.has(id) or _wet(base+p):
+		return
+	for child in get_children():
+		if child is StaticBody3D and Vector2(child.position.x,-child.position.z).distance_to(p) < 1.45:
+			return
+	var rank := Inventory.FORAGE.find(kind)
+	var models := [HERB,BERRIES,HERB,ROCK,RELIC,CRYSTAL,CRYSTAL,RELIC]
+	var model := _prop(models[rank],p,[1.0,1.2,1.3,0.8,0.6,0.35,0.4,0.72][rank],0)
+	if rank >= 2:
+		var dye := paint.duplicate()
+		dye.set_shader_parameter("resource_tint",Color(Inventory.COLORS[rank]).srgb_to_linear())
+		dye.set_shader_parameter("is_player",true)
+		for part in model.find_children("*","MeshInstance3D",true,false):
+			part.material_override = dye
+	_interactive(model,"Gather " + kind.to_lower(),id)
+	model.set_meta("resource",kind)
+
+
 func _wildlife() -> void:
 	# The two beetles by the stream and pond supply the first shell vest.
 	var pond := Vector2(-12, -17)
@@ -418,8 +452,16 @@ func _wildlife() -> void:
 		var local_rng := RandomNumberGenerator.new()
 		local_rng.seed = ("%s/wild" % prefix).hash()
 		var herb := Vector2(local_rng.randf_range(2, 30), local_rng.randf_range(2, 30))
-		if not _wet(base + herb):
-			_gatherable(HERB, herb, 1.0, 0, "herb")
+		_forage(herb,"herb")
+		_forage(Vector2(fposmod(herb.x+11,26)+3,fposmod(herb.y+9,26)+3),"gather")
+		# A third chance along roads makes provisions accessible on long trips.
+		if absf(base.x+16) < 16 or absf(base.y+16) < 16:
+			var n := Vector2(16,16)
+			if absf(base.x+16) < 16:
+				n.x += 3.7 + _turn(base.y+16)
+			else:
+				n.y += 3.7 + _turn(base.x+16)
+			_forage(n,"road")
 		p = Vector2(16, 16)
 		var chance := local_rng.randf()
 		if _path(base+p) < 3.0:
@@ -454,23 +496,16 @@ func _wildlife() -> void:
 	var kind := "fang" if predator else ("rime" if ranged else "ember")
 	var id: String = prefix + ("wolf" if predator else kind)
 	if area != Vector2i.ZERO or (base+p).length() > 40:
-		kind = species_at(Terrain.habitat(field.at(p.x,p.y)),posmod(prefix.hash(),4))
+		kind = species_at(field.regions.habitat(p),posmod(prefix.hash(),4))
 	if not water(base+p):
 		_enemy(p,id,kind)
 
 
 func species_at(habitat: String, roll: int) -> String:
-	if roll == 0:
-		match habitat:
-			"forest": return "fang"
-			"meadow": return "ember"
-			"heath":
-				if roster.has("rime"):
-					return "rime"
-	for key: String in wildlife:
-		if wildlife[key].biome == habitat:
-			return key
-	return ""
+	var definitions := field.regions.catalog if field else Terrain.Regions.STARTER
+	var choices: Array = definitions.spawns[habitat]
+	var kind: String = choices[roll % choices.size()]
+	return "fang" if kind == "rime" and not roster.has("rime") else kind
 
 
 func _enemy(p: Vector2, id: String, kind: String) -> void:
@@ -543,10 +578,12 @@ func _scatter_props() -> void:
 			if _path(offset) < 3.4 or offset.length() < 8:
 				continue
 			var biome := field.at(p.x, p.y, not modern)
-			var habitat := Terrain.habitat(field.at(p.x,p.y))
+			var habitat := field.regions.habitat(p)
 			var roll := rng.randf()
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
-			if not biomes.is_empty():
+			if regional:
+				chance = {"forest":0.78,"meadow":0.17,"marsh":0.53}.get(habitat,0.22)
+			elif not biomes.is_empty():
 				chance = biome.x * biomes.meadow.trees + biome.y * biomes.forest.trees \
 					+ biome.z * biomes.heath.trees + Terrain.fen_weight(biome) * biomes.fen.trees
 			elif frontier:
@@ -560,17 +597,27 @@ func _scatter_props() -> void:
 			if frontier:
 				reserved = reserved or Rect2(-29, 4, 28, 21).has_point(offset) \
 					or Rect2(5, 3, 11, 26).has_point(offset) or offset.distance_to(wolf) < 4
-			if roll < chance and not in_front:
+			var key := "tree%d" % (i*4+j)
+			var partial := changes.has(prefix + key + "/cuts")
+			if FEATURES.has(habitat) and not partial and not reserved and not in_front and roll < (0.36 if regional else minf(chance+0.14,0.36)):
+				# Keep the legacy RNG stream and the identity of a harvested site.
+				if roll < chance + 0.14:
+					rng.randf()
+					rng.randf()
+				if not changes.has(prefix+key):
+					var model := _prop(FEATURES[habitat],p,0.67+roll*1.7,p.x+p.y)
+					_solid(model,Vector2(0.64,0))
+			elif roll < chance and not in_front:
 				var size := rng.randf_range(0.7, 1.16)
 				var yaw := rng.randf() * TAU
-				if not reserved:
-					var tree := CYPRESS if habitat == "fen" else (FIR if habitat in ["forest","heath"] else MAPLE)
-					_gatherable(tree, p, size, yaw, "tree%d" % (i * 4 + j))
+				if not reserved and (not FEATURES.has(habitat) or partial):
+					var tree := CYPRESS if habitat == "marsh" else (FIR if habitat != "meadow" else MAPLE)
+					_gatherable(tree,p,size,yaw,key)
 			elif roll < chance + 0.14:
 				var size := rng.randf_range(0.55, 1.3)
 				var yaw := rng.randf() * TAU
 				if not reserved:
-					var rock := _prop(CRYSTAL if habitat == "heath" else ROCK, p, size, yaw)
+					var rock := _prop(CRYSTAL if habitat in ["ruins","rocky"] else ROCK, p, size, yaw)
 					_solid(rock, Vector2(size, 0))
 
 
@@ -582,8 +629,10 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 		if _path(base + p) < 1.9 or (base + p).length() < 5.7 or _wet(base + p):
 			continue
 		var s := field.at(p.x, p.y)
-		var tint: Color = tints[0].lerp(tints[1], s.y).lerp(tints[2], s.z)
-		tint = tint.lerp(tints[3], Terrain.fen_weight(s))
+		var code := field.regions.code_at(p)
+		if code/8 in [2,3,5,6,7] and i%6:
+			continue
+		var tint := field.regions.colors[code].lightened(0.14)
 		tint *= rng.randf_range(0.6, 1.12)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:
@@ -591,7 +640,7 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 			var tip := a + Vector3(rng.randf_range(-0.16, 0.21), rng.randf_range(0.16, 0.56), 0)
 			verts.append_array([a, a + Vector3(0.09, 0, -0.07), tip])
 			colors.append_array([tint, tint, tint])
-		if rng.randf() < 0.12:
+		if code/8 in [0,1,4] and rng.randf() < 0.12:
 			var flower: Color = FLOWERS[rng.randi_range(0, FLOWERS.size() - 1)]
 			var bud := foot + Vector3.UP * 0.37
 			var petal := Vector3(0.105, 0, -0.105)

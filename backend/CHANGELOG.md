@@ -8,6 +8,9 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Added
 
+- Added frontier-v5 inserts with normalized shares for eight habitats, including older-neighbor conversion. Kept the original terrain field and v1–v4 readers. Added the lamp wick quest to new town recipes.
+- Published the regions/1 palette and wildlife catalog for acquisition and download. Updated the storage model, validators, response schema and API guide.
+- Extended generator, HTTP and mobile browser checks for regional shares, required asset bytes, new content versions and navigation of Skills and Recipes.
 - Added frontier v4 with a guaranteed starting town, a 10% town chance elsewhere and a separate relic roll. Wilderness recipes omit town features and bank downloads. Added the versioned wildlife catalog and kept older recipes readable.
 - Spaced later boss destinations along the spiral, added arch and hole variants and made later hunts accessible without a town. Documented the new contracts and extended generator, persistence, HTTP and touch tests.
 - Extended the isolated mobile playtest to capture and select the journal route and check that Web Audio fades overlap for more than 1.5 seconds during the switch to battle music in Chromium.

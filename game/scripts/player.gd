@@ -7,12 +7,19 @@ signal primary
 signal fallen
 signal defense_feedback(text: String)
 
-const SPEED := 4.5
-const SPRINT_SPEED := 7.5
-const SWING_SCALE := 0.67
+const SPEED := 5.35
+const SPRINT_SPEED := 8.6
+const SWING_SCALE := 0.60
 const ROLL_DURATION := 0.42
 const ROLL_SPEED := 19.0
 const Journey := preload("res://scripts/journey.gd")
+const Training := Journey.Training
+const INPUT_WINDOW := 0.16
+var buffered := ""
+var buffer_time := 0.0
+var counter_time := 0.0
+var attack_reach := 3.0
+var element := ""
 var stride := 0.0
 var controls_enabled := true
 var journey: Journey
@@ -77,7 +84,14 @@ func equip(data: Journey, material: Material) -> void:
 	stop_action()
 
 
+func clear_buffer() -> void:
+	buffered = ""
+	buffer_time = 0
+
+
 func stop_action() -> void:
+	clear_buffer()
+	counter_time = 0
 	wait_for_release = false
 	guarding = false
 	parry_time = 0
@@ -99,8 +113,12 @@ func _spend(cost: float) -> bool:
 	if journey.stamina < cost:
 		return false
 	journey.stamina -= cost
-	recovery = 0.65
+	recovery = 0.38
 	return true
+
+
+func swing_duration(item: Dictionary) -> float:
+	return item.ms * SWING_SCALE * (0.88 if journey.training.learned(Training.QUICK) else 1.0)/1000.0
 
 
 func swing(chop := false) -> bool:
@@ -108,11 +126,17 @@ func swing(chop := false) -> bool:
 	if guarding or swing_time > 0 or roll_time > 0 or not _spend(weapon.cost):
 		return false
 	chopping = chop
-	swing_length = weapon.ms * SWING_SCALE / 1000.0
+	swing_length = swing_duration(weapon)
+	attack_reach = Journey.Inventory.reach(weapon)
+	element = weapon.get("element","")
 	swing_time = swing_length
 	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
 	chain_time = swing_length + 0.45
-	swing_power = roundi(journey.power() * [0.0, 1.0, 1.25, 1.8][combo])
+	var finish := 2.25 if journey.training.learned(Training.FINISH) else 1.8
+	swing_power = roundi(journey.power() * [0.0,1.0,1.25,finish][combo])
+	if not chop and counter_time > 0:
+		swing_power = roundi(swing_power*1.6)
+		counter_time = 0
 	return true
 
 
@@ -125,9 +149,14 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 			if attacker:
 				attacker.parried()
 			invulnerable = 0.25
+			journey.restore_stamina(12)
+			if journey.training.learned(Training.RIPOSTE):
+				counter_time = 1.1
+			if journey.training.learned(Training.WIND):
+				journey.health = mini(journey.max_health(),journey.health+8)
 			defense_feedback.emit("Parry!   Strike now")
 			return
-		if _spend(22):
+		if _spend(14 if journey.training.learned(Training.BRACE) else 22):
 			invulnerable = 0.22
 			impulse = push.normalized() * 3
 			defense_feedback.emit("Blocked")
@@ -137,6 +166,7 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		defense_feedback.emit("Guard broken")
 	combo = 0
 	chain_time = 0
+	clear_buffer()
 	journey.health = maxi(0, journey.health - maxi(1, amount - journey.defense()))
 	invulnerable = 0.95
 	impulse = push.normalized() * 7.5
@@ -147,6 +177,16 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 func _actions(delta: float, walking: bool) -> float:
 	if not Input.is_action_pressed("interact") and not Input.is_action_pressed("attack"):
 		wait_for_release = false
+	counter_time = maxf(0,counter_time-delta)
+	buffer_time -= delta
+	if buffer_time <= 0:
+		buffered = ""
+	if Input.is_action_just_pressed("roll"):
+		buffered = "roll"
+		buffer_time = INPUT_WINDOW
+	elif Input.is_action_just_pressed("attack") and not wait_for_release and buffered != "roll":
+		buffered = "attack"
+		buffer_time = INPUT_WINDOW
 	invulnerable = maxf(0, invulnerable - delta)
 	recovery = maxf(0, recovery - delta)
 	guard_delay = maxf(0, guard_delay - delta)
@@ -160,36 +200,42 @@ func _actions(delta: float, walking: bool) -> float:
 		swing_time = maxf(0, swing_time - delta)
 		if swing_time == 0:
 			chopping = false
+	# A dodge can cancel only the recovery after contact. It cannot skip a hit.
+	var roll_cost := 17 if journey.training.learned(Training.ROLL) else 23
+	if buffered == "roll" and roll_time == 0 and swing_time <= swing_length*0.45 and _spend(roll_cost):
+		roll_time = ROLL_DURATION
+		swing_time = 0
+		chopping = false
+		invulnerable = maxf(invulnerable,0.33)
+		clear_buffer()
 	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend(5 * delta)
 	if guarding:
 		if Input.is_action_just_pressed("guard") and guard_delay == 0:
-			parry_time = 0.17
+			parry_time = 0.24 if journey.training.learned(Training.PARRY) else 0.17
 			guard_delay = 0.64
 		return 0.94
 	parry_time = 0
 	if roll_time == 0 and swing_time == 0:
-		if Input.is_action_just_pressed("roll") and _spend(26):
-			roll_time = ROLL_DURATION
-			invulnerable = maxf(invulnerable, 0.38)
-		elif Input.is_action_just_pressed("interact") and not wait_for_release:
+		if Input.is_action_just_pressed("interact") and not wait_for_release:
 			interact.emit()
 			if not controls_enabled:
 				return 0
-		elif Input.is_action_just_pressed("attack") and not wait_for_release:
+		elif buffered == "attack" and not wait_for_release:
+			clear_buffer()
 			primary.emit()
 			if not controls_enabled:
 				return 0
 	if roll_time > 0:
 		return ROLL_SPEED
-	if journey.stamina >= 25:
+	if journey.stamina >= 53:
 		exhausted = false
 	if walking and Input.is_action_pressed("sprint") and not exhausted and swing_time <= 0:
-		if _spend(16.0 * delta):
+		if journey.stamina >= roll_cost + 10*delta and _spend(10.0 * delta):
 			return SPRINT_SPEED
 		exhausted = true
 	if recovery <= 0:
-		journey.stamina = minf(journey.max_stamina(), journey.stamina + delta * 24)
-	return 1.1 if swing_time > 0 else SPEED
+		journey.restore_stamina(delta*(44 if journey.training.learned(Training.BREATH) else 32))
+	return 2.6 if swing_time > 0 else SPEED
 
 
 func _physics_process(delta: float) -> void:
@@ -202,7 +248,7 @@ func _physics_process(delta: float) -> void:
 		# Rotate the movement axes with the view, keeping speed on the ground plane.
 		var right := camera.global_basis.x
 		var down := right.cross(Vector3.UP)
-		if input and roll_time == 0 and swing_time == 0:
+		if input and roll_time == 0 and (swing_time == 0 or swing_time <= swing_length*0.45):
 			direction = (right * input.x + down * input.y).normalized()
 			model.rotation.y = atan2(direction.x, direction.z)
 		var speed := SPEED
@@ -289,14 +335,16 @@ func _sweep(angle: float, t: float) -> void:
 	var previous := lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
 	var span := angle - (-previous if combo == 2 else previous)
 	var tint := Color("5ee3dc") if journey.weapon == 0 else Color("ffad54")
-	if combo == 3:
+	if element:
+		tint = {"Ember":Color("ff7036"),"Frost":Color("84daff"),"Storm":Color("c79afe")}[element]
+	elif combo == 3:
 		tint = Color("ff5381")
 	slash.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in 17:
 		var f := i / 16.0
 		var a := end - span * (1.0 - f)
 		var radial := Vector3(sin(a), 0, cos(a))
-		var tip := radial * 2.63 + Vector3.UP * (1.3 - t * 0.95)
+		var tip := radial * (attack_reach - 0.37) + Vector3.UP * (1.3 - t * 0.95)
 		slash.surface_set_color(tint)
 		slash.surface_add_vertex(tip - radial * (0.55 * f))
 		slash.surface_set_color(Color("fffbd6"))

@@ -158,17 +158,22 @@
         "quests",
         "assets"
       ],
+      "allOf": [{
+        "if": { "properties": { "contentVersion": { "const": "frontier-v5" } } },
+        "then": { "properties": { "quests": { "enum": [[], ["wolf-bounty","satchel","patrol","lamp-wick"]] }, "terrain": { "type": "object", "properties": { "regions": true }, "required": ["regions"] } } },
+        "else": { "properties": { "quests": { "not": { "const": ["wolf-bounty","satchel","patrol","lamp-wick"] } }, "terrain": { "type": "object", "properties": { "regions": false } } } }
+      }],
       "oneOf": [
         {
           "required": ["features"],
           "properties": {
-            "contentVersion": { "const": "frontier-v4" },
+            "contentVersion": { "enum": ["frontier-v4", "frontier-v5"] },
             "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v1" } } },
             "enemies": { "const": ["ember", "fang", "rime", "jack", "hart", "kite", "toad"] },
             "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
           },
           "if": { "properties": { "features": { "type": "array", "contains": { "type": "object", "properties": { "kind": { "const": "merchant" } } } } } },
-          "then": { "properties": { "npcs": { "const": ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"] }, "quests": { "const": ["wolf-bounty","satchel","patrol"] } } },
+          "then": { "properties": { "npcs": { "const": ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"] }, "quests": { "enum": [["wolf-bounty","satchel","patrol"], ["wolf-bounty","satchel","patrol","lamp-wick"]] } } },
           "else": { "properties": { "npcs": { "const": ["scout"] }, "quests": { "const": [] } } }
         },
         {
@@ -256,7 +261,7 @@
           "const": "discovery-sites-v1"
         },
         "contentVersion": {
-          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4"]
+          "enum": ["prototype-v1", "frontier-v1", "frontier-v2", "frontier-v3", "frontier-v4", "frontier-v5"]
         },
         "createdAt": {
           "type": "string",
@@ -292,6 +297,20 @@
             },
             "radius": {
               "const": 1000
+            },
+            "regions": {
+              "type": "object", "additionalProperties": false,
+              "required": ["meadow","forest","desert","ice","marsh","lava","ruins","rocky"],
+              "properties": {
+                "meadow": { "type": "number", "minimum": 0, "maximum": 1 },
+                "forest": { "type": "number", "minimum": 0, "maximum": 1 },
+                "desert": { "type": "number", "minimum": 0, "maximum": 1 },
+                "ice": { "type": "number", "minimum": 0, "maximum": 1 },
+                "marsh": { "type": "number", "minimum": 0, "maximum": 1 },
+                "lava": { "type": "number", "minimum": 0, "maximum": 1 },
+                "ruins": { "type": "number", "minimum": 0, "maximum": 1 },
+                "rocky": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
             },
             "mix": {
               "type": "object", "additionalProperties": false,
@@ -394,10 +413,10 @@
             "$ref": "#/$defs/asset"
           },
           "minItems": 1,
-          "maxItems": 6
+          "maxItems": 7
         }
       },
-      "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3","frontier-v4"] } } },
+      "if": { "properties": { "contentVersion": { "enum": ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"] } } },
       "then": {
         "properties": {
           "terrain": { "type": "object", "properties": { "mix": true }, "required": ["mix"] },

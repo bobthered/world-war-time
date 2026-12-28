@@ -9,6 +9,8 @@ uniform vec2 lamps[4];
 uniform int lamp_count;
 uniform bool is_player = false;
 uniform vec4 cloth = vec4(0.0);
+uniform vec4 land_tint = vec4(0.0);
+uniform vec4 resource_tint = vec4(0.0);
 uniform bool frost = false;
 
 void vertex() {
@@ -21,6 +23,7 @@ void vertex() {
 void fragment() {
 	vec3 paint = COLOR.rgb;
 	if (cloth.a > 0.5 && paint.b > paint.r * 0.55) { paint = cloth.rgb * max(0.12, length(paint)); }
+	if (resource_tint.a > 0.5) { paint = resource_tint.rgb * (0.41 + length(paint)); }
 	if (frost) { paint = vec3(0.04, 0.39, 0.85) * (0.15 + 1.6 * max(paint.r, paint.b)); }
 	if (foliage > 0.0 && paint.r > 0.12) {
 		if (foliage > 0.82) {
@@ -28,6 +31,10 @@ void fragment() {
 		} else if (foliage > 0.60) {
 			paint = vec3(paint.r * 1.06, paint.g * 1.2 + paint.r * 0.28, paint.b * 0.55);
 		}
+	}
+	if (land_tint.a > 0.5) {
+		float lightness = max(paint.r,max(paint.g,paint.b));
+		paint = mix(paint, (land_tint.rgb + vec3(0.08))*lightness*1.8, 0.45);
 	}
 	vec3 relative = world_position - traveler;
 	vec3 view_offset = mat3(VIEW_MATRIX) * relative;

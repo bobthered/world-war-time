@@ -27,6 +27,8 @@ var cache: Cache
 var origin: Vector2i
 var sector: Vector2i
 var chunks := {}
+# One shared scenery material per palette keeps the cutaway in sync on WebGL.
+var palettes := {}
 var pending: Array[Vector2i] = []
 var ground := ShaderMaterial.new()
 var grass := StandardMaterial3D.new()
@@ -120,6 +122,7 @@ func _enter(next: Journey) -> void:
 		outlines.refresh({})
 	blocked = false
 	hud.menu = false
+	hud.page = ""
 	hud.banking = false
 	hud.withdraw = false
 	hud.cell = 0
@@ -209,7 +212,7 @@ func _build(key: Vector2i) -> void:
 	var point := Discovery.coordinate(Vector3.ZERO, key * SIZE)
 	var chunk := Chunk.new()
 	chunk.position = _local(key * SIZE)
-	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.content, journey.changes, cache.recipes)
+	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.content, journey.changes, cache.recipes, palettes)
 	chunk.reveal_gate(cache.bosses.get(journey.story.tier,{}))
 	chunks[key] = chunk
 	add_child(chunk)
@@ -236,6 +239,8 @@ func _process(delta: float) -> void:
 				_save()
 			_status()
 	super(delta)
+	for material: ShaderMaterial in palettes.values():
+		material.set_shader_parameter("traveler",player.global_position + Vector3.UP*0.93)
 	if not started or paused:
 		return
 	journey.hour = fposmod(journey.hour + delta / 20.0, 24.0)
@@ -425,6 +430,8 @@ func _status() -> void:
 			curtain.menu(not view.is_empty())
 	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
+	if paused:
+		player.clear_buffer()
 	var label := ""
 	if save_blocked:
 		label = journey.fault + "    I   Slots"
@@ -457,6 +464,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_L and started and not paused:
 		book.open("journal")
+		return
+	if hud.menu and hud.page:
+		if event.keycode in [KEY_ESCAPE,KEY_I,KEY_P,KEY_R]:
+			hud.page = ""
+			hud.info = ""
+		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
+			if hud.page == "skills":
+				_feedback(journey.learn(hud.row,hud.col))
+			else:
+				_feedback(journey.craft(hud.row))
+		else:
+			hud.page_key(event.keycode)
 		return
 	if event.keycode == KEY_T and ((hud.menu and not hud.banking) or not started):
 		if not busy and (not started or _save()):
@@ -537,6 +556,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_status()
 		return
 	if started and hud.menu:
+		if event.keycode in [KEY_P,KEY_R] and not hud.banking:
+			hud.page = "skills" if event.keycode == KEY_P else "recipes"
+			hud.row = 0
+			hud.col = 0
+			hud.info = ""
+			return
 		if event.keycode == KEY_DELETE and not hud.banking:
 			var storage := journey.inventory
 			if player.swing_time > 0 or storage.pack[hud.cell] == null:
@@ -576,22 +601,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				hud.cell = maxi(0, journey.inventory.equipped)
 				player.chain_time = 0
 				_feedback(journey.gear() + " equipped")
-		KEY_H:
-			if journey.bag.Herbs > 0 and journey.health < journey.max_health():
-				journey.pay({"Herbs": 1})
-				journey.health = mini(journey.health + 35, journey.max_health())
-				_feedback("Herb used")
-			else:
-				_feedback("Full health" if journey.health == journey.max_health() else "No herbs")
+		KEY_H: _feedback(journey.consume("Herbs"))
+		KEY_V: _feedback(journey.consume("Berries"))
 		KEY_C:
-			if hud.menu and not journey.armored:
-				if journey.pay({"Wood": 3, "Shells": 2}):
-					journey.armored = true
-					_feedback("Shell vest equipped")
-				else:
-					hud.info = "Need 3 wood and 2 shells"
-			elif hud.menu:
-				hud.info = "Vest equipped. An outfitter can reinforce it." if not journey.reinforced else "Your vest is fully reinforced."
+			if hud.menu:
+				_feedback(journey.craft(0))
 		KEY_F5:
 			_feedback("Saved to slot %d" % journey.slot)
 
@@ -610,10 +624,8 @@ func _use_cell() -> void:
 		storage.equipped = index
 		player.chain_time = 0
 		_feedback(journey.gear() + " equipped")
-	elif item.kind == "Herbs" and journey.health < journey.max_health():
-		journey.pay({"Herbs": 1})
-		journey.health = mini(journey.health + 35, journey.max_health())
-		_feedback("Herb used")
+	elif item.has("count"):
+		_feedback(journey.consume(item.kind))
 	else:
 		hud.info = "Visit a bank to store this item."
 
@@ -692,21 +704,20 @@ func _region() -> void:
 		return
 	var chunk: Chunk = chunks[key]
 	var pos: Vector3 = player.position - chunk.position
-	var s := chunk.field.at(pos.x, -pos.z)
 	var p := chunk.base + Vector2(pos.x, -pos.z)
 	if chunk.town and p.length() < 25:
 		hud.biome = People.town(chunk.area)
 		return
-	var key_name := Chunk.Terrain.habitat(s)
-	hud.biome = chunk.biomes[key_name].name if not chunk.biomes.is_empty() else \
-		("Cypress Fen" if key_name == "fen" else key_name.capitalize())
+	hud.biome = chunk.field.regions.title(Vector2(pos.x,-pos.z))
 
 
 func _can_hit(enemy: Beetle) -> bool:
 	var diff := enemy.global_position - player.position
 	diff.y = 0
-	return enemy.reachable() and diff.length() <= (1.9 if journey.weapon < 0 else 3.0) \
-		and player.direction.dot(diff.normalized()) >= 0.18 and clear_path(player.position, enemy.global_position)
+	var reach := Journey.Inventory.reach(journey.inventory.held())
+	var angle := -0.18 if journey.training.learned(Journey.Training.CLEAVE) else 0.18
+	return enemy.reachable() and diff.length() <= reach \
+		and player.direction.dot(diff.normalized()) >= angle and clear_path(player.position, enemy.global_position)
 
 
 func _primary() -> void:
@@ -771,6 +782,8 @@ func _nearest() -> void:
 	hud.prompt = interaction.get_meta("action") if interaction and not attack else ""
 	if hud.prompt:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
+	if hud.prompt.begins_with("Gather "):
+		primary_label = "Gather"
 	if hud.prompt.begins_with("Enter "):
 		primary_label = "Enter"
 	if hud.prompt == "Rest" and journey.story.prize:
@@ -831,6 +844,8 @@ func _use_target() -> void:
 	if journey.changes.has(id):
 		return
 	var text := ""
+	if interaction.has_meta("resource"):
+		action = "Gather herb"
 	match action:
 		"Chop tree":
 			if journey.weapon < 0:
@@ -841,10 +856,11 @@ func _use_target() -> void:
 				hud.notify("Recover stamina to chop")
 			return
 		"Gather herb":
-			text = journey.reward(id, {"Herbs": 1}, 3)
+			var resource: String = interaction.get_meta("resource","Herbs")
+			text = journey.reward(id, {resource:1}, 3+Journey.Inventory.FORAGE.find(resource))
 		"Open chest":
 			var drop := Journey.Inventory.roll(chunk.sector_seed + id, chunk.danger, true)
-			text = journey.reward(id, {"Coins": 12, "Herbs": 2}, 10, drop)
+			text = journey.reward(id, {"Coins": 12, "Herbs": 2, "Berries":2}, 10, drop)
 		"Collect loot":
 			var source := id.trim_suffix("/loot")
 			text = _claim(chunk, source, interaction.get_meta("wolf"))
@@ -929,7 +945,15 @@ func _strike() -> void:
 			hit = true
 			sound.effect("hit", 0.95 if journey.weapon < 0 else (1.1 if journey.weapon == 0 else 0.8))
 			broken = journey.inventory.wear(1)
-		if enemy.damage(player.swing_power, diff):
+			if player.combo == 3 and journey.training.learned(Journey.Training.MOMENTUM):
+				journey.restore_stamina(12)
+		var before := enemy.health
+		var killed := enemy.damage(player.swing_power,diff,player.element)
+		if before > enemy.health and player.element == "Storm":
+			journey.restore_stamina(5)
+		if killed:
+			if journey.training.learned(Journey.Training.SIPHON):
+				journey.health = mini(journey.max_health(),journey.health+6)
 			if arena:
 				var rank := journey.story.tier
 				journey.story.prize = rank
@@ -980,7 +1004,7 @@ func enter_arena(boss: Dictionary) -> void:
 	interaction = null
 	hud.prompt = ""
 	hud.biome = boss.arena
-	hud.notify("Dodge the red marks    •    Strike when OPEN")
+	hud.notify("Evade red rings    •    Strike on mint")
 	prompt_interval = 0
 	_status()
 

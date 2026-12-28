@@ -25,7 +25,9 @@ var stagger := 0.0
 var push := Vector3.ZERO
 var aim := Vector3.ZERO
 var bar: Sprite3D
-var warning: Label3D
+var signal_ring: MeshInstance3D
+var ring_paint: StandardMaterial3D
+var chilled := 0.0
 var alerted := false
 var behavior: String
 var speed: float
@@ -53,8 +55,6 @@ const CHAINS := {
 	"lift":["step","rush","step","rush","rush"],
 	"well":["fan","dive","burrow","fan"]
 }
-const TELLS := {"snap":"BITE","rush":"RUSH","step":"FLANK","fan":"VOLLEY",
-	"jump":"LEAP","burrow":"ERUPT","dive":"DIVE"}
 const DURATIONS := {"snap":0.16,"rush":0.43,"step":0.3,"fan":0.12,"jump":0.46,"burrow":0.64,"dive":0.52}
 var pattern := ""
 var move := ""
@@ -102,15 +102,18 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	shape.position.y = 0.68
 	add_child(shape)
 	add_to_group("enemies")
-	warning = Label3D.new()
-	warning.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	warning.pixel_size = 0.075
-	warning.font_size = 18
-	warning.outline_size = 5
-	warning.position.y = 2.8
-	warning.no_depth_test = true
-	warning.modulate = Color("ffcf74")
-	add_child(warning)
+	signal_ring = MeshInstance3D.new()
+	var circle := TorusMesh.new()
+	circle.inner_radius = 1.12
+	circle.outer_radius = 1.35
+	circle.rings = 24
+	circle.ring_segments = 6
+	signal_ring.mesh = circle
+	ring_paint = _glow(Color("ff9b3a"))
+	signal_ring.material_override = ring_paint
+	signal_ring.position.y = 0.16
+	signal_ring.hide()
+	add_child(signal_ring)
 	bar = Sprite3D.new()
 	bar.position.y = 2.32 if wolf else 2.0
 	bar.pixel_size = 1.0 / 12.0
@@ -209,12 +212,18 @@ func reachable() -> bool:
 	return not (move == "jump" and charge > 0.08)
 
 
-func cue() -> String:
+func _signal() -> void:
+	signal_ring.visible = alerted and (opening() or windup > 0 or charge > 0)
+	if not signal_ring.visible:
+		return
+	var radius := 1.0
 	if opening():
-		return "OPEN    •    Strike now"
-	if move.is_empty():
-		return "Armored    •    Watch for the tell"
-	return "%s   %d / %d    •    %s" % [TELLS[move],index+1,_length(),"Dodge or parry" if move in ["rush","snap"] else "Move clear"]
+		ring_paint.albedo_color = Color("50ffce")
+		radius += 0.12*sin(phase*13)
+	else:
+		ring_paint.albedo_color = Color("ff4929") if charge > 0 or windup < 0.15 else Color("ffb134")
+		radius += windup * 0.86
+	signal_ring.scale = Vector3(radius,0.72,radius)
 
 
 func _length() -> int:
@@ -232,8 +241,6 @@ func _expose(seconds: float) -> void:
 	body.position.y = 0
 	if marker:
 		marker.hide()
-	warning.text = "OPEN"
-	warning.modulate = Color("71ffcc")
 
 
 func parried() -> void:
@@ -242,15 +249,18 @@ func parried() -> void:
 	push = -aim * 3
 
 
-func damage(amount: int, away: Vector3) -> bool:
+func damage(amount: int, away: Vector3, element := "") -> bool:
 	if not reachable():
 		return false
 	var exposed := opening()
 	alerted = true
 	# A guarded flurry cannot be stun-locked or skipped with over-levelled gear.
 	if tough and not exposed:
-		warning.text = "GUARD"
 		return false
+	if element == "Ember":
+		amount += 6 + level
+	elif element == "Frost":
+		chilled = 1.5
 	if not exposed and (windup > 0 or charge > 0):
 		amount = maxi(1,amount / 5)
 	if tough:
@@ -265,7 +275,6 @@ func damage(amount: int, away: Vector3) -> bool:
 			cooldown = 0
 			stagger = 0
 			push = Vector3.ZERO
-			warning.text = "GUARD"
 	elif windup == 0 and charge == 0:
 		# One strike can catch a patrol, but repeated strikes cannot pin it.
 		push = away.normalized() * 3
@@ -279,7 +288,7 @@ func _die(away: Vector3) -> void:
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	bar.hide()
-	warning.hide()
+	signal_ring.hide()
 	if marker:
 		marker.hide()
 	for shard in shards:
@@ -330,8 +339,6 @@ func _windup(to_player: Vector3, world: Node3D) -> void:
 	var first := index == 0
 	windup = maxf(0.26,(preparation if first else 0.45) - quicker)
 	duration = DURATIONS[move]
-	warning.modulate = Color("ffbc68")
-	warning.text = TELLS[move]
 	match move:
 		"step":
 			windup = 0.12
@@ -419,6 +426,7 @@ func tick(delta: float, world: Node3D) -> void:
 	if distance > 40 and not alerted:
 		return
 	phase += delta
+	chilled = maxf(0,chilled-delta)
 	cooldown = maxf(0,cooldown-delta)
 	stagger = maxf(0,stagger-delta)
 	if not warden and (distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17)):
@@ -444,7 +452,6 @@ func tick(delta: float, world: Node3D) -> void:
 			body.position.y = maxf(-1.8,body.position.y-delta*8)
 		if windup == 0:
 			charge = duration
-			warning.text = ""
 	elif cooldown > 0:
 		if pattern == "volley" and distance < 4.0:
 			velocity = -offset.normalized()*speed
@@ -453,11 +460,9 @@ func tick(delta: float, world: Node3D) -> void:
 		if tough or index > 0 or distance <= range_limit:
 			_windup(offset,world)
 		else:
-			warning.text = ""
 			var flank := offset.normalized().rotated(Vector3.UP, sin(phase*6)*0.4)
 			velocity = flank * (speed * 1.75)
 	else:
-		warning.text = ""
 		var route := Vector3(1.6*sin(phase*0.6),0,1.2*cos(phase*0.6))
 		velocity = (homeward+route).limit_length(3.6)
 	if velocity.length_squared() > 0.01 and stagger == 0:
@@ -466,6 +471,9 @@ func tick(delta: float, world: Node3D) -> void:
 	body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
 	for wing in wings:
 		wing.rotation.z = signf(wing.position.x)*sin(phase*30)*0.65
+	_signal()
+	if chilled > 0 and not tough and charge == 0:
+		velocity *= 0.52
 	var previous := global_position
 	move_and_slide()
 	var height: float = world.height_at(global_position)

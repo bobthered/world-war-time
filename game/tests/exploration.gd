@@ -119,9 +119,9 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(27, 12)] as Node3D
 	var layout := _layout(first)
-	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife"]
+	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife","regions"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v4":
+		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v5":
 			return _fail("Unexpected initial difficulty or content")
 		var mix: Dictionary = recipe.terrain.mix
 		var sample := Terrain.sample_field(recipe.terrain, recipe.coordinate.x * 800 + 400, recipe.coordinate.y * 800 + 400)
@@ -369,16 +369,22 @@ func _regions(recipes: Dictionary) -> bool:
 	var local := World.Chunk.new()
 	local.wildlife = game.cache.content.wildlife
 	local.roster = game.cache.content.enemies
+	var variants := {}
+	for j in range(-24,24):
+		for i in range(-24,24):
+			var id := Terrain.Regions.variant(i,j)
+			variants[id] = true
+	var regions := Terrain.Regions.new(game.cache.content.regions)
 	for x in range(400,2801,4):
-		var sample := Terrain.local_cover(Vector4(1,0,0,2),x,400)
-		var habitat := Terrain.habitat(sample)
+		regions.append(x,400,Vector4(1,0,0,2),{})
+		var habitat: String = regions.TYPES[regions.codes[-1]/8]
 		var key := local.species_at(habitat,1)
-		if sample.w != 2 or local.wildlife[key].biome != habitat:
+		if key not in regions.catalog.spawns[habitat]:
 			local.free()
 			return false
-		seen[key] = true
+		seen[habitat] = true
 	local.free()
-	if seen.size() != 4:
+	if variants.size() != 64 or seen.size() != 8:
 		return false
 	var wild := recipes[Vector2i.RIGHT].duplicate(true) as Dictionary
 	wild.features = []
@@ -397,7 +403,7 @@ func _regions(recipes: Dictionary) -> bool:
 	wild.coordinate = {"x":0.0,"y":0.0}
 	if not clear or Cache._content_valid(wild):
 		return false
-	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, four habitats and species en route to (3,0)")
+	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, 64 variants sampled and eight habitats en route to (3,0)")
 	return true
 
 
@@ -427,10 +433,16 @@ func _seams_match(recipes: Dictionary) -> bool:
 			var neighbor: Vector2i = point + direction
 			if not recipes.has(neighbor):
 				continue
+			var left := Terrain.Regions.new()
+			var right := Terrain.Regions.new()
 			for i in range(0, 801, 4):
 				var p := neighbor * 800 + Vector2i(direction.y, direction.x) * i
 				var a := Terrain.sample_field(recipes[point].terrain, p.x, p.y)
 				var b := Terrain.sample_field(recipes[neighbor].terrain, p.x, p.y)
+				left.append(p.x,p.y,a,recipes[point].terrain.regions)
+				right.append(p.x,p.y,b,recipes[neighbor].terrain.regions)
+				if left.tones[-1] != right.tones[-1] or left.effects[-1] != right.effects[-1] or left.codes[-1] != right.codes[-1]:
+					return false
 				if a != b or Terrain.local_cover(a,p.x,p.y) != Terrain.local_cover(b,p.x,p.y):
 					return false
 	return true

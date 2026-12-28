@@ -5,6 +5,8 @@ const SIZE := 32
 const STEP := 4
 const ROW := 1 + SIZE / STEP
 
+const Regions := preload("res://scripts/regions.gd")
+var regions: Regions
 var samples := PackedVector4Array()
 var original := PackedVector4Array()
 var start: Vector2i
@@ -46,20 +48,8 @@ static func fen_weight(s: Vector4) -> float:
 	return clampf(1.0 - s.x - s.y - s.z, 0, 1)
 
 
-static func is_fen(s: Vector4) -> bool:
-	return fen_weight(s) > maxf(s.x, maxf(s.y, s.z))
-
-
-# Broad, immutable biome shares drive a finer mosaic. The four habitat
-# types take turns along each row. A continuous warp bends their borders.
-const HABITATS := ["meadow","forest","heath","fen"]
+# Keep the historical vegetation weights for v4 prop placement and old saves.
 const PATCHES := [Vector3(1,0,0),Vector3(0,1,0),Vector3(0,0,1),Vector3.ZERO]
-
-
-static func habitat(s: Vector4) -> String:
-	if is_fen(s):
-		return "fen"
-	return HABITATS[Vector3(s.x,s.y,s.z).max_axis_index()]
 
 
 static func local_cover(s: Vector4, x: int, y: int) -> Vector4:
@@ -82,13 +72,15 @@ static func local_cover(s: Vector4, x: int, y: int) -> Vector4:
 	return Vector4(cover.x,cover.y,cover.z,s.w)
 
 
-func _init(key: Vector2i, recipe: Dictionary) -> void:
+func _init(key: Vector2i, recipe: Dictionary, catalog := Regions.STARTER) -> void:
+	regions = Regions.new(catalog)
 	start = key * SIZE
 	for j in ROW:
 		for i in ROW:
 			var x := start.x + i * STEP
 			var y := start.y + j * STEP
 			var raw := sample_field(recipe.terrain,x,y)
+			regions.append(x,y,raw,recipe.terrain.get("regions",{}))
 			original.append(raw)
 			samples.append(local_cover(raw,x,y))
 
@@ -121,16 +113,16 @@ func mesh() -> ArrayMesh:
 			var index := j * ROW + i
 			var s := samples[index]
 			vertices.append(Vector3(i * STEP, s.w, -j * STEP))
-			colors.append(Color(s.x, s.y, s.z, fen_weight(s)))
+			colors.append(regions.tones[index])
 			uv.append(Vector2(base.x + i * STEP, base.y + j * STEP))
 			if i < ROW - 1 and j < ROW - 1:
 				indices.append_array([index, index + ROW, index + 1,
 					index + ROW, index + ROW + 1, index + 1])
-	return build_mesh(vertices, colors, indices, uv)
+	return build_mesh(vertices, colors, indices, uv, regions.effects)
 
 
 static func build_mesh(vertices: PackedVector3Array, colors: PackedColorArray,
-		indices := PackedInt32Array(), uv := PackedVector2Array()) -> ArrayMesh:
+		indices := PackedInt32Array(), uv := PackedVector2Array(), effects := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -139,6 +131,8 @@ static func build_mesh(vertices: PackedVector3Array, colors: PackedColorArray,
 		arrays[Mesh.ARRAY_INDEX] = indices
 	if not uv.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV] = uv
+	if not effects.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = effects
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return result

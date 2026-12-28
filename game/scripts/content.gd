@@ -1,6 +1,8 @@
 extends RefCounted
 ## Trusted decoder table only. Bytes stay on the server until a recipe needs them.
+const Regions := preload("res://scripts/regions.gd")
 const INDEX := {
+	"regions": ["ad7eeb72c424c2674194749c9e44cc89a2ba1b53c4171bddcdfd9869b789b103", 1117, ".json", "application/json"],
 	"wildlife": ["d3198bbabfede85da58554217ae6f28686bc1b9073f8f04f02739cb757a4d591", 624, ".json", "application/json"],
 	"enemies": ["98083bbb8cbf07c13dd7eeb58b34397bc84c3c911463efc75f9491087aa39b5b", 374, ".json", "application/json"],
 	"prototype-landmark": ["115e34bb68193da3af00eb38a1df6f7176fa663a11d269200292208d3e298ba5", 220, ".svg", "image/svg+xml"],
@@ -21,7 +23,7 @@ static func matches(ref: Variant, id: String) -> bool:
 
 static func valid_recipe(recipe: Dictionary) -> bool:
 	var ids := ["prototype-landmark"]
-	if recipe.contentVersion in ["frontier-v2", "frontier-v3", "frontier-v4"]:
+	if recipe.contentVersion in ["frontier-v2", "frontier-v3", "frontier-v4","frontier-v5"]:
 		var mix: Variant = recipe.terrain.get("mix")
 		if not mix is Dictionary or mix.size() != 4:
 			return false
@@ -35,13 +37,27 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		ids.append("biomes")
 		if recipe.features.any(func(f): return f.kind == "bank"):
 			ids.append("bank")
-		if recipe.contentVersion in ["frontier-v3","frontier-v4"]:
+		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5"]:
 			ids.append("enemies")
-		if recipe.contentVersion == "frontier-v4":
+		if recipe.contentVersion in ["frontier-v4","frontier-v5"]:
 			ids.append("wildlife")
 		if recipe.features.any(func(f): return f.kind == "relic"):
 			ids.append("sun-dais")
 	elif recipe.terrain.has("mix"):
+		return false
+	if recipe.contentVersion == "frontier-v5":
+		var shares: Variant = recipe.terrain.get("regions")
+		if not shares is Dictionary or shares.size() != 8:
+			return false
+		var sum := 0.0
+		for key in Regions.TYPES:
+			if not shares.get(key) is float or shares[key] < 0 or shares[key] > 1:
+				return false
+			sum += shares[key]
+		if not is_equal_approx(sum,1):
+			return false
+		ids.append("regions")
+	elif recipe.terrain.has("regions"):
 		return false
 	if not recipe.get("assets") is Array or recipe.assets.size() != ids.size():
 		return false
@@ -81,6 +97,8 @@ static func decode(id: String, bytes: PackedByteArray) -> Variant:
 				return ImageTexture.create_from_image(image)
 		".json":
 			var data: Variant = JSON.parse_string(bytes.get_string_from_utf8())
+			if id == "regions" and data != Regions.STARTER:
+				return null
 			if id == "enemies" and not valid_roster(data):
 				return null
 			if id == "wildlife" and not valid_roster(data,true):

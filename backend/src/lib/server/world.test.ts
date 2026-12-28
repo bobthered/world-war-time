@@ -9,7 +9,7 @@ import { inspect } from './diagnostics.js';
 import { IntegrityError } from './integrity.js';
 import { checkRecipe } from './contract.js';
 import { assets, catalog, assetReference, markerAsset, markerBytes, frontierAssets } from './assets.js';
-import { createSite, frontierFeatures, frontierV4, hasTown, sectorMix } from './generator.js';
+import { createSite, frontierFeatures, frontierLayout, hasTown, regionMix, sectorMix } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
 	const recipes = new Map<string, Recipe>();
@@ -74,6 +74,7 @@ describe('missing-coordinate acquisition', () => {
 		old.assets = [assetReference];
 		old.features = frontierFeatures(0, true, false);
 		delete old.terrain.mix;
+		delete old.terrain.regions;
 		store.recipes.set('-1,-1', structuredClone(old));
 		expect(sectorMix([old], () => 0.5).meadow).toBeCloseTo(sampleTerrain(old, -400, -400).weights.meadow);
 		const [next, same] = await acquire(store, [{ x: 0, y: 0 }, old.coordinate], 0);
@@ -92,6 +93,7 @@ describe('missing-coordinate acquisition', () => {
 			difficulty: { level: 1, policy: 'fixed-prototype' as const }, npcs: [], enemies: [], quests: [] };
 		delete legacy.features;
 		delete legacy.terrain.mix;
+		delete legacy.terrain.regions;
 		legacy.assets = [assetReference];
 		for (const site of legacy.terrain.sites) {
 			if (site.biome === 'fen') {
@@ -118,20 +120,36 @@ describe('missing-coordinate acquisition', () => {
 		expect(hasTown(point, () => 0.10)).toBe(false);
 		const [r, start] = await acquire(memoryStore(), [point, center]);
 		for (const town of [true, false]) for (const rare of [true, false]) for (const plan of [0, 1, 2]) {
-			Object.assign(r, frontierV4(plan, rare, town));
+			Object.assign(r, frontierLayout(plan, rare, town, true));
 			checkRecipe(r, r.worldId, point);
 			expect(r.assets.some(a => a.id === 'bank')).toBe(town);
 			expect(r.features!.some(f => f.kind === 'merchant')).toBe(town);
 			expect(r.features!.some(f => f.kind === 'arch')).toBe(false);
 		}
-		Object.assign(start, frontierV4(0, false, false));
+		Object.assign(start, frontierLayout(0, false, false, true));
 		expect(() => checkRecipe(start, start.worldId, center)).toThrow(IntegrityError);
+	});
+	it('averages, clamps and pins all eight landscape shares', async () => {
+		const [a, b] = await acquire(memoryStore(), [{x: 0, y: 0}, {x: 1, y: 1}]);
+		const mix = regionMix([a,b], () => 0.5);
+		expect(Object.keys(mix)).toHaveLength(8);
+		expect(mix.ice).toBeCloseTo((a.terrain.regions!.ice + b.terrain.regions!.ice) / 2);
+		const low = regionMix([a,b], () => 0);
+		expect(Object.values(low).reduce((sum,n) => sum + n)).toBeCloseTo(1);
+		expect(a.assets.at(-1)?.id).toBe('regions');
+		a.terrain.regions!.lava += 0.02;
+		expect(() => checkRecipe(a,a.worldId,a.coordinate)).toThrow(IntegrityError);
 	});
 	it('pins wildlife for fresh sectors and accepts original v2 and v3 encounters unchanged', async () => {
 		const [recipe] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);
 		expect(recipe.enemies).toEqual(['ember', 'fang', 'rime', 'jack', 'hart', 'kite', 'toad']);
 		expect(recipe.assets[3].id).toBe('enemies');
 		const old = structuredClone(recipe);
+		expect(old.quests.pop()).toBe('lamp-wick');
+		old.contentVersion = 'frontier-v4';
+		delete old.terrain.regions;
+		old.assets = old.assets.filter(a => a.id !== 'regions');
+		checkRecipe(old, old.worldId, old.coordinate);
 		old.contentVersion = 'frontier-v3';
 		old.features = frontierFeatures(0, false);
 		old.npcs = ['mira'];
@@ -149,7 +167,7 @@ describe('missing-coordinate acquisition', () => {
 	it('validates every settlement variant and refuses a moved building on the shrine', async () => {
 		const [r] = await acquire(memoryStore(), [{ x: 0, y: 0 }]);
 		for (const plan of [0, 1, 2]) for (const rare of [false, true]) {
-			Object.assign(r, frontierV4(plan, rare, true));
+			Object.assign(r, frontierLayout(plan, rare, true, true));
 			expect(assets.required([r]).some((a) => a.id === 'sun-dais')).toBe(rare);
 			checkRecipe(r, r.worldId, r.coordinate);
 			r.features![0].x = r.features![0].y = 400;
@@ -358,7 +376,7 @@ describe('inspection, compatibility and integrity checks', () => {
 	it('pins each revision independently and deduplicates by actual dependencies', async () => {
 		const recipes = await acquire(memoryStore(), neighborhood(center));
 		const rare = recipes.some((r) => r.features!.some((f) => f.kind === 'relic'));
-		expect(assets.required(recipes).map((a) => a.id).sort()).toEqual(frontierAssets(rare, true, true).map((a) => a.id).sort());
+		expect(assets.required(recipes).map((a) => a.id).sort()).toEqual(frontierAssets(rare, true, true, true, true).map((a) => a.id).sort());
 		const bytes = Buffer.from(markerBytes);
 		bytes[0] ^= 1;
 		expect(() => catalog([{ manifest: markerAsset, bytes }])).toThrow(IntegrityError);

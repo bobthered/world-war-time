@@ -127,7 +127,7 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4"] else 1) or d.level > 100:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5"] else 1) or d.level > 100:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
@@ -135,11 +135,11 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	if not recipe.get("contentVersion") is String:
 		return false
 	var version: String = recipe.contentVersion
-	var wild := version == "frontier-v4"
-	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4"] else ["ember","fang"]
+	var wild := version in ["frontier-v4","frontier-v5"]
+	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4","frontier-v5"] else ["ember","fang"]
 	if wild:
 		enemies.append_array(["jack","hart","kite","toad"])
-	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4"] or d.get("policy") != "discoverer-v1" \
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5"] or d.get("policy") != "discoverer-v1" \
 			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
 	var known := {
@@ -171,7 +171,10 @@ static func _content_valid(recipe: Dictionary) -> bool:
 			var coord: Variant = recipe.get("coordinate")
 			return coord is Dictionary and (coord.get("x") != 0 or coord.get("y") != 0) \
 				and recipe.get("npcs") == ["scout"] and recipe.get("quests") == []
-		if recipe.get("npcs") != preload("res://scripts/people.gd").ROLES or recipe.get("quests") != ["wolf-bounty","satchel","patrol"]:
+		var expected := ["wolf-bounty","satchel","patrol"]
+		if version == "frontier-v5":
+			expected.append("lamp-wick")
+		if recipe.get("npcs") != preload("res://scripts/people.gd").ROLES or recipe.get("quests") != expected:
 			return false
 		for lots in [["house-0","house-1","house-2"],["house-0","house-3"],["house-0","house-1","house-3","house-4"]]:
 			if seen.has_all(["bank","mira","fang"] + lots) and seen.size() == lots.size()+3:

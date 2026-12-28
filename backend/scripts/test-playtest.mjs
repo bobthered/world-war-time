@@ -112,6 +112,7 @@ try {
 	assert.ok(requests.includes('api/assets/bank/1'));
 	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
 	assert.equal(requests.filter(p => p === 'api/assets/wildlife/1').length,1);
+	assert.equal(requests.filter(p => p === 'api/assets/regions/1').length,1);
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();
@@ -156,6 +157,21 @@ try {
 	await tap('confirm');
 	await page.waitForTimeout(350);
 	await shot('bag');
+	await tap('skills');
+	await mode('skills');
+	await canvasTap(235,193);
+	await tap('confirm');
+	await shot('skills');
+	await tap('back');
+	await mode('bag');
+	await tap('recipes');
+	await mode('recipes');
+	await tap('down');
+	await tap('confirm');
+	await shot('recipes');
+	await tap('back');
+	await mode('bag');
+	console.log('PASS: Skills and Recipes touch selection and return to bag');
 	await tap('title');
 	await mode('title');
 	await page.waitForTimeout(2100);

@@ -4,7 +4,9 @@ extends RefCounted
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 4
+const VERSION := 5
+const Training := preload("res://scripts/training.gd")
+var training := Training.new()
 const Inventory := preload("res://scripts/inventory.gd")
 const Story := preload("res://scripts/story.gd")
 const RANKS := ["Common", "Tempered", "Sunforged"]
@@ -37,21 +39,95 @@ var yaw := PI / 4
 
 
 func max_health() -> int:
-	return 90 + level * 10
+	return 90 + level * 10 + training.bonus(2)
 
 
 func max_stamina() -> int:
-	return 95 + level * 5 + (40 if style == 3 else 0)
+	return 95 + level * 5 + training.bonus(3) + (40 if style == 3 else 0)
 
 
 func power() -> int:
 	var item := inventory.held()
-	var base: int = item.damage + maxi(0, level - 1) * 3 + [0, 7, 18][item.rank]
+	var base: int = training.bonus(0) + item.damage + maxi(0, level - 1) * 3 + [0, 7, 18][item.rank]
 	return roundi(base * 1.2) if style == 1 else base
 
 
 func defense() -> int:
-	return maxi(0, level - 1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
+	return training.bonus(1) + maxi(0, level - 1) + (5 if armored else 0) + (9 if reinforced else 0) + (8 if style == 2 else 0) + inventory.shield_defense()
+
+
+func learn(row: int, col: int) -> String:
+	var old_hp := max_health()
+	var old_energy := max_stamina()
+	var message := training.spend(level,row,col)
+	health += max_health()-old_hp
+	stamina += max_stamina()-old_energy
+	return message
+
+
+func restore_stamina(amount: float) -> void:
+	stamina = minf(max_stamina(),stamina+amount)
+
+
+func consume(kind: String) -> String:
+	var weapon_item := inventory.held()
+	if bag.get(kind,0) < 1:
+		return "No " + kind.to_lower() + " in bag."
+	match kind:
+		"Berries","Tonic":
+			if stamina >= max_stamina():
+				return "Full stamina."
+			restore_stamina(55 if kind == "Berries" else max_stamina())
+		"Herbs","Bandage":
+			if health >= max_health():
+				return "Full health."
+			var heal := 55 if training.learned(Training.AID) else 35
+			health = mini(max_health(),health + (80 if kind == "Bandage" else heal))
+		"Repair kit":
+			if weapon < 0 or weapon_item.durability >= Inventory.DURABILITY[weapon_item.kind]:
+				return "Equip a worn weapon first."
+			weapon_item.durability = mini(Inventory.DURABILITY[weapon_item.kind],weapon_item.durability+40)
+		_: return Inventory.USES.get(kind,"Visit a bank to store this item.")
+	pay({kind:1})
+	return "Used " + kind.to_lower() + "."
+
+
+const RECIPES := [
+	["Shell vest", {"Wood":3,"Shells":2}, "Equip armor for +5 defense."],
+	["Bandage", {"Herbs":1,"Flax":1}, "Use from your bag to heal 80 HP."],
+	["Tonic", {"Berries":2,"Salt":1}, "Use from your bag to refill stamina."],
+	["Repair kit", {"Iron":1,"Flax":1,"Resin":1}, "Restore 40 durability on the equipped weapon."],
+	["Hone edge", {"Iron":2,"Quartz":1}, "Add 6 damage to this weapon once."],
+	["Awaken", {"Moonstone":1,"Quartz":1}, "Give a plain weapon an elemental effect."],
+	["Lamp wick", {"Flax":2,"Resin":1}, "Deliver to the lamplighter in town."]
+]
+
+
+func craft(index: int) -> String:
+	if index < 0 or index >= RECIPES.size():
+		return "Choose a recipe."
+	if index == 0 and armored:
+		return "Vest equipped. Reinforce it at a shop."
+	if index in [4,5]:
+		if weapon < 0:
+			return "Equip a weapon first."
+		if index == 4 and inventory.held().get("honed",false):
+			return "This weapon is already honed."
+		if index == 5 and inventory.held().get("element",""):
+			return "This weapon already has an element."
+	var name: String = RECIPES[index][0]
+	var output := {name:1} if index in [1,2,3,6] else {}
+	if not inventory.exchange(RECIPES[index][1],output):
+		return "Check the ingredients and free bag space."
+	match index:
+		0: armored = true
+		4:
+			inventory.held().damage += 6
+			inventory.held().honed = true
+		5:
+			inventory.held().element = Inventory.ELEMENTS[1+posmod(inventory.held().ms,3)]
+			return "Awakened " + inventory.held().element + "."
+	return name + " complete."
 
 
 func change_style() -> String:
@@ -64,7 +140,9 @@ func change_style() -> String:
 
 func gear() -> String:
 	var item := inventory.held()
-	return RANKS[item.rank] + " " + item.kind if weapon >= 0 else "Fists"
+	if weapon < 0:
+		return "Fists"
+	return (RANKS[item.rank] if item.rank else Inventory.rarity(item)) + " " + item.kind
 
 
 func pay(cost: Dictionary) -> bool:
@@ -124,6 +202,7 @@ func restart_life() -> void:
 	inventory = Inventory.new(false)
 	inventory.vault = bank
 	story = Story.new()
+	training = Training.new()
 	level = STARTING_LEVEL
 	xp = 0
 	style = 0
@@ -155,7 +234,7 @@ func experience(items: Dictionary, amount: int, drop := {}) -> String:
 	for item in items:
 		parts.append("+%d %s" % [items[item], item])
 	if not drop.is_empty():
-		parts.append("+" + RANKS[drop.rank] + " " + drop.kind)
+		parts.append("+" + Inventory.rarity(drop) + " " + drop.kind)
 	xp += amount
 	if amount > 0:
 		parts.append("+%d XP" % amount)
@@ -164,7 +243,7 @@ func experience(items: Dictionary, amount: int, drop := {}) -> String:
 		level += 1
 		health = max_health()
 		stamina = max_stamina()
-		parts.append("Level %d!" % level)
+		parts.append("Lv %d • +1 stat, +1 skill" % level)
 	return "   ".join(parts)
 
 
@@ -191,7 +270,7 @@ func _read(number: int) -> Dictionary:
 		if not data.changes is Dictionary or not data.get("reinforced", false) is bool:
 			continue
 		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, 1000000) \
-				or not Inventory._integer(data.health, 1, 10000000):
+				or not Inventory._integer(data.health, 1, 30000000):
 			continue
 		var storage := Inventory.new()
 		if not storage.restore(data):
@@ -201,6 +280,10 @@ func _read(number: int) -> Dictionary:
 			data.level = STARTING_LEVEL
 			data.health += 10
 			data.stamina += 5
+		var progress := Training.new()
+		if data.version >= 5 and not progress.restore(data.get("training"),int(data.level)):
+			continue
+		data.training = progress
 		data.storage = storage
 		var history := Story.new()
 		if not history.restore(data.get("story", {})):
@@ -240,6 +323,7 @@ func open(directory: String, number: int) -> bool:
 	yaw = data.yaw
 	hour = data.hour
 	inventory = data.storage
+	training = data.training
 	story = data.history
 	reinforced = data.get("reinforced", false)
 	style = int(data.get("style", 0))
@@ -259,6 +343,7 @@ func save() -> bool:
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
 		"story": story.snapshot(),
+		"training": {"stats":training.stats, "paths":training.paths},
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "changes": changes,
 		"equipped": inventory.equipped, "pack": Inventory.snapshot(inventory.pack),

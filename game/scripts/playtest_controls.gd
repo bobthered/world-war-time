@@ -1,7 +1,7 @@
 extends Node
 ## The web shell owns pointers outside the native viewport. The game owns all actions.
 const KEYS := {
-	"bag": KEY_I, "map": KEY_M, "journal": KEY_L, "swap": KEY_Q, "heal": KEY_H,
+	"skills": KEY_P, "recipes": KEY_R, "berry": KEY_V, "bag": KEY_I, "map": KEY_M, "journal": KEY_L, "swap": KEY_Q, "heal": KEY_H,
 	"back": KEY_ESCAPE, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
 	"title": KEY_T, "craft": KEY_C, "style": KEY_B, "retry": KEY_R,
 	"one": KEY_1, "two": KEY_2, "three": KEY_3, "four": KEY_4,
@@ -50,7 +50,7 @@ func _process(_delta: float) -> void:
 		elif scene.atlas.visible:
 			next = "map"
 		elif scene.hud.menu:
-			next = "bank" if scene.hud.banking else "bag"
+			next = scene.hud.page if scene.hud.page else ("bank" if scene.hud.banking else "bag")
 		elif scene.hud.shop:
 			next = "counter" if scene.hud.service else "shop"
 		elif not scene.started:
@@ -131,6 +131,9 @@ func _tap(point: Vector2) -> void:
 	if Rect2(450,35,140,56 if hud.shop else 33).has_point(point):
 		_press(KEY_ESCAPE)
 		return
+	if hud.page:
+		hud.page_tap(point)
+		return
 	if hud.service:
 		if Rect2(60,113,200,200).has_point(point):
 			hud.cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
@@ -144,6 +147,9 @@ func _tap(point: Vector2) -> void:
 			_press(KEY_2 + floori((point.y - 232) / 32))
 		elif Rect2(74,334,492,37).has_point(point):
 			_press(KEY_5 if point.x < 324 else KEY_6)
+		return
+	if not hud.banking and Rect2(60,386,518,29).has_point(point):
+		_press(KEY_P if point.x < 330 else KEY_R)
 		return
 	if not hud.banking and Rect2(273,231,305,69).has_point(point):
 		_press(KEY_1 + floori((point.y - 231) / 23))

@@ -192,7 +192,7 @@ func _journal() -> void:
 			_line(205,goal.detail,PAPER,16)
 			if task:
 				var pay := Errands.reward(entry.job,int(data.changes[id]))
-				_line(275,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if entry.job else ""),SOFT)
+				_line(275,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if entry.job == 1 else ""),SOFT)
 			else:
 				var chapter: String = ["Three bells mean ceasefire. The Hound stole the third. At dawn the dead march back to the guns.",
 					"The bell rang. The white flags burned before either army saw them. Follow the ash to the Regent.",
@@ -314,6 +314,6 @@ func _draw() -> void:
 			_line(289,"Enter    Cross the threshold",GOLD,18)
 		else:
 			_line(289,"Sealed",GOLD,18)
-		var warning: String = "Dodge the two rushes and the leap. Strike when OPEN appears." if tier == 1 else boss.warning
+		var warning: String = "Dodge the two rushes and the leap. Strike on the mint ring." if tier == 1 else boss.warning
 		_line(351,note if note else warning,SOFT,13)
 	_line(405,"Back    Return" if PlaytestControls.touch else "Esc    Return",SOFT,13)

@@ -12,9 +12,11 @@
 		title: [[], ['up', 'confirm', 'down', 'back']],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],
-		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'guard', 'roll', 'attack']],
-		offline: [['bag', 'map', 'retry', 'stick'], ['swap', 'heal', 'guard', 'roll', 'attack']],
-		bag: [['craft', 'style', 'swap', 'heal', 'title'], ['up', 'left', 'right', 'down', 'confirm', 'drop', 'back']],
+		play: [['bag', 'map', 'journal', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
+		offline: [['bag', 'map', 'retry', 'stick'], ['swap', 'heal', 'berry', 'guard', 'roll', 'attack']],
+		skills: [['left','right'], ['up','confirm','down','back']],
+		recipes: [[], ['up','confirm','down','back']],
+		bag: [['skills','recipes','craft', 'style', 'swap', 'heal', 'title'], ['up', 'left', 'right', 'down', 'confirm', 'drop', 'back']],
 		bank: [['tab'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		map: [['minus', 'plus'], ['center', 'back']],
 		shop: [['journal','sell','repair'], ['one', 'two', 'three', 'four', 'back']],
@@ -217,6 +219,8 @@
 			node.innerHTML = '<span id="knob"></span>';
 		} else {
 			const label = action === 'confirm' && mode === 'bag' ? 'Equip / use'
+				: action === 'confirm' && mode === 'skills' ? 'Spend'
+				: action === 'confirm' && mode === 'recipes' ? 'Make'
 				: action === 'confirm' && mode === 'bank' ? 'Move'
 				: action === 'confirm' && mode === 'gate' ? 'Enter'
 				: action === 'confirm' && mode === 'counter' ? 'Confirm'
@@ -288,7 +292,7 @@
 		}
 	};
 	if (touch) canvas.addEventListener('pointerdown', event => {
-		if (!['title','bag','bank','shop','counter','talk'].includes(mode) || !event.isPrimary) return;
+		if (!['title','bag','bank','shop','counter','talk','skills','recipes'].includes(mode) || !event.isPrimary) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
 		send('tap', (event.clientX - rect.left) * 640 / rect.width,

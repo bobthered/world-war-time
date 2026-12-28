@@ -61,13 +61,15 @@ const bank = published('bank', 1, 'glb', '28c4e6e13b228fe269ae267797fea337475df9
 const dais = published('sun-dais', 1, 'glb', '2005dcd2799ecb03adc2fb24b6815ce7d8e200dc3e21c9bc1be03dc7789cf0c1');
 const enemies = published('enemies', 1, 'json', '98083bbb8cbf07c13dd7eeb58b34397bc84c3c911463efc75f9491087aa39b5b');
 const wildlife = published('wildlife', 1, 'json', 'd3198bbabfede85da58554217ae6f28686bc1b9073f8f04f02739cb757a4d591');
-export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais]);
+const regions = published('regions', 1, 'json', 'ad7eeb72c424c2674194749c9e44cc89a2ba1b53c4171bddcdfd9869b789b103');
+export const assets = catalog([{ manifest: markerAsset, bytes: markerBytes }, biomes, bank, enemies, wildlife, dais, regions]);
 
-export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true): AssetRef[] {
+export function frontierAssets(rare: boolean, includeEnemies = true, wild = false, town = true, withRegions = false): AssetRef[] {
 	const entries = [biomes];
 	if (town) entries.push(bank);
 	if (includeEnemies) entries.push(enemies);
 	if (wild) entries.push(wildlife);
 	if (rare) entries.push(dais);
+	if (withRegions) entries.push(regions);
 	return [assetReference, ...entries.map(({ manifest: { id, revision, sha256 } }) => ({ id, revision, sha256 }))];
 }

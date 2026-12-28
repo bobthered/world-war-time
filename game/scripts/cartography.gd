@@ -9,6 +9,7 @@ const SIDE := SIZE / STEP
 const ENCODED_SIZE := ((SIDE * SIDE + 2) / 3) * 4
 const RADIUS := 26
 enum { UNKNOWN, MEADOW, FOREST, HEATH, WATER, TRAIL, HOUSE, SHRINE, ARCH, FEN }
+const LAND := 10 # 10–73 encode the eight families and their eight palettes.
 var tiles := {}
 var sectors := {}
 var last_cell: Vector2i
@@ -38,7 +39,7 @@ static func valid(data: Variant) -> bool:
 		if cells.size() != SIDE * SIDE:
 			return false
 		for cell in cells:
-			if cell > FEN:
+			if cell >= LAND+64:
 				return false
 	return true
 
@@ -94,12 +95,7 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 		return TRAIL
 	if chunk.lane(p):
 		return TRAIL
-	var s := chunk.field.at(local.x, local.y)
-	if Chunk.Terrain.is_fen(s):
-		return FEN
-	if s.z > maxf(s.x, s.y):
-		return HEATH
-	return FOREST if s.y > s.x else MEADOW
+	return LAND + chunk.field.regions.code_at(local)
 
 
 func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dictionary) -> bool:
