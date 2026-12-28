@@ -26,6 +26,14 @@ var wolf := false
 var level := 1
 var charge := 0.0
 var phase := 0.0
+var pose := preload("res://scripts/animal_pose.gd").new()
+var patrol := RandomNumberGenerator.new()
+var waypoint := Vector3.ZERO
+var rest := 0.0
+var flank_side := 1.0
+var burst := 0.0
+var heading := Vector3.ZERO
+var lane: MeshInstance3D
 var cooldown := 0.0
 var windup := 0.0
 var stagger := 0.0
@@ -93,6 +101,10 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	health = max_hp
 	position = start
 	home = start
+	waypoint = start
+	patrol.seed = key.hash()
+	flank_side = -1.0 if patrol.randf() < 0.5 else 1.0
+	rest = patrol.randf_range(0.05,0.9)
 	motion_mode = MOTION_MODE_FLOATING
 	collision_layer = 2
 	collision_mask = 1
@@ -116,6 +128,7 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, is_w
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = paint
 	add_child(body)
+	pose.bind(body)
 	var shape := CollisionShape3D.new()
 	shape.shape = SphereShape3D.new()
 	shape.shape.radius = 0.68
@@ -260,6 +273,8 @@ func _expose(seconds: float) -> void:
 	cooldown = seconds
 	punished = 0
 	body.position.y = 0
+	if lane:
+		lane.hide()
 	if marker:
 		marker.hide()
 
@@ -311,6 +326,8 @@ func _die(away: Vector3) -> void:
 	velocity = Vector3.ZERO
 	bar.hide()
 	signal_ring.hide()
+	if lane:
+		lane.hide()
 	if marker:
 		marker.hide()
 	for shard in shards:
@@ -351,9 +368,33 @@ func _mark(radius: float) -> void:
 	marker.scale = Vector3(radius,0.8,radius) / scale.x
 
 
+func _animal() -> bool:
+	return not tough and moves.is_empty() and behavior in ["bite","charge"]
+
+
+# Show where the wolf has committed. The lane stays fixed while the player dodges.
+func _show_lane() -> void:
+	if not lane:
+		lane = MeshInstance3D.new()
+		lane.mesh = BoxMesh.new()
+		lane.material_override = ring_paint
+		add_child(lane)
+	var length := 17.0*duration
+	lane.position = aim*length*0.5 + Vector3.UP*0.15
+	lane.rotation.y = atan2(aim.x,aim.z)
+	lane.scale = Vector3(0.19,0.08,length)
+	lane.show()
+
+
 func _windup(to_player: Vector3, world: Node3D) -> void:
 	var sequence: Array = moves if moves else CHAINS[pattern]
 	move = sequence[index] if index < sequence.size() else ("rush" if wolf else "dive")
+	if _animal() and cycle%2 == 1:
+		# The return pass becomes a pounce. Beetles reverse the bite/leap order.
+		if wolf and index == 2:
+			move = "jump"
+		elif not wolf:
+			move = "jump" if index == 0 else "snap"
 	aim = to_player.normalized() if to_player.length() > 0.01 else Vector3.FORWARD
 	landed = false
 	body.rotation.y = atan2(aim.x,aim.z)
@@ -375,6 +416,9 @@ func _windup(to_player: Vector3, world: Node3D) -> void:
 		"rush":
 			if tough:
 				duration = clampf((to_player.length()+2.3)/23.0,0.22,1.22)
+			elif _animal():
+				duration = clampf((to_player.length()+2.1)/17.0,0.25,0.55)
+				_show_lane()
 		"jump","burrow","dive":
 			windup = maxf(windup,0.44 if move == "jump" else 0.59)
 			var limit := 28.0 if warden else 11.0
@@ -409,6 +453,8 @@ func signature_hit(target: CharacterBody3D, direction: Vector3) -> void:
 
 func _finish() -> void:
 	signature.clear()
+	if lane:
+		lane.hide()
 	if marker:
 		marker.hide()
 	body.position.y = 0
@@ -442,7 +488,7 @@ func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
 				body.position.y = 4.3*(1.0-fraction*fraction)
 			else:
 				body.position.y = -1.8 if fraction < 0.78 else -1.8*(1.0-fraction)/0.22
-			hit = fraction == 1.0 and (offset-velocity*delta).length() <= impact_radius()
+
 		_:
 			if move == signature_name:
 				signature.tick(delta,self,world)
@@ -452,12 +498,48 @@ func _perform(delta: float, world: Node3D, offset: Vector3) -> void:
 	if hit and not landed and world.clear_path(global_position,target.global_position):
 		landed = true
 		var direction := offset.normalized() if distance > 0.01 else aim
-		if move in ["jump","burrow","dive"]:
-			target.hit(attack,direction,null,true)
-		else:
-			target.hit(attack,direction,self)
-	if charge == 0 and not opening():
+		target.hit(attack,direction,self)
+	if charge == 0 and not opening() and move not in ["jump","burrow","dive"]:
 		_finish()
+
+
+func _land(world: Node3D) -> void:
+	# Resolve the impact at the accepted position after collisions and water checks.
+	var offset: Vector3 = world.player.global_position-global_position
+	offset.y = 0
+	if offset.length() <= impact_radius() and world.clear_path(global_position,world.player.global_position):
+		world.player.hit(attack,offset.normalized() if offset else aim,null,true)
+	_finish()
+
+
+func _patrol(delta: float, homeward: Vector3) -> Vector3:
+	if homeward.length() > 5:
+		waypoint = home
+		rest = 0
+	if rest > 0:
+		rest -= delta
+		if rest <= 0:
+			var reach := patrol.randf_range(2.4,4.8) if wolf else patrol.randf_range(0.9,2.6)
+			waypoint = home + Vector3.RIGHT.rotated(Vector3.UP,patrol.randf()*TAU)*reach
+		return Vector3.ZERO
+	var path := waypoint-position
+	path.y = 0
+	if path.length() < 0.18:
+		rest = patrol.randf_range(0.45,1.7)
+		return Vector3.ZERO
+	return path.limit_length(speed*0.66)
+
+
+func _pursue(delta: float, offset: Vector3) -> Vector3:
+	# Flank in straight runs. Each scuttle locks its direction and has a short pause.
+	burst -= delta
+	if burst <= 0:
+		heading = offset.normalized().rotated(Vector3.UP,flank_side*(0.55 if wolf else 0.72))
+		flank_side *= -1
+		burst = 0.44 if wolf else 0.34
+	if not wolf and burst < 0.09:
+		return Vector3.ZERO
+	return heading*speed*(1.85 if wolf else 2.45)
 
 
 func tick(delta: float, world: Node3D) -> void:
@@ -485,6 +567,9 @@ func tick(delta: float, world: Node3D) -> void:
 			_expose(0)
 			stagger = 0
 			alerted = false
+			waypoint = home
+			rest = 0
+			burst = 0
 	elif distance < notice and homeward.length() < 14:
 		alerted = true
 	bar.visible = alerted
@@ -502,32 +587,38 @@ func tick(delta: float, world: Node3D) -> void:
 		elif move == "burrow":
 			body.position.y = maxf(-1.8,body.position.y-delta*8)
 		if windup == 0:
+			if lane:
+				lane.hide()
 			charge = duration
 	elif cooldown > 0:
 		if pattern == "volley" and distance < 4.0:
 			velocity = -offset.normalized()*speed
 	elif alerted:
 		var range_limit := 10.0 if behavior in ["volley","swoop","ambush","bound"] else (6.5 if wolf else 2.0)
+		if _animal() and not wolf and cycle%2 == 1:
+			range_limit = 5.0
 		if moves:
 			range_limit = {"snap":2.25,"rush":7.6}.get(moves[0],9.5)
 		var approach := index == 1 and signature_name in ["shell","wheel","cleave","burst"] and distance > 3.65
 		if not approach and (tough or index > 0 or distance <= range_limit):
 			_windup(offset,world)
+			burst = 0
+		elif _animal():
+			velocity = _pursue(delta,offset)
 		else:
 			var flank := offset.normalized().rotated(Vector3.UP, sin(phase*6)*0.4)
 			velocity = flank * (speed * 1.75)
 	else:
-		var route := Vector3(1.6*sin(phase*0.6),0,1.2*cos(phase*0.6))
-		velocity = (homeward+route).limit_length(3.6)
+		velocity = _patrol(delta,homeward)
 	if velocity.length_squared() > 0.01 and stagger == 0:
-		body.rotation.y = atan2(velocity.x,velocity.z)
+		var facing := atan2(velocity.x,velocity.z)
+		body.rotation.y = facing if charge > 0 else lerp_angle(body.rotation.y,facing,minf(1,delta*15))
 	if hovering and windup == 0 and charge == 0:
 		body.position.y = sin(phase*4)*0.14
 	body.scale.y = 0.68 if windup > 0 else 1.0 + 0.06*sin(phase*5)
 	body.rotation.z = sin(phase*52)*0.12 if windup > 0 else 0.0
 	for wing in wings:
 		wing.rotation.z = signf(wing.position.x)*sin(phase*30)*0.65
-	_signal()
 	if chilled > 0 and not tough and charge == 0:
 		velocity *= 0.52
 	var previous := global_position
@@ -537,5 +628,12 @@ func tick(delta: float, world: Node3D) -> void:
 		global_position = previous
 	else:
 		global_position.y = height
+	var travel := Vector2(global_position.x-previous.x,global_position.z-previous.z).length()
+	if not alerted and velocity.length_squared() > 0.1 and travel < delta*0.08:
+		rest = 0.25
+	if move in ["jump","burrow","dive"] and windup == 0 and charge == 0:
+		_land(world)
+	_signal()
+	pose.animate(delta,travel,phase,move,windup > 0,alerted)
 	if marker and marker.visible:
 		marker.position = (destination-position+Vector3.UP*0.18)/scale.x

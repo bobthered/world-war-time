@@ -70,6 +70,21 @@ func run() -> void:
 	title.settings_file = folder.path_join("display.cfg")
 	root.add_child(title)
 	current_scene = title
+	press(KEY_F11)
+	await process_frame
+	var stored := ConfigFile.new()
+	check(title.screen == "splash" and stored.load(title.settings_file) == OK and stored.get_value("display","fullscreen",false),
+		"F11 must toggle and save fullscreen without dismissing the splash")
+	var shortcut := InputEventKey.new()
+	shortcut.keycode = KEY_ENTER
+	shortcut.alt_pressed = true
+	shortcut.pressed = true
+	root.push_input(shortcut)
+	shortcut.pressed = false
+	root.push_input(shortcut)
+	await process_frame
+	check(title.screen == "splash" and not title.config.get_value("display","fullscreen",true),
+		"Alt+Enter must return to the window without selecting a menu item")
 	press(KEY_SPACE)
 	await capture("title-full")
 	check(title.last_slot == 1 and title.slots[2] == "Unreadable save","Slot list")

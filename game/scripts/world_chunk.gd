@@ -55,23 +55,12 @@ var town := true
 var gate: Node3D
 var modern := false
 var regional := false
-# Earlier recipes can use the bundled starter animals without a new download.
-const STARTER := {
-	"jack":{"model":"jack","behavior":"bound","biome":"meadow","name":"Sunjack","notice":13,"speed":4.3},
-	"hart":{"model":"hart","behavior":"gore","biome":"forest","name":"Thornhart","notice":13,"speed":4.2},
-	"kite":{"model":"kite","behavior":"swoop","biome":"heath","name":"Glass kite","notice":14,"speed":4.7},
-	"toad":{"model":"toad","behavior":"ambush","biome":"fen","name":"Miretoad","notice":12,"speed":3.4}
-}
-var assets: Dictionary
-var waiting_pack := ""
-var wildlife := STARTER
 var dais: Mesh
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
 		history: Dictionary, neighborhood := {}, materials := {}) -> void:
-	assets = content
 	palettes = materials
 	nearby = neighborhood
 	changes = history
@@ -103,8 +92,6 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground = ground.duplicate()
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
-		if modern:
-			wildlife = content.wildlife
 		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
 			roster = content.enemies
 		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
@@ -500,26 +487,16 @@ func _wildlife() -> void:
 	var id: String = prefix + ("wolf" if predator else kind)
 	if water(base+p):
 		return
-	if area == Vector2i.ZERO and (base+p).length() <= 40:
-		_enemy(p,id,kind)
-		return
-	var family := field.regions.habitat(p)
-	var bank := "fauna-"+family
-	if assets.has("bestiary") and assets.has(bank):
-		# Mixing the seed prevents rows of coordinates from sharing low hash bits.
-		var selector := RandomNumberGenerator.new()
-		selector.seed = (sector_seed+prefix+"/species").hash()
-		var profile := species_at(assets,family,selector.randi())
-		_enemy(p,id,profile.model,profile)
-	else:
-		waiting_pack = bank
-		# A previously cached sector can still be played before its first pack download.
-		var fallback: Dictionary = {"meadow":"jack","forest":"hart","desert":"kite","ice":"rime",
-			"marsh":"toad","lava":"ember","rocky":"fang"}
-		if fallback.has(family) and (fallback[family] != "rime" or roster.has("rime")):
-			_enemy(p,id,fallback[family])
+	# Keep existing nest and loot keys, even when a retired species occupied the site.
+	var roaming := (base+p).length() > 40
+	var family := field.regions.habitat(p) if roaming else ""
+	var selection := RandomNumberGenerator.new()
+	selection.seed = (sector_seed+prefix+"/hunt").hash()
+	var hunt := roaming and selection.randf() < (0.60 if family in ["forest","ice","rocky"] else 0.32)
+	_enemy(p,id,"fang" if hunt else "ember",family)
 
 
+# Used by the archived catalog checks, independent of live spawns.
 static func species_at(content: Dictionary, family: String, roll: int) -> Dictionary:
 	var group: Array = content.bestiary[family]
 	var profile: Dictionary = group[posmod(roll,group.size())].duplicate()
@@ -528,8 +505,8 @@ static func species_at(content: Dictionary, family: String, roll: int) -> Dictio
 	return profile
 
 
-func _enemy(p: Vector2, id: String, kind: String, profile := {}) -> void:
-	var fanged: bool = profile.get("fanged",kind in ["fang","hart"])
+func _enemy(p: Vector2, id: String, kind: String, family := "") -> void:
+	var fanged := kind == "fang"
 	if changes.has(id + "/unclaimed"):
 		loot_chest(p, id, changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang")))
 	elif not changes.has(id):
@@ -542,7 +519,8 @@ func _enemy(p: Vector2, id: String, kind: String, profile := {}) -> void:
 			return
 		var foe := Beetle.new()
 		var level := int(nearby[owner].difficulty.level) if nearby.has(owner) else danger
-		foe.setup(id, point, shell, level, fanged, profile if profile else roster.get(kind,wildlife.get(kind,{})))
+		foe.setup(id, point, shell, level, fanged, roster.get(kind,{}))
+		foe.habitat = family
 		add_child(foe)
 
 

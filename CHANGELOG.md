@@ -4,6 +4,14 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ## Unreleased
 
+### 2026-12-28
+
+#### Added
+
+- Added fullscreen controls, a Shift sprint toggle, and a timed slash, thrust and spin with on-screen cues. Right click still guards.
+- Rebuilt the beetle and wolf in Blender with moving legs and distinct attack patterns. Limited ordinary encounters to this pair while preserving quest fights, wardens, saved nest keys and archived content.
+- Updated the phone playtest to check fullscreen, asset requests and save deletion across reloads. It now uses an available loopback port alongside a live tunnel.
+
 ### 2026-12-27
 
 #### Added

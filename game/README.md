@@ -12,9 +12,9 @@ Tap the title screen to start the music. Music changes overlap for 1.65 seconds 
 
 The town theme gives way to exploration music outside the village. Alerted enemies bring in battle music, with a short delay before it fades back. The first four wardens each have an original theme. Later tiers combine parts of those recordings in a sequence determined by the tier.
 
-Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. For a shortcut, use **Share → Add to Home Screen**. If offered, enable **Open as Web App**. Use the same launch method and address each time to keep your browser save available.
+Use the [home-network playtest host](../backend/README.md#home-network-playtest) on the development PC. Open the private link in Safari on the same Wi-Fi. Rotate to landscape and tap **New game** and an empty slot. Tap **Full screen** beside the title or map. Where Safari cannot expand the page, use **Share → Add to Home Screen**, enable **Open as Web App** if offered, and launch the icon. Use the same launch method and address each time to keep your browser save available.
 
-- Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Hold **Guard** to block or tap **Roll** to evade.
+- Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Tap once on each **NOW** prompt to chain a thrust and spin. Hold **Guard** to block or tap **Roll** to evade.
 - The main button changes to **Talk**, **Chop**, **Gather**, **Open** and other actions as you approach. An enemy in your swing takes priority. In a conversation, tap the reply you want or use the arrows and **Select**.
 - Touch a cell to select gear or use the side arrows. **Equip / use** activates it. At a bank, select a cell in either grid and tap **Move**. **Drop** asks for a second tap.
 - Open **Map** to drag the map or use the zoom and center buttons. **Journal** opens collected clues. Use the numbered buttons for shops and riddles.
@@ -58,9 +58,11 @@ Approach the red maple just above and left of the starting spot. Press **Q** to 
 
 | Input | Action |
 | --- | --- |
-| WASD or arrows, hold Shift | Walk or sprint |
+| F11 or Alt+Enter | Toggle fullscreen from any screen. The desktop game remembers the setting |
+| WASD or arrows | Move |
+| Shift | Toggle sprint. The HUD shows **Run ON** while enabled |
 | Space | Roll about 8 metres on open ground with brief damage immunity |
-| J or left click | Attack or perform the indicated action. Chain up to three strikes |
+| J or left click | Attack or perform the indicated action. Time follow-ups to the mint band |
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Cycle through weapons in the bag |
 | WASD or arrows in a grid | Select a cell |
@@ -112,11 +114,17 @@ Talk to Mira or another outfitter and choose **Show me your wares and bounties**
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf crouches, charges, sidesteps and charges again. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Follow the western road toward the pond. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
-Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Attack and roll inputs stay queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
+Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
-Tap **J** again within 0.45 seconds after each swing ends. The second and third hits deal 125% and 180% damage. Taking damage or changing weapons breaks the chain. Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
+### Timing a combo
+
+Land a **slash** with **J**, left click or the main touch button. Press again when the moving mark reaches the mint band and **NOW** lights up. The **thrust** has 32% more reach, a narrower arc and 125% damage. Wait for the second **NOW** to trigger the **spin**, which hits all around you for 180% damage. Walls still stop all three attacks.
+
+Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick change the rhythm. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
+
+Higher danger increases enemy health, damage, XP and coins, and shortens warnings.
 
 Return to Mira for 20 coins, a sunstone and 30 XP. Each village pays once per life. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Roaming wolves in new sectors provide additional fangs.
 
@@ -180,9 +188,12 @@ Each sector has one biome or a single split between two. A value of 1.25 means 7
 
 This test traced a synthetic loop through an older world. Both eastern sectors show desert. The return leg passes through rocky terrain before reaching meadow.
 
-The [illustrated field guide](BESTIARY.md) lists 256 roaming enemies, 32 per biome. Leave the starting village and follow a road to find them. They stay in their native habitat. The starter beetles, bounty wolf and quest encounters keep their fixed sites. On older saves, connect once to download the wildlife for nearby sectors. New sectors cache their required packs on discovery.
+Only two animals roam the current build. Both pause between patrol destinations. Roaming nests keep their biome, difficulty and saved loot. Wolves appear more often in forests, ice and rocky terrain. The stream and pond beetles, bounty wolf, quest fights and wardens retain their roles.
 
-Each species has a four-move sequence. Its second move is a signature attack. The ground rings show where it will hit. Dodge or step out before they flash, then watch for the follow-up. A turquoise ring around an enemy marks a chance to counterattack. For example, the Tomb spider dives, traps the ground in a web, burrows and snaps. Its gust can throw you back, so leave room behind you.
+- **Ember beetle** scuttles in bursts, opens its jaws to bite, then spreads its shell plates to leap. Get clear of the marked landing circle. Next time it leaps first.
+- **Wolf** runs across your approach. Dodge across the charge line or parry head-on. Watch for a second line or a landing circle after it sidesteps.
+
+The [archived field guide](BESTIARY.md) preserves the older roster. Play no longer requires those packs.
 
 ### The Stolen Hours
 
@@ -239,7 +250,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets.
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py

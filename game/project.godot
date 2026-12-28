@@ -44,6 +44,10 @@ guard={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":75), Object(InputEventMouseButton,"button_index":2)]
 }
+stick_sprint={
+"deadzone": 0.5,
+"events": []
+}
 sprint={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"keycode":4194325)]

@@ -193,11 +193,17 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	return seen.has_all(["gate", "mira", "fang"] + layout) and seen.size() == layout.size() + 3
 
 
+# Keep validating the original recipe and pinned asset identities. The active
+# pair uses bundled models and the enemies roster, even on pre-existing saves.
+static func _required(id: String) -> bool:
+	return id not in ["wildlife","bestiary"] and not id.begins_with("fauna-")
+
+
 func ready_at(point: Vector2i) -> bool:
 	if not recipes.has(point):
 		return false
 	for ref in recipes[point].assets:
-		if not content.has(ref.id):
+		if _required(ref.id) and not content.has(ref.id):
 			return false
 	return true
 
@@ -207,16 +213,8 @@ func _dependencies(center: Vector2i) -> Array:
 	for point in [center] + Discovery.missing(center, {}):
 		if recipes.has(point):
 			for ref in recipes[point].assets:
-				if not content.has(ref.id):
+				if _required(ref.id) and not content.has(ref.id):
 					needed[ref.id] = true
-	# Legacy recipes remain playable offline with their starter enemies. Upgrade
-	# only the habitats actually acquired, without modifying their asset lists.
-	for point in Discovery.missing(center,{}):
-		if recipes.has(point) and recipes[point].contentVersion != "frontier-v6":
-			var family: String = Content.Regions.TYPES[int(Content.Regions.value(recipes[point]))]
-			for id in ["bestiary","fauna-"+family]:
-				if not content.has(id):
-					needed[id] = true
 	return needed.keys()
 
 
@@ -229,21 +227,14 @@ func _restore_assets(center: Vector2i) -> void:
 				content[id] = value
 
 
-func _fetch_assets(center: Vector2i, upgrades := false) -> String:
+func _fetch_assets(center: Vector2i) -> String:
 	var failure := ""
-	var mandatory := {}
-	for recipe in recipes.values():
-		for ref in recipe.assets:
-			mandatory[ref.id] = true
 	for id in _dependencies(center):
-		if not mandatory.has(id) and not upgrades:
-			continue
 		downloading.emit(id)
 		var bytes: PackedByteArray = await api.get_asset_bytes(Content.url(id), Content.INDEX[id][1])
 		var value: Variant = Content.decode(id, bytes)
 		if value == null:
-			if mandatory.has(id):
-				failure = "Missing or damaged content • " + id
+			failure = "Missing or damaged content • " + id
 		elif not _write(asset_path(id), bytes):
 			failure = "Cannot save content • " + id
 		else:
@@ -318,4 +309,4 @@ func acquire(center: Vector2i, level := 1) -> String:
 				return "Cannot save sector %s." % point
 			recipes[point] = recipe
 	_restore_assets(center)
-	return await _fetch_assets(center,true)
+	return await _fetch_assets(center)

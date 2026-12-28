@@ -1,4 +1,6 @@
-# Field guide to the roaming enemies
+# Archived field guide
+
+The [current encounters](README.md#biomes-and-wildlife) use the wolf and Ember beetle. These plates document the previous catalog for asset review.
 
 Each of the eight habitats has 32 species. Read the plates from left to right, top to bottom. The tables list the moves in that order. The bold move is the species’ signature. Watch for the warning rings on the ground. Each circle flashes when it strikes. Get clear or time a roll through the impact. Guarding alone leaves you exposed to a signature.
 

@@ -192,12 +192,15 @@ func run(scene: World) -> bool:
 	check(game.journey.stamina == 56 and game.journey.bag.Berries == 1,"Quick stamina control")
 	_place(start)
 	game.journey.stamina = 100
-	Input.action_press("sprint")
+	await _action("sprint")
 	Input.action_press("move_up")
 	await _frames(21)
-	Input.action_release("sprint")
 	Input.action_release("move_up")
-	check(game.player.position.distance_to(start) > 2.1 and game.journey.stamina < 99, "Sprint")
+	check(game.player.auto_run and game.player.position.distance_to(start) > 2.1 and game.journey.stamina < 99, "Sprint after releasing Shift")
+	await _action("sprint")
+	check(not game.player.auto_run, "Second Shift didn't cancel sprint")
+	await _action("stick_sprint")
+	check(not game.player.auto_run, "Joystick sprint switched on automatic running")
 	await _action("roll")
 	game.player.hit(20, Vector3.RIGHT)
 	check(game.player.roll_time > 0 and game.journey.health == 100, "Dodge failed")
@@ -430,7 +433,17 @@ func _encounters(start: Vector3) -> bool:
 	await _frames(5)
 	await _action("roll")
 	await _frames(5)
-	check(game.player.roll_time > 0 and game.player.swing_time == 0, "Buffered roll did not cancel swing recovery")
+	check(game.player.roll_time > 0 and game.player.swing_time == 0 and game.player.chain_time == 0,
+		"Buffered roll did not cancel swing recovery")
+	game.player.stop_action()
+	game.journey.stamina = 100
+	check(game.player.swing(), "Opening swing failed")
+	await _action("attack")
+	check(game.player.combo == 1 and game.player.chain_time == 0, "Early mash queued a combo")
+	await _frames(24)
+	check(game.player.swing() and game.player.combo == 1, "Mash advanced the next swing")
+	await _frames(43)
+	check(not game.player.link_ready() and game.player.swing() and game.player.combo == 1, "Expired beat linked")
 	game.player.stop_action()
 	# Restore the pre-test state before gameplay save assertions.
 	_place(start)
@@ -501,7 +514,20 @@ func _hunt() -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
 		check(game.player.combo == i + 1, "Combo sequence reset")
-		await _frames(32)
+		var reach: float = game.player.reach_for(1)
+		check(is_equal_approx(game.player.attack_reach,reach*(1.32 if i == 1 else 1.0)), "Incorrect reach")
+		game.player.direction = Vector3.LEFT
+		check(game._can_hit(wolf) == (i == 2), "Only the spinning finisher can hit behind")
+		game.player.direction = Vector3.RIGHT
+		if i < 2:
+			for frame in 42:
+				if game.player.link_ready():
+					break
+				await _frames(1)
+			check(game.player.link_ready(), "Missing follow-up window")
+		else:
+			await _frames(28)
+			check(not game.player.link_ready(), "Finisher should end the chain")
 	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1
 		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
 	_place(stall)
@@ -948,6 +974,7 @@ func _patterns(hound: World.Beetle) -> void:
 	# beyond a roaming enemy's leash, without consuming the test save's life.
 	game.player.invulnerable = 80
 	hound.remove_from_group("enemies")
+	await _animals()
 	for pattern in ["cave","grove","lift","well","arch","hole","ashwing"]:
 		var enemy := World.Beetle.new()
 		var spawn := Vector3.LEFT * 10
@@ -976,6 +1003,49 @@ func _patterns(hound: World.Beetle) -> void:
 	hound.add_to_group("enemies")
 	game.player.invulnerable = 0
 	print("PASS: all six entrance patterns and Ashwing complete attack chains and expose a recovery window")
+
+
+func _animals() -> void:
+	# A stationary target in the empty arena should see two distinct combinations.
+	for wolf in [false,true]:
+		var enemy := World.Beetle.new()
+		var start := Vector3.LEFT*(9.2 if wolf else 6.8)
+		enemy.setup("animal",start,game.paint.duplicate(),1,wolf)
+		game.arena.add_child(enemy)
+		game.player.position = Vector3.ZERO
+		var expected := [["rush","step","rush"],["rush","step","jump"]] if wolf else [["snap","jump"],["jump","snap"]]
+		var moves := []
+		var stride := false
+		var sidestep := false
+		var spread := false
+		var last_cycle := 0
+		for frame in 580:
+			await _frames(1)
+			if enemy.cycle != last_cycle:
+				check(moves == expected[last_cycle] and enemy.opening(),"Wrong animal chain " + str(moves))
+				moves.clear()
+				last_cycle = enemy.cycle
+				if last_cycle >= 2:
+					break
+			if enemy.windup > 0 and enemy.index == moves.size():
+				moves.append(enemy.move)
+				if enemy.move == "rush":
+					check(enemy.lane.visible,"Wolf lost its charge line")
+			if enemy.move == "jump":
+				check(enemy.marker.visible,"Pounce has no landing circle")
+				if not wolf:
+					spread = spread or absf(enemy.pose.plates[0].rotation.z) > 0.4
+			if moves.is_empty() and enemy.cycle == 0:
+				sidestep = sidestep or absf(enemy.position.z)>0.5
+				if enemy.pose.legs.size() == (4 if wolf else 6):
+					var a: Vector3 = enemy.pose.legs[0].rotation
+					var b: Vector3 = enemy.pose.legs[3].rotation
+					stride = stride or (absf(a.x)>0.22 and is_equal_approx(a.x,b.x) if wolf else
+						absf(a.y)>0.2 and is_equal_approx(a.y,-b.y))
+		check(last_cycle == 2 and sidestep and stride and (wolf or spread),"Incomplete movement or gait for "+enemy.species)
+		enemy.queue_free()
+		await _frames(1)
+	print("PASS: wolf flank, charge and pounce, beetle zigzag, bite and leap, both walking cycles")
 
 
 func riddle() -> bool:

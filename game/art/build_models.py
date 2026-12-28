@@ -278,32 +278,43 @@ if "--wildlife" in sys.argv:
     runpy.run_path(str(Path(__file__).with_name("wildlife.py")), init_globals=globals())
     sys.exit(0)
 
-traveler()
-for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall)]:
-    reset()
-    mesh = Mesh()
-    draw(mesh,0,0)
-    mesh.build(name.title())
-    export(name)
+if "--duo" not in sys.argv:
+    traveler()
+    for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall)]:
+        reset()
+        mesh = Mesh()
+        draw(mesh,0,0)
+        mesh.build(name.title())
+        export(name)
 
 
 def wolf(m):
-    disk(m, 0, 0, .04, 1.1, 1.82, "242038")
+    disk(m, 0, 0, .025, .82, 1.48, "242038")
+    head = Mesh()
     for s in (-1, 1):
-        for y in (-.82, .68):
-            m.lathe(s*.43, y, [(.04,.18,.27), (.36,.13,.14), (1,.26,.32)], "433256", 5)
-            m.box(s*.43, y+.1, .04, .32, .5, .15, "262439")
-        m.gem(s*.29, .75, 1.28, .19, .24, .75, "433256", 4)
-        m.gem(s*.29, .92, 1.35, .12, .08, .52, "e57957", 4)
-    m.lathe(0, -1, [(.7,.18,.22), (1.1,.32,.36,0,-.67), (1.7,.08,.08,0,-1)], "f89f61", 5)
+        for i, y in enumerate((.68, -.82)):
+            leg = Mesh()
+            x = s*.43
+            knee = -.16 if not i else .19
+            leg.lathe(x, y, [(.08,.14,.16), (.38,.13,.14,0,-knee*.5),
+                              (.65,.21,.23,0,knee), (1.1,.26,.31)], "433256", 5)
+            leg.box(x, y+.1, .10, .36, .52, .21, "b36459")
+            leg.box(x, y+.26, .12, .34, .25, .17, "ffc47d")
+            leg.build("Leg%d" % (2*i+(s+1)//2), (x,y,.95))
+        head.gem(s*.29, .75, 1.28, .19, .24, .75, "433256", 4)
+        head.gem(s*.29, .92, 1.35, .12, .08, .52, "e57957", 4)
+    tail = Mesh()
+    tail.lathe(0, -1, [(.7,.18,.22), (1.1,.32,.36,0,-.67), (1.7,.08,.08,0,-1)], "f89f61", 5)
+    tail.build("Tail", (0,-1,.87))
     m.gem(0, -.15, .57, .65, 1.21, 1, "6c557f")
     m.gem(0, .55, .56, .75, .62, 1.18, "cf6657")
-    m.gem(0, .94, .93, .57, .63, .83, "494270")
-    m.gem(0, 1.45, .85, .37, .52, .42, "ffd89d")
-    m.box(0, 1.87, 1, .38, .2, .2, "211c36")
+    head.gem(0, .94, .93, .57, .63, .83, "494270")
+    head.gem(0, 1.45, .85, .37, .52, .42, "ffd89d")
+    head.box(0, 1.87, 1, .38, .2, .2, "211c36")
     for s in (-1, 1):
-        m.box(s*.27, 1.46, 1.33, .23, .12, .15, "ffea6a", False)
-        m.lathe(s*.24, 1.61, [(.69,.02,.02), (1,.1,.1)], "fff1cf", 4)
+        head.box(s*.27, 1.46, 1.33, .23, .12, .15, "ffea6a", False)
+        head.lathe(s*.24, 1.61, [(.69,.02,.02), (1,.1,.1)], "fff1cf", 4)
+    head.build("Head", (0,.61,1.16))
 
 
 def merchant(m):
@@ -342,11 +353,12 @@ def relic(m):
         m.gem(s*.84, 0, 1.92, .12, .12, .46, "ffdd64", 4, False)
 
 
-reset()
-ground = Mesh()
-terrain(ground)
-ground.build("Glade")
-export("glade")
+if "--duo" not in sys.argv:
+    reset()
+    ground = Mesh()
+    terrain(ground)
+    ground.build("Glade")
+    export("glade")
 
 
 def cottage(m):
@@ -410,15 +422,23 @@ def arch(m):
 
 
 def beetle(m):
-    disk(m,0,0,.07,1.27,.94,"201c38")
+    disk(m,0,0,.025,1.08,.82,"201c38")
     for s in (-1,1):
         for i in (-1,0,1):
-            m.lathe(0,.52*i,[(.04,.1,.14,s*1.1,.2*i),(.57,.19,.15,s*.93,.12*i),
+            leg = Mesh()
+            leg.lathe(0,.52*i,[(.04,.11,.15,s*1.21,.25*i),(.61,.19,.15,s*.97,.12*i),
                               (.42,.22,.2,s*.4,0)],"442745",5)
-        m.gem(.39*s,-.14,.37,.59,1,.98,"b02458")
-        m.gem(.45*s,-.2,1.05,.26,.55,.38,"f55a47")
-        m.lathe(.61*s,.6,[(.4,.16,.23),(.78,.18,.22,.22*s,.38),
+            leg.gem(s*1.2,.77*i,.025,.16,.21,.18,"ff9560",5,False)
+            leg.build("Leg%d" % (2*(1-i)+(s+1)//2),(s*.42,.52*i,.42))
+        shell = Mesh()
+        shell.gem(.39*s,-.14,.37,.59,1,.98,"b02458")
+        shell.gem(.45*s,-.2,1.05,.26,.55,.38,"f55a47")
+        shell.build("Plate%d" % ((s+1)//2),(s*.09,-.07,1.13))
+        jaw = Mesh()
+        jaw.lathe(.61*s,.6,[(.4,.16,.23),(.78,.18,.22,.22*s,.38),
                            (1.35,.03,.04,.08*s,.6)],"fdab54",5)
+        jaw.build("Jaw%d" % ((s+1)//2),(.61*s,.6,.51))
+    m.gem(0,-.24,.23,.76,1.01,.72,"43224a")
     m.gem(0,.67,.26,.76,.53,.83,"2c2444")
     for s in (-1,1):
         m.box(.29*s,1.16,.62,.31,.09,.21,"ff6f36",False)
@@ -463,7 +483,21 @@ def herb(m):
     m.gem(.16,.09,.67,.11,.12,.22,"ffcf68",5,False)
 
 
-for name, draw in [("cottage",cottage),("arch",arch),("beetle",beetle),
+# Build the same two articulated models in both export modes.
+state = rng.getstate()
+for seed, name, draw in [(61,"wolf",wolf),(67,"beetle",beetle)]:
+    reset()
+    rng.seed(seed)
+    mesh = Mesh()
+    draw(mesh)
+    mesh.build(name.title())
+    export(name)
+rng.setstate(state)
+if "--duo" in sys.argv:
+    sys.exit(0)
+
+
+for name, draw in [("cottage",cottage),("arch",arch),
                    ("sword",lambda m: blade(m,False)),("axe",lambda m: blade(m,True)),
                    ("chest",chest),("stump",stump),("herb",herb)]:
     reset()
@@ -475,7 +509,7 @@ for name, draw in [("cottage",cottage),("arch",arch),("beetle",beetle),
 
 # Give each new model its own random stream so later additions cannot change
 # previously shipped geometry or vertex colors.
-for seed, name, draw in [(61, "wolf", wolf), (62, "merchant", merchant),
+for seed, name, draw in [(62, "merchant", merchant),
                          (63, "cypress", cypress), (64, "relic", relic)]:
     rng.seed(seed)
     reset()

@@ -4,6 +4,12 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ## Unreleased
 
+### 2026-12-28
+
+#### Added
+
+- Made the browser test host select an available loopback port and validate the resulting host and origin. Kept the regular playtest port unchanged. Added checks for fullscreen controls, the reduced enemy downloads and touch navigation through save deletion.
+
 ### 2026-12-27
 
 #### Added

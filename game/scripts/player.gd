@@ -31,6 +31,7 @@ var invulnerable := 0.0
 var recovery := 0.0
 var impulse := Vector3.ZERO
 var exhausted := false
+var auto_run := false
 var snared := 0.0
 var frost := 0.0
 var scorched := 0.0
@@ -43,7 +44,9 @@ var wait_for_release := false
 var parry_time := 0.0
 var guard_delay := 0.0
 var combo := 0
+const LINK_WINDOW := 0.20
 var chain_time := 0.0
+var chain_length := 0.0
 var swing_power := 0
 var slash := ImmediateMesh.new()
 var edge := StandardMaterial3D.new()
@@ -108,6 +111,7 @@ func stop_action() -> void:
 	invulnerable = 0
 	recovery = 0
 	exhausted = false
+	auto_run = false
 	snared = 0
 	frost = 0
 	scorched = 0
@@ -127,17 +131,40 @@ func swing_duration(item: Dictionary) -> float:
 	return item.ms * SWING_SCALE * (0.88 if journey.training.learned(Training.QUICK) else 1.0)/1000.0
 
 
+func link_ready() -> bool:
+	return swing_time <= 0 and chain_time > 0 and chain_time <= LINK_WINDOW and combo in [1,2]
+
+
+func next_strike() -> int:
+	if swing_time > 0:
+		return combo
+	return combo+1 if link_ready() else 1
+
+
+func reach_for(step: int) -> float:
+	return Journey.Inventory.reach(journey.inventory.held()) * (1.32 if step == 2 else 1.0)
+
+
 func swing(chop := false) -> bool:
 	var weapon := journey.inventory.held()
-	if guarding or swing_time > 0 or roll_time > 0 or not _spend(weapon.cost):
+	if swing_time > 0 or (chain_time > 0 and not link_ready() and not chop):
+		chain_time = 0
 		return false
+	if guarding or roll_time > 0 or not _spend(weapon.cost):
+		return false
+	combo = 0 if chop else next_strike()
 	chopping = chop
 	swing_length = swing_duration(weapon)
-	attack_reach = Journey.Inventory.reach(weapon)
+	if combo == 2:
+		swing_length *= 0.9
+	elif combo == 3:
+		swing_length *= 1.55
+	attack_reach = reach_for(combo)
 	element = weapon.get("element","")
 	swing_time = swing_length
-	combo = 0 if chop else (combo % 3 + 1 if chain_time > 0 else 1)
-	chain_time = swing_length + 0.45
+	# A quick second beat, then a deliberate pause before committing to the spin.
+	chain_length = swing_length + (0.055 if combo == 1 else 0.145) + LINK_WINDOW
+	chain_time = chain_length if combo in [1,2] else 0.0
 	var finish := 2.25 if journey.training.learned(Training.FINISH) else 1.8
 	swing_power = roundi(journey.power() * [0.0,1.0,1.25,finish][combo])
 	if not chop and counter_time > 0:
@@ -170,7 +197,6 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		guarding = false
 		guard_delay = 0.8
 		defense_feedback.emit("Guard broken")
-	combo = 0
 	chain_time = 0
 	clear_buffer()
 	journey.health = maxi(0, journey.health - maxi(1, amount - journey.defense()))
@@ -211,17 +237,23 @@ func _actions(delta: float, walking: bool) -> float:
 	buffer_time -= delta
 	if buffer_time <= 0:
 		buffered = ""
+	if Input.is_action_just_pressed("sprint"):
+		auto_run = not auto_run
 	if Input.is_action_just_pressed("roll"):
 		buffered = "roll"
 		buffer_time = INPUT_WINDOW
 	elif Input.is_action_just_pressed("attack") and not wait_for_release and buffered != "roll":
-		buffered = "attack"
-		buffer_time = INPUT_WINDOW
+		# Early taps invalidate the link and never queue a higher-damage swing.
+		if chain_time > 0 and not link_ready():
+			chain_time = 0
+			defense_feedback.emit("Too early")
+		elif roll_time == 0 and (swing_time == 0 or chopping):
+			buffered = "attack"
+			buffer_time = INPUT_WINDOW
 	invulnerable = maxf(0, invulnerable - delta)
 	recovery = maxf(0, recovery - delta)
 	guard_delay = maxf(0, guard_delay - delta)
 	parry_time = maxf(0, parry_time - delta)
-	chain_time = maxf(0, chain_time - delta)
 	roll_time = maxf(0, roll_time - delta)
 	if swing_time > 0:
 		var contact := swing_length * 0.55
@@ -233,6 +265,7 @@ func _actions(delta: float, walking: bool) -> float:
 	# A dodge can cancel only the recovery after contact. It cannot skip a hit.
 	var roll_cost := 17 if journey.training.learned(Training.ROLL) else 23
 	if buffered == "roll" and roll_time == 0 and swing_time <= swing_length*0.45 and _spend(roll_cost):
+		chain_time = 0
 		roll_time = ROLL_DURATION
 		snared = 0
 		scorched = 0
@@ -242,6 +275,8 @@ func _actions(delta: float, walking: bool) -> float:
 		clear_buffer()
 	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend(5 * delta)
 	if guarding:
+		chain_time = 0
+		clear_buffer()
 		if Input.is_action_just_pressed("guard") and guard_delay == 0:
 			parry_time = 0.24 if journey.training.learned(Training.PARRY) else 0.17
 			guard_delay = 0.64
@@ -257,11 +292,12 @@ func _actions(delta: float, walking: bool) -> float:
 			primary.emit()
 			if not controls_enabled:
 				return 0
+	chain_time = maxf(0, chain_time - delta)
 	if roll_time > 0:
 		return ROLL_SPEED
 	if journey.stamina >= 53:
 		exhausted = false
-	if walking and Input.is_action_pressed("sprint") and not exhausted and swing_time <= 0:
+	if walking and (auto_run or Input.is_action_pressed("stick_sprint")) and not exhausted and swing_time <= 0:
 		if journey.stamina >= roll_cost + 10*delta and _spend(10.0 * delta):
 			return SPRINT_SPEED
 		exhausted = true
@@ -350,14 +386,25 @@ func _pose(delta: float, walking: bool) -> void:
 		var t := 1.0 - swing_time / swing_length
 		var arc := smoothstep(0.13, 0.72, t)
 		var angle := lerpf(-1.7, 1.45, arc)
-		if combo == 2:
-			angle = -angle
+		if combo == 3:
+			angle = TAU*smoothstep(0.04,0.94,t)
 		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
 		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
 		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
-		if journey.weapon < 0:
-			hand.position = Vector3(0.42 if combo == 2 else -0.42, 1.25, 0.48 + sin(PI * t) * 0.92)
-		elif not chopping and t > 0.16 and t < 0.82:
+		if combo == 2:
+			var extend := sin(PI*t)
+			model.rotation.x = 0.38*extend
+			model.rotation.y = atan2(direction.x,direction.z)
+			hand.position = Vector3(-0.27,1.22,0.15+1.42*extend)
+			hand.rotation = Vector3(1.55,0.0,0.0)
+		elif combo == 3:
+			model.rotation.y = atan2(direction.x,direction.z)+angle
+			hand.position = Vector3(-0.32,1.33,1.0)
+			hand.rotation = Vector3(1.55,0.0,0.0)
+			cloak.rotation.x += sin(PI*t)*0.72
+		elif journey.weapon < 0:
+			hand.position = Vector3(-0.42,1.25,0.48+sin(PI*t)*0.92)
+		if not chopping and t > 0.10 and t < 0.93:
 			_sweep(angle, t)
 	else:
 		model.rotation.y = atan2(direction.x, direction.z)
@@ -367,7 +414,12 @@ func _pose(delta: float, walking: bool) -> void:
 func _sweep(angle: float, t: float) -> void:
 	var end := atan2(direction.x, direction.z) + angle
 	var previous := lerpf(-1.7, 1.45, smoothstep(0.13, 0.72, t - 0.22))
-	var span := angle - (-previous if combo == 2 else previous)
+	var span := angle - previous
+	if combo == 2:
+		end = atan2(direction.x,direction.z)+0.09
+		span = 0.18
+	elif combo == 3:
+		span = angle-TAU*smoothstep(0.04,0.94,t-0.28)
 	var tint := Color("5ee3dc") if journey.weapon == 0 else Color("ffad54")
 	if element:
 		tint = {"Ember":Color("ff7036"),"Frost":Color("84daff"),"Storm":Color("c79afe")}[element]
@@ -379,8 +431,10 @@ func _sweep(angle: float, t: float) -> void:
 		var a := end - span * (1.0 - f)
 		var radial := Vector3(sin(a), 0, cos(a))
 		var tip := radial * (attack_reach - 0.37) + Vector3.UP * (1.3 - t * 0.95)
+		if combo == 2:
+			tip = radial * (attack_reach*sin(PI*t)-absf(f-0.5)*1.3) + Vector3.UP*0.96
 		slash.surface_set_color(tint)
-		slash.surface_add_vertex(tip - radial * (0.55 * f))
+		slash.surface_add_vertex(tip - radial * (1.7 if combo == 2 else 0.55*f))
 		slash.surface_set_color(Color("fffbd6"))
 		slash.surface_add_vertex(tip)
 	slash.surface_end()

@@ -27,6 +27,8 @@ var motion := true
 func _ready() -> void:
 	if not OS.has_feature("web"):
 		get_window().min_size = Vector2i(640,480)
+	PlaytestControls.display_changed.connect(_display_changed)
+	PlaytestControls.display_file = settings_file
 	config.load(settings_file)
 	audio.set_enabled(config.get_value("audio","enabled",true))
 	audio.score("vale")
@@ -54,6 +56,11 @@ func _scan_slots() -> void:
 		slots.append(description)
 		if description.begins_with("Lv ") and (last_slot == 0 or slot == active):
 			last_slot = slot
+
+
+func _display_changed(full: bool) -> void:
+	config.set_value("display","fullscreen",full)
+	queue_redraw()
 
 
 func _display(full: bool) -> void:
@@ -130,6 +137,8 @@ func tap(point: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if PlaytestControls.display_shortcut(event):
+		return
 	if prologue or screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
@@ -184,6 +193,9 @@ func _choose() -> void:
 			var storage := Journey.new()
 			storage.folder = folder
 			var deleted := storage.delete_slot(selected_slot)
+			# Removing snapshots via DirAccess doesn't close a FileAccess writer.
+			if OS.has_feature("web"):
+				JavaScriptBridge.force_fs_sync()
 			_scan_slots()
 			_back()
 			message = ("Slot %d deleted." if deleted else "Could not delete slot %d. Check local storage.") % selected_slot
@@ -275,19 +287,19 @@ func _draw() -> void:
 		if message:
 			label(88,385,message,GOLD,13)
 		if screen == "guide":
-			var lines := ["WASD / arrows    Walk      Shift    Sprint      Space    Dodge",
-				"J or click    Attack, gather, chop or talk     K    Guard",
+			var lines := ["WASD    Move    Shift    Toggle run    Space    Roll    F11    Fullscreen",
+				"J / click    Attack or interact    K / right click    Guard",
 				"Q    Switch    H    Heal    V    Berry    I    Bag    M    Map    L    Journal",
 				"Bag    C Craft    R Recipes    P Skills",
-				"Roll away from red rings. Strike on mint rings.",
+				"Hit, then tap on each NOW for thrust and spin.",
 				"Death resets you to level 1. Only banked items survive.",
 				"Visit an outfitter to sell (5) or repair (6). T in Bag saves."]
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
-					"Face a foe and tap Strike. Hold Guard or tap Roll.",
+					"Strike, then tap on each NOW for thrust and spin.",
 					"Strike changes to Talk, Gather, Chop or Open nearby.",
 					"Bag → Skills spends points. Berries restore stamina.",
-					"Track quests in Journal. Strike on mint rings.",
+					"Guard bites. Roll clear of red circles. Strike on mint.",
 					"Death resets you to level 1. Banked items survive.",
 					"Sell or repair at a shop. Bag → Title saves before exit."]
 			for i in lines.size():

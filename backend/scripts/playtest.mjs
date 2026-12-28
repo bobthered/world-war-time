@@ -57,7 +57,7 @@ function allowedClient(host) {
 
 export async function startPlaytest({ host = '127.0.0.1', port = 43129, key, demo = false } = {}) {
 	const allowed = allowedClient(host);
-	const origin = 'http://' + host + ':' + port;
+	let authority, origin;
 	const prefix = '/' + key + '/';
 	const adapter = demo ? await import('../build-browser/adapter-node.js') : await import('../build/adapter-node.js');
 	const { handler } = demo ? await import('../build-browser/handler.js') : await import('../build/handler.js');
@@ -66,7 +66,7 @@ export async function startPlaytest({ host = '127.0.0.1', port = 43129, key, dem
 		res.setHeader('Referrer-Policy','no-referrer');
 		res.setHeader('X-Content-Type-Options','nosniff');
 		res.setHeader('Cache-Control','no-store');
-		if (!allowed(req.socket.remoteAddress) || req.headers.host !== host + ':' + port ||
+		if (!allowed(req.socket.remoteAddress) || req.headers.host !== authority ||
 			!req.url.startsWith(prefix)) return res.writeHead(404).end();
 		if (req.headers.origin && req.headers.origin !== origin) return res.writeHead(403).end();
 		const path = req.url.slice(prefix.length);
@@ -88,6 +88,8 @@ export async function startPlaytest({ host = '127.0.0.1', port = 43129, key, dem
 	});
 	server.listen(port,host);
 	await once(server,'listening');
+	authority = host + ':' + server.address().port;
+	origin = 'http://' + authority;
 	return { server, url: origin + prefix, refresh: () => { files = gameFiles(); } };
 }
 

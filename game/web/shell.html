@@ -29,6 +29,13 @@ button:active,button.held {background:#edb959;color:#131328;border-color:#ffda86
 #knob {z-index:1;position:absolute;inset:28%;border-radius:50%;background:#e8a759;border:3px solid #ffdf97;box-shadow:0 4px #713d44}
 #loading,#rotate {position:fixed;inset:0;display:flex;flex-direction:column;gap:16px;justify-content:center;align-items:center;background:#101328;color:#ffc462;font-size:16px;text-align:center;padding:24px}
 #rotate {display:none} #rotate strong {font-size:32px}
+#full {min-height:40px}
+#full.desktop {position:absolute;left:8px;top:50%;width:40px;height:40px}
+#full.desktop span {display:none}
+#screen-tip {width:min(395px,85vw);padding:20px;color:#fff1ce;background:#141529;border:2px solid #454963;border-radius:12px;line-height:1.55}
+#screen-tip::backdrop {background:#090b19bb}
+#screen-tip strong {color:#ffc462;font-size:18px}
+#screen-tip button {height:42px;margin:auto}
 [hidden]{display:none!important}
 progress {accent-color:#ffc462;width:min(320px,70vw)}
 @media (orientation:portrait) and (any-pointer:coarse) {#rotate{display:flex}}
@@ -41,6 +48,15 @@ progress {accent-color:#ffc462;width:min(320px,70vw)}
 <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="World War Time"></canvas>
 <aside id="right"></aside>
 </main>
+<button id="full" type="button" hidden>
+	<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+	<span>Full screen</span>
+</button>
+<dialog id="screen-tip" aria-labelledby="tip-title">
+	<strong id="tip-title">Full screen</strong>
+	<p></p>
+	<form method="dialog"><button>Got it</button></form>
+</dialog>
 <div id="loading"><strong>WORLD WAR TIME</strong><progress></progress><span>Preparing the valley…</span></div>
 <div id="rotate"><strong>↻</strong>Turn your iPhone sideways to play.</div>
 <script src="$GODOT_URL"></script>

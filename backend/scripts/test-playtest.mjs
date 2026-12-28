@@ -12,7 +12,7 @@ process.env.MONGODB_URI = mongo.getUri();
 process.env.MONGODB_DB = 'wwt_phone_test';
 let app, browser, page;
 try {
-	app = await startPlaytest({ port:43130, demo:true, key:randomUUID() });
+	app = await startPlaytest({ port:0, demo:true, key:randomUUID() });
 	const base = app.url;
 	for (const path of ['../', 'world', '.env', 'api/quadrants', 'api/quadrants/acquire']) {
 		assert.equal((await fetch(base + path)).status,404,path);
@@ -70,6 +70,7 @@ try {
 		assert.equal(await page.locator('main').getAttribute('data-mode'),name,await page.locator('#loading span').textContent());
 	};
 	const tap = action => page.locator('[data-action="' + action + '"]').tap();
+	const screen = name => page.locator('main[data-screen="' + name + '"]').waitFor();
 	const canvas = page.locator('canvas');
 	const canvasTap = async (x,y) => {
 		const box = await canvas.boundingBox();
@@ -88,6 +89,18 @@ try {
 	else assert.equal(worklets.length,0, 'The fallback must skip audio worklets');
 	console.log('Audio startup:',supportsAudio ? 'Godot driver available' : 'No worklet');
 	await shot('title');
+	await page.locator('#full').tap();
+	await page.waitForFunction(() => document.fullscreenElement || document.webkitFullscreenElement || document.querySelector('#screen-tip').open);
+	if (await page.locator('#screen-tip').isVisible()) {
+		assert.ok(safari || !await page.evaluate(() => document.fullscreenEnabled));
+		await page.locator('#screen-tip button').tap();
+		console.log('PASS: fullscreen guidance and return');
+	} else {
+		assert.ok(await page.evaluate(() => (document.fullscreenElement || document.webkitFullscreenElement) === document.documentElement));
+		await page.locator('#full').tap();
+		await page.waitForFunction(() => !document.fullscreenElement && !document.webkitFullscreenElement);
+		console.log('PASS: full page enters and exits with touch controls');
+	}
 	await canvasTap(135,303);
 	if (!safari) {
 		await page.locator('main[data-audio="playing"]').waitFor({timeout:6000});
@@ -127,10 +140,8 @@ try {
 	assert.equal(requests.filter(p => p === 'api/quadrants/acquire').length,1);
 	assert.ok(requests.includes('api/assets/bank/1'));
 	assert.equal(requests.filter(p => p === 'api/assets/enemies/1').length,1);
-	assert.equal(requests.filter(p => p === 'api/assets/wildlife/1').length,1);
-	for (const id of ['regions','bestiary','fauna-meadow']) {
-		assert.equal(requests.filter(p => p === 'api/assets/' + id + '/1').length,1);
-	}
+	assert.equal(requests.filter(p => p === 'api/assets/regions/1').length,1);
+	assert.ok(!requests.some(p => /^api\/assets\/(wildlife|bestiary|fauna-)/.test(p)));
 	const session = safari ? null : await page.context().newCDPSession(page);
 	const point = async (id,action) => {
 		const box = await page.locator('[data-action="' + action + '"]').boundingBox();
@@ -323,19 +334,24 @@ try {
 	console.log('PASS: held pointer through death, unarmed respawn, resized bag, map and title');
 	// Remove slot two in the disposable browser profile, then prove it is
 	// still empty after a reload. A failed deletion would stop on Overwrite.
-	await page.waitForTimeout(2400);
+	await screen('title');
 	await canvasTap(128,380);
+	await screen('delete');
 	await canvasTap(240,225);
-	await page.waitForTimeout(300);
+	await screen('erase');
 	await shot('delete');
 	await canvasTap(261,297);
+	await screen('delete');
 	await canvasTap(240,225);
+	await screen('erase');
 	await canvasTap(252,351);
+	await screen('delete');
 	await page.waitForTimeout(2400);
 	await page.reload();
 	await mode('title');
-	await page.waitForTimeout(2500);
+	await screen('title');
 	await canvasTap(128,223);
+	await screen('new');
 	await canvasTap(240,225);
 	await mode('prologue');
 	await canvasTap(80,445);

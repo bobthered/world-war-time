@@ -119,15 +119,12 @@ func _run() -> void:
 	var world_id := game.cache.world_id
 	var first := game.chunks[Vector2i(27, 12)] as Node3D
 	var layout := _layout(first)
-	var expected := ["prototype-landmark", "biomes", "bank", "enemies","wildlife","regions","bestiary"]
+	var expected := ["prototype-landmark", "biomes", "bank", "enemies","regions"]
 	for recipe in recipes.values():
 		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v6":
 			return _fail("Unexpected initial difficulty or content")
 		if recipe.terrain.has("mix") or recipe.terrain.has("regions"):
 			return _fail("Multiple sources of habitat")
-		for family in Terrain.Regions.families(recipe.terrain.biome):
-			if not expected.has("fauna-"+family):
-				expected.append("fauna-"+family)
 		if recipe.assets.any(func(a):return a.id == "sun-dais") and not expected.has("sun-dais"):
 			expected.append("sun-dais")
 	expected.sort()
@@ -467,16 +464,9 @@ func _regions(recipes: Dictionary) -> bool:
 			clear = false
 	block.free()
 	wild.coordinate = {"x":0.0,"y":0.0}
-	var book: Dictionary = game.cache.content.bestiary
-	var reached := {}
-	for i in range(25):
-		for j in range(25):
-			var selector := RandomNumberGenerator.new()
-			selector.seed = (wild.seed+"%d,%d//species"%[i,j]).hash()
-			var profile := World.Chunk.species_at(game.cache.content,"meadow",selector.randi())
-			reached[profile.name] = true
-	if reached.size() != book.meadow.size():
-		return false
+	for foe in get_nodes_in_group("enemies"):
+		if game.is_ancestor_of(foe) and not foe.tough and (foe.moves or foe.pattern not in ["bite","charge"]):
+			return false
 	if not clear or Cache._content_valid(wild):
 		return false
 	print("PASS: 81 Voronoi cells, both sides of edges, no town or gate in wilds, 2×2 route limited to two habitats per sector, 75/25 area and explored map recoloring")

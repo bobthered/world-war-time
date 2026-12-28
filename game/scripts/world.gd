@@ -213,8 +213,7 @@ func _plan() -> void:
 		var existing := chunks[key] as Chunk
 		var region_data := existing.field.regions
 		var newly_ready := region_data.missing.keys().any(func(p):return cache.ready_at(p))
-		var upgraded := cache.content.has("bestiary") and cache.content.has(existing.waiting_pack)
-		if maxi(d.x, d.y) > RADIUS or newly_ready or upgraded:
+		if maxi(d.x, d.y) > RADIUS or newly_ready:
 			chunks[key].queue_free()
 			chunks.erase(key)
 	if not cache.ready_at(sector) or not cache.ready_at(Discovery.coordinate(player.position,origin)):
@@ -458,6 +457,7 @@ func _status() -> void:
 	paused = $Interface/Backdrop.visible or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
 	if paused:
+		player.chain_time = 0
 		player.clear_buffer()
 	var label := ""
 	if save_blocked:
@@ -751,15 +751,21 @@ func _region() -> void:
 func _can_hit(enemy: Beetle) -> bool:
 	var diff := enemy.global_position - player.position
 	diff.y = 0
-	var reach := Journey.Inventory.reach(journey.inventory.held())
-	var angle := -0.18 if journey.training.learned(Journey.Training.CLEAVE) else 0.18
+	var step: int = player.next_strike()
+	var reach: float = player.reach_for(step)
+	var cleave := journey.training.learned(Journey.Training.CLEAVE)
+	var angle := -0.18 if cleave else 0.18
+	if step == 2:
+		angle = 0.63 if cleave else 0.8
+	elif step == 3:
+		angle = -1.0
 	return enemy.reachable() and diff.length() <= reach \
-		and player.direction.dot(diff.normalized()) >= angle and clear_path(player.position, enemy.global_position)
+		and (step == 3 or player.direction.dot(diff.normalized()) >= angle) and clear_path(player.position, enemy.global_position)
 
 
 func _primary() -> void:
 	_nearest()
-	if primary_label in ["Strike","Punch"]:
+	if player.link_ready() or primary_label in ["Strike","Punch"]:
 		if not player.swing():
 			hud.notify("Recover stamina")
 	else:
@@ -816,7 +822,7 @@ func _nearest() -> void:
 	if outlines:
 		outlines.refresh(targets)
 	primary_label = "Punch" if journey.weapon < 0 else "Strike"
-	hud.prompt = interaction.get_meta("action") if interaction and not attack else ""
+	hud.prompt = interaction.get_meta("action") if interaction and not attack and not player.link_ready() else ""
 	if hud.prompt:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
 	if hud.prompt.begins_with("Gather "):
@@ -1012,8 +1018,9 @@ func _strike() -> void:
 				chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.wolf)
 				loot = "Bag full. Loot left at the nest."
 			_feedback(loot + "   " + earned)
-	if broken:
+	if not hit or broken:
 		player.chain_time = 0
+	if broken:
 		_feedback(broken)
 
 

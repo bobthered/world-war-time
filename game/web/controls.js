@@ -178,6 +178,50 @@
 		if (document.hidden) stopMusic();
 		else if (context?.state === 'running') startMusic();
 	});
+	// Request the whole page in the click handler so the thumb controls stay visible.
+	const full = document.querySelector('#full');
+	const tip = document.querySelector('#screen-tip');
+	const root = document.documentElement;
+	const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+	const expanded = () => document.fullscreenElement || document.webkitFullscreenElement;
+	function updateFull() {
+		const label = expanded() ? 'Exit full screen' : 'Full screen';
+		full.querySelector('span').textContent = label;
+		full.title = label;
+		full.setAttribute('aria-label', label);
+		full.hidden = !!standalone;
+		resize();
+	}
+	function showTip() {
+		tip.querySelector('p').textContent = /iPhone|iPad|iPod/.test(navigator.userAgent)
+			? 'In Safari, tap Share → Add to Home Screen. Enable Open as Web App if shown, then launch the icon in landscape. Home Screen saves may be separate from Safari saves.'
+			: 'This browser could not enter full screen. Try the browser’s full screen command or open the game in its own tab.';
+		if (!tip.open) tip.showModal();
+	}
+	function toggleFull() {
+		try {
+			const result = expanded()
+				? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+				: (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+			result?.catch(showTip);
+			canvas.focus({preventScroll:true});
+		} catch {
+			showTip();
+		}
+	}
+	if (!touch) {
+		full.className = 'desktop';
+		left.append(full);
+	}
+	full.addEventListener('click',toggleFull);
+	for (const name of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(name,updateFull);
+	for (const name of ['fullscreenerror','webkitfullscreenerror']) document.addEventListener(name,showTip);
+	window.addEventListener('keydown',event => {
+		if (event.key !== 'F11' && !(event.altKey && event.key === 'Enter')) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (!event.repeat && !tip.open) toggleFull();
+	},true);
 	function fit() {
 		// Size in whole physical pixels. Keep room for two thumbs, including Safari's safe areas.
 		const ratio = window.devicePixelRatio || 1;
@@ -276,6 +320,7 @@
 		},
 		effect,
 		connectGame(callback) { send = callback; },
+		setScreen(screen) { stage.dataset.screen = screen; },
 		setPrimary(label) {
 			names.attack = label;
 			const attack = right.querySelector('[data-action="attack"]');
@@ -289,6 +334,7 @@
 			stage.dataset.mode = mode;
 			left.replaceChildren(...modes[mode][0].map(control));
 			right.replaceChildren(...modes[mode][1].map(control));
+			if (mode === 'title' || mode === 'map') left.append(full);
 			fit();
 		}
 	};
@@ -311,5 +357,6 @@
 	window.visualViewport?.addEventListener('resize',resize);
 	document.addEventListener('contextmenu',event => event.preventDefault());
 	new ResizeObserver(fit).observe(stage);
+	updateFull();
 	fit();
 })();

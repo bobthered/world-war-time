@@ -61,7 +61,7 @@ func tap(point: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if done:
+	if done or get_node("/root/PlaytestControls").display_shortcut(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		get_viewport().set_input_as_handled()

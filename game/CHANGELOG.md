@@ -4,6 +4,15 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ## Unreleased
 
+### 2026-12-28
+
+#### Added
+
+- Added F11 and Alt+Enter fullscreen shortcuts, browser controls and iPhone Home Screen guidance. Shift toggles sprint while right click still guards and the touch stick still sprints at its rim.
+- Added a timing meter for slash, thrust and spin. Early taps invalidate a follow-up. Tested attack reach, rear hits, timing and interruptions.
+- Rebuilt the Ember beetle and wolf with articulated Blender models. Added distance-based walking, varied patrols, zigzags, flanks, charge lines and alternating attack sequences. Preserved story encounters and saved nest keys and skipped archived creature downloads.
+- Requested browser storage sync after deleting a save and documented the new controls and archived roster.
+
 ### 2026-12-27
 
 #### Added

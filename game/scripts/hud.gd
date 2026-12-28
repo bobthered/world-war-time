@@ -95,6 +95,20 @@ func _tag(y: int, text: String, color: Color) -> void:
 	_text(320,y,text,color,13,true)
 
 
+func _combo_meter() -> void:
+	var actor = world.player
+	var ready: bool = actor.link_ready()
+	var ink := MINT if ready else GOLD
+	var label := "Thrust" if actor.combo == 1 else "Spin"
+	var cursor := roundi(156*(1.0-actor.chain_time/actor.chain_length))
+	var zone := roundi(156*actor.LINK_WINDOW/actor.chain_length)
+	_box(232,375,176,34,INK)
+	_text(320,390,"%s   %d / 3   %s" % [label,actor.combo+1,"NOW" if ready else "Wait"],ink,13,true)
+	_box(242,397,156,5,LINE)
+	_box(398-zone,397,zone,5,MINT)
+	_box(241+cursor,394,3,11,PAPER)
+
+
 func _compass(goal: Dictionary) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var pos: Vector3 = world.player.global_position
@@ -197,8 +211,10 @@ func _draw() -> void:
 		_tag(372,"Fractured   •   Parry unavailable",GOLD)
 	if world.player.guarding:
 		_tag(394,"PARRY" if world.player.parry_time > 0 else "GUARD",MINT)
-	elif world.player.chain_time > 0 and world.player.combo > 0:
-		_tag(394,"Strike   %d / 3" % world.player.combo,GOLD)
+	elif world.player.chain_time > 0:
+		_combo_meter()
+	elif world.player.combo == 3 and world.player.swing_time > 0:
+		_tag(394,"Spin   3 / 3",GOLD)
 	if remaining > 0:
 		_tag(103,message,GOLD)
 	if not prompt.is_empty():
@@ -209,7 +225,9 @@ func _draw() -> void:
 	if PlaytestControls.touch:
 		_text(320,470,"Drag to walk   •   Push to the rim to sprint   •   Hold Guard to block",PAPER,14,true)
 	else:
-		_text(13,470,"Shift Run   Space Roll   J " + world.primary_label + "   K Guard   Q Swap   H Heal   V Berry   I Bag   M Map   L Log",PAPER,12)
+		_text(12,470,"Run ON" if world.player.auto_run else "Shift Run",MINT if world.player.auto_run else PAPER,12)
+		_text(86,470,"Space Roll   J " + world.primary_label + "   K Guard   Q Swap   H Heal   V Berry   I Bag   M Map   L Log",PAPER,12)
+		_text(552,470,"F11 Fullscreen",PAPER,11)
 	if menu:
 		if page:
 			_training_page(data)

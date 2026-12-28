@@ -1,5 +1,6 @@
 extends Node
 ## The web shell owns pointers outside the native viewport. The game owns all actions.
+signal display_changed(full: bool)
 const KEYS := {
 	"skills": KEY_P, "recipes": KEY_R, "berry": KEY_V, "bag": KEY_I, "map": KEY_M, "journal": KEY_L, "swap": KEY_Q, "heal": KEY_H,
 	"back": KEY_ESCAPE, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
@@ -10,10 +11,12 @@ const KEYS := {
 	"plus": KEY_EQUAL, "minus": KEY_MINUS, "center": KEY_SPACE
 }
 const HELD := ["attack", "guard", "roll"]
-const WALK := ["move_left", "move_right", "move_up", "move_down", "sprint"]
+const WALK := ["move_left", "move_right", "move_up", "move_down", "stick_sprint"]
 const Inventory := preload("res://scripts/inventory.gd")
 var touch := false
 var mode := ""
+var title_screen := ""
+var display_file := "user://display.cfg"
 var primary := ""
 var bridge: JavaScriptObject
 var callback: JavaScriptObject
@@ -65,6 +68,10 @@ func _process(_delta: float) -> void:
 		_release()
 		mode = next
 		bridge.showControls(mode)
+	var screen := str(scene.screen) if mode == "title" else ""
+	if title_screen != screen:
+		title_screen = screen
+		bridge.setScreen(screen)
 
 
 func _release() -> void:
@@ -105,7 +112,28 @@ func _press(code: Key) -> void:
 	get_tree().root.push_input(key)
 
 
+func display_shortcut(event: InputEvent) -> bool:
+	return event is InputEventKey and (event.keycode == KEY_F11 or
+		(event.alt_pressed and event.keycode in [KEY_ENTER,KEY_KP_ENTER]))
+
+
 func _input(event: InputEvent) -> void:
+	if display_shortcut(event):
+		get_viewport().set_input_as_handled()
+		if event.is_pressed() and not event.is_echo() and not OS.has_feature("web"):
+			var window := get_window()
+			var config := ConfigFile.new()
+			config.load(display_file)
+			var full := window.mode not in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN]
+			if DisplayServer.get_name() == "headless":
+				full = not config.get_value("display","fullscreen",false)
+			else:
+				window.mode = Window.MODE_FULLSCREEN if full else Window.MODE_WINDOWED
+			config.set_value("display","fullscreen",full)
+			if config.save(display_file) != OK:
+				push_warning("Unable to save the display mode.")
+			display_changed.emit(full)
+		return
 	if not touch:
 		return
 	var scene = get_tree().current_scene

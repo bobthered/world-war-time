@@ -8,11 +8,17 @@ The [API contract](../backend/docs/api.md) describes the content versions. `prot
 
 Frontier v4 through v6 roll for a settlement once per new recipe. Only town recipes include the bank and local errands. A boss entrance belongs to the active tier. Keep the 800-metre storage grid and stable object keys when changing the [Voronoi cells](scripts/quadrant_discovery.gd). The player map and wildlife sample the same [local habitats](scripts/terrain.gd) over the server terrain field.
 
-## Adding an enemy
+## Active enemies
+
+The [nest selector](scripts/world_chunk.gd) uses only `ember` and `fang` in ordinary encounters. Their GLBs have named leg pivots for [distance-driven animation](scripts/animal_pose.gd). Rebuild the pair with `blender --background --factory-startup --python game/art/build_models.py -- --duo`. Quest elites and wardens retain their encounter definitions.
+
+The client still validates immutable recipe lists and manifests, including historical species. It skips downloading `wildlife`, `bestiary` and `fauna-*` for play and leaves cached files alone. Nest identifiers retain the original selector so dead enemies and dropped loot stay tied to the same sites.
+
+## Catalog history
 
 Frontier v3 adds the [enemy catalog](../backend/content/enemies-1.json). Its first revision is stored as `enemies/1` in MongoDB's `asset_revisions` collection. Earlier sectors use built-in definitions. [Local attack sequences](scripts/beetle.gd) turn the approved bite, charge and volley profiles into combinations. Wardens select a sequence from the gate kind in the server definition. The Ashwing guards a local quest site. Each sequence has a recovery window and uses local collision checks.
 
-Frontier v4 also pins [wildlife/1](../backend/content/wildlife-1.json). Its `biome` is the original habitat. The original regional spawn lists remain in the v5 catalog for compatibility. Older saves have starter encounters while the new packs are unavailable. The four models and two landscape props can be rebuilt from the repository root with `blender --background --factory-startup --python game/art/build_models.py -- --wildlife`.
+Frontier v4 also pins [wildlife/1](../backend/content/wildlife-1.json). Its `biome` is the original habitat. The original regional spawn lists remain in the v5 catalog for compatibility. The four models and two landscape props can be rebuilt from the repository root with `blender --background --factory-startup --python game/art/build_models.py -- --wildlife`.
 
 Frontier v6 pins [bestiary/1](../backend/content/bestiary-1.json) and one or two `fauna-<family>/1` GLBs per recipe. The [Blender source](art/bestiary.py) builds 32 body plans with habitat-specific proportions, ornaments and equipment. Each of the 256 entries pairs a mesh with a four-move sequence. Its second move combines one of 32 [attack shapes](scripts/signature.gd) with the local hazard and hit effect. Ground warnings and collision use the same timed circles. Spawn selection uses the actual Voronoi habitat at the nest. The original nest key still owns the kill and any unclaimed loot.
 
