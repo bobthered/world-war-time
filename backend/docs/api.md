@@ -14,16 +14,6 @@ The client computes the centered 3×3 neighborhood on entry and subtracts its lo
 
 For a player moving east from (0,0) to (1,0) with the first nine sectors cached, those three X=2 coordinates are the entire request body. Requests accept 1–9 unique coordinates in any order. Response recipes preserve request order. The server returns existing recipes unchanged and creates only requested recipes that do not exist.
 
-### Selecting a world
-
-The optional `X-WWT-World: broken-hours` header selects a second persistent world for identity, quadrant reads, diagnostics, statistics, acquisition and boss data. Omission or `classic` selects the original world. Unknown values are rejected. The management UI continues to open Classic. Forward this header as well as `X-WWT-Level` through any private playtest proxy. Keep the request body coordinate-only. Asset URLs and catalog entries are shared across worlds.
-
-Broken Hours uses `hours_world_identity`, `hours_boundary_sites` and `hours_quadrant_recipes` with the same insert-only rules as Classic. Its `frontier-v7` recipes retain the v6 scalar and shared boundary sites. Starting from the mean of known adjacent sectors, including diagonals, generation moves 78% toward a broad folded climate band and adds signed noise up to 0.37 before clamping and snapping. At most two contiguous families are drawn with one palette per sector.
-
-The starting farm has a vault. Other settlements still occur on a 10% roll. Their `district` placement selects a fixed set of building lots and a specialty. Only forts, markets and colleges outside the start have banks. Sixteen `discovery` placements per recipe use numbered keys with stable footprints. The eight random event weights follow the client's 100 million ticket rarity curve. Starting scenes and habitat sites have reserved placements. Server validation recomputes the expected features from the recipe. Changes to those rules require a new content version.
-
-The pinned `hours/1` pack contains 15 static meshes exported by [Blender](../../game/art/hours.py). A v7 recipe references up to eleven assets and its acquisition envelope up to seventeen. Boss version 3 retains its route format. Tier four introduces the Architect and later tiers select alternate timelines. No dialogue choice, character state or combat goes to the server.
-
 Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–1,000,000. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
 
 Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats and loot.
@@ -83,7 +73,7 @@ The download route checks the media type, size and digest against the approved [
 
 ## Recipe structure
 
-All eight content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. Frontier v6 and v7 use one number, `terrain.biome`, in place of both weight tables. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
+All seven content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. Frontier v6 uses one number, `terrain.biome`, in place of both weight tables. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
 
 | Field | Type / meaning |
 | --- | --- |
@@ -94,10 +84,10 @@ All eight content versions use the schema v1 envelope. Frontier recipes include 
 | `dimensions` | `{width:800,height:800,unit:"meter"}`; prototype size |
 | `seed` | Persisted UUID available for reproducible client decoration; does not alone reconstruct authoritative sites |
 | `generator` | `"discovery-sites-v1"` |
-| `contentVersion` | `"frontier-v6"` on new Classic inserts and `"frontier-v7"` on Broken Hours inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
+| `contentVersion` | `"frontier-v6"` on new inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
 | `difficulty` | New sectors use `{level:0..1000000,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
-| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 and v7 |
+| `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
 | `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
 | `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 through v6 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
@@ -106,11 +96,11 @@ All eight content versions use the schema v1 envelope. Frontier recipes include 
 
 Each terrain site is `{id:string,x:number,y:number,biome:"meadow"|"forest"|"heath"|"fen",elevation:number}`. Positions and elevations are in meters. Site coordinates are global. Placement coordinates are local to the quadrant's southwest corner. Client global position is `(quadrant.x*800+local.x, quadrant.y*800+local.y)`. Site elevation is between 0 and 8 meters. The client uses double precision for global terrain sampling.
 
-Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v7 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns with a bank need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 through v7 require `enemies/1` (JSON). Frontier v4 through v7 also require `wildlife/1` (JSON). Frontier v5 through v7 also use `regions/1` (JSON). V6 and v7 add `bestiary/1` and the GLB packs for its one or two habitats. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
+Prototype and frontier v1 require only `prototype-landmark/1`. Frontier v2 through v6 require `biomes/1` (JSON ground colors, vegetation, display names and generation weights). In those versions only towns need `bank/1` and only sectors with relics need `sun-dais/1` (both GLB). Frontier v3 through v6 require `enemies/1` (JSON). Frontier v4 through v6 also require `wildlife/1` (JSON). Frontier v5 and v6 also use `regions/1` (JSON). V6 adds `bestiary/1` and the GLB packs for its one or two habitats. The envelope includes each required revision once. Use the listed byte length, SHA-256, MIME type and canonical URL. Clients reject unknown revisions and verify trusted bytes before decoding.
 
 ### Enemy definitions
 
-`GET /api/assets/bestiary/1` returns the [roaming catalog](../content/bestiary-1.json). Each of the eight habitat keys maps to 32 profiles with a unique name, mesh ID, four-move sequence, hit effect, tint, stat group and combat parameters. The second move names a ground pattern. Godot interprets these patterns and hit effects locally. `GET /api/assets/fauna-<family>/1` returns 32 named meshes in one GLB, for example `/api/assets/fauna-marsh/1`. A v6 recipe has at most ten asset references. A Classic acquisition envelope has at most sixteen distinct assets. Older recipes keep their original references. The client may cache optional packs matching those sectors.
+`GET /api/assets/bestiary/1` returns the [roaming catalog](../content/bestiary-1.json). Each of the eight habitat keys maps to 32 profiles with a unique name, mesh ID, four-move sequence, hit effect, tint, stat group and combat parameters. The second move names a ground pattern. Godot interprets these patterns and hit effects locally. `GET /api/assets/fauna-<family>/1` returns 32 named meshes in one GLB, for example `/api/assets/fauna-marsh/1`. A v6 recipe has at most ten asset references. An acquisition envelope has at most sixteen distinct assets. Older recipes keep their original references. The client may cache optional packs matching those sectors.
 
 `GET /api/assets/wildlife/1` returns the [habitat catalog](../content/wildlife-1.json). Each species has a `biome`, a display name and the combat fields below. The client implements bound, gore, swoop and ambush behaviors for the Sunjack, Thornhart, Glass kite and Miretoad respectively.
 
@@ -165,7 +155,7 @@ For old records, use meadow at the origin and the dominant regional share elsewh
 
 ### Storage and traversal
 
-The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Classic frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each other new recipe has a 10% chance of a town, rolled once on insertion. Sunstones have an independent 12% chance near the lantern. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
+The open-ground field and landmark are passable. The Godot scene adds local collision for scenery and structures. Frontier records use three validated settlement plans with clear main trails, shrine access and stable feature keys. The origin uses the three-house plan. Each other new recipe has a 10% chance of a town, rolled once on insertion. Sunstones have an independent 12% chance near the lantern. Roads return to the same alignment over the last 30 meters before sector boundaries. The server counts the original landmark in `placements` and stores the new features separately.
 
 MongoDB stores insert-only recipes, sites and world identity. Coordinate/site keys are unique `_id` values. Competing inserts read and return the winning record; no upsert that mutates an existing record is used. The batch reads requested keys together, skips creation on hits, and unions support cells across missing points. Before inserting new sites it checks shared values against stored recipes within three quadrants (eight support cells per axis, stepping two cells per quadrant). Only requested recipe keys can be created. A recipe is saved only after all required sites exist. Mongoose rejects updates, replacements, deletes, bulk mutations and saves of existing records. Database administrators with direct database access can bypass application safeguards; no claim of database-level tamper-proof storage is made.
 

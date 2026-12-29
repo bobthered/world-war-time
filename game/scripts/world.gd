@@ -52,17 +52,6 @@ const Interior := preload("res://scripts/interior.gd")
 var fishing := preload("res://scripts/fishing.gd").new()
 var room: Interior
 var arena: Arena
-var hours := preload("res://scripts/hours.gd").new()
-
-
-func _reset_time() -> void:
-	hours.clock = preload("res://scripts/chronos.gd").new()
-	hours.weather.clear()
-	player.time_speed = 1
-	player.concealed = false
-	player.traction_loss = 0
-
-
 var requested_slot := 0
 var overwrite_slot := false
 var menu_motion := true
@@ -99,8 +88,6 @@ func _layout() -> void:
 
 func _ready() -> void:
 	super()
-	hours.setup(self)
-	$Interface.add_child(hours)
 	$Interface.add_child(curtain)
 	visible = false
 	$Mist.visible = false
@@ -154,7 +141,6 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 		pending.clear()
 		prologue = Prologue.new()
 		prologue.motion = menu_motion
-		prologue.campaign = cache.campaign
 		$Interface.add_child(prologue)
 		await prologue.finished
 		prologue.queue_free()
@@ -163,8 +149,6 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 
 
 func _enter(next: Journey) -> void:
-	_reset_time()
-	hours.hide()
 	fishing.cancel()
 	if room:
 		room.queue_free()
@@ -309,14 +293,13 @@ func _process(delta: float) -> void:
 			journey.folder = _folder()
 			cache.fetch_boss(journey.story.tier)
 			_reveal_gate()
-			if not cache.campaign and journey.story.tier == 1 and not journey.story.heard and sector == Vector2i.ZERO:
+			if journey.story.tier == 1 and not journey.story.heard and sector == Vector2i.ZERO:
 				hud.notify("The Bell Hound silenced the truce bell. Find Mira in Lantern Vale.")
 				hud.remaining = 6.0
 			journey.chart.explore(origin, player.position, sector, chunks)
 			if not journey.folder.is_empty():
 				_save()
 			_status()
-			hours.resume()
 	super(delta)
 	for material: ShaderMaterial in palettes.values():
 		material.set_shader_parameter("traveler",player.global_position + Vector3.UP*0.93)
@@ -340,7 +323,7 @@ func _process(delta: float) -> void:
 		elif battle_hold > 0 and not arena:
 			sound.score("battle")
 		else:
-			sound.score("vale" if room or hud.biome.begins_with(People.town(sector)) else "field")
+			sound.score("vale" if room or hud.biome == People.town(sector) else "field")
 
 
 func _follow_ground() -> void:
@@ -427,10 +410,6 @@ func _moved(previous: Vector3) -> void:
 				for shard in enemy.shards:
 					shard.global_position += delta
 		$Camera.shift_origin(delta)
-		if cache.campaign:
-			hours.clock.shift(delta)
-			if is_instance_valid(hours.weather.warning):
-				hours.weather.warning.position += delta
 		_plan()
 	if next != sector:
 		sector = next
@@ -449,10 +428,6 @@ func main_goal() -> Dictionary:
 	var boss: Dictionary = cache.bosses.get(rank,{})
 	if journey.story.prize:
 		return _goal("Claim shield",sector,Vector2.ZERO,"Free a 2×2 space and collect your shield at the lantern shrine.")
-	if cache.campaign:
-		var mission := hours.goal()
-		if mission:
-			return mission
 	if boss.is_empty() and cache.fetching.has(rank):
 		return {"label":"Finding gate…","detail":"Locating the next entrance."}
 	if boss.is_empty() and rank > 1:
@@ -465,9 +440,9 @@ func main_goal() -> Dictionary:
 	var hunt := rank == 1
 	var needs_stone: bool = boss and boss.requirement == "sunstone" and journey.bag.Sunstones == 0
 	if needs_stone:
-		var town := chunk.area if chunk.town and chunk.district!="ghost" else Vector2i.ZERO
+		var town := chunk.area if chunk.town else Vector2i.ZERO
 		if journey.inventory.vault.any(func(item): return item is Dictionary and item.get("kind") == "Sunstones"):
-			return _goal("Open vault",town if chunk.bank_open else Vector2i.ZERO,chunk.counter,"Retrieve a banked sunstone for the grove in %s." % Discovery.Names.at(area))
+			return _goal("Open vault",town,chunk.counter,"Retrieve a banked sunstone for the grove in %s." % Discovery.Names.at(area))
 		var contact := "%s:%d,%d" % [cache.world_id,town.x,town.y]
 		if journey.barters(contact):
 			return _goal("Trade for stone",town,chunk.trader,"Trade two fangs and a shell at the outfitter for a sunstone.")
@@ -526,8 +501,6 @@ func _goal(label: String, area: Vector2i, point: Vector2, detail: String) -> Dic
 
 
 func _parried() -> void:
-	if cache.campaign:
-		hours.clock.add(self,8)
 	if not arena and Errands.Contracts.record(journey,Errands.TRACK,["P"]):
 		_feedback("Parry witnessed    •    Journal updated")
 
@@ -556,7 +529,7 @@ func _status() -> void:
 		menu_state = view
 		if started:
 			curtain.menu(not view.is_empty())
-	paused = hours.visible or $Interface/Backdrop.visible or not hud.pause_page.is_empty() or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
+	paused = $Interface/Backdrop.visible or not hud.pause_page.is_empty() or hud.menu or not hud.shop.is_empty() or atlas.visible or book.visible or respawn
 	player.controls_enabled = started and not paused
 	if paused:
 		player.chain_time = 0
@@ -600,10 +573,6 @@ func _input(event: InputEvent) -> void:
 func tap_game(point: Vector2) -> bool:
 	if prologue:
 		prologue.tap(point)
-	elif hours.visible:
-		hours.tap(point)
-	elif started and cache.campaign and not paused and hours.CLOCK.has_point(point):
-		_command(KEY_Z)
 	elif book.visible:
 		book.tap(point)
 	elif atlas.visible:
@@ -637,21 +606,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.keycode == KEY_BACKSPACE and $Interface/Backdrop.visible:
 		_toggle_diagnostics()
 		return
-	if hours.visible:
-		hours.handle(event.keycode)
-		return
 	super(event)
 	if not $Interface/Backdrop.visible:
 		_command(event.keycode)
 
 
 func _command(key: Key) -> void:
-	if hours.visible:
-		hours.handle(key)
-		return
-	if key==KEY_Z and started and cache.campaign and not paused and not room:
-		hours.clock.menu(hours)
-		return
 	if hud.pause_page:
 		hud.menu_key(key)
 		return
@@ -928,10 +888,6 @@ func _feedback(text: String) -> void:
 func _physics_process(delta: float) -> void:
 	if not started or paused:
 		return
-	if cache.campaign and not room:
-		hours.clock.tick(self,delta)
-		if paused:
-			return
 	fishing.tick(self,delta)
 	if room:
 		return
@@ -941,24 +897,17 @@ func _physics_process(delta: float) -> void:
 		var chunk: Chunk = chunks.get(_key(player.position,origin))
 		if chunk:
 			var relative := player.position-chunk.position
-			var local := Vector2(relative.x,-relative.z)
-			if cache.campaign:
-				hours.weather.tick(self,chunk,local,delta)
-				if respawn:
-					return
-			player.terrain_tick(delta,Vector2.ZERO if hours.clock.phase>0 else chunk.footing(local))
+			player.terrain_tick(delta,chunk.footing(Vector2(relative.x,-relative.z)))
 	if respawn:
 		return
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or enemy.get_parent().is_queued_for_deletion() or not is_ancestor_of(enemy):
 			continue
-		if hours.clock.stop>0 and not enemy.tough:
-			continue
 		if enemy.poison_tick(delta):
 			_defeat(enemy)
 			continue
 		enemy.tick(delta, self)
-		if respawn or paused:
+		if respawn:
 			break
 
 
@@ -996,7 +945,7 @@ func _region() -> void:
 	var pos: Vector3 = player.position - chunk.position
 	var p := chunk.base + Vector2(pos.x, -pos.z)
 	if chunk.town and p.length() < 25:
-		hud.biome = People.town(chunk.area) + (" · "+chunk.district.capitalize() if chunk.district else "")
+		hud.biome = People.town(chunk.area)
 		return
 	hud.biome = chunk.field.regions.title(Vector2(pos.x,-pos.z))
 
@@ -1023,10 +972,9 @@ func _reveal_gate() -> void:
 	if not boss or arena or room:
 		return
 	var stop := Journey.Story.objective(boss,journey)
-	var allow_trial := not cache.campaign or hours.goal().is_empty()
 	for chunk: Chunk in chunks.values():
 		chunk.reveal_gate(boss)
-		if stop and allow_trial:
+		if stop:
 			chunk.reveal_trial(stop)
 
 
@@ -1052,7 +1000,7 @@ func _nearest() -> void:
 			attack = attack or close
 	_reveal_gate()
 	for obj: Node3D in get_tree().get_nodes_in_group("interactions"):
-		if obj.is_queued_for_deletion() or not is_ancestor_of(obj) or obj.get_parent().is_queued_for_deletion() or (room and not room.is_ancestor_of(obj)):
+		if not is_ancestor_of(obj) or obj.get_parent().is_queued_for_deletion() or (room and not room.is_ancestor_of(obj)):
 			continue
 		var distance := obj.global_position.distance_to(player.position)
 		var action: String = obj.get_meta("action")
@@ -1064,8 +1012,6 @@ func _nearest() -> void:
 			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") or exhausted else "  !")
 		if distance < INTERACTION_RANGE or (npc and distance < 50):
 			targets[obj] = distance < INTERACTION_RANGE
-		if cache.campaign and not room and not arena and distance<11 and obj.has_meta("hours"):
-			hours.mark(obj)
 		if distance < best:
 			best = distance
 			interaction = obj
@@ -1084,9 +1030,6 @@ func _nearest() -> void:
 	elif not interaction and not arena and not room and fishing.find_water(self):
 		primary_label = "Cast"
 		hud.prompt = "Cast a line   •   Reel at the bite"
-		return
-	if interaction and hud.prompt and (interaction.has_meta("hours") or interaction.has_meta("device")):
-		primary_label = "Use"
 		return
 	if hud.prompt:
 		primary_label = ACTIONS.get(hud.prompt,"Talk")
@@ -1125,15 +1068,6 @@ func _use_target() -> void:
 	var action: String = interaction.get_meta("action")
 	var id: String = interaction.get_meta("id")
 	var chunk := interaction.get_parent() as Chunk
-	if interaction.is_queued_for_deletion():
-		interaction = null
-		return
-	if interaction.has_meta("hours"):
-		hours.use(interaction,id)
-		return
-	if arena and arena.dungeon:
-		arena.dungeon.use(interaction.get_meta("device"),interaction)
-		return
 	if arena:
 		if action == "Leave arena" and _save():
 			_enter(journey)
@@ -1187,8 +1121,6 @@ func _use_target() -> void:
 		book.open("talk",id.get_file(),rank,site)
 		return
 	if action == "Rest":
-		if cache.campaign:
-			hours.clock.add(self,100)
 		if journey.changes.has("shrine/loot"):
 			if journey.inventory.exchange({},journey.changes["shrine/loot"]):
 				journey.changes.erase("shrine/loot")
@@ -1344,8 +1276,6 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 		if "Blaze" in player.sockets:
 			power += maxi(1,roundi(power*0.25))
 		var killed := enemy.damage(power,diff,player.element)
-		if cache.campaign and before>enemy.health:
-			hours.clock.record(self,before-enemy.health,enemy.global_position)
 		enemy.infuse(player.sockets,before-enemy.health,player.combo==3)
 		var events := []
 		if not arena and before>enemy.health:
@@ -1378,25 +1308,12 @@ func _defeat(enemy: Beetle, events := []) -> void:
 	journey.heal(journey.training.effect(Journey.Training.SIPHON) +
 		roundi(journey.max_health()*journey.training.effect(Journey.Training.HARVEST)/100.0))
 	journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
-	if cache.campaign:
-		hours.clock.add(self,6)
-	if arena and arena.dungeon:
-		if enemy.has_meta("descent"):
-			journey.reward(enemy.id,{},40)
-			arena.dungeon.stage = 2
-			arena.dungeon.update()
-			_feedback("Seal broken    •    Cache unlocked")
-		return
 	if arena:
 		var rank := journey.story.tier
 		journey.story.prize = rank
 		journey.story.tier += 1
 		journey.changes.erase(Errands.TRACK)
 		journey.reward(enemy.id, {}, 60 + 20 * rank)
-		if cache.campaign:
-			journey.changes["hours/act"] = rank+1
-			journey.changes["hours/decision"] = rank
-			hours.after(rank)
 		_feedback("Warden slain    •    " + _shield())
 		cache.fetch_boss(journey.story.tier)
 		return
@@ -1481,7 +1398,6 @@ func _shield() -> String:
 
 
 func _leave_overworld() -> void:
-	_reset_time()
 	fishing.cancel()
 	# Keep the last saved overworld anchor and offset as the return point.
 	battle_hold = 0
@@ -1501,12 +1417,7 @@ func _enter_house(site: String, role: String) -> void:
 	_leave_overworld()
 	room = Interior.new()
 	add_child(room)
-	var district := ""
-	if cache.campaign:
-		for f in cache.recipes[People.area(site)].features:
-			if f.kind=="district":
-				district = f.key
-	room.build(site,role,paint,district)
+	room.build(site,role,paint)
 	curtain.arrive()
 	player.stop_action()
 	player.position = Interior.START
@@ -1514,7 +1425,7 @@ func _enter_house(site: String, role: String) -> void:
 	player.model.rotation.y = PI
 	player.wait_for_release = true
 	$Camera.set_indoor(true)
-	hud.biome = "Empty house" if district=="ghost" else People.profile(site,role).first + "'s house"
+	hud.biome = People.profile(site,role).first + "'s house"
 	hud.remaining = 0.0
 	hud.prompt = ""
 	prompt_interval = 0
@@ -1522,19 +1433,11 @@ func _enter_house(site: String, role: String) -> void:
 	_status()
 
 
-func enter_arena(boss: Dictionary, passed := false) -> void:
-	if arena:
-		arena.queue_free()
-		_reset_time()
-	else:
-		_leave_overworld()
+func enter_arena(boss: Dictionary) -> void:
+	_leave_overworld()
 	arena = Arena.new()
 	add_child(arena)
-	if cache.campaign and not passed:
-		arena.dungeon = preload("res://scripts/hour_dungeon.gd").new()
-		arena.dungeon.build(self,arena,boss)
-	else:
-		arena.build(boss,paint)
+	arena.build(boss,paint)
 	sound.score("boss", int(boss.tier))
 	player.stop_action()
 	player.position = Arena.START
@@ -1542,10 +1445,7 @@ func enter_arena(boss: Dictionary, passed := false) -> void:
 	interaction = null
 	hud.prompt = ""
 	hud.biome = boss.arena
-	if arena.dungeon:
-		hud.remaining = 0
-	else:
-		hud.notify("Evade red rings    •    Strike on mint")
+	hud.notify("Evade red rings    •    Strike on mint")
 	prompt_interval = 0
 	_status()
 

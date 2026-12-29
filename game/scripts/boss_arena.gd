@@ -4,7 +4,6 @@ const Enemy := preload("res://scripts/beetle.gd")
 const RADIUS := 13.0
 const START := Vector3(5, 0, 5)
 var definition: Dictionary
-var dungeon
 var guardian: Enemy
 var pulse: MeshInstance3D
 var timer := 0.0
@@ -77,9 +76,6 @@ func build(data: Dictionary, paint: ShaderMaterial) -> void:
 
 
 func tick(delta: float, player: CharacterBody3D) -> void:
-	if dungeon:
-		dungeon.tick(delta,player)
-		return
 	if not is_instance_valid(guardian) or guardian.health == 0:
 		pulse.hide()
 		return

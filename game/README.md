@@ -4,90 +4,9 @@
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
-## Vesper Hollow
-
-[Movement clip](docs/vesper-dash.webm) · [Previous trial](docs/vesper-original.png) · [New framing](docs/vesper-wide.png) · [Zagreus close-up](docs/vesper-zagreus.png) · [Night](docs/vesper-night.png) · [Day](docs/vesper-day.png) · [Impact](docs/vesper-hit.png) · [Dash](docs/vesper-fight.png) · [Touch](docs/vesper-phone.png)
-
-Choose **Vesper Hollow** on the right of the title screen. This combat trial starts with a temporary character and needs no backend or open save slot. Classic and Broken Hours keep their own characters, controls, scenery and saves.
-
-### How to play
-
-Move with WASD or the arrows. The first movement, dash or strike wakes the guardians. Press **Space** or tap **Dash** to evade in the direction of movement. From a standstill, Zagreus dashes where he faces. Press again to chain a second dash. Two gold diamonds indicate availability. Keep Dash held to sprint out of the dash, toggle sprint with Shift, or push the touch stick to its outer edge.
-
-- **Strike** with J or left click. Attacking during a dash adds 45% damage and ends the dodge protection. With the stick released, Zagreus turns toward a nearby target ahead of him. Keep moving to aim manually. Time your next two inputs to the thrust and spin prompts.
-- **Guard** with K or right click just before impact to parry and double the next hit within 1.3 seconds. **Q** or **Switch** swaps between the Tide blade, whose thrust slows enemies, and the slower Ember axe, which burns them.
-- Press **N** for daylight or open **Menu** with F1 or a tap for lighting, bloom, shake, retry and exit. Turn the phone to landscape to use the touch controls.
-
-| Guardian | Tell and counter |
-| --- | --- |
-| Glasswing | Three pink lines lock in a fan. Sidestep after it takes aim. |
-| Cinder tusk | A red lane marks its charge. Guard at the last moment or dash across it. |
-| Veil reaper | A violet ring marks the landing. Leave it and punish the recovery. |
-| The Gilded Hart | Evade the red landing circle, then move inside or beyond the gold shock ring. |
-
-Mint bars indicate extra damage during recovery. A gold marker locates Zagreus when enemies overlap him. The edge follows the painted roots, pond and steps. Retry restarts the encounter after either outcome.
-
-### Movement and art
-
-The [trial controller](scripts/vesper_runner.gd) combines quick repeat dashes with [hold-to-sprint and dash strikes](https://hades.wiki.gg/wiki/Hades_2%3ACombat). These are World War Time tuning values. An exact timing match to either reference game has not been established.
-
-| Action | Trial setting |
-| --- | --- |
-| Run | 13.4 m/s with immediate stops and turns |
-| Sprint | 20.5 m/s |
-| Dash | 7.6 m over 150 ms with a faster start |
-| Follow-up | 190 ms between starts, both charges refill 720 ms after the last dash |
-| Input buffer | 140 ms for a dash, 110 ms for a strike |
-
-The pixel-snapped camera uses 17 pixels per metre, down from 26, showing about 53% more distance at the same viewport size. The character occupies about 6% of the 480-pixel view. The [Blender generator](art/vesper.py) adapts the supplied Supergiant Games *Zagreus 2.0* turnaround into a jointed test model and builds the weapons and four guardians. Run `blender --background --python game/art/vesper.py` from the repository root and then `godot --headless --path game --import`. Tested with Blender 5.3.1 and Godot 4.7.2.
-
-The [scene](scenes/vesper.tscn) projects a continuous illustration onto the ground plane. The walkable contour and lamp positions use the same coordinates. The real-time characters have depth-based ink outlines, shadow hatching and contact shadows. The Web build uses fewer particles and four glow samples instead of twelve. Captures are from the game. The close-up uses a separate inspection camera. The impact shot holds a staged contact frame. The silent clip uses scripted movement at a fixed 30 FPS with damage disabled.
-
-### Rendering and measurement
-
-Run the native benchmark from the repository root with a graphics device available.
-
-```powershell
-godot --path game --rendering-driver opengl3 --windowed --resolution 960x540 --disable-vsync --script res://tests/vesper.gd -- --capture
-```
-
-After warm-up, this measures 900 rendered frames per phase and saves captures under `game/.godot/` outside the timed sections. The test checks run speed, reversals, dash distance, recharge, sprint, strike timing, evasion, 72 boundary approaches and a real sword hit. It forces the remaining damage to exercise victory, defeat and cleanup.
-
-| Windows test | Idle | Combat |
-| --- | ---: | ---: |
-| Godot Compatibility, Radeon RX 580, 960×540 window, VSync off | 236.3 FPS | 202.7 FPS |
-| Chrome WebGL, simulated landscape touch viewport | 59.9 FPS | 60.0 FPS |
-| WebKit WebGL, simulated landscape touch viewport | 13.5 FPS | 12.2 FPS |
-
-Native 95th percentile frame times were 6.98 ms idle and 7.38 ms fighting. The browser figures count animation callbacks over 3.2 seconds at 844×390 CSS pixels with a device scale factor of 3. Measurements vary with host load. Windows WebKit fell below the 30 FPS mobile target. A physical iPhone remains unmeasured.
-
-### Observatory painting
-
-The built-in image generator produced [the clearing](assets/vesper_observatory.png) with this prompt.
-
-> Create one exquisite finished environment painting for the actual playable floor and background of an original isometric dark fantasy action RPG. Landscape 3:2. A very high downward elevated orthographic view (no horizon at all), straight down into the scene from the south. Entire frame is the art, no margins. A forgotten Persian astrolabe observatory being reclaimed by a wild moonlit forest. Like a French fantasy graphic novel with expressive, razor sharp dark indigo nib outlines and beautiful cel-inked gouache washes. Designed shapes, intentional sharp shadows, elegant inking with fine cracks and hatching, hand painted scumbling and overpaint. Deep palette of saturated cool petrol blue, emerald teal, luminous periwinkle, bruised purple shade, electric turquoise glints, isolated warm vermilion leaves and amber. Make the ground a beautiful painting.
-> Layout: at this very distant view, the middle 58% of the picture is one broad EMPTY, quiet, WALKABLE, oval slate blue and muted lilac earthen floor. Side to side from x 21% through 79%, top to bottom from y 21% to 79%. Detailed subtle changes in value. The center is mostly smooth, soft pools of moonlight, tufts and shadows. A fine patinated, partially buried and interrupted faint bronze line astronomical instrument inlaid into eroded blue-grey flagstones offset a bit to the left, engraved tiny brass arcs and radial ticks, overgrown and broken in gaps, scattered fallen red leaves. Asymmetric canted broken paths of cracked stone lead off toward the upper right and lower left. No central object or raised obstacle, no busy pattern, no beams in center.
-> The OUTER 20% border on every side frames this clearing with exceptionally beautiful richly detailed lush, dark, overlapping wilderness as far as the picture extends. Dense ancient gnarled blue black trees, exposed winding roots, sweeping boughs, drooping moss, deep dark leaves, masses of ferns, small ruined stonework, broken steps, lichen, drifts of brilliant scarlet and orange maple leaves. Only at the very top edge a half collapsed brass astrolabe on a ruined stone terrace among trees, tiny glowing lanterns. Only in lower right corner around x 83%, y 76%, a small jewel green pool fading to near black with lotus pads, slivers of turquoise reflections and mossy edge, weave it into the environment. Overlapping dark navy foreground foliage in lower corners. Hand-drawn comic line quality throughout. Small lyrical details. Clear enough to fight on. No characters, no people, no animals, no words, no text, no UI, no lettering, no borders, no panels, no pixel art, no photo, no 3D render.
-
-## Broken Hours
-
-[Lantern Vale](docs/broken-hours-farm.png) · [Belfry puzzle](docs/broken-hours-belfry.png) · [Opening mission on mobile](docs/broken-hours-mobile.png)
-
-Select **Classic** on the title screen or press **Tab** to switch worlds. **Broken Hours → New game** opens three independent slots. You can switch back to Classic at any time from the title. The server, world cache, journal, bank, map and characters for each world stay separate. The same level 1 death reset applies in both worlds. Banked equipment survives death within the slot. Unbanked gear, campaign decisions, powers and dungeon checkpoints belong to the current life.
-
-1. Start in Bellmarch. Follow the compass west to the red wagon, defeat the attacker and check the wagon. Tess returns to Lantern Vale. Talk to Mira for the keeper’s key quest.
-2. Watch for the district bell and local supplies. Lantern Vale has a bank. Outside it, look for a trading city, fort or college to deposit valuables. Approach discoveries to record their locations on your explored map. Zoom in for names. Dim squares mark resolved sites.
-3. **Journal** tracks campaign objectives. Your actions in the orchard change the people you meet at home. Follow the veterans to the lift and decide what the last hour is worth. Further fractures remain playable after the ending.
-4. Each gate opens onto a detached puzzle chamber before the warden. Dodge the warning circles. Solve the mechanism, beat the guard and search for the socketed weapon before taking the upper arch. The lower arch returns to the surface. Reloading puts you outside the entrance and keeps completed locks, slain guards and claimed caches.
-5. Tap **Chronos** or press **Z** to pause and select an unlocked power. Rewind restores up to three seconds of movement and health while alive. Echo repeats recent hits. Time Stop freezes ordinary foes. Acceleration doubles movement speed. Decay exposes nearby enemies and breaks seals. Restoration repairs and heals. Time Shift opens seals and grants eight seconds of protection. Recharge at lanterns, by parrying or by killing enemies.
-
-The first trip east crosses several climate bands. Watch for tall grass, woodland ambushes, dust storms, blizzards, bogs, eruptions, pressure plates and rockfalls. Some discoveries require nightfall, supplies, a fight or a time power. The same events can reappear in different sectors.
-
-To exercise the campaign against a disposable database, start `npm run demo` from `backend/`, set `WWT_API_BASE_URL=http://127.0.0.1:43128` and run Godot with `--headless --path game --script res://tests/campaign.gd` from the project root. The test uses isolated local slots and scripted victories. It refuses other API URLs.
-
 ## Temporary cheats
 
-In Classic or Broken Hours, use **Menu → Cheats** or press **F3** during play. Tap a button or use the arrow keys and Enter. **Resume** returns to the game with your changes active.
+Use **Menu → Cheats** or press **F3** during play. Tap a button or use the arrow keys and Enter. **Resume** returns to the game with your changes active.
 
 ![Testing a level 101 character in mobile WebKit](docs/phone-cheats.png)
 
@@ -96,7 +15,7 @@ In Classic or Broken Hours, use **Menu → Cheats** or press **F3** during play.
 - **Move speed** sets a multiplier from 0.5× to 5× for walking, sprinting and moving while guarding or attacking. The multiplier leaves rolls and attack timing alone.
 - Use the **Level**, **Stat points** and **Skill points** rows to add 1 to 100,000 at a time. Each added level also grants one of each point. Level caps at 1,000,000. **Spend stats** and **Spend skills** open the normal screens. Back returns to Cheats. **Max all skills** instantly learns all 60 skills at rank 3.
 
-The game saves a checkpoint when you start a test. As long as the **TEST • NO SAVES** indicator is on, all character progress, including vault changes and deaths, stays in memory. Switching off both toggles keeps the test active. Choose **End test → Confirm restore** to reload the checkpoint and resume saving. Switching slots, returning to the title or reloading also discards the test. Inside a building or dungeon, the checkpoint uses the usual surface return point.
+The game saves a checkpoint when you start a test. As long as the **TEST • NO SAVES** indicator is on, all character progress, including vault changes and deaths, stays in memory. Switching off both toggles keeps the test active. Choose **End test → Confirm restore** to reload the checkpoint and resume saving. Switching slots, returning to the title or reloading also discards the test. Inside a building, the checkpoint uses the usual surface return point.
 
 Exploration can still create permanent sectors on the server. The server receives the level from the checkpoint for those requests. The local map rolls back with the character.
 

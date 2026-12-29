@@ -647,7 +647,7 @@ func tick(delta: float, world: Node3D) -> void:
 			waypoint = home
 			rest = 0
 			burst = 0
-	elif distance < (notice*.4 if target.get("concealed")==true and not tough else notice) and homeward.length() < 14:
+	elif distance < notice and homeward.length() < 14:
 		alerted = true
 	bar.visible = alerted
 	body.visible = true

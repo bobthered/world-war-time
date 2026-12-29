@@ -1,4 +1,3 @@
-import { hoursFeatures } from './hours.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from '../../../docs/acquire-response.schema.json';
 import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
@@ -32,8 +31,7 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
 	const biome = recipe.terrain.biome;
-	const campaign = recipe.contentVersion === 'frontier-v7';
-	const scalar = campaign || recipe.contentVersion === 'frontier-v6';
+	const scalar = recipe.contentVersion === 'frontier-v6';
 	const regions = scalar || recipe.contentVersion === 'frontier-v5';
 	if (scalar && !point.x && !point.y) ensure(biome === 0, 'Starting meadow required.');
 	const shares = recipe.terrain.regions;
@@ -46,9 +44,7 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	const mix = recipe.terrain.mix;
 	ensure(scalar ? !mix : modern ? mix && Math.abs(Object.values(mix).reduce((sum, n) => sum + n, 0) - 1) < 1e-8 :
 		!mix && recipe.difficulty.level >= 1, 'Invalid sector mix or difficulty.');
-	const bank = campaign ? recipe.features!.some(f => f.kind === 'bank') : town;
-	const expectedAssets = modern ? frontierAssets(recipe.features!.some(f => f.kind === 'relic'),
-		roster, wild, bank, regions, biome, campaign) : [assetReference];
+	const expectedAssets = modern ? frontierAssets(recipe.features!.some((f) => f.kind === 'relic'), roster, wild, town, regions, biome) : [assetReference];
 	ensure(recipe.assets.length === expectedAssets.length && expectedAssets.every(({ id, revision, sha256 }, i) =>
 		recipe.assets[i].id === id && recipe.assets[i].revision === revision && recipe.assets[i].sha256 === sha256),
 		'Incompatible sector content.');
@@ -63,7 +59,7 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 			}
 		}
 		ensure([0, 1, 2].some((plan) => {
-			const expected = campaign ? hoursFeatures(point, recipe.seed, rare, town, biome!) : wild ? frontierLayout(plan, rare, town).features : frontierFeatures(plan, rare, modern);
+			const expected = wild ? frontierLayout(plan, rare, town).features : frontierFeatures(plan, rare, modern);
 			return expected.length === actual.length && expected.every(({ key, kind, x, y }, i) =>
 				key === actual[i].key && kind === actual[i].kind && x === actual[i].x && y === actual[i].y);
 		}), 'Unsupported settlement or obstructed route.');

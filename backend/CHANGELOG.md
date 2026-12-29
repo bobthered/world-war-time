@@ -4,6 +4,12 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ## Unreleased
 
+### 2026-12-29
+
+#### Removed
+
+- Removed Broken Hours routing, generation, boss definitions and asset pack. Restored the original world API and moved the mobile cheat checks to the original game.
+
 ### 2026-12-28
 
 #### Changed

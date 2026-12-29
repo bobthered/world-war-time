@@ -96,7 +96,7 @@ func handle(key: Key) -> void:
 		if key == KEY_R:
 			world.cache.fetch_boss(tier)
 		return
-	if (world.cache.campaign and not world.hours.goal().is_empty()) or mode != "gate" or not _here(boss) or story.blocked(boss, world.journey, site):
+	if mode != "gate" or not _here(boss) or story.blocked(boss, world.journey, site):
 		return
 	if boss.requirement == "riddle":
 		if key not in [KEY_1,KEY_2,KEY_3]:
@@ -137,8 +137,6 @@ func _choices() -> Dictionary:
 	var chapter: int = world.journey.story.tier
 	options.tale = ["Why must I stop the Bell Hound?", "Did you hear the third bell?",
 		"What did you find after the fire?", "Where did the soldiers go?", "Has the fighting stopped?"][0 if chapter == 1 else 1+(chapter-2)%4]
-	if world.cache.campaign:
-		options.tale = "What have you heard about the war?" if chapter<=4 else "What happened after the last bell?"
 	if tier:
 		options.clue = "Tell me about the warden." if tier >= world.journey.story.tier else "What do you know of the fallen warden?"
 	var offer := Errands.option(world.journey,site,role,danger)
@@ -189,8 +187,6 @@ func _journal() -> void:
 		var title: String = "The stolen hours    •    Tier %d" % rank if main else str(entry.get("title",Errands.TITLES[entry.job])) + "    •    Step %d" % entry.step
 		if main and rank == 1:
 			title = "The stolen hours    /    The Bell Hound"
-		if main and world.cache.campaign:
-			title = world.hours.chapter()
 		_line(132,title,GOLD,17)
 		if goal:
 			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
@@ -206,7 +202,7 @@ func _journal() -> void:
 					"The bell rang. The white flags burned before either army saw them. Follow the ash to the Regent.",
 					"The fire is out. The missing veterans rode a lift into the earth and came back as children.",
 					"The freed watchmen remember a well where the sun casts no shadow. Recover the lost hour."][(rank-1)%4]
-				_line(267,world.hours.thread() if world.cache.campaign else chapter,SOFT,13 if world.cache.campaign else 14)
+				_line(271,chapter,SOFT,14)
 			_line(329,"Tracking on compass" if tracked else "Select / Enter    Track this route",MINT)
 		else:
 			_line(196,"Leave through the arena arch to follow the next route.",PAPER)
@@ -253,14 +249,8 @@ func tap(point: Vector2) -> void:
 
 func _conversation() -> void:
 	var words := Errands.greeting(world.journey,site,role)
-	if world.cache.campaign and role=="mira" and People.area(site)==Vector2i.ZERO and world.journey.story.tier>1:
-		words = "The forge is open south of the lantern. Bring iron to mend your weapon. We’re clearing beds for the families from the orchard."
-		if world.journey.changes.get("hours/ash")=="pursue" and world.journey.changes.has("hours/convoy"):
-			words = "The officer’s plans spared us a fight at the sluice. No wagons made it back. We still light a lamp for them."
-		if world.journey.story.tier>4:
-			words = world.hours.thread()
 	if reply == "tale":
-		words = world.hours.thread() if world.cache.campaign and (role=="mira" or world.journey.story.tier>4) else People.account(world.journey,role)
+		words = People.account(world.journey,role)
 	elif reply == "job":
 		words = note
 	elif reply == "clue":
@@ -323,11 +313,6 @@ func _draw() -> void:
 	else:
 		_line(156,"Tier %d    /    %s" % [tier,boss.name],PAPER,19)
 		_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
-		if world.cache.campaign and world.hours.goal():
-			_line(223,"Sealed   •   "+world.hours.goal().label,GOLD,16)
-			_line(258,world.hours.goal().detail,PAPER,14)
-			_back_button()
-			return
 		var locked: bool = story.blocked(boss,world.journey,site)
 		var stop: Dictionary = story.objective(boss,world.journey)
 		if stop:

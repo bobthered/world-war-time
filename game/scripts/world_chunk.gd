@@ -56,10 +56,6 @@ var bank_mesh: Mesh
 var counter := Vector2(6, -3)
 var biomes := {}
 var roster := {}
-const Districts := preload("res://scripts/districts.gd")
-var district := ""
-var campaign := false
-var bank_open := true
 var town := true
 var gate: Node3D
 var trial: Node3D
@@ -74,13 +70,11 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
 		history: Dictionary, neighborhood := {}, materials := {}) -> void:
 	fauna = content
-	campaign = recipe.contentVersion=="frontier-v7"
-	bank_open = not campaign
 	palettes = materials
 	nearby = neighborhood
 	changes = history
 	prefix = "%d,%d/" % [key.x, key.y]
-	regional = recipe.contentVersion in ["frontier-v5","frontier-v6","frontier-v7"]
+	regional = recipe.contentVersion in ["frontier-v5","frontier-v6"]
 	field = Terrain.new(key, recipe, content.regions if regional else Terrain.Regions.STARTER, nearby)
 	paint = material
 	var local := Vector2i(posmod(field.start.x, 800), posmod(field.start.y, 800))
@@ -90,7 +84,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	area = Vector2i(recipe.coordinate.x,recipe.coordinate.y)
 	sector_seed = recipe.seed
 	frontier = recipe.contentVersion != "prototype-v1"
-	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6","frontier-v7"]
+	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
 	passes = Passes.new(sector_seed,base)
@@ -100,22 +94,19 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		for item in recipe.features:
 			var p := Vector2(item.x, item.y) - Vector2(400, 400)
 			match item.kind:
-				"district": district = item.key
 				"cottage": houses.append(p)
 				"arch": ruin = p
 				"merchant": trader = p
-				"bank":
-					counter = p
-					bank_open = true
+				"bank": counter = p
 				"wolf": wolf = p
 				"relic": has_relic = true
 		bend = float(posmod(recipe.seed.hash(), 17) - 8)
 		ground.set_shader_parameter("bend", bend)
 		ground.set_shader_parameter("lots", houses.size())
-		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"]:
+		if recipe.contentVersion in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
 			roster = content.enemies
-		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"]:
-			if town and bank_open:
+		if recipe.contentVersion in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"]:
+			if town:
 				bank_mesh = content.bank
 			if has_relic:
 				dais = content["sun-dais"]
@@ -130,9 +121,6 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	_scatter_props()
 	_scatter_grass(grass)
 	_village()
-	if campaign:
-		Districts.populate(self,recipe.features)
-		Districts.scenery(self)
 	_wildlife()
 	for item in recipe.placements:
 		var place := Vector2(item.x - local.x, item.y - local.y)
@@ -422,7 +410,7 @@ func _village() -> void:
 		if _owns(post):
 			_resident("scout",post)
 		return
-	if bank_open and _owns(counter):
+	if _owns(counter):
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
 		_interactive(bank, "Open vault", settlement + "/bank")
 		var sign := Label3D.new()
@@ -437,7 +425,7 @@ func _village() -> void:
 	for i in houses.size():
 		var point: Vector2 = houses[i]
 		if _owns(point):
-			var house := _downloaded(fauna.hours[district],point-base) if campaign else _prop(COTTAGE, point - base, 1, 0)
+			var house := _prop(COTTAGE, point - base, 1, 0)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
 			var door := Node3D.new()
@@ -447,8 +435,6 @@ func _village() -> void:
 			panel.size = Vector3(1.4,2.3,0.08)
 			_gate_piece(door,panel,Vector3(0,1.16,-0.29),Color("754039"))
 			_interactive(door,"Enter house",settlement+"/home%d"%i)
-	if district=="ghost":
-		return
 	for role: String in People.ROLES:
 		var post := trader if role == "mira" else People.post(settlement,role)
 		if _owns(post):
@@ -713,12 +699,6 @@ func _scatter_props() -> void:
 			if frontier:
 				reserved = reserved or Rect2(-29, 4, 28, 21).has_point(offset) \
 					or Rect2(5, 3, 11, 26).has_point(offset) or offset.distance_to(old_den) < 4
-			if campaign:
-				reserved = reserved or Rect2(-38,-14,52,49).has_point(offset) or offset.distance_to(Vector2(-48,-7))<5 or offset.distance_to(Vector2(48,8))<7
-				for stop in Districts.STOPS:
-					if offset.distance_squared_to(Vector2(stop[0],stop[1]))<25:
-						reserved = true
-						break
 			var key := "tree%d" % (i*4+j)
 			var partial := changes.has(prefix + key + "/cuts")
 			if FEATURES.has(habitat) and not partial and not reserved and not in_front and roll < (0.36 if regional else minf(chance+0.14,0.36)):
@@ -734,16 +714,7 @@ func _scatter_props() -> void:
 				var yaw := rng.randf() * TAU
 				if not reserved and (not FEATURES.has(habitat) or partial):
 					var tree := CYPRESS if habitat == "marsh" else (FIR if habitat != "meadow" else MAPLE)
-					if campaign and habitat=="forest" and roll<.08 and _path(offset)>10:
-						if changes.has(prefix+key):
-							continue
-						var trunk := BoxMesh.new()
-						trunk.size = Vector3(5.8,.72,.85)
-						var fallen := _gate_piece(self,trunk,Vector3(p.x,biome.w+.38,-p.y),Color("674330"))
-						_solid(fallen,Vector2(5.8,.85))
-						_interactive(fallen,"Chop tree",prefix+key)
-					else:
-						_gatherable(tree,p,size,yaw,key)
+					_gatherable(tree,p,size,yaw,key)
 			elif roll < chance + 0.14:
 				var size := rng.randf_range(0.55, 1.3)
 				var yaw := rng.randf() * TAU
@@ -773,9 +744,6 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 		for k in 3:
 			var a := foot + Vector3((k - 1) * 0.16, 0, rng.randf_range(-0.11, 0.11))
 			var tip := a + Vector3(rng.randf_range(-0.16, 0.21), rng.randf_range(0.16, 0.56), 0)
-			if campaign and code/8==0 and sin((base.x+p.x)*.18)+cos((base.y+p.y)*.17)>.75:
-				tip.y += .94
-				tint = tint.lerp(Color("dec064"),.45)
 			verts.append_array([a, a + Vector3(0.09, 0, -0.07), tip])
 			colors.append_array([tint, tint, tint])
 		if code/8 in [0,1,4] and rng.randf() < 0.12:

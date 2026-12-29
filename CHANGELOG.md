@@ -6,6 +6,10 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ### 2026-12-29
 
+#### Removed
+
+- Removed Vesper Hollow and Broken Hours from the game and backend. Restored the original world and title screen while retaining temporary playtest cheats. Existing save files and stored worlds remain untouched.
+
 #### Added
 
 - Added Vesper Hollow, a standalone forest combat trial on the title screen. A masked traveler faces three woodland guardians and the Gilded Hart in a clearing with day and night lighting. The trial uses a temporary character and leaves both campaign timelines intact.

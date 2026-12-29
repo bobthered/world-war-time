@@ -15,14 +15,11 @@ var bosses := {}
 var fetching := {}
 var error := ""
 var api: Node
-var campaign := false
 
 
 func _init(transport: Node, directory := "user://worlds") -> void:
 	api = transport
-	campaign = transport.get("campaign") == true
-	var scope := str(api.get_base_url()) + ("|broken-hours" if campaign else "")
-	root = directory.path_join(scope.sha256_text())
+	root = directory.path_join(str(api.get_base_url()).sha256_text())
 	if FileAccess.file_exists(root + "/identity"):
 		world_id = FileAccess.get_file_as_string(root + "/identity").strip_edges()
 		if not _valid_id(world_id):
@@ -93,7 +90,6 @@ func _write(path: String, bytes: PackedByteArray) -> bool:
 func _valid(recipe: Variant, point: Vector2i) -> bool:
 	if not recipe is Dictionary or recipe.get("worldId") != world_id \
 			or recipe.get("id") != "%s:%d,%d" % [world_id, point.x, point.y] \
-			or (recipe.get("contentVersion") == "frontier-v7") != campaign \
 			or recipe.get("schemaVersion") != 1 or not _content_valid(recipe) \
 			or recipe.get("generator") != "discovery-sites-v1" or not recipe.get("seed") is String \
 			or not _valid_id(recipe.seed):
@@ -133,7 +129,7 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"] else 1) or d.level > Discovery.MAX_LEVEL:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else 1) or d.level > Discovery.MAX_LEVEL:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
@@ -141,21 +137,19 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	if not recipe.get("contentVersion") is String:
 		return false
 	var version: String = recipe.contentVersion
-	var wild := version in ["frontier-v4","frontier-v5","frontier-v6","frontier-v7"]
-	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"] else ["ember","fang"]
+	var wild := version in ["frontier-v4","frontier-v5","frontier-v6"]
+	var enemies := ["ember","fang","rime"] if version in ["frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else ["ember","fang"]
 	if wild:
 		enemies.append_array(["jack","hart","kite","toad"])
-	if version in ["frontier-v6","frontier-v7"]:
+	if version == "frontier-v6":
 		if not recipe.get("terrain") is Dictionary or not recipe.terrain.get("biome") is float or not (recipe.terrain.biome >= 0 and recipe.terrain.biome <= 7):
 			return false
 		for family in Content.Regions.families(recipe.terrain.biome):
 			for move in Content.MOVES:
 				enemies.append(family+"-"+move)
-	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6","frontier-v7"] or d.get("policy") != "discoverer-v1" \
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") != "discoverer-v1" \
 			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
-	if version == "frontier-v7":
-		return preload("res://scripts/districts.gd").validate(recipe)
 	var known := {
 		"house-0": ["cottage", 385, 410], "house-1": ["cottage", 394, 412],
 		"house-2": ["cottage", 386, 419], "house-3": ["cottage", 377, 410],
@@ -186,7 +180,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 			return coord is Dictionary and (coord.get("x") != 0 or coord.get("y") != 0) \
 				and recipe.get("npcs") == ["scout"] and recipe.get("quests") == []
 		var expected := ["wolf-bounty","satchel","patrol"]
-		if version in ["frontier-v5","frontier-v6","frontier-v7"]:
+		if version in ["frontier-v5","frontier-v6"]:
 			expected.append("lamp-wick")
 		if recipe.get("npcs") != preload("res://scripts/people.gd").ROLES or recipe.get("quests") != expected:
 			return false
@@ -308,8 +302,6 @@ func acquire(center: Vector2i, level := 1) -> String:
 				or not _valid_id(data.worldId) or not data.get("recipes") is Array \
 				or data.recipes.size() != points.size() or not data.get("assets") is Array:
 			return "Unsupported discovery response."
-		if campaign and data.recipes.any(func(r):return not r is Dictionary or r.get("contentVersion")!="frontier-v7"):
-			return "Broken Hours is unavailable. Check the campaign host."
 		if world_id.is_empty():
 			if not _write(root + "/identity", data.worldId.to_utf8_buffer()):
 				return "Cannot save world identity."

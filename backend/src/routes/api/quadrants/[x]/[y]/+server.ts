@@ -5,10 +5,10 @@ import { queryInteger } from '#lib/server/validation.js';
 import { apiError } from '#lib/server/api.js';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ request, params }) => {
+export const GET: RequestHandler = async ({ params }) => {
 	try {
 		const point = { x: queryInteger(params.x), y: queryInteger(params.y) };
-		const store = await worldStore(request);
+		const store = await worldStore();
 		const recipe = await store.getRecipe(point);
 		if (recipe) checkRecipe(recipe, (await store.getWorld())?.id ?? '', point);
 		return recipe ? json(recipe, { headers: { 'cache-control': 'no-store' } })

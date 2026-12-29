@@ -5,7 +5,7 @@ const Cache := preload("res://scripts/world_cache.gd")
 const Journey := preload("res://scripts/journey.gd")
 const MINT := Color("86e4cc")
 const MUTED := Color("acb2ce")
-const OPTIONS := ["New game","Continue","Settings","How to play","Delete save","Vesper Hollow","Quit"]
+const OPTIONS := ["New game","Continue","Settings","How to play","Delete save","Quit"]
 const DANGER := Color("ff937e")
 const SLOT_MENUS := ["new","load","delete"]
 const CONFIRM := ["overwrite","erase"]
@@ -45,29 +45,12 @@ func _ready() -> void:
 	if config.has_section_key("display","fullscreen"):
 		_display(config.get_value("display","fullscreen",false))
 	if cache == null:
-		var api := get_node("/root/WorldApi")
-		api.campaign = config.get_value("world","hours",false)
-		cache = Cache.new(api)
+		cache = Cache.new(get_node("/root/WorldApi"))
 	_scan_slots()
 	cursor = 1 if last_slot else 0
-
-
-const WORLD := Rect2(332,357,264,66)
-
-
-func _switch_world() -> void:
-	cache.api.campaign = not cache.campaign
-	config.set_value("world","hours",cache.api.campaign)
-	config.save(settings_file)
-	cache = Cache.new(cache.api)
-	_scan_slots()
-	cursor = 1 if last_slot else 0
-	message = ""
-	queue_redraw()
 
 
 func _scan_slots() -> void:
-	folder = ""
 	slots.clear()
 	last_slot = 0
 	var reader := Journey.new()
@@ -121,15 +104,11 @@ func _rows() -> Array:
 			return ["Display     " + ("Fullscreen" if config.get_value("display","fullscreen",false) else "Windowed"),
 				"Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
 		"guide": return ["Watch intro","Back"]
-	return OPTIONS.slice(0,6) if OS.has_feature("web") else OPTIONS
+	return OPTIONS.slice(0,5) if OS.has_feature("web") else OPTIONS
 
 
 func _rect(i: int) -> Rect2:
 	if screen == "title":
-		if i==5:
-			return Rect2(332,295,264,49)
-		if i==6:
-			i = 5
 		return Rect2(47,207+i*40,226,34)
 	if screen in CONFIRM:
 		return Rect2(88,274+i*54,464,44)
@@ -150,9 +129,6 @@ func _back() -> void:
 
 
 func tap(point: Vector2) -> void:
-	if screen == "title" and WORLD.has_point(point):
-		_switch_world()
-		return
 	if prologue:
 		prologue.tap(point)
 		return
@@ -179,9 +155,6 @@ func _input(event: InputEvent) -> void:
 	if screen == "splash":
 		if click or press:
 			_back()
-		return
-	if screen == "title" and ((click and WORLD.has_point(event.position-position)) or (press and event.keycode == KEY_TAB)):
-		_switch_world()
 		return
 	if event is InputEventMouseMotion or click:
 		for i in _rows().size():
@@ -215,10 +188,6 @@ func _choose() -> void:
 			3: screen = "guide"
 			4: screen = "delete"
 			5:
-				screen = "starting"
-				get_tree().change_scene_to_file("res://scenes/vesper.tscn")
-				return
-			6:
 				get_tree().quit()
 				return
 		cursor = last_slot - 1 if screen == "load" else 0
@@ -244,7 +213,6 @@ func _choose() -> void:
 	elif screen == "guide":
 		prologue = Prologue.new()
 		prologue.replay = true
-		prologue.campaign = cache.campaign
 		prologue.motion = motion
 		add_child(prologue)
 		await prologue.finished
@@ -302,10 +270,6 @@ func _draw() -> void:
 		return
 	landscape()
 	if screen == "title":
-		draw_rect(WORLD,Color("10132bef"))
-		draw_rect(WORLD,GOLD,false,1)
-		label(464,385,"‹   Broken Hours   ›" if cache.campaign else "‹   Classic   ›",GOLD,20,true)
-		label(464,408,("Tap" if PlaytestControls.touch else "Tab")+" to switch   •   Separate saves",IVORY,13,true)
 		lettering(48,64,"WORLD",6)
 		lettering(48,119,"WAR TIME",5)
 		rect(49,177,209,1,Color("ad6a4d"))
@@ -353,15 +317,6 @@ func _draw() -> void:
 	for i in rows.size():
 		var box := _rect(i)
 		var selected := cursor == i
-		if screen=="title" and i==5:
-			draw_rect(box,Color("224648") if selected else Color("10132bf4"))
-			draw_rect(box,GOLD if selected else MINT,false,2 if selected else 1)
-			label(464,316,"Vesper Hollow",GOLD,17,true)
-			for cx in [369,559]:
-				rect(cx-5,309,11,1,GOLD)
-				rect(cx,304,1,11,GOLD)
-			label(464,335,"Forest combat trial",MINT,12,true)
-			continue
 		var enabled := not (screen == "title" and i == 1 and last_slot == 0)
 		if screen in ["delete","load"] and i < slots.size():
 			enabled = slots[i] != "New adventure" if screen == "delete" else slots[i].begins_with("Lv ")
@@ -371,8 +326,6 @@ func _draw() -> void:
 		if selected:
 			draw_rect(box,Color("38304a"))
 			draw_rect(Rect2(box.position,Vector2(3,box.size.y)),GOLD)
-			var mark := box.position+Vector2(17,17)
-			draw_colored_polygon(PackedVector2Array([mark+Vector2.UP*5,mark+Vector2.RIGHT*4,
-				mark+Vector2.DOWN*5,mark+Vector2.LEFT*4]),GOLD)
+			label(int(box.position.x)+13,int(box.position.y)+22,"◆",GOLD,11)
 		label(int(box.position.x)+35,int(box.position.y)+23,rows[i],
 			(DANGER if danger else (GOLD if selected else IVORY)) if enabled else Color("81819a"),16 if screen == "title" else 15)

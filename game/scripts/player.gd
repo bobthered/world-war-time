@@ -47,8 +47,6 @@ var glide := Vector3.ZERO
 var heat_time := 0.0
 var burning := false
 var idle := 0.0
-var time_speed := 1.0
-var concealed := false
 var hand: Node3D
 var tools: Array[Node3D] = []
 var chopping := false
@@ -322,25 +320,6 @@ func affliction(effect: String, push: Vector3) -> void:
 			parry_time = 0
 
 
-func _advance_swing(delta: float) -> void:
-	if swing_time > 0:
-		var start := 1.0-swing_time/swing_length
-		var finish := minf(1.0,start+delta/swing_length)
-		if chopping:
-			if start<0.45 and finish>=0.45:
-				strike.emit(start,finish)
-		else:
-			var first := 0.04 if combo==3 else (0.10 if combo==2 else 0.13)
-			var last := 0.94 if combo==3 else (0.85 if combo==2 else 0.72)
-			if start<last and finish>=first:
-				strike.emit(maxf(start,first),minf(finish,last))
-			if finish>=last and struck.is_empty():
-				chain_time = 0
-		swing_time = maxf(0, swing_time - delta)
-		if swing_time == 0:
-			chopping = false
-
-
 func _actions(delta: float, walking: bool) -> float:
 	snared = maxf(0,snared-delta)
 	frost = maxf(0,frost-delta)
@@ -375,7 +354,22 @@ func _actions(delta: float, walking: bool) -> float:
 	guard_delay = maxf(0, guard_delay - delta)
 	parry_time = maxf(0, parry_time - delta)
 	roll_time = maxf(0, roll_time - delta)
-	_advance_swing(delta)
+	if swing_time > 0:
+		var start := 1.0-swing_time/swing_length
+		var finish := minf(1.0,start+delta/swing_length)
+		if chopping:
+			if start<0.45 and finish>=0.45:
+				strike.emit(start,finish)
+		else:
+			var first := 0.04 if combo==3 else (0.10 if combo==2 else 0.13)
+			var last := 0.94 if combo==3 else (0.85 if combo==2 else 0.72)
+			if start<last and finish>=first:
+				strike.emit(maxf(start,first),minf(finish,last))
+			if finish>=last and struck.is_empty():
+				chain_time = 0
+		swing_time = maxf(0, swing_time - delta)
+		if swing_time == 0:
+			chopping = false
 	# A dodge can cancel only the recovery after contact. It cannot skip a hit.
 	var training := journey.training
 	var roll_cost := training.effect(Training.ROLL,23)
@@ -478,9 +472,7 @@ func _physics_process(delta: float) -> void:
 				return
 			if roll_time > 0:
 				input = Vector2(direction.dot(right), direction.dot(down))
-		if roll_time<=0:
-			speed *= time_speed
-			if journey:
+			else:
 				speed *= journey.cheats.speed
 		velocity = ground_velocity((right * input.x + down * input.y) * speed,delta) + impulse
 		impulse = impulse.move_toward(Vector3.ZERO, 42 * delta)

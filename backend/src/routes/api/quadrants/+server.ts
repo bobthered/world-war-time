@@ -6,10 +6,10 @@ import { areaQuery } from '#lib/server/validation.js';
 import { apiError } from '#lib/server/api.js';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ request, url }) => {
+export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const { center, radius } = areaQuery(url.searchParams);
-		const store = await worldStore(request);
+		const store = await worldStore();
 		const recipes = await store.listRecipes(viewport(center, radius));
 		if (recipes.length) {
 			const world = await store.getWorld();

@@ -10,7 +10,6 @@ export type Totals = {
 	first: string | null; latest: string | null;
 };
 export interface WorldStore {
-	readonly campaign?: boolean;
 	totals(): Promise<Totals>;
 	getRecipe(point: Coordinate): Promise<Recipe | null>;
 	listRecipes(points: Coordinate[]): Promise<Recipe[]>;
@@ -41,10 +40,9 @@ function checkKey(row: { _id: string; value: Recipe }) {
 	return row.value;
 }
 
-export function mongoWorldStore(connection: Connection, campaign = false): WorldStore {
-	const models = worldModels(connection, campaign);
+export function mongoWorldStore(connection: Connection): WorldStore {
+	const models = worldModels(connection);
 	return {
-		campaign,
 		async totals() {
 			const [sites, [summary]] = await Promise.all([
 				models.sites.countDocuments(),

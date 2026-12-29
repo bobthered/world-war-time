@@ -5,8 +5,6 @@ const Journey := preload("res://scripts/journey.gd")
 const HUD := preload("res://scripts/hud.gd")
 const ROUTES := Rect2(293,410,161,32)
 var linked := {}
-var sites := {}
-var changes := {}
 const BACK := Rect2(533,8,98,34)
 const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
@@ -36,8 +34,6 @@ var symbols := {}
 func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, direction: Vector3,
 		objective := {}, entrance := {}) -> void:
 	journal = data.chart
-	changes = data.changes
-	sites = changes.get("hours/map",{})
 	linked = data.changes.get(Journey.Waypoints.KEY,{})
 	active_gate = entrance
 	goal = objective if objective.has("metres") and journal.revealed(objective.metres) else {}
@@ -234,23 +230,6 @@ func _draw() -> void:
 				_diamond(p, 4, HUD.INK)
 		elif _scale() >= 1.0:
 			_arch(p)
-	if _scale()>=1.0:
-		for id in sites:
-			var row: Variant = sites[id]
-			if not row is Array or row.size()!=3 or not row[2] is String:
-				continue
-			var metres := Vector2i(row[0],row[1])
-			if not journal.revealed(metres):
-				continue
-			var p := center+(Vector2(metres-anchor*Chart.SIZE)*AXES*_scale()).round()
-			if not Rect2(5,52,630,350).has_point(p):
-				continue
-			_box(p.x-4,p.y-4,9,9,HUD.INK)
-			_box(p.x-2,p.y-2,5,5,HUD.SOFT if changes.has(id) else HUD.MINT)
-			if _scale()>=4 and not changes.has(id):
-				var width := ceili(ThemeDB.fallback_font.get_string_size(row[2],HORIZONTAL_ALIGNMENT_LEFT,-1,11).x)
-				_box(int(p.x)-width/2-3,p.y+7,width+6,16,HUD.INK)
-				_text(int(p.x)-width/2,p.y+19,row[2],HUD.MINT,11)
 	if goal:
 		var marker := center + (Vector2(goal.target.x, goal.target.z) * _scale()).round()
 		# A flag stays distinct from the shrine's gold diamond.

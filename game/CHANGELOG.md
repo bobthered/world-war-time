@@ -6,6 +6,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ### 2026-12-29
 
+#### Removed
+
+- Removed the Vesper Hollow trial and Broken Hours campaign, including their assets, menus and gameplay systems. Restored the original title screen and kept the F3 playtest tools.
+
 #### Added
 
 - Added the Vesper Hollow title screen encounter with a temporary character, four independently animated enemies, a winding path, a pond and the Meridian shrine. Players can retry or return to the title without accessing campaign saves.
