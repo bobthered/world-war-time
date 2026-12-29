@@ -39,13 +39,16 @@ void fragment() {
 	vec3 n = normalize(normal);
 	float light = dot(n,normalize(vec3(-.68,.67,.32)));
 	float rim = pow(1.-abs(dot(n,vec3(.57735))),4.);
-	float cut = .55+.17*step(-.32,light)+.28*step(.18,light)+.17*step(.68,light);
+	float cut = .47+.29*step(-.31,light)+.24*step(.13,light)+.16*step(.72,light);
 	vec3 shade = mix(vec3(.68,.7,1.09),vec3(1.19,1.24,.98),sun);
 	if (actor) shade = mix(shade,vec3(1.),.77);
 	vec3 c = paint*cut*shade+vec3(.035,.009,.063);
 	c += vec3(.08,.22,.24)*rim*step(.1,light);
 	c *= actor ? .97 : .79+.25*smoothstep(.0,.74,h);
-	if (max(paint.r,paint.g)>.79) c = mix(c,paint*.92,.56);
+	if (max(paint.r,paint.g)>.79) c = mix(c,paint*.92,.39);
+	// Short diagonal pen strokes in the shadow band.
+	float hatch = step(.78,fract(dot(location,vec3(7.5,5.5,-7.5))));
+	if (light<-.24) c = mix(c,c*vec3(.57,.45,.75),.54*hatch);
 	if (frost) c = c*vec3(.6,.9,1.)+vec3(.06,.28,.33);
 	if (dissolve>0. && speck<dissolve+.13) c = vec3(1.,.42,.18);
 	ALBEDO = mix(c,vec3(1.,.92,.88),flash);

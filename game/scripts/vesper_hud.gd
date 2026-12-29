@@ -67,10 +67,10 @@ func nature() -> void:
 		var p := project(light[0],light[1])
 		glow(p,light[3]*(1.+sin(t*4.+p.x)*.1),light[2],.39)
 	var view := Rect2(-get_parent().offset,get_viewport_rect().size).grow(12)
-	for i in (81 if OS.has_feature("web") else 122):
+	for i in (61 if OS.has_feature("web") else 87):
 		var phase := t+i*1.71
-		var x := fposmod(i*16.283,36.)-18.
-		var y := fposmod(i*7.964,36.)-18.
+		var x := fposmod(i*21.283,49.)-24.5
+		var y := fposmod(i*10.964,48.)-24.
 		var at := Vector2(x+sin(phase*.45),y+cos(phase*.75))
 		var p := project(at,.59+.39*sin(phase))
 		if i<13:
@@ -79,7 +79,7 @@ func nature() -> void:
 			continue
 		if i<13:
 			kite(p,Vector2(2.4,absf(sin(phase*3.))*3.+.2),Color("ec7068"))
-		elif i<64:
+		elif i<41:
 			var v := sin(phase*1.56)*.45+.48
 			glow(p,9.,Color("9cff85"),v)
 			draw_circle(p,.68+v*.66,Color(1.,1.,.57,v))
@@ -105,7 +105,7 @@ func warn(foe) -> void:
 		ellipse(foe.at,4.6*(1.-foe.time/.74),IVORY)
 	elif foe.index in [0,1]:
 		if foe.index==1:
-			draw_line(a,b,Color(c,.27),39.)
+			draw_line(a,b,Color(c,.27),2.*1.45*w.camera.pixels_per_metre)
 		for angle in ([-.25,0.,.25] if foe.index==0 else [0.]):
 			var path: Vector2 = foe.aim-foe.at
 			if foe.index==0: path = path.normalized()*maxf(path.length(),7.)
@@ -195,15 +195,33 @@ func panel() -> void:
 		text(320,box.position.y+26,w.menu_rows()[i],IVORY,16)
 
 
+func dash_trail() -> void:
+	var marks: Array = w.hero.footfalls
+	for i in range(1,marks.size()):
+		var fade := clampf(1.-float(marks[i][1])/.23,0.,1.)
+		var a: Vector2 = w.camera.unproject_position(marks[i-1][0]+Vector3.UP*.46)-get_parent().offset
+		var b: Vector2 = w.camera.unproject_position(marks[i][0]+Vector3.UP*.46)-get_parent().offset
+		var perp := (b-a).normalized().orthogonal()
+		var width := fade*(.15+.85*i/marks.size())
+		draw_line(a,b,Color("a2095c",fade*.55),width*17.+.2)
+		draw_line(a,b,Color("fc3830",fade),width*9.+.2)
+		draw_line(a,b,Color("fff175",fade),width*4.+.2)
+		for sign_x in [-1.,1.]:
+			var off: Vector2 = perp*(8.+sin(i*.72)*3.)*sign_x
+			draw_line(a+off*.87,b+off,Color(IVORY,fade*.8),1.)
+		glow(a,18.,Color("ff6934"),fade*.51)
+
+
 func _draw() -> void:
 	if not is_node_ready(): return
 	nature()
+	dash_trail()
 	var hero := project(w.here(),1.)
 	var overlap := false
 	for foe in w.foes:
 		if foe.hp==0: continue
 		var feet := project(foe.at)
-		if absf(feet.x-hero.x)<39.*foe.radius and feet.y>hero.y-12. and feet.y<hero.y+98.*foe.radius:
+		if absf(feet.x-hero.x)<25.*foe.radius and feet.y>hero.y-9. and feet.y<hero.y+64.*foe.radius:
 			overlap = true
 		if foe.mode in ["wind","wave"] or (foe.mode=="rush" and foe.index>=2):
 			if foe.mode=="rush":
@@ -230,7 +248,7 @@ func _draw() -> void:
 	arc()
 	for hit in w.bursts: impact(hit)
 	if overlap and not w.finished:
-		var marker := hero+Vector2.UP*34
+		var marker := hero+Vector2.UP*25
 		kite(marker,Vector2(6,9),INK)
 		kite(marker,Vector2(4,7),GOLD)
 		kite(marker,Vector2(2,4),IVORY)
@@ -246,6 +264,10 @@ func _draw() -> void:
 			draw_line(pos+Vector2(-7,10*s),pos+Vector2(7,-10*s),MINT,2.)
 		kite(pos,Vector2(3,5),IVORY)
 		text(83,56,"Tide blade" if w.data.weapon==0 else "Ember axe",GOLD,12)
+		for i in 2:
+			var pip := Vector2(134+i*16,52)
+			kite(pip,Vector2(8,6),INK)
+			kite(pip,Vector2(6,4),GOLD if i<w.hero.charges else Color("5c3c57"))
 		draw_rect(w.MENU,Color("100e23db"))
 		draw_rect(w.MENU,Color("ab8863"),false)
 		for y in [26,31,36]:

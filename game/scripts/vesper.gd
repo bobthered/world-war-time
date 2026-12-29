@@ -4,10 +4,9 @@ const Journey = preload("res://scripts/journey.gd")
 const Beast = preload("res://scripts/vesper_beast.gd")
 const Grove = preload("res://scripts/vesper_grove.gd")
 const KIT = preload("res://assets/vesper.glb")
-const WATER = Vector2(9.65,8.1)
-const BANK = Vector2(5.86,5.05)
-const SHRINE = Vector2(-1.8,-5.5)
-const STARTS = [Vector2(-4.65,-.27), Vector2(-3.25,4.1), Vector2(3.24,4.59), Vector2(5.09,-2.45)]
+const WATER = Vector2(17.4,18.65)
+const SHRINE = Vector2(-1.,-21.)
+const STARTS = [Vector2(-8.16,-.51),Vector2(-5.87,7.71),Vector2(6.71,7.36),Vector2(8.13,-5.48)]
 const MENU = Rect2(522,12,102,39)
 @onready var hero = $Player
 @onready var camera = $Camera
@@ -52,31 +51,29 @@ func _ready() -> void:
 	wash.shader = preload("res://assets/vesper_wash.gdshader")
 	wash.set_shader_parameter("lite",OS.has_feature("web"))
 	$Interface/Wash.material = wash
-	camera.set_indoor(true)
 	get_viewport().size_changed.connect(layout)
 	layout()
 	terrain.build(self)
+	var contour := MeshInstance3D.new()
+	contour.mesh = QuadMesh.new()
+	contour.mesh.size = Vector2(2,2)
+	contour.position.z = -1.
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://assets/vesper_contour.gdshader")
+	ink.set_shader_parameter("far_plane",camera.far)
+	ink.render_priority = 12
+	contour.material_override = ink
+	camera.add_child(contour)
 	blade.shader = preload("res://assets/vesper_ink.gdshader")
 	blade.set_shader_parameter("actor",true)
 	hero.equip(data,blade)
-	for child in hero.model.get_children():
-		if child is MeshInstance3D:
-			child.visible = child in [hero.left_leg,hero.right_leg]
-			child.material_override = blade
-	part(hero.model,"Keeper",blade)
-	hero.cloak = part(hero.model,"Scarf",blade,Vector3(0,1.47,-.22))
-	for i in 2:
-		hero.tools[i].queue_free()
-		hero.tools[i] = part(hero.hand,["Sabre","Cleaver"][i],blade)
-		hero.tools[i].scale = Vector3.ONE*1.32
+	hero.dress(self,blade)
 	hero.primary.connect(attack)
 	hero.strike.connect(contact)
 	hero.fallen.connect(func(): finish("The hour slips away"))
 	hero.parry_landed.connect(parry)
 	hero.moved.connect(moved)
 	hero.position = point(Vector2(0,.81))
-	hero.model.scale.x = .85
-	hero.model.scale.z = .85
 	hero.wait_for_release = true
 	camera.snap_to_target()
 	terrain.shadow(hero,Vector2(1.66,1.13))
@@ -116,18 +113,7 @@ func here() -> Vector2:
 
 
 func constrain(pos: Vector2, margin: float) -> Vector2:
-	var p := pos
-	# Resolve overlaps twice where the bank meets the outer ward.
-	for pass_index in 2:
-		p = p.limit_length(12.55-margin)
-		for rock in terrain.rocks:
-			var d: Vector2 = p-rock[0]
-			if d.length()<rock[1]+margin:
-				p = rock[0]+(d.normalized() if d else Vector2.RIGHT)*(rock[1]+margin)
-		var rel := (p-WATER)/(BANK+Vector2.ONE*margin)
-		if rel.length()<1.0:
-			p = WATER+(rel.normalized() if rel else Vector2.LEFT)*(BANK+Vector2.ONE*margin)
-	return p
+	return terrain.constrain(pos,margin)
 
 
 func moved(_before: Vector3) -> void:
@@ -138,6 +124,8 @@ func attack() -> void:
 	if not hero.swing():
 		return
 	sound.effect("chop",1.25 if data.weapon==0 else .84)
+	if hero.dash_cut:
+		hero.swing_power = roundi(hero.swing_power*1.45)
 	if riposte>0:
 		hero.swing_power *= 2
 		riposte = 0
@@ -177,7 +165,7 @@ func contact(first: float, last: float) -> void:
 		if not hero.touches(delta,foe.radius,first,last):
 			continue
 		hero.struck[foe.index] = true
-		var critical: bool = hero.combo==3 or hero.swing_power>=2*data.power()
+		var critical: bool = hero.dash_cut or hero.combo==3 or hero.swing_power>=2*data.power()
 		var damage: int = hero.swing_power
 		var tint := Color("48faff") if data.weapon==0 else Color("ff753d")
 		if critical:
@@ -242,6 +230,14 @@ func hollow_controls() -> String:
 	return "pause" if paused or finished else "hollow"
 
 
+func touch_press(action: String) -> void:
+	if not paused and not finished:
+		if action=="roll":
+			hero.dash_latched = true
+		if action=="attack":
+			hero.strike_latched = true
+
+
 func tap_game(p: Vector2) -> bool:
 	if paused or finished:
 		for i in menu_rows().size():
@@ -282,7 +278,7 @@ func _physics_process(delta: float) -> void:
 		hero.controls_enabled = stopped<=0
 		if stopped>0:
 			return
-	if not started and (hero.velocity.length()>.2 or hero.swing_time>0 or hero.roll_time>0):
+	if not started and (hero.velocity.length()>.2 or hero.swing_time>0 or hero.dash>0):
 		started = true
 		sound.score("battle")
 	var alive := 0
@@ -315,9 +311,16 @@ func _physics_process(delta: float) -> void:
 
 
 func align_weapon() -> void:
-	# The Hollow weapons extend along local Z. The campaign grip expects Y.
+	# The exported blade runs up local Y. Carry it low and align the point
+	# with the same arc used by the swept collision check during an attack.
+	var weapon = hero.tools[data.weapon]
+	var aim := Vector3(-.85,.24,.44)
+	if hero.guarding:
+		aim = Vector3(.64,.96,0.)
+	elif hero.velocity.length()>.01:
+		aim = Vector3(-.51,.12,-1.)
+	var line: Vector3 = hero.model.basis*aim.normalized()*(1.53 if data.weapon==0 else 1.24)
 	if hero.swing_time>0:
-		var weapon = hero.tools[hero.swing_weapon]
 		var t: float = 1.-hero.swing_time/hero.swing_length
 		var axis: float = atan2(hero.direction.x,hero.direction.z)
 		if hero.combo!=2:
@@ -325,14 +328,12 @@ func align_weapon() -> void:
 		var reach: float = hero.attack_reach*(sin(PI*t) if hero.combo==2 else 1.)
 		var h := .96 if hero.combo==2 else 1.3-t*.95
 		var tip: Vector3 = hero.position+Vector3(sin(axis)*reach,h,cos(axis)*reach)
-		var line: Vector3 = tip-weapon.global_position
-		if line.length()>.1:
-			var length := 2.57 if hero.swing_weapon==0 else 2.12
-			var grip := Basis.looking_at(-line,Vector3.RIGHT if absf(line.normalized().y)>.98 else Vector3.UP)
-			weapon.global_basis = grip.scaled_local(Vector3(1.,1.,line.length()/length))
-	else:
-		for i in 2:
-			hero.tools[i].basis = Basis.IDENTITY.scaled(Vector3.ONE*1.32)
+		line = tip-weapon.global_position
+	if line.length()>.1:
+		var length := 2.57 if data.weapon==0 else 2.12
+		var grip := Basis.looking_at(-line,Vector3.RIGHT if absf(line.normalized().y)>.98 else Vector3.UP)
+		var tilt := Basis(Vector3.RIGHT,PI*.5)
+		weapon.global_basis = (grip*tilt).scaled_local(Vector3(.69,line.length()/length,.76))
 
 
 func _process(delta: float) -> void:
@@ -347,6 +348,7 @@ func _process(delta: float) -> void:
 		hurt = maxf(0,hurt-delta)
 		dust -= delta
 		note_time -= delta
+		riposte = maxf(0.,riposte-delta)
 		light.z = maxf(0,light.z-delta*6.)
 		if dust<=0 and hero.velocity.length()>.5 and not finished:
 			burst(here(),Color("9c9adb"),.28)
@@ -356,9 +358,9 @@ func _process(delta: float) -> void:
 			if bursts[i][3]>.38:
 				bursts.remove_at(i)
 	var kick := roundi(shake*15.) if shake_enabled and not paused else 0
-	camera.h_offset = roundf(randf_range(-kick,kick))/26. if kick else 0.
-	camera.v_offset = roundf(randf_range(-kick,kick))/26. if kick else 0.
-	var cam: Vector2 = here()*Vector2(26.,15.)/get_viewport().get_visible_rect().size
+	camera.h_offset = roundf(randf_range(-kick,kick))/camera.pixels_per_metre if kick else 0.
+	camera.v_offset = roundf(randf_range(-kick,kick))/camera.pixels_per_metre if kick else 0.
+	var cam: Vector2 = here()*camera.pixels_per_metre*Vector2(1.,.57735)/get_viewport().get_visible_rect().size
 	wash.set_shader_parameter("sun",sun)
 	wash.set_shader_parameter("drift",cam)
 	wash.set_shader_parameter("glow",bloom)

@@ -6,30 +6,44 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ## Vesper Hollow
 
-[Before · Broken Hours woodland](docs/vesper-before.png) · [Night](docs/vesper-night.png) · [Day](docs/vesper-day.png) · [Impact](docs/vesper-hit.png) · [Widescreen](docs/vesper-wide.png) · [Live fight](docs/vesper-fight.png) · [Touch](docs/vesper-phone.png)
+[Movement clip](docs/vesper-dash.webm) · [Previous trial](docs/vesper-original.png) · [New framing](docs/vesper-wide.png) · [Zagreus close-up](docs/vesper-zagreus.png) · [Night](docs/vesper-night.png) · [Day](docs/vesper-day.png) · [Impact](docs/vesper-hit.png) · [Dash](docs/vesper-fight.png) · [Touch](docs/vesper-phone.png)
 
-Choose **Vesper Hollow** on the right of the title screen. This repeatable combat trial starts with a fresh, temporary character. The arena needs no backend, downloads or open save slot. Classic and Broken Hours keep their own environments, progression and assets. The forest is the first visual benchmark. Its scenery and lighting apply only to this encounter.
+Choose **Vesper Hollow** on the right of the title screen. This combat trial starts with a temporary character and needs no backend or open save slot. Classic and Broken Hours keep their own characters, controls, scenery and saves.
 
 ### How to play
 
-The first move, roll or strike wakes the clearing. Move with WASD or the arrows. Shift toggles sprint. Roll with Space. Strike with J or left click, then time your next two inputs to the thrust and spin prompts. Guard with K or right click just before impact to parry and double the next hit. Q switches between the Tide blade, whose thrust slows enemies, and the slower Ember axe, which burns them. On touch screens, turn to landscape and use the stick and the four labeled actions. Press N to change the light or open **Menu** with F1 or a tap for daylight, bloom, shake, retry and exit.
+Move with WASD or the arrows. The first movement, dash or strike wakes the guardians. Press **Space** or tap **Dash** to evade in the direction of movement. From a standstill, Zagreus dashes where he faces. Press again to chain a second dash. Two gold diamonds indicate availability. Keep Dash held to sprint out of the dash, toggle sprint with Shift, or push the touch stick to its outer edge.
+
+- **Strike** with J or left click. Attacking during a dash adds 45% damage and ends the dodge protection. With the stick released, Zagreus turns toward a nearby target ahead of him. Keep moving to aim manually. Time your next two inputs to the thrust and spin prompts.
+- **Guard** with K or right click just before impact to parry and double the next hit within 1.3 seconds. **Q** or **Switch** swaps between the Tide blade, whose thrust slows enemies, and the slower Ember axe, which burns them.
+- Press **N** for daylight or open **Menu** with F1 or a tap for lighting, bloom, shake, retry and exit. Turn the phone to landscape to use the touch controls.
 
 | Guardian | Tell and counter |
 | --- | --- |
 | Glasswing | Three pink lines lock in a fan. Sidestep after it takes aim. |
-| Cinder tusk | A red lane marks its charge. Guard at the last moment or roll across it. |
+| Cinder tusk | A red lane marks its charge. Guard at the last moment or dash across it. |
 | Veil reaper | A violet ring marks the landing. Leave it and punish the recovery. |
 | The Gilded Hart | Evade the red landing circle, then move inside or beyond the gold shock ring. |
 
-Mint enemy bars indicate increased damage during recovery. A gold diamond marks the traveler when silhouettes overlap. The ward at the forest edge, the stone shrine and the pond restrict movement. Retry starts the trial over after either outcome.
+Mint bars indicate extra damage during recovery. A gold marker locates Zagreus when enemies overlap him. The edge follows the painted roots, pond and steps. Retry restarts the encounter after either outcome.
+
+### Movement and art
+
+The [trial controller](scripts/vesper_runner.gd) combines quick repeat dashes with [hold-to-sprint and dash strikes](https://hades.wiki.gg/wiki/Hades_2%3ACombat). These are World War Time tuning values. An exact timing match to either reference game has not been established.
+
+| Action | Trial setting |
+| --- | --- |
+| Run | 13.4 m/s with immediate stops and turns |
+| Sprint | 20.5 m/s |
+| Dash | 7.6 m over 150 ms with a faster start |
+| Follow-up | 190 ms between starts, both charges refill 720 ms after the last dash |
+| Input buffer | 140 ms for a dash, 110 ms for a strike |
+
+The pixel-snapped camera uses 17 pixels per metre, down from 26, showing about 53% more distance at the same viewport size. The character occupies about 6% of the 480-pixel view. The [Blender generator](art/vesper.py) adapts the supplied Supergiant Games *Zagreus 2.0* turnaround into a jointed test model and builds the weapons and four guardians. Run `blender --background --python game/art/vesper.py` from the repository root and then `godot --headless --path game --import`. Tested with Blender 5.3.1 and Godot 4.7.2.
+
+The [scene](scenes/vesper.tscn) projects a continuous illustration onto the ground plane. The walkable contour and lamp positions use the same coordinates. The real-time characters have depth-based ink outlines, shadow hatching and contact shadows. The Web build uses fewer particles and four glow samples instead of twelve. Captures are from the game. The close-up uses a separate inspection camera. The impact shot holds a staged contact frame. The silent clip uses scripted movement at a fixed 30 FPS with damage disabled.
 
 ### Rendering and measurement
-
-[The Blender source](art/vesper.py) builds the masks, weapons, segmented enemies, trees, vegetation, lanterns, procession flags, clock shrine and paving. Rebuild with `blender --background --python game/art/vesper.py` from the repository root, then run `godot --headless --path game --import`. Blender 5.3.1 and Godot 4.7.2 were used. The [scene](scenes/vesper.tscn) reuses the player controller, snapped orthographic camera, audio and widescreen layout.
-
-- The 480-pixel world, strokes and glow share a pixel grid. The HUD draws last. Higher resolution effects would add bandwidth to a full-screen pass and soften the edges of the combat cues. The Web build uses four halo taps instead of twelve, simplified ground variation, fewer particles, coarser scenery meshes and fewer distant instances.
-- The grove places seeded clusters around a winding route. Vertex colors and instancing let dozens of props share a shader without model texture atlases. Contact shadows use soft instanced stamps. The shader layers rotated soil samples, noise, a worn path, moving cloud cover, the shore and local pools of light in a single clearing coordinate system. Combat light follows the latest strong impact. Camera-relative dithering reveals characters behind scenery.
-- The captures come from the running game. The baseline shows the previous campaign forest in an isolated demo. The new views show a separate clearing. The impact close-up uses a scripted swing and enemy placement to hold the contact frame.
 
 Run the native benchmark from the repository root with a graphics device available.
 
@@ -37,21 +51,23 @@ Run the native benchmark from the repository root with a graphics device availab
 godot --path game --rendering-driver opengl3 --windowed --resolution 960x540 --disable-vsync --script res://tests/vesper.gd -- --capture
 ```
 
-After warm-up, the test measures 900 rendered frames per phase. Captures go to `game/.godot/` outside the timed sections. It checks pause, collision exclusions, a sword hit, then forces the remaining damage to exercise defeat, victory and cleanup. These rates describe a single local run and vary with host load.
+After warm-up, this measures 900 rendered frames per phase and saves captures under `game/.godot/` outside the timed sections. The test checks run speed, reversals, dash distance, recharge, sprint, strike timing, evasion, 72 boundary approaches and a real sword hit. It forces the remaining damage to exercise victory, defeat and cleanup.
 
 | Windows test | Idle | Combat |
 | --- | ---: | ---: |
-| Godot Compatibility, Radeon RX 580, 960×540 window, VSync off | 174.5 FPS | 157.0 FPS |
-| Chrome WebGL, simulated landscape touch viewport | 57.1 FPS | 59.6 FPS |
-| WebKit WebGL, simulated landscape touch viewport | 14.8 FPS | 14.3 FPS |
+| Godot Compatibility, Radeon RX 580, 960×540 window, VSync off | 236.3 FPS | 202.7 FPS |
+| Chrome WebGL, simulated landscape touch viewport | 59.9 FPS | 60.0 FPS |
+| WebKit WebGL, simulated landscape touch viewport | 13.5 FPS | 12.2 FPS |
 
-Native 95th percentile frame times were 8.17 ms idle and 9.88 ms fighting. The browser figures count animation callbacks over 3.2 seconds at 844×390 CSS pixels with a device scale factor of 3. They include browser overhead. The WebKit run fell below the 30 FPS mobile target. A physical iPhone remains unmeasured.
+Native 95th percentile frame times were 6.98 ms idle and 7.38 ms fighting. The browser figures count animation callbacks over 3.2 seconds at 844×390 CSS pixels with a device scale factor of 3. Measurements vary with host load. Windows WebKit fell below the 30 FPS mobile target. A physical iPhone remains unmeasured.
 
-### Ground texture
+### Observatory painting
 
-The built-in image generator produced [the forest soil diffuse](assets/vesper_soil.png) with the following prompt. Models and gameplay screenshots come from Blender and Godot respectively.
+The built-in image generator produced [the clearing](assets/vesper_observatory.png) with this prompt.
 
-> Create a square seamless game ground diffuse texture, a detailed hand inked and gouache painted fantasy forest floor from precisely overhead, no perspective. Full bleed repeating material sample covering about 14 metres square. Dark muted petrol blue and purple slate dirt in irregular broad flat planes, teal patches of moss, fine hand-drawn cracks, subtle angular embedded stone fragments, beautiful broken clusters of scattered small pink copper leaves and tiny turquoise grass tufts, delicate branching dark exposed roots. Dynamic dry-brush gestures with rich black ink contours, graphic comic woodcut fantasy action RPG art. Keep it calm, middle-dark values, much open clear ground, no lighting gradients, very small scale details; no large objects, no central motif, no paths or vignette, no surrounding frame, no text or UI. It must tile on all sides.
+> Create one exquisite finished environment painting for the actual playable floor and background of an original isometric dark fantasy action RPG. Landscape 3:2. A very high downward elevated orthographic view (no horizon at all), straight down into the scene from the south. Entire frame is the art, no margins. A forgotten Persian astrolabe observatory being reclaimed by a wild moonlit forest. Like a French fantasy graphic novel with expressive, razor sharp dark indigo nib outlines and beautiful cel-inked gouache washes. Designed shapes, intentional sharp shadows, elegant inking with fine cracks and hatching, hand painted scumbling and overpaint. Deep palette of saturated cool petrol blue, emerald teal, luminous periwinkle, bruised purple shade, electric turquoise glints, isolated warm vermilion leaves and amber. Make the ground a beautiful painting.
+> Layout: at this very distant view, the middle 58% of the picture is one broad EMPTY, quiet, WALKABLE, oval slate blue and muted lilac earthen floor. Side to side from x 21% through 79%, top to bottom from y 21% to 79%. Detailed subtle changes in value. The center is mostly smooth, soft pools of moonlight, tufts and shadows. A fine patinated, partially buried and interrupted faint bronze line astronomical instrument inlaid into eroded blue-grey flagstones offset a bit to the left, engraved tiny brass arcs and radial ticks, overgrown and broken in gaps, scattered fallen red leaves. Asymmetric canted broken paths of cracked stone lead off toward the upper right and lower left. No central object or raised obstacle, no busy pattern, no beams in center.
+> The OUTER 20% border on every side frames this clearing with exceptionally beautiful richly detailed lush, dark, overlapping wilderness as far as the picture extends. Dense ancient gnarled blue black trees, exposed winding roots, sweeping boughs, drooping moss, deep dark leaves, masses of ferns, small ruined stonework, broken steps, lichen, drifts of brilliant scarlet and orange maple leaves. Only at the very top edge a half collapsed brass astrolabe on a ruined stone terrace among trees, tiny glowing lanterns. Only in lower right corner around x 83%, y 76%, a small jewel green pool fading to near black with lotus pads, slivers of turquoise reflections and mossy edge, weave it into the environment. Overlapping dark navy foreground foliage in lower corners. Hand-drawn comic line quality throughout. Small lyrical details. Clear enough to fight on. No characters, no people, no animals, no words, no text, no UI, no lettering, no borders, no panels, no pixel art, no photo, no 3D render.
 
 ## Broken Hours
 

@@ -30,7 +30,7 @@ func setup(w, kind: int, start: Vector2) -> void:
 	index = kind
 	at = start
 	position = Vector3(at.x,0,at.y)
-	body.rotation.y = atan2(-at.x,2.8-at.y)
+	body.rotation.y = atan2(-at.x,6.-at.y)
 	tint = Color(TINT[index])
 	maximum = [54,92,112,310][kind]
 	hp = maximum
@@ -119,18 +119,18 @@ func animate(w, delta: float) -> void:
 				var stride := delta
 				match index:
 					0:
-						at += (dir*clampf(dist-6.,-1.,1.)+dir.orthogonal()*.76)*stride*3.1
+						at += (dir*clampf(dist-6.,-1.,1.)+dir.orthogonal()*.76)*stride*8.1
 						if time<=0:
 							windup(w.here())
 					1:
-						if dist>8.: at += dir*stride*5.
-						elif time<=0: windup(at+dir*minf(dist+2.,9.))
+						if dist>10.: at += dir*stride*7.
+						elif time<=0: windup(at+dir*minf(dist+2.,11.))
 					2:
-						at += (dir*.61+dir.orthogonal()*sin(phase*3.9))*stride*5.
+						at += (dir*.61+dir.orthogonal()*sin(phase*3.9))*stride*7.6
 						if dist<5.6 and time<=0:
 							windup(w.here())
 					3:
-						at += dir*stride*2.34
+						at += dir*stride*4.6
 						if dist<6.6 and time<=0:
 							windup(at+dir*minf(dist,4.8))
 			"wind":
@@ -138,7 +138,7 @@ func animate(w, delta: float) -> void:
 				if time<=0:
 					if index==0:
 						for a in [-.25,0.,.25]:
-							w.bolts.append([at,(aim-at).normalized().rotated(a)*8.1,2.26])
+							w.bolts.append([at,(aim-at).normalized().rotated(a)*13.4,2.26])
 						mode = "recover"
 						time = 1.22
 					else:
@@ -194,7 +194,8 @@ func animate(w, delta: float) -> void:
 	for i in limbs.size():
 		var arm = limbs[i]
 		if index==0:
-			arm.rotation.y = sin(phase*(21. if mode=="wind" else 13.))*.58*(-1. if i==0 else 1.)
+			arm.rotation.y = sin(phase*(21. if mode=="wind" else 13.))*.37*(-1. if i==0 else 1.)
+			arm.rotation.x = -.22+.4*cos(phase*13.)
 		else:
 			var angle := .08*breath+.23*sin(step+i*PI)
 			if mode=="wind": angle = -1.51

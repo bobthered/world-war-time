@@ -182,27 +182,130 @@ for z in [1.39,2.04]:
 pipe(m,[(.59,0,2.22),(.59,0,2.61)],[.035,.035],gold)
 m.build('Beacon')
 
-# Player model uses the existing traveler's joint pivots and walking controller.
+# Adaptation of the supplied "Zagreus 2.0" turnaround. All coordinates in metres.
+# Each limb is exported relative to its anatomical pivot (X, forward, height).
+skin, pale, bone, dark = 'd2c2b4', 'fff1d7', 'fff5ce', '171321'
+scarlet, wine, ash, brass = 'ff2326','9a142f','353345','f4bb4e'
+def shape(m, rows, color):
+    m.lathe(0,0,rows,color,12,0,0,False)
+
+def detail(m, points, color, width=.006):
+    pipe(m,points,[width]*len(points),color,5)
+
+def skull(m,x,y,z,k):
+    def p(a,b,c): return (x+a*k,y+b*k,z+c*k)
+    m.gem(*p(0,0,-.035),k*.067,k*.076,k*.105,bone,9,False)
+    pipe(m,[p(0,.025,.024),p(0,.089,-.02),p(0,.132,-.09)],[k*.054,k*.04,k*.021],[bone,bone,'dfcdad'],8)
+    for s in (-1,1):
+        m.gem(*p(.039*s,.077,-.018),.022*k,.022*k,.038*k,dark,7,False)
+        m.gem(*p(.039*s,.097,-.01),.008*k,.007*k,.012*k,brass,6,False)
+        dart(m,p(.036*s,-.01,.036),p(.068*s,-.04,.077),.022*k,bone)
+        detail(m,[p(.013*s,.144,-.09),p(.011*s,.139,-.075)],dark,.005*k)
+
 m=Mesh()
-red, black, white='ff3652','181336','fff5d8'
-m.lathe(0,0,[(.48,.55,.42),(.92,.34,.21),(1.33,.5,.32),(1.54,.39,.24)],'2b2460',9)
-m.lathe(0,0,[(.91,.4,.29),(1.06,.39,.29)],gold,9)
-m.gem(0,.07,1.39,.44,.4,.78,white,9,False)
-m.gem(0,.31,1.42,.35,.24,.52,black,8,False)
+# Abdominal taper, clavicles, neck and asymmetric wrap
+shape(m,[(-.074,.17,.108),(.113,.157,.113),(.238,.186,.124),(.395,.245,.144),(.477,.236,.109),(.533,.083,.089),(.619,.075,.084)],skin)
+for s in (-1,1):
+    m.gem(.097*s,.071,.295,.119,.083,.18,skin,9,False)
+    detail(m,[(.012*s,.13,.438),(.1*s,.125,.463),(.197*s,.082,.472)],'925866',.005)
+    detail(m,[(.022*s,.149,.334),(.094*s,.149,.323),(.162*s,.121,.345)],'925866',.004)
+    detail(m,[(.03*s,.129,.472),(.071*s,.083,.509),(.081*s,.059,.557)],'af7a74',.005)
+shape(m,[(-.158,.211,.158),(.064,.168,.137),(.154,.163,.135)],dark)
+shape(m,[(-.159,.216,.164),(-.126,.213,.16)],bone)
+for j in range(24):
+    a=j*tau/24
+    m.face([(.22*cos(a+b),.167*sin(a+b),z) for b,z in [(0,-.155),(.155,-.155),(.155,-.132),(0,-.132)]],dark,False)
+for side in [-1,1]:
+    # Wrap folds follow the arc of the chest to the raised shoulder.
+    stripes=[(-.183,.081,.18,.056),(-.052,.164,.256,.171),(.077,.182,.382,.27),(.165,.157,.487,.42),(.232,.095,.54,.477)]
+    for i,(x,y,z,l) in enumerate(stripes[:-1]):
+        a,b,c,d=stripes[i+1]
+        m.face([(x,y*side,z),(a,b*side,c),(a,b*side,.027),(x,y*side,.012)],dark,False)
+        pipe(m,[(x,y*side,z),(a,b*side,c)],[.021,.022],bone)
+        for f in (.16,.46,.76):
+            xx=x+f*(a-x)
+            zz=z+f*(c-z)
+            yy=(y+f*(b-y)+.021)*side
+            detail(m,[(xx-.012,yy,zz+.011),(xx+.01,yy,zz-.011)],'866762',.0028)
+    for i in range(4):
+        y=.186-.032*i
+        x=.082+i*.052
+        m.face([(x,y*side,.24+i*.06),(x+.076,(y-.01)*side,.304+i*.06),
+                (x+.126,(y+.021)*side,.12+.018*i),(x+.031,(y+.035)*side,.082+i*.02)],scarlet if i!=2 else 'ce182a',False)
+pipe(m,[(.198,0,.48),(.284,0,.475),(.349,.014,.28),(.32,.03,.15)],[.114,.12,.109,.045],scarlet)
+for j in [-1,0,1]:
+    skull(m,.237+j*.066,.105-abs(j)*.035,.546-abs(j)*.039,.96 if not j else .82)
+for i in range(5):
+    skull(m,(i-2)*.066,.125-.013*abs(i-2),.036,.47)
+shape(m,[(.061,.205,.151),(.112,.19,.155)],wine)
+m.gem(.165,.1,-.025,.113,.071,.156,scarlet,8,False)
+m.build('ZTorso')
+
+m=Mesh()
+# Chin, cheekbones, brow, mouth and two different irises.
+shape(m,[(-.012,.045,.059,0,.04),(.044,.089,.094,0,.018),(.119,.106,.112),(.188,.101,.098),(.223,.047,.048)],skin)
 for s in [-1,1]:
-    m.gem(.48*s,.03,.78,.18,.22,.65,'433167')
-    m.gem(.49*s,.02,1.17,.24,.32,.36,'f9d67f')
-    m.gem(.13*s,.51,1.62,.074,.056,.13,lamp,6,False)
-    dart(m,(.3*s,.02,1.96),(.51*s,-.3,2.53),.139,white)
-    dart(m,(.35*s,-.1,1.7),(.56*s,-.58,1.16),.13,white)
-    m.gem(.49*s,.12,.73,.17,.17,.28,ink)
-m.lathe(0,0,[(1.29,.46,.44),(1.46,.58,.48),(1.59,.52,.44)],red,10,0,.06,False)
-m.gem(0,.48,1.28,.126,.064,.22,gold,5,False)
-m.build('Keeper')
+    m.gem(s*.104,0,.057,.021,.024,.064,skin,8,False)
+    pipe(m,[(.011*s,.12,.112),(.052*s,.111,.12),(.088*s,.083,.127)],[.004,.009,.002],dark)
+    m.gem(.047*s,.11,.085,.035,.012,.023,dark,7,False)
+    m.gem(.047*s,.12,.087,.029,.008,.016,pale,7,False)
+    m.gem(.043*s,.127,.086,.013,.006,.019,'e72829' if s<0 else '22cb81',7,False)
+    detail(m,[(.021*s,.116,.045),(.055*s,.094,.058),(.08*s,.072,.074)],'9f7268',.0027)
+dart(m,(0,.115,.096),(0,.14,.057),.013,pale)
+detail(m,[(-.021,.119,.032),(.002,.121,.03),(.018,.119,.035)],'744353',.003)
+shape(m,[(.123,.124,.121,0,-.009),(.218,.13,.13,0,-.021),(.256,.056,.088,0,-.03)],ash)
+for i in range(14):
+    a=tau*i/14
+    x,y=cos(a),sin(a)
+    z=.198+rand(-.021,.014)
+    tip=(.183*x-.042,.22*y-.11,.314-rand(0,.07)) if y<.3 else (.175*x-.065,.132*y,.126+rand(-.024,.075))
+    pipe(m,[(x*.048,y*.061,z),(.104*x,.083*y,z+.01),tip],[.059,.066,.001],[ash,'454356',dark,ash])
+for s in [-1,1]:
+    dart(m,(.099*s,.039,.166),(.122*s,.032,.028),.036,ash)
+    for j in range(8):
+        a=-1.47+j*.356
+        x,y=.155*s*cos(a),.145*sin(a)
+        z=.097+j*.013
+        col=['ac1123','e31928','fe1e13','f73116','ff611c','ff9220','ffbf26','ffd243'][j]
+        dart(m,(x,y,z),(x*1.22-s*.035*sin(a),y+.043*cos(a),z+.071),.028,col)
+        dart(m,(x,y,z),(x*1.26+s*.039*sin(a),y-.048*cos(a),z+.029),.025,col)
+m.build('ZHead')
+
+for side in [-1,1]:
+    m=Mesh()
+    shape(m,[(-.33,.052,.056),(-.234,.076,.082,0,-.016),(-.119,.086,.083),(-.024,.094,.093),(.048,.06,.062)],skin)
+    if side==-1: shape(m,[(-.229,.08,.084,0,-.015),(-.21,.081,.085,0,-.015)],brass)
+    m.build('ZUpper%d'%int(side>0))
+    m=Mesh()
+    shape(m,[(-.284,.043,.042),(-.157,.063,.063),(-.076,.074,.071),(0,.056,.055),(.035,.043,.043)],skin)
+    if side>0:
+        for i in range(3):
+            a=-.247+i*.071
+            pipe(m,[((.058+i*.006)*cos(t),(.058+i*.006)*sin(t),a+.032*cos(t)) for t in [j*tau/12 for j in range(13)]],[.017]*13,scarlet)
+    else:
+        for z in [-.253,-.19]:
+            shape(m,[(z,.061,.062),(z+.012,.061,.062)],brass)
+    m.gem(0,.009,-.373,.058,.062,.124,skin,9,False)
+    for i in range(4):
+        m.gem(side*.034,.04-.024*i,-.365,.023,.016,.059,skin,6,False)
+    m.build('ZFore%d'%int(side>0))
+
+m=Mesh()
+shape(m,[(-.476,.071,.069),(-.334,.09,.098),(-.189,.105,.122),(-.07,.111,.127),(.037,.09,.093)],wine)
+detail(m,[(-.08,.062,-.128),(-.064,.069,-.255),(-.033,.066,-.397)],'e23132',.009)
+m.build('ZThigh')
+m=Mesh()
+shape(m,[(-.448,.051,.054),(-.301,.058,.061),(-.131,.094,.099,0,-.017),(-.033,.077,.085),(.05,.07,.074)],'485266')
+shape(m,[(-.247,.079,.089),(-.217,.086,.091)],'79829a')
+skull(m,0,.059,-.034,1.05)
+shape(m,[(-.459,.048,.048),(-.383,.053,.06)],'ff8420')
+pipe(m,[(0,-.04,-.461),(0,.027,-.446),(0,.132,-.473),(0,.195,-.48)],[.039,.065,.047,.012],['ff6d0e','ffac1c','fff456','ffc331'],9)
+for i in range(5): m.gem(-.046+.022*i,.156,-.502,.013,.036,.042,'ffda36',6,False)
+m.build('ZShin')
 m=Mesh()
 for s in [-1,1]:
-    pipe(m,[(0,0,0),(.32*s,-.48,-.06),(.56*s,-1,-.43),(.43*s,-1.62,-.52),(.77*s,-2.04,-.94)],[.19,.23,.23,.14,.001],[red,'b11956','ed2045','ff675b'],5)
-m.build('Scarf')
+    pipe(m,[(0,0,0),(.087*s,-.111,-.041),(.157*s,-.231,-.225),(.1*s,-.276,-.396),(.236*s,-.338,-.457)],[.068,.097,.078,.047,.002],[wine,scarlet,'e91623',scarlet],6)
+m.build('ZSash')
 for kind in ['Sabre','Cleaver']:
     m=Mesh()
     pipe(m,[(0,0,-.32),(0,0,1.55)],[.06,.045],gold)
@@ -233,11 +336,17 @@ for k in range(4):
             m.gem(.23*s,.618,1,.086,.06,.17,eye,6,False)
         wing=Mesh()
         for j in range(4):
-            a=(1.4-j*.19,-.54,.97-.54*j)
+            a=(1.75-j*.21,-.59,1.1-.61*j)
             points=[(0,0,0),(a[0]*.6,-.23,a[2]*.69+.21),a,(a[0]*.62,-.37,a[2]*.64-.23)]
             wing.face(points,ink,False)
             center=sum(map(Vector,points),Vector())/4
-            wing.face([center.lerp(Vector(q),.88)+Vector((0,.024,.01)) for q in points],['29ebb7','328ed0','a487ff','375895'][j],False)
+            wing.face([center.lerp(Vector(q),.86)+Vector((0,.024,.01)) for q in points],['29ebb7','328ed0','a487ff','375895'][j],False)
+            for offset in [-.06,.06]:
+                v=Vector((0,offset,.016))
+                detail(wing,[Vector(points[0])+v,center+v,Vector(a)+v],ink,.026)
+                for f in [.32,.54,.77]:
+                    b=Vector(a).lerp(Vector(points[1]),f)+v
+                    detail(wing,[b,b.lerp(center+v,.39)],bone,.019)
             wing.gem(center.x+.19,center.y+.09,center.z-.124,.119,.07,.248,face,6,False)
         wing.build('Wing')
     if k==1:
@@ -300,6 +409,28 @@ for k in range(4):
             m.gem(s*.13,1.26,.58,.08,.064,.114,ink)
             dart(m,(s*.19,.94,.78),(s*.24,.93,1.28),.11,'fff139')
             pipe(m,[(s*.29,.89,1.0),(s*.57,.62,1.22),(s*.85,.36,1.25)],[.083,.11,.004],body)
+    if k==1:
+        for j in range(4):
+            for s in [-1,1]:
+                pts=[(s*x,.34-.35*j,z-.105*j) for x,z in [(.04,1.73),(.62,1.55),(.86,1.18),(.95,1.03)]]
+                detail(m,pts,ink,.052)
+                detail(m,[(x,y-.05,z+.036) for x,y,z in pts],'ffaf48',.025)
+                for i in range(4):
+                    dart(m,(s*(.34+.1*i),.28-.35*j,1.57-.105*j-i*.073),
+                         (s*(.5+.1*i),.01-.35*j,1.61-.105*j-i*.103),.028,wine)
+    if k in [2,3]:
+        for s in [-1,1]:
+            # Long ink-edged pinions, gold filaments, notched quills.
+            for j in range(6):
+                x=.53+.067*j
+                a=(x*s,-.24,1.38-.092*j)
+                b=((x+.59)*s,-.49,1.05-.157*j)
+                c=((x+.83-.08*j)*s,-.94,.69-.192*j)
+                pipe(m,[a,b,c],[.114,.169,.002],[ink,body,shell,body,ink],5)
+                detail(m,[(u,v+.08,z+.014) for u,v,z in [a,b,c]],gold if j%2==0 else '81becc',.019)
+            detail(m,[(.06*s,.687,1.1),(.26*s,.804,1.37),(.4*s,.675,1.71)],ink,.027)
+            for j in range(4):
+                detail(m,[(.14*s,.819,1.4-j*.05),(.29*s,.771,1.46-j*.05)],'a9836e',.011)
     m.build('Spirit%d'%k)
     if k in [1,3]:
         leg=Mesh()

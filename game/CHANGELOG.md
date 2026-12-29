@@ -12,6 +12,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 - Added a Blender geometry generator, instanced vegetation, layered forest soil, moving light and mist, pixel cutaways around combatants, adjustable glow, daylight and camera shake, and a lighter Web rendering path.
 - Added weapon trails that follow the melee sweep, enemy attack warnings, parries, elemental hits and defeat effects. Added a compact HUD and touch layout, gameplay captures and a desktop benchmark with regression checks.
 
+#### Changed
+
+- Gave Vesper Hollow its own 17-pixel-per-metre camera and a painted forest observatory with a traced walkable perimeter, lantern pools and water glints. Added depth outlines, shadow hatching and more detail on the guardians.
+- Adapted the supplied Zagreus turnaround into jointed Blender parts with separate run, guard, dash and attack poses. Aligned the weapon with the swing and added short input buffering, limited forward target assistance on release, two dash charges, hold-to-sprint, dash strikes and a touch Dash button.
+- Shared the melee sweep between the trial and campaigns while preserving the campaign roll. Added movement, timing and boundary checks, gameplay captures and an eight-second movement clip.
+
 ### 2026-12-28
 
 #### Changed

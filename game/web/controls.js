@@ -274,7 +274,8 @@
 			node.setAttribute('aria-label','Move');
 			node.innerHTML = '<span id="knob"></span>';
 		} else {
-			const label = action === 'confirm' && mode === 'bag' ? 'Equip / use'
+			const label = action === 'roll' && mode === 'hollow' ? 'Dash'
+				: action === 'confirm' && mode === 'bag' ? 'Equip / use'
 				: action === 'confirm' && ['skills','stats'].includes(mode) ? 'Spend'
 				: action === 'confirm' && mode === 'armor' ? 'Craft'
 				: action === 'confirm' && mode === 'enhance' ? 'Apply'

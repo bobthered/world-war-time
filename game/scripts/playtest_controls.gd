@@ -108,6 +108,10 @@ func _command(args: Array) -> void:
 				Input.action_release(WALK[i])
 	elif action in HELD:
 		if args[1] and mode in ["play","offline","hollow"]:
+			if mode=="hollow":
+				var scene = get_tree().current_scene
+				if scene and scene.has_method("hollow_controls"):
+					scene.touch_press(action)
 			Input.action_press(action)
 		else:
 			Input.action_release(action)
