@@ -4,6 +4,55 @@
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
+## Vesper Hollow
+
+[Before · Broken Hours woodland](docs/vesper-before.png) · [Night](docs/vesper-night.png) · [Day](docs/vesper-day.png) · [Impact](docs/vesper-hit.png) · [Widescreen](docs/vesper-wide.png) · [Live fight](docs/vesper-fight.png) · [Touch](docs/vesper-phone.png)
+
+Choose **Vesper Hollow** on the right of the title screen. This repeatable combat trial starts with a fresh, temporary character. The arena needs no backend, downloads or open save slot. Classic and Broken Hours keep their own environments, progression and assets. The forest is the first visual benchmark. Its scenery and lighting apply only to this encounter.
+
+### How to play
+
+The first move, roll or strike wakes the clearing. Move with WASD or the arrows. Shift toggles sprint. Roll with Space. Strike with J or left click, then time your next two inputs to the thrust and spin prompts. Guard with K or right click just before impact to parry and double the next hit. Q switches between the Tide blade, whose thrust slows enemies, and the slower Ember axe, which burns them. On touch screens, turn to landscape and use the stick and the four labeled actions. Press N to change the light or open **Menu** with F1 or a tap for daylight, bloom, shake, retry and exit.
+
+| Guardian | Tell and counter |
+| --- | --- |
+| Glasswing | Three pink lines lock in a fan. Sidestep after it takes aim. |
+| Cinder tusk | A red lane marks its charge. Guard at the last moment or roll across it. |
+| Veil reaper | A violet ring marks the landing. Leave it and punish the recovery. |
+| The Gilded Hart | Evade the red landing circle, then move inside or beyond the gold shock ring. |
+
+Mint enemy bars indicate increased damage during recovery. A gold diamond marks the traveler when silhouettes overlap. The ward at the forest edge, the stone shrine and the pond restrict movement. Retry starts the trial over after either outcome.
+
+### Rendering and measurement
+
+[The Blender source](art/vesper.py) builds the masks, weapons, segmented enemies, trees, vegetation, lanterns, procession flags, clock shrine and paving. Rebuild with `blender --background --python game/art/vesper.py` from the repository root, then run `godot --headless --path game --import`. Blender 5.3.1 and Godot 4.7.2 were used. The [scene](scenes/vesper.tscn) reuses the player controller, snapped orthographic camera, audio and widescreen layout.
+
+- The 480-pixel world, strokes and glow share a pixel grid. The HUD draws last. Higher resolution effects would add bandwidth to a full-screen pass and soften the edges of the combat cues. The Web build uses four halo taps instead of twelve, simplified ground variation, fewer particles, coarser scenery meshes and fewer distant instances.
+- The grove places seeded clusters around a winding route. Vertex colors and instancing let dozens of props share a shader without model texture atlases. Contact shadows use soft instanced stamps. The shader layers rotated soil samples, noise, a worn path, moving cloud cover, the shore and local pools of light in a single clearing coordinate system. Combat light follows the latest strong impact. Camera-relative dithering reveals characters behind scenery.
+- The captures come from the running game. The baseline shows the previous campaign forest in an isolated demo. The new views show a separate clearing. The impact close-up uses a scripted swing and enemy placement to hold the contact frame.
+
+Run the native benchmark from the repository root with a graphics device available.
+
+```powershell
+godot --path game --rendering-driver opengl3 --windowed --resolution 960x540 --disable-vsync --script res://tests/vesper.gd -- --capture
+```
+
+After warm-up, the test measures 900 rendered frames per phase. Captures go to `game/.godot/` outside the timed sections. It checks pause, collision exclusions, a sword hit, then forces the remaining damage to exercise defeat, victory and cleanup. These rates describe a single local run and vary with host load.
+
+| Windows test | Idle | Combat |
+| --- | ---: | ---: |
+| Godot Compatibility, Radeon RX 580, 960×540 window, VSync off | 174.5 FPS | 157.0 FPS |
+| Chrome WebGL, simulated landscape touch viewport | 57.1 FPS | 59.6 FPS |
+| WebKit WebGL, simulated landscape touch viewport | 14.8 FPS | 14.3 FPS |
+
+Native 95th percentile frame times were 8.17 ms idle and 9.88 ms fighting. The browser figures count animation callbacks over 3.2 seconds at 844×390 CSS pixels with a device scale factor of 3. They include browser overhead. The WebKit run fell below the 30 FPS mobile target. A physical iPhone remains unmeasured.
+
+### Ground texture
+
+The built-in image generator produced [the forest soil diffuse](assets/vesper_soil.png) with the following prompt. Models and gameplay screenshots come from Blender and Godot respectively.
+
+> Create a square seamless game ground diffuse texture, a detailed hand inked and gouache painted fantasy forest floor from precisely overhead, no perspective. Full bleed repeating material sample covering about 14 metres square. Dark muted petrol blue and purple slate dirt in irregular broad flat planes, teal patches of moss, fine hand-drawn cracks, subtle angular embedded stone fragments, beautiful broken clusters of scattered small pink copper leaves and tiny turquoise grass tufts, delicate branching dark exposed roots. Dynamic dry-brush gestures with rich black ink contours, graphic comic woodcut fantasy action RPG art. Keep it calm, middle-dark values, much open clear ground, no lighting gradients, very small scale details; no large objects, no central motif, no paths or vignette, no surrounding frame, no text or UI. It must tile on all sides.
+
 ## Broken Hours
 
 [Lantern Vale](docs/broken-hours-farm.png) · [Belfry puzzle](docs/broken-hours-belfry.png) · [Opening mission on mobile](docs/broken-hours-mobile.png)

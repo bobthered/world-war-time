@@ -4,6 +4,14 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ## Unreleased
 
+### 2026-12-29
+
+#### Added
+
+- Added the Vesper Hollow title screen encounter with a temporary character, four independently animated enemies, a winding path, a pond and the Meridian shrine. Players can retry or return to the title without accessing campaign saves.
+- Added a Blender geometry generator, instanced vegetation, layered forest soil, moving light and mist, pixel cutaways around combatants, adjustable glow, daylight and camera shake, and a lighter Web rendering path.
+- Added weapon trails that follow the melee sweep, enemy attack warnings, parries, elemental hits and defeat effects. Added a compact HUD and touch layout, gameplay captures and a desktop benchmark with regression checks.
+
 ### 2026-12-28
 
 #### Changed

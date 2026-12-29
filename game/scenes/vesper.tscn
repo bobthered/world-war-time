@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/stage.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/vesper.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/vesper_hud.gd" id="3"]
+
+[node name="Vesper" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Hollow" type="Node3D" parent="."]
+rotation = Vector3(0, 0.78539816, 0)
+
+[node name="Wash" type="ColorRect" parent="Interface"]
+mouse_filter = 2
+
+[node name="Vignette" type="Control" parent="Interface"]
+mouse_filter = 2
+script = ExtResource("3")

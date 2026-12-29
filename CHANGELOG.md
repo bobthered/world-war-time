@@ -4,6 +4,13 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ## Unreleased
 
+### 2026-12-29
+
+#### Added
+
+- Added Vesper Hollow, a standalone forest combat trial on the title screen. A masked traveler faces three woodland guardians and the Gilded Hart in a clearing with day and night lighting. The trial uses a temporary character and leaves both campaign timelines intact.
+- Added original Blender assets, layered terrain, animated water, combat lighting, a compact HUD, touch controls, a repeatable rendering test and gameplay captures for the forest benchmark.
+
 ### 2026-12-28
 
 #### Changed

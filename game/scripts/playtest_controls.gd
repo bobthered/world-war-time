@@ -47,6 +47,11 @@ func _process(_delta: float) -> void:
 	var next := "title"
 	if scene.get("prologue"):
 		next = "prologue"
+	elif scene.has_method("hollow_controls"):
+		next = scene.hollow_controls()
+		if primary != "Strike":
+			primary = "Strike"
+			bridge.setPrimary(primary)
 	elif scene.has_method("enter_arena"):
 		if primary != scene.primary_label:
 			primary = scene.primary_label
@@ -93,7 +98,7 @@ func _command(args: Array) -> void:
 		_release()
 	elif action == "tap":
 		_tap(Vector2(float(args[1]),float(args[2])))
-	elif action == "stick" and mode in ["play","offline"]:
+	elif action == "stick" and mode in ["play","offline","hollow"]:
 		var v := Vector2(float(args[1]),float(args[2])).limit_length()
 		var strengths := [maxf(-v.x,0),maxf(v.x,0),maxf(-v.y,0),maxf(v.y,0),1.0 if v.length() > 0.93 else 0.0]
 		for i in WALK.size():
@@ -102,7 +107,7 @@ func _command(args: Array) -> void:
 			else:
 				Input.action_release(WALK[i])
 	elif action in HELD:
-		if args[1] and mode in ["play","offline"]:
+		if args[1] and mode in ["play","offline","hollow"]:
 			Input.action_press(action)
 		else:
 			Input.action_release(action)
@@ -156,5 +161,5 @@ func _tap(point: Vector2) -> void:
 		return
 	if scene.has_method("tap"):
 		scene.tap(point-scene.position)
-	elif scene.has_method("tap_game") and not scene.respawn:
+	elif scene.has_method("tap_game") and not scene.get("respawn"):
 		scene.tap_game(point-scene.get_node("Interface").offset)

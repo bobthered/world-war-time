@@ -12,6 +12,7 @@
 		title: [[], ['up', 'confirm', 'down', 'back']],
 		prologue: [[], []],
 		pause: [[], ['up','confirm','down','back']],
+		hollow: [['swap','stick'], ['guard','roll','attack']],
 		controls: [[], ['back']],
 		cheats: [['left','right'], ['up','confirm','down','back']],
 		loading: [[], ['retry', 'title']],
