@@ -13,6 +13,7 @@
 		prologue: [[], []],
 		pause: [[], ['up','confirm','down','back']],
 		controls: [[], ['back']],
+		development: [['left','right'], ['up','confirm','down','back']],
 		cheats: [['left','right'], ['up','confirm','down','back']],
 		loading: [[], ['retry', 'title']],
 		fallen: [[], []],

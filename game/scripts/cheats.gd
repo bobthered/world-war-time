@@ -5,11 +5,7 @@ extends RefCounted
 const SPEEDS := [0.5,1.0,1.5,2.0,3.0,5.0]
 const AMOUNTS := [1,10,100,1000,10000,100000]
 const LABELS := ["+1","+10","+100","+1k","+10k","+100k"]
-const ROWS := [2,6,6,6,6,3,2,1]
-const ZOOM := Rect2(352,27,108,39)
-const ZOOM_STEPS := [-25,-5,0,5,25]
-var zoom_open := false
-var zoom_focus := 2
+const ROWS := [2,6,6,6,6,3,2]
 const BACK := Rect2(471,27,107,39)
 var original_level := 0
 var no_damage := false
@@ -73,12 +69,6 @@ func _end(world) -> void:
 func apply(hud) -> void:
 	var world = hud.world
 	var data = world.journey
-	if row == 7:
-		message = ""
-		confirm_end = false
-		zoom_open = true
-		zoom_focus = 2
-		return
 	if row == 6:
 		if col == 0:
 			_end(world)
@@ -133,7 +123,6 @@ func apply(hud) -> void:
 
 
 func reset_focus() -> void:
-	zoom_open = false
 	row = 0
 	col = 0
 	confirm_end = false
@@ -141,21 +130,6 @@ func reset_focus() -> void:
 
 
 func handle(hud, key: Key) -> void:
-	if zoom_open:
-		match key:
-			KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D:
-				zoom_focus = posmod(zoom_focus+(1 if key in [KEY_RIGHT,KEY_D] else -1),6)
-			KEY_ENTER,KEY_KP_ENTER,KEY_E:
-				_zoom_action(hud,zoom_focus)
-			KEY_MINUS,KEY_KP_SUBTRACT: hud.world.adjust_camera(-5)
-			KEY_PLUS,KEY_EQUAL,KEY_KP_ADD: hud.world.adjust_camera(5)
-			KEY_0: hud.world.adjust_camera(0)
-		return
-	if key == KEY_Z:
-		row = 7
-		col = 0
-		apply(hud)
-		return
 	match key:
 		KEY_ENTER,KEY_KP_ENTER,KEY_E:
 			apply(hud)
@@ -176,32 +150,10 @@ static func rect(r: int, c: int) -> Rect2:
 		0: return Rect2(58+c*264,101,256,44)
 		5: return Rect2(58+c*176,349,168,43)
 		6: return Rect2(58+c*264,407,256,44)
-		7: return ZOOM
 	return Rect2(228+c*59,153+(r-1)*49,55,42)
 
 
-# Only the strip is opaque so the framing can be judged without resuming.
-static func zoom_rect(index: int) -> Rect2:
-	return Rect2(177+index*68,408,63 if index<5 else 94,46)
-
-
-func _zoom_action(hud, index: int) -> void:
-	if index == 5:
-		zoom_open = false
-		hud.pause_page = ""
-		hud.world._status()
-	else:
-		hud.world.adjust_camera(ZOOM_STEPS[index])
-
-
 func tap(hud, point: Vector2) -> void:
-	if zoom_open:
-		for i in 6:
-			if zoom_rect(i).has_point(point):
-				zoom_focus = i
-				_zoom_action(hud,i)
-				return
-		return
 	if BACK.has_point(point):
 		hud.menu_key(KEY_BACKSPACE)
 		return
@@ -216,21 +168,13 @@ func tap(hud, point: Vector2) -> void:
 
 
 func draw(hud) -> void:
-	if zoom_open:
-		var camera = hud.world.get_node("Camera")
-		hud._box(20,398,600,66,hud.INK)
-		hud._text(34,425,"Zoom  %d%%" % camera.zoom_percent,hud.PAPER,17)
-		hud._text(34,446,"%.1f px/m" % camera.pixels_per_metre,hud.MINT,14)
-		for i in 6:
-			hud._button(zoom_rect(i),["-25","-5","Reset","+5","+25","Resume"][i],zoom_focus==i)
-		return
 	var data = hud.world.journey
 	hud._box(37,15,566,450,hud.INK)
 	hud._box(37,15,566,3,hud.GOLD)
 	hud._text(58,54,"Cheats",hud.PAPER,24)
 	hud._text(165,52,"SAVES PAUSED" if active() else "PLAYTEST",hud.GOLD,13)
 	hud._button(BACK,"‹   Back")
-	var hint := "End test to restore slot %d at level %d." % [data.slot,original_level] if active() else "Zoom keeps saves on. Other changes start a temporary test."
+	var hint := "End test to restore slot %d at level %d." % [data.slot,original_level] if active() else "Your first change saves a checkpoint. Test progress is temporary."
 	hud._text(58,86,message if message else hint,hud.GOLD if message else hud.SOFT,14)
 	var titles := ["Move speed","Level","Stat points","Skill points"]
 	var values := ["%s×" % str(speed),str(data.level),str(data.training.available(data.level,false)),str(data.training.available(data.level,true))]
@@ -251,7 +195,6 @@ func draw(hud) -> void:
 				1:
 					enabled = speed == SPEEDS[c]
 					label = str(SPEEDS[c])+"×"
-				7: label = "Zoom" if hud.world.get_node("/root/PlaytestControls").touch else "Zoom   Z"
 				5: label = ["Spend stats","Spend skills","Max all skills"][c]
 				6: label = ("Confirm restore" if confirm_end else "End test") if c==0 else "Resume"
 				_: label = LABELS[c]

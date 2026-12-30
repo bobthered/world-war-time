@@ -26,6 +26,12 @@ var swing_weapon := -1
 var element := ""
 var sockets := []
 var arced := false
+# Full-speed animation rates in footsteps per second. Kept out of the journey.
+const WALK_CADENCE := 3.0
+const SPRINT_CADENCE := 4.2
+var walk_cadence := WALK_CADENCE
+var sprint_cadence := SPRINT_CADENCE
+var sprinting := false
 var stride := 0.0
 var controls_enabled := true
 var journey: Journey
@@ -112,6 +118,7 @@ func stop_action() -> void:
 	recovery = 0
 	exhausted = false
 	auto_run = false
+	sprinting = false
 	snared = 0
 	frost = 0
 	scorched = 0
@@ -290,6 +297,7 @@ func affliction(effect: String, push: Vector3) -> void:
 
 
 func _actions(delta: float, walking: bool) -> float:
+	sprinting = false
 	snared = maxf(0,snared-delta)
 	frost = maxf(0,frost-delta)
 	if scorched > 0:
@@ -378,6 +386,7 @@ func _actions(delta: float, walking: bool) -> float:
 	if walking and (auto_run or Input.is_action_pressed("stick_sprint")) and not exhausted and swing_time <= 0:
 		var drain := training.effect(Training.PACE,10)*delta
 		if journey.cheats.free_stamina or (journey.stamina >= roll_cost + drain and _spend(drain)):
+			sprinting = true
 			return SPRINT_SPEED*(1.0+training.effect(Training.STRIDE)/100.0)
 		exhausted = true
 	if recovery <= 0 and frost <= 0:
@@ -459,19 +468,29 @@ func _physics_process(delta: float) -> void:
 
 	var distance := get_position_delta().length()
 	if distance > 0.0001:
-		stride = fmod(stride + distance * (2.25 if velocity.length()>SPEED and roll_time<=0 else 5.0), TAU)
+		# Slow the cycle for partial stick input or obstruction. Speed boosts
+		# cannot turn a walk into a sprint or push the rate past its setting.
+		if roll_time > 0:
+			stride = fmod(stride + distance * 5.0, TAU)
+		else:
+			var elapsed := minf(delta, distance / (SPRINT_SPEED if sprinting else SPEED))
+			stride = advance_stride(stride, elapsed, sprinting)
 	elif not input or is_on_wall():
 		stride = 0.0
 	_pose(delta, distance > 0.0001)
 
 
+func advance_stride(phase: float, elapsed: float, run: bool) -> float:
+	# Each full rotation of the leg cycle contains two footfalls.
+	return fmod(phase + PI * elapsed * (sprint_cadence if run else walk_cadence), TAU)
+
+
 func _pose(delta: float, walking: bool) -> void:
 	idle += delta
 	var breath := sin(idle*3.6)
-	var run := velocity.length() > SPEED + 0.1
 	var weapon := journey.weapon if journey else -1
 	var shield := journey != null and journey.inventory.shield_defense() > 0
-	model.pose(stride,breath,walking,run,guarding,roll_time>0,weapon,shield,fishing)
+	model.pose(stride,breath,walking,sprinting,guarding,roll_time>0,weapon,shield,fishing)
 	if not journey:
 		return
 	var progress := 1.0 - roll_time / ROLL_DURATION

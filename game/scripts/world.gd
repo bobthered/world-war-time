@@ -164,7 +164,6 @@ func _enter(next: Journey) -> void:
 		journey.old_chart = false
 	save_blocked = false
 	hud.pause_page = ""
-	journey.cheats.zoom_open = false
 	hud.return_to_cheats = false
 	remember_slot = not journey.cheats.active()
 	started = false
@@ -624,10 +623,10 @@ func _command(key: Key) -> void:
 	if hud.pause_page:
 		hud.menu_key(key)
 		return
-	if key in [KEY_F1,KEY_F3] and started and not paused:
+	if key in [KEY_F1,KEY_F3,KEY_F4] and started and not paused:
 		hud.open_menu()
-		if key == KEY_F3:
-			hud.menu_key(KEY_F3)
+		if key != KEY_F1:
+			hud.menu_key(key)
 		return
 	if key == KEY_BACKSPACE:
 		if not paused:

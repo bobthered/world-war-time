@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Moved camera zoom to a separate Development menu. Slowed the traveler's walk and sprint animations and added independent, live cadence previews.
 - Added a session-only camera zoom preview with keyboard and touch controls. Zoom leaves saving enabled.
 - New travelers start in plain clothes with an empty bag and fight with fists until equipped. Kept existing save equipment and reduced the player and weapon model sizes.
 - Added the `wwt-characters` skill for building and reviewing human-proportioned Blender characters in Godot.

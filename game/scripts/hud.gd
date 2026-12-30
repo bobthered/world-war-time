@@ -20,7 +20,7 @@ const ROUTE_ROWS := 5
 var routes := []
 const SORT := Rect2(316,32,142,34)
 const MENU_BUTTON := Rect2(533,75,98,36)
-const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats"]
+const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats","Development"]
 var return_to_cheats := false
 const HELP_BACK := Rect2(449,56,116,36)
 const KEYS := [
@@ -38,7 +38,16 @@ const TOUCH := [
 	["Travel   /   Enhance","Use a shrine, fit bag crystals"],
 	["Back","Return to the previous screen"]
 ]
-var pause_page := ""
+var development := preload("res://scripts/development.gd").new()
+var pause_page := "":
+	set(value):
+		if pause_page == value:
+			return
+		if pause_page == "development":
+			development.close()
+		pause_page = value
+		if value == "development":
+			development.open(self)
 var menu_row := 0
 var menu := false
 var page := ""
@@ -92,6 +101,8 @@ func update_light() -> void:
 
 
 func _process(delta: float) -> void:
+	if pause_page == "development":
+		development.update(self,delta)
 	active = world.started
 	if active:
 		if not world.paused:
@@ -202,10 +213,15 @@ func open_menu() -> void:
 
 
 func menu_key(key: Key) -> void:
-	if pause_page=="cheats" and world.journey.cheats.zoom_open and key in [KEY_BACKSPACE,KEY_ESCAPE]:
-		world.journey.cheats.zoom_open = false
+	if pause_page == "development" and development.zoom_open and key in [KEY_BACKSPACE,KEY_ESCAPE]:
+		development.handle(self,key)
 	elif key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
-		pause_page = "pause" if pause_page in ["controls","cheats"] and key != KEY_F1 else ""
+		pause_page = "pause" if pause_page in ["controls","cheats","development"] and key != KEY_F1 else ""
+	elif pause_page == "development":
+		if key == KEY_F4:
+			pause_page = ""
+		else:
+			development.handle(self,key)
 	elif pause_page == "cheats":
 		if key == KEY_F3:
 			pause_page = ""
@@ -216,11 +232,13 @@ func menu_key(key: Key) -> void:
 			pause_page = "pause"
 	elif key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
 		menu_row = posmod(menu_row + (1 if key in [KEY_DOWN,KEY_S] else -1),MENU_ITEMS.size())
-	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L,KEY_F3]:
+	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L,KEY_F3,KEY_F4]:
 		if key in [KEY_ENTER,KEY_KP_ENTER]:
-			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L,KEY_F3][menu_row]
+			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L,KEY_F3,KEY_F4][menu_row]
 		pause_page = "controls" if key == KEY_F1 else ""
-		if key == KEY_F3:
+		if key == KEY_F4:
+			pause_page = "development"
+		elif key == KEY_F3:
 			world.journey.cheats.reset_focus()
 			pause_page = "cheats"
 		if key in [KEY_I,KEY_M,KEY_L]:
@@ -230,6 +248,9 @@ func menu_key(key: Key) -> void:
 
 
 func tap_menu(point: Vector2) -> void:
+	if pause_page == "development":
+		development.tap(self,point)
+		return
 	if pause_page == "cheats":
 		world.journey.cheats.tap(self,point)
 		return
@@ -245,19 +266,24 @@ func tap_menu(point: Vector2) -> void:
 
 
 func _pause_menu() -> void:
-	if pause_page!="cheats" or not world.journey.cheats.zoom_open:
+	if pause_page != "development" or not development.zoom_open:
 		_shade(Color("08081baf"))
+	if pause_page == "development":
+		development.draw(self)
+		return
 	if pause_page == "cheats":
 		world.journey.cheats.draw(self)
 		return
 	if pause_page == "pause":
-		_box(164,86,312,326,INK)
-		_box(164,86,312,3,GOLD)
-		_text(320,124,"Paused",PAPER,22,true)
+		_box(164,71,312,385,INK)
+		_box(164,71,312,3,GOLD)
+		_text(320,116,"Paused",PAPER,22,true)
 		for i in MENU_ITEMS.size():
 			var label: String = MENU_ITEMS[i]
 			if label == "Cheats" and not PlaytestControls.touch:
 				label += "     F3"
+			if label == "Development" and not PlaytestControls.touch:
+				label += "     F4"
 			_button(_menu_rect(i),label,i == menu_row)
 		return
 	_box(51,39,538,402,INK)

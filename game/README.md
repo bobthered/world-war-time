@@ -4,13 +4,20 @@
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
 
+## Development
+
+Open **Menu → Development** or press **F4** during play. The game pauses while two live previews show your current outfit and equipment. Use the arrows and Enter, click a button or tap it. **Resume** applies the current settings in play. Adjustments last until you return to the title or close the game. They leave the save and any active cheat test alone.
+
+- **Walk** starts at 3.0 steps per second and **Sprint** at 4.2. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
+- Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (12 pixels per metre outdoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
+
+![Walk and sprint previews with touch controls](docs/development.png)
+
+[Camera preview at 200%](docs/zoom.png)
+
 ## Temporary cheats
 
 Use **Menu → Cheats** or press **F3** during play. Tap a button or use the arrow keys and Enter. **Resume** returns to the game with your changes active.
-
-Choose **Zoom** or press **Z** in Cheats to pause with an unobstructed view of the player. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (12 pixels per metre outdoors). **Resume** keeps that framing for the current session. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls. Camera adjustments leave saving enabled and never change the saved character.
-
-![Camera preview at 200% with the plain-clothes traveler](docs/zoom.png)
 
 ![Testing a level 101 character in mobile WebKit](docs/phone-cheats.png)
 
@@ -120,6 +127,8 @@ Open the gold chest to the right of the shrine for coins, healing herbs, two ber
 | M | Open or close the world map |
 | F | Review waypoints and travel from a linked lantern |
 | F1 | Pause or resume. Choose Controls for the keyboard and mouse guide |
+| F3 | Open or close temporary cheats |
+| F4 | Open or close Development to tune camera zoom and walk or sprint cadence |
 | Backspace | Go back without leaving fullscreen |
 | I | Pause and open or close the inventory and playthrough menu |
 | C in inventory | Craft and equip the shell vest for five extra defense |
