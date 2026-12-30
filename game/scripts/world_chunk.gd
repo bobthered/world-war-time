@@ -1,6 +1,8 @@
 extends Node3D
 ## Stable local prop identities are independent of load order and save slot.
 const Wildlife := preload("res://scripts/wildlife.gd")
+const TOWN_RADIUS := 34.0
+const DOOR := Vector2(0,-2.9)
 const DEN := Vector2(-132,0)
 const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
@@ -53,7 +55,6 @@ var sector_seed: String
 var fauna: Dictionary
 var wolf := Vector2(-22, 2)
 var old_den: Vector2
-var trader := Vector2(-5, 0)
 var has_relic := false
 var bank_mesh: Mesh
 var counter := Vector2(6, -3)
@@ -115,7 +116,6 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 			match item.kind:
 				"cottage": houses.append(p)
 				"arch": ruin = p
-				"merchant": trader = p
 				"bank": counter = p
 				"wolf": wolf = p
 				"relic": has_relic = true
@@ -133,6 +133,8 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	old_den = wolf
 	if area == Vector2i.ZERO:
 		wolf = DEN
+	elif town and wolf.length()<TOWN_RADIUS:
+		wolf = Vector2(-44,road(-44,false))
 	fallback_ruin = ruin
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 
@@ -186,7 +188,10 @@ func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
 		yaw = PI/4
 		tint = _ink(scene in TREES)
 		if scene in TREES:
-			_cast(model,p,2.58*size,1.66*size)
+			# Keep harvested stumps, trunks and walking routes in their original places.
+			var grown := 1.04 + (size-0.7)*0.45
+			part.scale = Vector3.ONE * grown/size
+			_cast(model,p,2.58*grown,1.66*grown)
 		elif kind=="spire":
 			_cast(model,p,.88*size,.52*size)
 			_glow(model,Vector3.UP*1.13,true)
@@ -263,11 +268,6 @@ func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: S
 		return
 	var model := _prop(scene, p, size, yaw)
 	if scene in TREES:
-		# The town's orchard shares a sightline with Vale. Prune only the
-		# visible branches, keeping the trunk collider and interaction fixed.
-		if key=="grove":
-			model.get_child(0).scale = Vector3(.77,.56,.7)
-			_cast(model,p,2.01*size,.93*size)
 		_solid(model, Vector2(0.62 * size, 0))
 		_interactive(model, "Chop tree", id)
 	elif scene == CHEST:
@@ -399,10 +399,15 @@ func reveal_gate(boss: Dictionary) -> void:
 			_gate_piece(gate,brick,Vector3(1.65*sin(angle),0.42,1.65*cos(angle)),Color("82617f") if i%2 else Color("b58590")).rotation.y = angle
 
 
+static func trial_point(stop: Dictionary, in_town: bool) -> Vector2:
+	var at := Vector2(stop.east,stop.north)
+	return Vector2(0,60) if stop.kind=="hunt" and in_town and at.length()<TOWN_RADIUS else at
+
+
 func reveal_trial(stop: Dictionary) -> void:
 	if is_instance_valid(trial) or not stop or area!=Vector2i(stop.x,stop.y):
 		return
-	var at := Vector2(stop.east,stop.north)
+	var at := trial_point(stop,town)
 	if not _owns(at):
 		return
 	var p := at-base
@@ -510,14 +515,22 @@ func _village() -> void:
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
 			var door := Node3D.new()
-			door.position = house.position + Vector3(0,0,2.9)
+			door.position = house.position + Vector3(DOOR.x,0,-DOOR.y)
 			add_child(door)
 			var panel := BoxMesh.new()
 			panel.size = Vector3(1.4,2.3,0.08)
 			_gate_piece(door,panel,Vector3(0,1.16,-0.29),Color("754039"))
 			_interactive(door,"Enter house",settlement+"/home%d"%i)
+			var names := PackedStringArray()
+			for role in People.tenants(i,houses.size()):
+				names.append("Shop" if role=="mira" else People.profile(settlement,role).first)
+			var sign := " / ".join(names)
+			door.set_meta("sign",sign)
+			door.add_child(People.WorldLabel.new(sign,3.25,Color("ffe49d"),0.6))
 	for role: String in People.ROLES:
-		var post := trader if role == "mira" else People.post(settlement,role)
+		if role in People.INDOORS:
+			continue
+		var post := People.post(settlement,role)
 		if _owns(post):
 			_resident(role,post)
 	# On the open western road, well clear of water and the village.
@@ -545,8 +558,6 @@ func _resident(role: String, point: Vector2) -> void:
 	npc.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
 	_cast(npc,p,.72,.37)
 	add_child(npc)
-	if role=="mira":
-		_glow(npc,Vector3.UP*1.7)
 
 
 func _glow(node: Node3D, offset: Vector3, crystal := false) -> void:
@@ -581,7 +592,19 @@ func _forage(p: Vector2, key: String) -> void:
 
 
 func _wildlife() -> void:
-	# The two mantises by the stream and pond supply the first shell vest.
+	# Keep the two starter save keys, including any pending overflow.
+	# The nests now sit on clear road verges outside the sanctuary.
+	if area==Vector2i.ZERO:
+		var east := Vector2(42,road(42,false))
+		var south := Vector2(road(-42,true),-42)
+		if _owns(east):
+			_enemy(east-base,"12,12/ember",0,true)
+			return
+		if _owns(south):
+			_enemy(south-base,"12,11/ember",0,true)
+			return
+		if prefix in ["12,12/","12,11/"]:
+			return
 	var pond := Vector2(-12, -17)
 	var p := (pond if _owns(pond) else Vector2(10, -10)) - base
 	var in_village := base.length() < 45
@@ -640,8 +663,8 @@ func _wildlife() -> void:
 
 func _enemy(p: Vector2, id: String, rank: int, tutorial := false) -> void:
 	if changes.has(id + "/unclaimed"):
-		loot_chest(p, id, changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang")))
-	elif not changes.has(id):
+		loot_chest(p,id)
+	elif not changes.has(id) and not (town and (base+p).length()<TOWN_RADIUS):
 		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
@@ -670,10 +693,9 @@ func _enemy(p: Vector2, id: String, rank: int, tutorial := false) -> void:
 		add_child(foe)
 
 
-func loot_chest(p: Vector2, id: String, is_wolf: bool) -> void:
+func loot_chest(p: Vector2, id: String) -> void:
 	var model := _prop(CHEST, p, 0.65, 0.0)
 	_interactive(model, "Collect loot", id + "/loot")
-	model.set_meta("wolf", is_wolf)
 
 
 # This periodic mask matches ground.gdshader. The hot side of the

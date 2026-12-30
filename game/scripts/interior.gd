@@ -33,7 +33,7 @@ func _block(center: Vector3, size: Vector3, color: Color, solid := false) -> Mes
 	return mesh
 
 
-func build(site: String, role: String, paint: ShaderMaterial) -> void:
+func build(site: String, role: String, paint: ShaderMaterial, count: int) -> void:
 	settlement = site
 	var index := role.trim_prefix("home").to_int()
 	var rug: Color = RUGS[index%4]
@@ -82,9 +82,13 @@ func build(site: String, role: String, paint: ShaderMaterial) -> void:
 	_block(Vector3(-6.15,0.59,3.74),Vector3(1.16,1.18,2.96),WOOD,true)
 	for i in 8:
 		_block(Vector3(-6.05,1.55,2.75+i*0.264),Vector3(0.71,0.83+0.19*(i%3),0.22),[rug,BRASS,INK,LINEN][i%4])
-	var npc := People.resident(site,role,paint)
-	npc.position = Vector3(-1.6+index%3,0,-1.55)
-	add_child(npc)
+	var residents := People.tenants(index,count)
+	residents.append(role)
+	var places := [Vector3(-2.4,0,-1.5),Vector3(2.1,0,-2.7),Vector3(3.9,0,1.35)]
+	for i in residents.size():
+		var npc := People.resident(site,residents[i],paint)
+		npc.position = places[i]
+		add_child(npc)
 	var door := _block(Vector3(0,0.045,5.38),Vector3(3,0.09,1.15),WOOD)
 	door.set_meta("id",site+"/"+role+"/exit")
 	door.set_meta("action","Leave house")

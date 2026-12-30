@@ -29,6 +29,7 @@ func _run() -> void:
 	_contracts()
 	_paths()
 	_new_paths()
+	_salvage()
 	_patterns()
 	_surfaces()
 	_relief()
@@ -235,6 +236,9 @@ func _contracts() -> void:
 					var other: Dictionary = Catalog.payment(n)
 					other.erase(row[0])
 					check(data.inventory.exchange({},other),"Component failed")
+					check(not data.book.learned.has(n+7),"Commission taught a recipe")
+					data.inventory.exchange({},{"Coins":Journey.plan_price(n+7)})
+					data.buy_plan(n+7)
 					data.craft(n+7)
 					check(data.bag.get(row[1])==1 and not data.bag.has(row[0]),"Recipe failed "+str(n))
 					var slot := data.inventory.pack.find({"kind":row[1],"count":1})
@@ -346,6 +350,21 @@ func _new_paths() -> void:
 		print("PASS: 32 winding layouts, quest landings, varied peaks, west-only pass and shared wall")
 
 
+func _salvage() -> void:
+	var data := Journey.new()
+	var hide := {"Wolf pelt":2}
+	check(data.inventory.exchange({},hide),"Missing wolf trophy")
+	var stack: int = Inventory.capacity("Wood")
+	check(data.inventory.exchange({},{"Wood":stack*data.inventory.pack.count(null)}),"Fill spare cells")
+	data.consume("Wolf pelt")
+	check(data.bag.get("Wolf pelt")==2 and data.bag.Fangs==0,"Lost a trophy with no free cell")
+	data.inventory.exchange({"Wood":stack})
+	data.consume("Wolf pelt")
+	check(data.bag.get("Wolf pelt")==1 and data.bag.Fangs==1,"Wrong trophy salvage amount")
+	data.consume("Wolf pelt")
+	check(not data.bag.has("Wolf pelt") and data.bag.Fangs==2,"Failed to stack salvaged fangs")
+
+
 func _patterns() -> void:
 	var book := Journey.Patterns
 	var data := Journey.new()
@@ -360,9 +379,18 @@ func _patterns() -> void:
 	Inventory.Crystals.change(blade,0)
 	check(not blade.held().has("sockets") and blade.totals().Iron==1,"Crafted unknown crystal")
 	data.collect("test/cache",{"Coins":1})
-	var n := data.book.learned.size()
 	data.collect("test/cache",{"Coins":1})
-	check(n==2 and data.book.learned.size()==n,"Chest reward repeated")
+	data.reward("test/foe",{},5)
+	check(data.bag.Coins==1 and data.book.learned.is_empty(),"Free recipe or repeat chest")
+	data.buy_plan(1)
+	check(data.bag.Coins==1 and data.book.learned.is_empty(),"Unaffordable plan")
+	data.inventory.exchange({},{"Coins":10})
+	data.buy_plan(1)
+	data.buy_plan(1)
+	data.buy_plan(301)
+	check(data.bag.Coins==11-Journey.plan_price(1) and data.book.learned.size()==1,"Duplicate charge or invalid plan")
+	for id in book.END:
+		check((Journey.plan_price(id)>0)==book.valid_id(id),"Missing shop price for "+str(id))
 	var names := {}
 	var costs := {}
 	for id in range(book.FIRST,book.END):

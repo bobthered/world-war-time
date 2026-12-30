@@ -53,7 +53,7 @@ static func task(data, site: String, job: int) -> Dictionary:
 	match role:
 		"runner": detail = "Find %s on the east road. Bring two herbs for the torn satchel." % name
 		"medic": detail = "Deliver the sealed satchel to %s at the north aid station." % name
-		"Vale": detail = "Gather 2 flax and 1 resin. Make a lamp wick in Recipes and give it to %s." % name
+		"Vale": detail = "Buy the lamp wick recipe at the shop. Craft with 2 flax and 1 resin for %s." % name
 		"Nell": detail = "Return to %s in town with the medic's receipt." % name
 		"miner": detail = "Find %s on the west road. Ask about the missing patrol." % name
 		"nest":
@@ -132,9 +132,8 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 		var result: String
 		if job == 2:
 			if not data.inventory.exchange({"Lamp wick":1},items):
-				return "I need a lamp wick. Use 2 flax and 1 resin in Recipes. Leave room for coins."
+				return "Buy the lamp wick recipe at the shop. Use 2 flax and 1 resin. Leave room for coins."
 			data.changes[id+"/paid"] = true
-			data.find_recipes(id+"/paid")
 			result = data.experience(items,pay.XP)
 		else:
 			result = data.reward(id+"/paid",items,pay.XP)
@@ -148,8 +147,6 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 	if stage < 0:
 		# Keep the promised reward visible beyond the cached 3×3 neighborhood.
 		data.changes[id] = danger
-		if job==2:
-			data.discover(6)
 	else:
 		if role == "runner" and not data.pay({"Herbs":2}):
 			return "I need two herbs. Gather them along the road or buy them at the village shop."

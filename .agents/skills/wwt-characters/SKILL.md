@@ -1,17 +1,17 @@
 ---
 name: wwt-characters
-description: Build or revise compact 3D player characters, humanoid NPCs and wearable gear in World War Time's isometric pixel-art style. Use for Blender modeling, Godot rigging and eight-direction in-game previews. Skip for standalone portraits, terrain and gameplay-only changes.
+description: Build or revise flat-shaded, compact 3D player characters, humanoid NPCs and wearable gear in World War Time's isometric pixel-art style. Use for Blender modeling, Godot rigging and eight-direction in-game previews. Skip for standalone portraits, terrain and gameplay-only changes.
 ---
 
 # World War Time characters
 
-Work from the World War Time repository root. Inspect `game/docs/traveler.png` for anatomy and plain clothing, `game/docs/knight.png` for equipment and `game/art/traveler.py` for the current mesh builder. Read the relevant project instructions. Preserve existing assets and the default player when adding a new character.
+Work from the World War Time repository root. Use the equipped hero in `game/docs/dawn-meadow.png` and the unarmed hero in `game/docs/lantern-vale.png` as the gameplay-size reference. Inspect `game/docs/traveler.png` for anatomy and plain clothing, `game/docs/knight.png` for equipment and `game/art/traveler.py` for the current mesh builder. Read the relevant project instructions. Preserve existing assets and the default player when adding a new character.
 
 ## Define a silhouette
 
 - Pick a role, build, posture, recognizable haircut, dominant garment and one small contrasting accent. Match any supplied portrait in age, hair, complexion, clothing and accessories. Carry those cues around the back and sides. Make the character recognizable at gameplay size.
-- Build a compact silhouette about two heads tall with expressive eyes, broad hair shapes, short tapered limbs, distinct mitts and chunky boots. Keep enough room between the boots to see the step from above. Tilt the face toward the camera and check the back of the head for a distinctive silhouette.
-- Use clear value changes where hair meets face, shirt meets trousers and boots meet the floor. Keep large areas quiet. Use vertex colors and the faceted lighting in `game/assets/knight.gdshader`. Set low gloss for skin and cloth. Reserve strong highlights for metal.
+- Build a compact silhouette roughly 2.4 heads tall, excluding the plume. At 21 world pixels per metre aim for a head about 21 pixels wide and an equipped figure about 50 pixels high. Use a square face, two short dark vertical eyes, a broad hair or helmet shape, short tapered limbs, distinct mitts and chunky boots. Keep the eyes clear of the brim. Omit tiny facial features, catchlights and cheek dots. Keep enough room between the boots to see the step from above. Tilt the face toward the camera and check the back of the head for a distinctive silhouette.
+- Use clear value changes where hair meets face, shirt meets trousers and boots meet the floor. Keep large areas quiet. Use vertex colors and the two-tone shading in `game/assets/knight.gdshader`. Keep skin and cloth matte. Reserve a single narrow highlight for metal. On the traveler, keep the red scarf and its free end visible against a navy torso. For the equipped version use a blue steel cap, thin gold brow, upright red plume, small teal shield with a gold diamond and a bright blade.
 
 ## Build the model
 
@@ -34,5 +34,7 @@ godot --path game --script res://tests/knight_gallery.gd -- --armored
 ```
 
 For another model, point a separate gallery scene or script at the new asset and use distinct output paths. Keep a fixed orthographic camera at 45 degrees yaw and 35.264 degrees downward tilt. Turn the same posed mesh through eight 45-degree steps with a grounded shadow. Use a graphical renderer for previews.
+
+The gallery checks the underlying geometry. Also capture the live world at its native pixel density. The blue silhouette channel in `outlines.gd` lets `daylight.gdshader` sample the traveler in 2 by 2 blocks aligned to the feet. Check the face and scarf while walking, turning and standing still. Keep the HUD at display resolution.
 
 Inspect every angle enlarged and in the 640 by 480 game at 21 pixels per metre with nearest scaling. Check idle, stride extremes, both elbows, weapon contact, mixed gear and any special poses. Correct floating, clipping, missing faces and lost silhouette in the model. Compare GLB bytes and visible triangle counts with the previous asset. Report measurements separately from any measured frame rates. Show the rendered sheet and state what was tested.

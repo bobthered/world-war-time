@@ -92,7 +92,7 @@ static func next(data, site: String, id: String, job: int, index: int) -> Dictio
 			var held: bool = data.bag.get(title,0)>0
 			detail = "Take %s to %s." % [title,name]
 			if not held:
-				detail += " At Materials select %s and trade for the finished item, or craft it in Recipes." % row[Catalog.MATERIAL]
+				detail += " At Materials select %s and trade for the finished item, or buy its recipe at the shop." % row[Catalog.MATERIAL]
 			action = "Deliver " + title + "."
 		else:
 			var job_text: String = {"runner":"trace the shipment","scout":"check the road","miner":"inspect the damage","medic":"identify the casualties"}[role]
@@ -136,7 +136,6 @@ static func advance(data, site: String, id: String, job: int, index: int, danger
 		return ""
 	if not data.changes.has(id):
 		data.changes[id] = danger
-		data.discover(7+index)
 	else:
 		var task := next(data,site,id,job,index)
 		if task.is_empty():

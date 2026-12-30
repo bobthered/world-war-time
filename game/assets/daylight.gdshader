@@ -4,6 +4,7 @@ uniform sampler2D frame : hint_screen_texture, filter_nearest, repeat_disable;
 uniform vec3 lights[8];
 uniform bool outdoors;
 uniform vec2 pan;
+uniform vec2 hero_anchor;
 uniform int count;
 uniform float hour;
 uniform float hurt;
@@ -53,7 +54,18 @@ vec3 wind(vec2 p, vec3 color, float day) {
 void fragment() {
 	vec2 pixel = SCREEN_UV/SCREEN_PIXEL_SIZE;
 	vec2 p = floor(pixel+pan);
-	vec3 base = texture(frame, SCREEN_UV).rgb;
+	// Quantize the articulated figure on its own grid. Follow its feet as
+	// the camera pans so stationary facial features never switch samples.
+	vec2 offset = pixel-hero_anchor;
+	vec2 uv = SCREEN_UV;
+	bool hero = false;
+	if (abs(offset.x)<96. && abs(offset.y)<132.) {
+		vec2 snap = floor(hero_anchor+floor(offset*.5)*2.+1.)+.5;
+		vec2 at = snap*SCREEN_PIXEL_SIZE;
+		hero = texture(silhouettes,at).b>.5;
+		if (hero || texture(silhouettes,uv).b>.5) { uv = at; }
+	}
+	vec3 base = texture(frame, uv).rgb;
 	float altitude = sin((hour-6.0)*TAU/24.0);
 	float day = smoothstep(-0.26,0.56,altitude);
 	vec3 shade = base*mix(vec3(.43,.49,.72),vec3(1.),day);
@@ -84,7 +96,7 @@ void fragment() {
 	float rim = smoothstep(.31,.715,length(SCREEN_UV-.5));
 	shade = mix(shade,shade*vec3(.54,.63,.76)+vec3(.015,.014,.073),rim);
 	if (outdoors) { shade = wind(p,shade,day); }
-	float stroke = outline(SCREEN_UV);
+	float stroke = hero ? 0. : outline(uv);
 	shade = mix(shade,stroke>0. ? vec3(.82,1.,.939) : vec3(.09,.073,.18),abs(stroke));
 	COLOR = vec4(shade+vec3(.55,.025,.08)*hurt*rim,1.);
 }

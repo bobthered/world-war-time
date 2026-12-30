@@ -1,4 +1,4 @@
 interface:
   display_name: "World War Time Characters"
-  short_description: "Build compact 3D characters for isometric pixel-art adventures"
+  short_description: "Build flat-shaded 3D heroes for isometric pixel art"
   default_prompt: "Use $wwt-characters to build a new character for World War Time and show the eight isometric views."

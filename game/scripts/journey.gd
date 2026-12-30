@@ -91,26 +91,40 @@ func discover(id: int, announce := true) -> void:
 		book.notices.append("Recipe    "+RECIPES[id][0])
 
 
-func find_recipes(source: String) -> void:
-	# Stable drops survive interrupted saves. Within a rolled tier, prefer
-	# unread plans. Completing a tier never increases rarer tiers' odds.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (source+"/patterns-v1").hash()
-	var grade := Inventory.Market.draw(8,rng)
-	var first := rng.randi_range(0,39)
-	for i in 40:
-		var id := Patterns.FIRST+((first+i)%40)*8+grade
-		if not book.learned.has(id):
-			discover(id)
-			break
-	var options: Array = Patterns.WORKSHOP[Inventory.Market.draw(8,rng)]
-	var start := rng.randi_range(0,options.size()-1)
-	for i in options.size():
-		var id: int = options[(start+i)%options.size()]
-		if not book.learned.has(id):
-			discover(id)
-			return
-	discover(7+Inventory.Market.draw(Inventory.Catalog.LIST.size(),rng))
+static func plan_name(id: int) -> String:
+	if id>=Patterns.FIRST:
+		return Patterns.title(id)
+	if id>=Patterns.CRYSTAL:
+		return Inventory.Crystals.item(id-Patterns.CRYSTAL)
+	if id in Patterns.BASIC:
+		return ARMOR[Patterns.slot_of(id)][1]
+	return RECIPES[id][0]
+
+
+static func plan_price(id: int) -> int:
+	if not Patterns.valid_id(id):
+		return 0
+	# The same rarity bands that govern materials and armor govern tuition.
+	if id>=7 and id<RECIPES.size():
+		return Inventory.Market.value(Inventory.FORAGE.size(),id+1,2)
+	if id>=Patterns.FIRST:
+		return Inventory.Market.value(8,id%8,4)
+	for grade in Patterns.WORKSHOP.size():
+		if id in Patterns.WORKSHOP[grade]:
+			return Inventory.Market.value(8,grade,3)
+	return 0
+
+
+func buy_plan(id: int) -> String:
+	var coins := plan_price(id)
+	if coins<=0:
+		return "Choose a recipe."
+	if book.learned.has(id):
+		return "Already learned."
+	if not pay({"Coins":coins}):
+		return "You need %d coins." % coins
+	discover(id,false)
+	return "Learned "+plan_name(id)+"."
 
 
 func equipped_name(index: int) -> String:
@@ -134,7 +148,7 @@ func tailor(slot_index: int, id := -1, replace := false) -> String:
 	if id == -1:
 		id = Patterns.BASIC[slot_index]
 	if not book.learned.has(id) or Patterns.slot_of(id)!=slot_index:
-		return "Find a pattern first."
+		return "Buy a pattern at the shop."
 	if wearing(slot_index) and not replace:
 		return "Already equipped."
 	var cost: Dictionary = Patterns.cost(id) if id>=Patterns.FIRST else ARMOR[slot_index][2]
@@ -200,6 +214,11 @@ func consume(kind: String) -> String:
 	var weapon_item := inventory.held()
 	if bag.get(kind,0) < 1:
 		return "No " + kind.to_lower() + " in bag."
+	if kind in Inventory.Goods.SALVAGE:
+		var part: String = Inventory.Goods.SALVAGE[kind]
+		if not inventory.exchange({kind:1},{part:1}):
+			return "Free a bag slot to salvage this trophy."
+		return "Salvaged 1 fang." if part=="Fangs" else "Salvaged 1 shell."
 	var fish := Inventory.Goods.FISH.find(kind)
 	if fish >= 0:
 		if health >= max_health() and stamina >= max_stamina():
@@ -288,7 +307,7 @@ func craft(index: int) -> String:
 	if index < 0 or index >= RECIPES.size():
 		return "Choose a recipe."
 	if not book.learned.has(index):
-		return "Find the recipe first."
+		return "Buy the recipe at the shop."
 	if index == 0 and book.fitted.has("1"):
 		return "Open Armor to replace your current coat."
 	if index == 0 and armored:
@@ -396,6 +415,11 @@ func trade(site: String, choice: int, danger := 1) -> String:
 				return "Bring 20 coins and 2 fangs."
 			reinforced = true
 			return "Vest reinforced. Defense increased by 9."
+		9:
+			var shield := {"kind":"Shield","defense":4+2*maxi(1,story.tier-1)}
+			if inventory.exchange({"Warden seal":1},{},shield):
+				return "Shield received."
+			return "Bring a Warden seal and free a 2x2 space."
 	return ""
 
 
@@ -436,8 +460,6 @@ func reward(id: String, items: Dictionary, amount: int, drop := {}) -> String:
 	if not inventory.exchange({}, items, drop):
 		return "Bag full. Store items at a bank."
 	changes[id] = true
-	if amount>0 or id.ends_with("/cache"):
-		find_recipes(id)
 	return experience(items, amount, drop)
 
 

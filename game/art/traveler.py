@@ -8,10 +8,10 @@ from mathutils import Vector
 import bpy
 
 steel, silver, dark = "6d9fcc", "edfcff", "354278"
-ink, leather, gold, light = "261b37", "873939", "ffa726", "fff396"
-sky, cobalt, navy = "24cafa", "1976ce", "153e88"
-red, orange, skin = "d73335", "ff7623", "ffbc76"
-hair, auburn, copper = "6d2530", "ad3922", "eb5a22"
+ink, leather, gold, light = "221b3b", "543350", "ffce77", "fff396"
+sky, cobalt, navy = "3986a8", "265b89", "193960"
+red, orange, skin = "ed2553", "ff3b61", "ffcc9e"
+hair, auburn, copper = "542347", "9e3841", "dc513a"
 
 
 class Part:
@@ -103,31 +103,26 @@ def band(m, color, y, w, d, h, z=0, x=0, **kwargs):
 
 def head(helmet):
     m = Part()
-    # A very broad, nearly flat face. The two dark eyes should each occupy
-    # two pixels across at the default camera density.
-    m.profile(skin, [(1.19,.21,.22,.09),(1.29,.435,.395,.09),
-                     (1.44,.51,.47,.062),(1.8,.525,.475,.047),(1.99,.386,.36)])
+    # Square cheeks under a low brow. Flat eye bars stay readable after
+    # sampling the on-screen silhouette at approximately 11 dots/metre.
+    m.profile(skin,[(1.22,.26,.27,.06),(1.31,.413,.367,.065),
+                    (1.51,.437,.389,.071),(1.83,.446,.39,.063),(1.94,.364,.345)])
     for s in (-1,1):
-        m.oval(skin,s*.5,1.48,.08,.102,.124,.102)
-        m.oval("f2794e",s*.316,1.437,.436,.088,.042,.036)
-        m.oval(ink,s*.21,1.576,.495,.074,.128,.05)
-        m.oval("fffdf1",s*.21-.012,1.635,.535,.031,.036,.017,6)
-        m.stroke(hair,[(s*.14,1.75,.523),(s*.29,1.77,.454)],.024)
-    m.stroke("9c3735",[(-.068,1.39,.527),(0,1.37,.532),(.065,1.4,.53)],.016)
+        x = s*.18
+        m.panel(ink,[(x-.056,1.395),(x+.056,1.395),(x+.056,1.58),(x-.056,1.58)],
+                lambda a,b: .481-.39*(abs(a)-.12))
     if helmet:
-        m.profile(dark,[(1.36,.57,.56),(1.91,.624,.606),(2.04,.49,.51)],12,arc=(1.02,tau-1.02))
-        m.profile(steel,[(1.78,.632,.63),(2.00,.549,.551),(2.155,.32,.32),(2.19,.15,.15)])
-        band(m,ink,1.765,.644,.648,.075)
-        band(m,gold,1.837,.644,.648,.08)
+        m.profile(dark,[(1.31,.451,.44),(1.8,.512,.495),(1.91,.49,.46)],12,arc=(.99,tau-.99))
+        m.profile(steel,[(1.722,.509,.497),(1.952,.482,.461),(2.088,.343,.334),(2.14,.126,.123)])
+        band(m,ink,1.674,.52,.508,.047)
+        band(m,gold,1.72,.531,.521,.061)
         for s in (-1,1):
-            m.profile(steel,[(1.325,.085,.129,.245,s*.481),(1.811,.143,.213,.25,s*.491)],8)
-            m.oval(gold,s*.5,1.695,.44,.079,.075,.057)
-        m.stroke(silver,[(0,1.885,.621),(0,2.11,.369),(0,2.185,-.11)],.065)
-        m.oval(gold,0,1.9,.63,.136,.139,.054,6)
-        m.oval(red,0,1.91,.682,.078,.095,.04,6)
-        m.profile(red,[(2.14,.095,.17),(2.34,.145,.255,-.145),(2.4,.096,.198,-.33),
-                       (2.42,.024,.06,-.57)],8)
+            m.profile(steel,[(1.328,.062,.117,.239,s*.4),(1.724,.1,.173,.215,s*.405)],8)
+        m.stroke(silver,[(0,1.78,.501),(0,1.95,.466),(0,2.14,.119)],.053)
+        m.profile(red,[(2.077,.079,.145),(2.22,.132,.208,-.034),
+                       (2.45,.134,.182,-.132),(2.478,.097,.138,-.155)],8)
     else:
+        face_end = len(m.verts)
         # Back cap, sideburns and swept overlapping locks share a dark root.
         m.profile(hair,[(1.22,.366,.316,-.12),(1.43,.56,.534,-.09),
                         (1.82,.61,.586,-.046),(2.024,.403,.393)],12,arc=(1.11,tau-1.11))
@@ -146,27 +141,24 @@ def head(helmet):
                 (2.153,.095,.115,.078,x*.66)],8)
         m.profile(copper,[(2.046,.221,.17),(2.236,.183,.12,-.05,.076),
                           (2.298,.018,.036,-.02,.306)],8)
-        m.stroke("ff9d38",[(-.174,2.073,.458),(-.092,2.053,.513),(.03,2.04,.542)],.035)
+        m.verts[face_end:] = [(x*.79,z*.81,1.24+(y-1.24)*.91) for x,z,y in m.verts[face_end:]]
     m.finish("Hat" if helmet else "Head")
 
 
 def outfit(plated):
     m = Part()
-    m.profile(steel if plated else cobalt,[(.52,.391,.29),(.726,.337,.25),
-              (.955,.429,.332),(1.118,.337,.28),(1.19,.196,.193)])
-    m.profile(silver if plated else sky,[(.829,.386,.296),(1.057,.437,.349),
-              (1.142,.319,.28)],12,arc=(-.96,.96))
-    band(m,ink,.594,.389,.30,.136)
-    m.oval(gold,0,.664,.312,.135,.083,.032,6)
-    m.oval(leather,0,.664,.344,.069,.047,.015,6)
-    m.oval(red,0,1.137,0,.475,.145,.389,12)
-    m.oval(orange,0,1.211,0,.472,.098,.393,12)
-    m.panel(red,[(-.28,1.162),(.267,1.162),(-.057,.871)],.362)
-    m.oval(light,.268,1.121,.324,.07,.07,.051,6)
+    m.profile(navy if plated else cobalt,[(.54,.347,.254),(.736,.321,.248),
+              (.96,.385,.301),(1.124,.32,.268),(1.251,.192,.183)])
+    band(m,ink,.613,.359,.28,.114)
+    m.panel(gold,[(-.066,.625),(.066,.625),(.066,.725),(-.066,.725)],.29)
+    m.profile(red,[(.976,.324,.318),(1.12,.477,.391),(1.242,.448,.385),
+                   (1.283,.304,.321)],12)
+    m.profile(orange,[(1.158,.482,.399),(1.225,.476,.393)],12)
+    m.panel(red,[(-.302,1.122),(.314,1.122),(-.037,.852)],.385)
     m.finish("Vest" if plated else "TravelerBody")
     m = Part()
-    m.profile(dark if plated else navy,[(.427,.453,.325),(.609,.368,.282)])
-    band(m,gold if plated else sky,.436,.458,.329,.058)
+    m.profile(dark if plated else navy,[(.42,.38,.295),(.624,.338,.259)])
+    band(m,cobalt if plated else sky,.429,.386,.298,.057)
     m.finish("Faulds" if plated else "Belt")
 
 
@@ -175,11 +167,11 @@ def limbs(s,side,plated):
     m = Part()
     m.profile(steel if plated else cobalt,[(-.241,.133,.133),(-.115,.18,.184),
               (.025,.19,.191),(.113,.118,.129)],9)
-    band(m,gold if plated else sky,-.182,.185,.183,.067,n=9)
+    band(m,navy if plated else sky,-.182,.185,.183,.067,n=9)
     m.finish(side+"Arm")
     m = Part()
     band(m,dark if plated else leather,-.168,.137,.138,.194,n=8)
-    band(m,silver if plated else gold,-.143,.152,.154,.059,n=8)
+    band(m,cobalt if plated else ink,-.143,.152,.154,.059,n=8)
     m.oval(steel if plated else skin,0,-.251,.01,.141,.155,.151,9)
     m.oval(silver if plated else skin,-s*.08,-.236,.127,.067,.08,.064,7)
     m.finish(side+"Wrist")
@@ -187,24 +179,23 @@ def limbs(s,side,plated):
     band(m,dark if plated else ink,-.246,.161,.166,.309,n=8)
     m.finish(side+"Thigh")
     m = Part()
-    band(m,steel if plated else leather,-.224,.153,.155,.248,n=8)
-    band(m,gold if plated else "cc6435",-.081,.172,.175,.085,n=8)
+    band(m,dark if plated else leather,-.224,.153,.155,.248,n=8)
+    band(m,steel if plated else "994351",-.081,.172,.175,.085,n=8)
     m.finish(side+"Shin")
     m = Part()
     m.profile(ink,[(-.15,.17,.219,.077),(-.084,.192,.255,.083)],10)
-    m.profile(steel if plated else leather,[(-.09,.195,.253,.083),
+    m.profile(navy if plated else leather,[(-.09,.195,.253,.083),
                (.038,.203,.246,.075),(.101,.153,.184,.045)],10)
-    m.oval(silver if plated else "d97440",0,.037,.219,.141,.066,.098)
+    m.oval(cobalt if plated else "844457",0,.037,.219,.141,.046,.098)
     m.finish(side+"Foot")
 
 
 def shield():
     m = Part()
     shape = [(0,-.501),(.317,-.285),(.401,.238),(0,.405),(-.401,.238),(-.317,-.285)]
-    for color,w,z in [(ink,1,.055),(gold,.94,.15),(navy,.8,.177),(cobalt,.679,.194)]:
+    for color,w,z in [(ink,.844,.055),(steel,.76,.122),("145078",.64,.143)]:
         m.surface([[(x*w,y*w,k) for x,y in shape] for k in [z-.11,z]],color,caps=True)
-    for s in (-1,1):
-        m.panel(light,[(-.177,s*.171),(.177,s*.171),(0,-.042*s)],.202)
+    m.panel(gold,[(0,.136),(.102,0),(0,-.19),(-.102,0)],.168)
     m.finish("Shield")
 
 
@@ -233,8 +224,11 @@ for plated in (False,True):
     for sign, side in [(-1,"Left"),(1,"Right")]:
         limbs(sign,side,plated)
 m = Part()
-m.profile(red,[(-.39,.027,.024,-.264,.28),(-.301,.132,.046,-.171,.136),
-               (-.13,.145,.046,-.076,-.024),(.04,.097,.079)],8)
+# A single folded streamer travels sideways past the shoulder.
+m.surface([[(x,y-h,z-d),(x,y-h,z+d),(x,y+h,z+d),(x,y+h,z-d)]
+           for x,y,z,h,d in [(.02,.006,.01,.087,.062),(.32,.036,-.069,.138,.077),
+                              (.63,-.046,-.13,.135,.061),(.913,.04,-.2,.106,.064),
+                              (1.166,.053,-.295,.031,.02)]],red,caps=True)
 m.finish("Scarf")
 shield()
 export("traveler")

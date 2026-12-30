@@ -190,7 +190,7 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: float,
 		off_hand = Vector3(.513,.864,.353+.44*swing)
 	main_hand = main_hand.lerp(Vector3(-.552,.827,.267) if weapon>=0 else Vector3(-.22,.961,.413),guard)
 	off_hand = off_hand.lerp(Vector3(.094,.992,.545),guard)
-	blade = Vector3(1.26+.22*drive,-.67+.18*drive,.13)
+	blade = Vector3(1.775+.22*drive,-.59+.18*drive,.13)
 	guard_angle = Vector3(-.12,.57-.14*drive,-.08).lerp(Vector3(-.16,.025,0),guard)
 	if fishing:
 		main_hand = Vector3(-.11,.848,.39)

@@ -116,6 +116,7 @@ func update_light() -> void:
 	if not lights.is_empty():
 		lights.resize(8)
 		daylight.set_shader_parameter("lights", lights)
+	daylight.set_shader_parameter("hero_anchor",camera.unproject_position(world.player.global_position))
 	var anchor := camera.unproject_position(Vector3.ZERO)
 	var axes := camera.global_basis.inverse()
 	var stride: float = world.camera.pixels_per_metre
@@ -313,7 +314,7 @@ func tap_panel(point: Vector2) -> void:
 	if page:
 		page_tap(point)
 		return
-	if service=="materials":
+	if service in ["materials","plans"]:
 		_catalog_tap(point,true)
 		return
 	if service:
@@ -323,7 +324,11 @@ func tap_panel(point: Vector2) -> void:
 			confirm_sale = false
 		return
 	if not menu:
-		if MATERIALS.has_point(point):
+		if PLANS.has_point(point):
+			world._command(KEY_8)
+		elif SEAL.has_point(point):
+			world._command(KEY_9)
+		elif MATERIALS.has_point(point):
 			world._command(KEY_7)
 		elif Rect2(74,182,492,42).has_point(point):
 			world._command(KEY_1)
@@ -387,7 +392,7 @@ func _draw() -> void:
 		return
 	var data = world.journey
 	if not shop.is_empty():
-		if service=="materials":
+		if service in ["materials","plans"]:
 			_catalog(data,true)
 		elif service:
 			_counter(data)
@@ -593,7 +598,9 @@ func _inventory(data) -> void:
 		if data.armored:
 			recipe = "Wearing   "+data.equipped_name(1)
 		elif not data.book.learned.has(0):
-			recipe = "Find recipes in chests, battles and quests."
+			recipe = "Buy recipes at the town shop."
+		elif data.bag.Shells<2:
+			recipe = "Use mantis blades in the bag for shells."
 		elif not PlaytestControls.touch:
 			recipe = "C   "+recipe
 		_text(273,174,recipe,MINT,13)
@@ -726,7 +733,11 @@ func _services(data) -> void:
 		_box(74+i*250,334,242,37,PANEL)
 		_text(88+i*250,358,["5    Sell items","6    Repair weapons"][i],MINT,15)
 	_button(MATERIALS,"7    Materials")
-	draw_multiline_string(ThemeDB.fallback_font,Vector2(232,399),info if info else "Buy materials for crafting and commissions.",HORIZONTAL_ALIGNMENT_LEFT,339,12,2,GOLD,TextServer.AUTOWRAP_WORD_SMART)
+	_button(PLANS,"8    Recipes")
+	_button(SEAL,"9    Seal for shield")
+	if info:
+		_box(73,120,495,59,PANEL)
+		draw_multiline_string(ThemeDB.fallback_font,Vector2(88,145),info,HORIZONTAL_ALIGNMENT_LEFT,463,14,2,GOLD,TextServer.AUTOWRAP_WORD_SMART)
 
 
 const Training := preload("res://scripts/training.gd")
@@ -863,7 +874,7 @@ func armor_plan(data, slot: int) -> int:
 func make_armor(data) -> String:
 	var id := armor_plan(data,row)
 	if id<0:
-		return "Find a pattern in a chest, battle or quest."
+		return "Buy a pattern at the outfitter."
 	if data.wearing(row) and id!=replace_id:
 		replace_id = id
 		return "Confirm again to destroy your current "+data.equipped_name(row)+"."
@@ -881,7 +892,7 @@ func _armor(data) -> void:
 		var y := _choice_back(i)
 		_text(61,y+5,data.ARMOR[i][0],GOLD,14)
 		var id := armor_plan(data,i)
-		var label: String = "No pattern found"
+		var label: String = "No pattern learned"
 		var benefit := ""
 		if id>=0:
 			var basic: bool = id<data.Patterns.FIRST
@@ -912,7 +923,7 @@ func _armor(data) -> void:
 		_text(49,423,line,MINT if ready else PAPER,fitted_size(line,387,14))
 		_text(259,390,"Materials ready" if ready else "Missing materials",MINT if ready else SOFT,14)
 	else:
-		_text(49,389,"Look for patterns in chests and on defeated foes.",PAPER,14)
+		_text(49,389,"Visit the shop and choose Recipes to buy patterns.",PAPER,14)
 	var action := "Craft & equip"
 	if data.wearing(row):
 		action = "Confirm" if replace_id==plan and plan>=0 else "Replace"
@@ -957,7 +968,7 @@ func _enhance(data) -> void:
 	if not limit:
 		hint = "Equip a Fine or rarer weapon."
 	elif action=="Locked":
-		hint = "Find a crystal recipe in chests or battles."
+		hint = "Buy crystal recipes at the outfitter."
 	elif action=="Remove":
 		hint = "Return to bag for %d coins." % Crystals.REMOVE
 	elif limit==gems.size():
@@ -1095,6 +1106,11 @@ func _training_page(data) -> void:
 
 
 const MATERIALS := Rect2(74,381,146,38)
+const PLANS := Rect2(228,381,146,38)
+const SEAL := Rect2(382,381,184,38)
+const PLAN_TABS := ["Basics","Orders","Head","Chest","Hands","Legs","Feet"]
+const Patterns := preload("res://scripts/patterns.gd")
+var plan_tab := 0
 const PREV := Rect2(57,71,66,34)
 const NEXT := Rect2(183,71,66,34)
 const TRACKED := Rect2(260,71,181,34)
@@ -1103,15 +1119,54 @@ const TRADE := Rect2(444,348,138,34)
 const ROWS := 7
 
 
+func _plan_tab_rect(i: int) -> Rect2:
+	return Rect2(58+75*i,351,72,34)
+
+
+func _catalog_count(stock: bool) -> int:
+	if service!="plans":
+		return Inventory.FORAGE.size() if stock else world.journey.book.fields().size()
+	match plan_tab:
+		0: return 7+Patterns.BASIC.size()-1+Crystals.TYPES.size()
+		1: return Inventory.Catalog.LIST.size()
+		_: return Patterns.PER_SLOT
+
+
+func plan_id(index := -1) -> int:
+	if index<0:
+		index = row
+	match plan_tab:
+		0:
+			if index<7:
+				return index
+			if index<11:
+				return [300,302,303,304][index-7]
+			return Patterns.CRYSTAL+index-11
+		1: return index+7
+		_: return Patterns.FIRST+(plan_tab-2)*Patterns.PER_SLOT+index
+
+
 func first_entry(stock: bool) -> int:
 	var job: Dictionary = world.Errands.tracked(world.journey)
+	if service=="plans":
+		if job.has("index") and plan_tab==1:
+			return job.index
+		return 0
 	if not job.has("index"):
 		return 0
 	return int(job.index)+8 if stock else maxi(0,world.journey.book.fields().find(int(job.index)+7))
 
 
 func catalog_key(key: Key, stock: bool) -> void:
-	var count: int = Inventory.FORAGE.size() if stock else world.journey.book.fields().size()
+	if service=="plans":
+		if key>=KEY_1 and key<=KEY_7:
+			plan_tab = key-KEY_1
+			row = first_entry(true)
+			info = ""
+			return
+		if key==KEY_TAB:
+			plan_tab = 1 if world.Errands.tracked(world.journey).has("index") else 0
+	var count := _catalog_count(stock)
 	if not count:
 		return
 	var pages := ceili(float(count)/ROWS)
@@ -1134,12 +1189,16 @@ func _catalog_tap(point: Vector2, stock: bool) -> void:
 		catalog_key(KEY_RIGHT,stock)
 	elif TRACKED.has_point(point):
 		catalog_key(KEY_TAB,stock)
+	elif service=="plans" and point.y>=351:
+		for i in PLAN_TABS.size():
+			if _plan_tab_rect(i).has_point(point):
+				catalog_key(KEY_1+i,true)
 	elif stock and row>=8 and TRADE.has_point(point):
 		world._command(KEY_T)
 	elif MAKE.has_point(point):
 		world._command(KEY_ENTER)
 	elif Rect2(58,112,524,231).has_point(point):
-		var count: int = Inventory.FORAGE.size() if stock else world.journey.book.fields().size()
+		var count := _catalog_count(stock)
 		var choice := row/ROWS*ROWS+floori((point.y-112)/33)
 		if choice<count:
 			row = choice
@@ -1153,25 +1212,35 @@ func _catalog(data, stock: bool) -> void:
 		_button(_back_rect(),"‹   Back")
 	var bag: Dictionary = data.bag
 	var plans: Array = [] if stock else data.book.fields()
-	var count: int = Inventory.FORAGE.size() if stock else plans.size()
+	var count := _catalog_count(stock)
 	var start := row/ROWS*ROWS
-	_text(58,56,"Outfitter    /    Materials" if stock else "Field recipes",PAPER,21)
+	var buying := service=="plans"
+	_text(58,56,("Outfitter    /    Recipes" if buying else "Outfitter    /    Materials") if stock else "Field recipes",PAPER,21)
 	if count==0:
 		_text(320,200,"No recipes discovered",GOLD,21,true)
-		_text(320,234,"Search chests, defeat enemies or take a commission.",PAPER,15,true)
+		_text(320,234,"Buy recipes at the town shop.",PAPER,15,true)
 		_text(320,267,"Armor and crystal plans appear under Armor and Enhance.",SOFT,14,true)
 		return
 	_button(PREV,"‹")
 	_text(153,94,"%d/%d" % [1+row/ROWS,ceili(float(count)/ROWS)],PAPER,13,true)
 	_button(NEXT,"›")
-	_button(TRACKED,"Tracked order" if first_entry(stock)>0 else "First page")
-	_button(MAKE,"Buy one" if stock else "Make",true)
+	var order: bool = world.Errands.tracked(data).has("index") if buying else first_entry(stock)>0
+	_button(TRACKED,"Tracked order" if order else "First page")
+	_button(MAKE,("Learned" if data.book.learned.has(plan_id()) else "Buy recipe") if buying else ("Buy one" if stock else "Make"),true)
 	for i in range(start,mini(start+ROWS,count)):
 		var y := 112+(i-start)*33
 		_box(58,y,524,30,Color("453446") if row==i else PANEL)
 		if row==i:
 			_box(58,y,3,30,GOLD)
-		if stock:
+		if buying:
+			var id := plan_id(i)
+			var price: int = data.plan_price(id)
+			var known: bool = data.book.learned.has(id)
+			var section := "Armor" if Patterns.slot_of(id)>=0 else ("Enhance" if id>=Patterns.CRYSTAL else "Recipes")
+			_text(70,y+21,data.plan_name(id),GOLD if row==i else PAPER,14)
+			_text(326,y+21,section,SOFT,13)
+			_text(453,y+21,"Learned" if known else "%d coins" % price,MINT if known or bag.Coins>=price else SOFT,14)
+		elif stock:
 			var name: String = Inventory.FORAGE[i]
 			_text(70,y+21,name,GOLD if row==i else PAPER,14)
 			_text(242,y+21,Market.odds(count,i),SOFT,13)
@@ -1186,6 +1255,12 @@ func _catalog(data, stock: bool) -> void:
 				var have := int(bag.get(kind,0))
 				_text(x,y+21,"%d/%d %s" % [have,cost,kind],MINT if have>=cost else SOFT,13)
 				x += 178 if recipe[1].size()<3 else 122
+	if buying:
+		for i in PLAN_TABS.size():
+			_button(_plan_tab_rect(i),PLAN_TABS[i],i==plan_tab)
+		_text(58,410,info if info else "Learn once. Craft from your bag, even after death.",GOLD,14)
+		_text(58,438,"%d coins    " % bag.Coins+("Tap a category, then a recipe." if PlaytestControls.touch else "1-7  Category     Tab  Tracked     Enter  Buy"),MINT,13)
+		return
 	var use := ""
 	if stock:
 		use = "Sell for %s coins" % Market.material_price(row,true)

@@ -2,6 +2,7 @@ extends SubViewport
 ## Draw a small, unlit silhouette pass. Screen-space dilation keeps the
 ## stroke width constant across every mesh, including multi-part characters.
 var camera := Camera3D.new()
+var traveler := StandardMaterial3D.new()
 var normal := StandardMaterial3D.new()
 var close := StandardMaterial3D.new()
 var copies := {}
@@ -14,16 +15,17 @@ func initialize(daylight: ShaderMaterial) -> void:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	add_child(camera)
-	for material in [normal, close]:
+	for material in [normal, close, traveler]:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	traveler.albedo_color = Color.BLUE
 	normal.albedo_color = Color.GREEN
 	close.albedo_color = Color.RED
 	daylight.set_shader_parameter("silhouettes", get_texture())
 	process_priority = 10
 
 
-func refresh(targets: Dictionary) -> void:
+func refresh(targets: Dictionary, hero: Node3D = null) -> void:
 	for target in copies.keys():
 		if not is_instance_valid(target) or not targets.has(target):
 			for copy in copies[target].values():
@@ -44,7 +46,7 @@ func refresh(targets: Dictionary) -> void:
 				add_child(copy)
 				copies[target][part] = copy
 		for copy in copies[target].values():
-			copy.material_override = close if targets[target] else normal
+			copy.material_override = traveler if target==hero else (close if targets[target] else normal)
 
 
 func _process(_delta: float) -> void:

@@ -73,21 +73,30 @@ float shade_at(vec2 p) {
 
 void fragment() {
 	vec2 p = UV;
-	vec2 detail = floor(p*8.)/8.;
-	float speck = hash_cell(detail*8.,6400.);
-	float patchwork = noise(floor(p*4.)*.25, 8.)*.71 + noise(detail,2.)*.29;
-	float dapple = patchwork + .044*(speck-.5);
+	// Align the brush grid to the orthographic view, anchored in metres.
+	// Group adjacent cells into irregular 1x1, 2x1 and 2x2 strokes.
+	vec2 brush = vec2(p.x+p.y,p.y-p.x)*vec2(4.,2.5);
+	vec2 cluster = floor(brush*.5);
+	float split = hash_cell(cluster,200.);
+	vec2 span = 1.+step(vec2(.32,.6),vec2(split));
+	vec2 cell = (floor(brush/span)+.5)*span;
+	vec2 sample_uv = cell/vec2(4.,2.5);
+	vec2 detail = vec2(sample_uv.x-sample_uv.y,sample_uv.x+sample_uv.y)*.5;
+	float speck = hash_cell(cell,200.);
+	float patchwork = noise(detail, 8.)*.71 + noise(detail,2.)*.29;
+	float dapple = patchwork + .078*(speck-.5);
 	float bands = floor(6.0 * dapple) / 6.0;
 	vec3 tone = COLOR.rgb;
 	float lava = COLOR.a;
 	float ice = UV2.x;
 	float ruins = UV2.y;
-	// Cool washes break into flat masses, with very sparse single-pixel accents.
-	float sun = smoothstep(.24,.72,patchwork);
+	// Broad washes with abrupt clusters of bright turf on the sunlit side.
+	float sun = floor(smoothstep(.23,.79,patchwork)*7.)/7.;
 	tone *= vec3(.81,.87,.94) + sun*vec3(.22,.14,.09);
 	if (dapple<.29) { tone = mix(tone,vec3(.033,.161,.34),.22); }
 	if (dapple>.69) { tone += vec3(.045,.058,.022); }
-	if (speck>.985) { tone += vec3(.052,.078,.037); }
+	if (speck>.977) { tone += vec3(.046,.068,.029); }
+	if (dapple>.629 && dapple<.687) { tone += vec3(.013,.061,.047); }
 	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
@@ -108,7 +117,13 @@ void fragment() {
 	float river = abs(p.x - 19.0 - 4.0*sin(p.y*TAU/100.0) - 1.8*sin(p.y*TAU/40.0)) - 2.4;
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
 	pond = min(pond, length((mod(p,100.0) - vec2(55,56)) / vec2(8,6)));
-	float bank = min(river, (pond - 1.0) * 5.0);
+	// Narrower cells at the shoreline keep the pale lip close to the
+	// physical bank. Use the same distance for every layer of the ledge.
+	vec2 shore_uv = (floor(brush*2.)+.5)/vec2(8.,5.);
+	vec2 shore = vec2(shore_uv.x-shore_uv.y,shore_uv.x+shore_uv.y)*.5;
+	float stream = abs(shore.x - 19. - 4.*sin(shore.y*TAU/100.) - 1.8*sin(shore.y*TAU/40.)) - 2.4;
+	float pool = min(length((shore+vec2(15,10))/vec2(6.6,4.8)),length((mod(shore,100.)-vec2(55,56))/vec2(8,6)));
+	float bank = min(stream,(pool-1.)*5.);
 	// Match WorldChunk.heat in sector metres. Only glowing ground burns.
 	if (lava>0.50 && river>0.70 && pond>1.15) {
 		float waves = sin((p.x+p.y)*TAU/25.0)+cos((p.x-2.0*p.y)*TAU/40.0);
@@ -134,7 +149,7 @@ void fragment() {
 		tone += vec3(0.,.063,.085)*step(.57,dapple);
 		if (foam>.934 && fract(wave.x)<.76) { tone += vec3(.02,.118,.147); }
 		if (foam>.985 && fract(wave.x)<.67) { tone = vec3(.082,.73,.87); }
-		float crest = .068*sin(uv.x*3.+beat*.32)+.032*sin(uv.y*4.+beat*.53);
+		float crest = .044*sin(shore_uv.x*3.+beat*.32)+.023*sin(shore_uv.y*4.+beat*.53);
 		if (bank>-.32+crest) { tone = vec3(.089,.678,.80); }
 		if (bank>-.094+crest*.52) { tone = vec3(.76,.976,.95); }
 		tone = mix(tone,vec3(.48,.81,.95),ice*.6);
@@ -157,26 +172,34 @@ void fragment() {
 	}
 	float edge = min(dist - 1.85, r - 5.2);
 	if (lots>0) { edge = min(edge,lane-.12); }
-	edge += (noise(detail,1.)-.5)*.36+(speck-.5)*.10;
+	// Evaluate the visual path at the brush centre. Leave the physical
+	// path and heat calculation above in continuous world coordinates.
+	if (abs(edge)<1.3 && r>5.65 && (lots==0 || lane>.45)) {
+		vec2 turns = vec2(pass_offset(detail.y,turn.x,true),pass_offset(detail.x,turn.y,false));
+		vec2 stroke = abs(detail-turns)/vec2(pass_width(detail.y,true),pass_width(detail.x,false));
+		edge = min(stroke.x,stroke.y)-1.85;
+	}
+	edge += (noise(detail,1.)-.5)*.51+(speck-.5)*.16;
 	if (bank < .55) { edge = dist<=1.55 ? -.9 : 1.; }
-	if (edge<.18) {
+	if (edge<.32) {
 		// A slim soil lip beneath the turf. Darkest on the lee side.
 		float lip = step(.0, path.x<path.y ? p.x-pass_offset(p.y,turn.x,true) : p.y-pass_offset(p.x,turn.y,false));
 		tone = mix(vec3(.688,.395,.496),vec3(.904,.636,.615),sun);
 		tone += vec3(.046,.042,.032)*step(.54,dapple);
 		if (speck>.977) { tone *= .886; }
-		if (edge>-.23) { tone *= 1.-.145*lip; }
-		if (edge>-.055-lip*.074) { tone = mix(vec3(.523,.294,.43),vec3(.307,.18,.347),lip); }
-		if (edge>.018) { tone = COLOR.rgb*vec3(.65,.78,.84); }
-		if (edge>.102) { tone = COLOR.rgb*1.107; }
+		if (edge>-.41) { tone *= 1.-.145*lip; }
+		if (edge>-.10-lip*.20) { tone = mix(vec3(.523,.294,.43),vec3(.307,.18,.347),lip); }
+		if (edge>.046) { tone = mix(vec3(.405,.235,.421),vec3(.215,.165,.345),lip); }
+		if (edge>.138) { tone = COLOR.rgb*vec3(.62,.76,.82); }
+		if (edge>.232) { tone = COLOR.rgb*1.107; }
 		// Offset blocks and chipped paired pavers. The compass is inlaid
 		// only at the shrine, leaving quiet negative space along the trail.
-		vec2 tile = p*vec2(1.,1.25);
+		vec2 tile = (r<5.2 ? p : detail)*vec2(.94,1.12);
 		tile.x += .5*mod(floor(tile.y),2.);
 		float seed = hash_cell(floor(tile),800.);
 		vec2 c = fract(tile)-.5;
 		float bevel = max(max(abs(c.x),abs(c.y)),.595*(abs(c.x)+abs(c.y)));
-		bool pair = hash_cell(floor(p*.5),400.)>.777;
+		bool pair = hash_cell(floor(detail*.5),400.)>.84;
 		if ((r<4.29 || (edge<-.35 && pair && seed>.44)) && bevel<.464) {
 			tone = mix(vec3(.83,.563,.582),vec3(.943,.739,.685),step(.46,seed));
 			if (c.y>.366 || c.x>.392) { tone += vec3(.072,.087,.075); }
@@ -199,7 +222,7 @@ void fragment() {
 		}
 	}
 	// Project hard-edged indigo shadows, quantized in the world plane.
-	float shadow = shade_at(floor(p*6.)/6.);
+	float shadow = shade_at(detail);
 	tone = mix(tone, tone*vec3(.14,.17,.38)+vec3(.028,.04,.147),shadow*(1.-.54*lava));
 	ALBEDO = OUTPUT_IS_SRGB ? tone : pow(tone, vec3(2.2));
 }

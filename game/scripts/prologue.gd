@@ -101,7 +101,7 @@ func _draw() -> void:
 	for i in lines.size():
 		label(26,347+25*i,lines[i],Color("f2f0e9"),19)
 	if card == CARDS.size()-1:
-		label(26,402,"Find Mira west of the shrine. Take her wolf bounty.",Color("86e4cc"),17)
+		label(26,402,"Find Mira in the northwest shop. Take her bounty.",Color("86e4cc"),17)
 	rect(24,414,592,1,Color("403b53"))
 	label(28,451,"Skip intro",MIST,15)
 	if card > 0:

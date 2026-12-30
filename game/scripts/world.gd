@@ -337,7 +337,7 @@ func _process(delta: float) -> void:
 			cache.fetch_boss(journey.story.tier)
 			_reveal_gate()
 			if journey.story.tier == 1 and not journey.story.heard and sector == Vector2i.ZERO:
-				hud.notify("The Bell Hound silenced the truce bell. Find Mira in Lantern Vale.")
+				hud.notify("The Bell Hound silenced the truce bell. Find Mira inside the shop.")
 				hud.remaining = 6.0
 			journey.chart.explore(origin, player.position, sector, chunks)
 			if not journey.folder.is_empty():
@@ -472,6 +472,21 @@ func _moved(previous: Vector3) -> void:
 		_save()
 
 
+func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
+	if role not in People.INDOORS:
+		return fallback
+	var recipe: Dictionary = cache.recipes.get(area,{})
+	var houses := Chunk.HOUSES
+	if recipe.get("features"):
+		houses = []
+		for item in recipe.features:
+			if item.kind=="cottage":
+				houses.append(Vector2(item.x,item.y)-Vector2(400,400))
+	if houses.is_empty():
+		return fallback
+	return houses[People.INDOORS.find(role)%houses.size()]+Chunk.DOOR
+
+
 func main_goal() -> Dictionary:
 	var chunk: Chunk = chunks.get(_key(player.position, origin))
 	if not chunk or arena:
@@ -488,7 +503,9 @@ func main_goal() -> Dictionary:
 	var stop := Journey.Story.objective(boss,journey)
 	if stop:
 		var detail := "%d/%d   %s" % [stop.step,stop.total,stop.detail]
-		return _goal(stop.label,Vector2i(stop.x,stop.y),Vector2(stop.east,stop.north),detail)
+		var location := Vector2i(stop.x,stop.y)
+		var town_here: bool = "mira" in cache.recipes.get(location,{}).get("npcs",[])
+		return _goal(stop.label,location,Chunk.trial_point(stop,town_here),detail)
 	var hunt := rank == 1
 	var needs_stone: bool = boss and boss.requirement == "sunstone" and journey.bag.Sunstones == 0
 	if needs_stone:
@@ -497,27 +514,27 @@ func main_goal() -> Dictionary:
 			return _goal("Open vault",town,chunk.counter,"Retrieve a banked sunstone for the grove in %s." % Discovery.Names.at(area))
 		var contact := "%s:%d,%d" % [cache.world_id,town.x,town.y]
 		if journey.barters(contact):
-			return _goal("Trade for stone",town,chunk.trader,"Trade two fangs and a shell at the outfitter for a sunstone.")
+			return _goal("Trade for stone",town,_contact(town,"mira"),"Trade two fangs and a shell at the outfitter for a sunstone.")
 		if journey.bounty(contact) == 3:
 			var patrol := Errands.step(journey,contact,1)
 			if patrol == -1:
-				return _goal("Ask about patrol",town,People.post(contact,"Orrin"),"The veteran pays a sunstone for investigating the lost patrol.")
+				return _goal("Ask about patrol",town,_contact(town,"Orrin"),"The veteran pays a sunstone for investigating the lost patrol.")
 			if patrol >= 0:
 				var task := Errands.task(journey,contact,1)
-				return _goal(task.label,town,task.point,task.detail)
+				return _goal(task.label,town,_contact(town,task.role,task.point),task.detail)
 			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt fanged beasts or trade at another town.")
 		area = town
 	var site := "%s:%d,%d" % [cache.world_id,area.x,area.y]
 	var stage := journey.bounty(site)
 	var trader: String = People.profile(site,"mira").first
 	if (hunt or needs_stone) and stage < 3:
-		var position_on_road: Vector2 = chunk.wolf if stage == 1 else chunk.trader
-		if chunk.area != area:
+		var position_on_road: Vector2 = chunk.wolf if stage == 1 else _contact(area,"mira")
+		if chunk.area != area and stage==1:
 			position_on_road = Vector2.ZERO
 		if area == Vector2i.ZERO and stage == 1:
 			position_on_road = Chunk.DEN
 		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
-		var detail: String = ["Speak to %s west of the shrine. Take the wolf bounty to recover the bell keeper's key." % trader,
+		var detail: String = ["Speak to %s inside the shop northwest of the shrine. Take the wolf bounty to recover the bell keeper's key." % trader,
 			"Follow the west road past Flint. Find the gold-collared wolf 132 m west of the shrine.",
 			"Report to %s at the shop. She can open the way to the Sunken Belfry." % trader][stage]
 		if needs_stone:
@@ -531,9 +548,9 @@ func main_goal() -> Dictionary:
 	var detail := "%s awaits at the %s in %s. " % [boss.name,boss.gate,Discovery.Names.at(area)]
 	if boss.requirement in ["fangs","hunt"] and not hunt and journey.bag.Fangs < 2:
 		label = "Gather fangs"
-		detail += "Carry two fangs from forest wolves or meadow rams."
+		detail += "Use wolf pelts in the bag to salvage two fangs."
 	elif boss.requirement == "shells" and journey.bag.Shells < 2:
-		detail += "Collect two shells from forest beetles or meadow mantises."
+		detail += "Use beetle horns or mantis blades in the bag for two shells."
 		label = "Gather shells"
 	else:
 		if hunt:
@@ -564,7 +581,7 @@ func objective() -> Dictionary:
 	if job and not journey.story.prize:
 		if job.role=="field":
 			return {"label":job.label,"detail":job.detail}
-		return _goal(job.label,People.area(job.site),job.point,job.detail)
+		return _goal(job.label,People.area(job.site),_contact(People.area(job.site),job.role,job.point),job.detail)
 	return main_goal()
 
 
@@ -747,8 +764,9 @@ func _command(key: Key) -> void:
 	if key != KEY_DELETE:
 		hud.discard_pending = false
 	if not hud.shop.is_empty():
-		if key==KEY_7 and not hud.service:
-			hud.service = "materials"
+		if key in [KEY_7,KEY_8] and not hud.service:
+			hud.service = "materials" if key==KEY_7 else "plans"
+			hud.plan_tab = 0
 			hud.info = ""
 			hud.row = hud.first_entry(true)
 			return
@@ -757,6 +775,13 @@ func _command(key: Key) -> void:
 				hud.service = ""
 				hud.confirm_sale = false
 				hud.info = ""
+			elif hud.service=="plans":
+				if key in [KEY_ENTER,KEY_KP_ENTER]:
+					hud.info = journey.buy_plan(hud.plan_id())
+					if not _save():
+						hud.info = journey.fault
+				else:
+					hud.catalog_key(key,true)
 			elif hud.service=="materials":
 				if key in [KEY_ENTER,KEY_KP_ENTER,KEY_T]:
 					hud.info = journey.barter(hud.row) if key==KEY_T else journey.order(hud.row)
@@ -793,7 +818,7 @@ func _command(key: Key) -> void:
 			hud.shop = ""
 			player.wait_for_release = key == KEY_E
 			_status()
-		elif key in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_9]:
 			hud.info = journey.trade(hud.shop, key - KEY_1 + 1, shop_danger(hud.shop))
 			if not _save():
 				hud.info = journey.fault
@@ -979,15 +1004,26 @@ func _physics_process(delta: float) -> void:
 			player.terrain_tick(delta,chunk.footing(Vector2(relative.x,-relative.z)))
 	if respawn:
 		return
+	var safe := in_town(player.position)
 	for enemy: Beetle in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_queued_for_deletion() or enemy.get_parent().is_queued_for_deletion() or not is_ancestor_of(enemy):
 			continue
 		if enemy.poison_tick(delta):
 			_defeat(enemy)
 			continue
-		enemy.tick(delta, self)
+		enemy.tick(delta,self,safe)
 		if respawn:
 			break
+
+
+func in_town(pos: Vector3) -> bool:
+	if room or arena:
+		return false
+	var chunk: Chunk = chunks.get(_key(pos,origin))
+	if not chunk or not chunk.town:
+		return false
+	var local := pos-chunk.position
+	return (chunk.base+Vector2(local.x,-local.z)).length()<Chunk.TOWN_RADIUS
 
 
 func habitat_at(pos: Vector3) -> String:
@@ -1022,8 +1058,7 @@ func _region() -> void:
 		return
 	var chunk: Chunk = chunks[key]
 	var pos: Vector3 = player.position - chunk.position
-	var p := chunk.base + Vector2(pos.x, -pos.z)
-	if chunk.town and p.length() < 25:
+	if in_town(player.position):
 		hud.biome = People.town(chunk.area)
 		return
 	hud.biome = chunk.field.regions.title(Vector2(pos.x,-pos.z))
@@ -1111,7 +1146,7 @@ func _nearest() -> void:
 			best = distance
 			interaction = obj
 	if outlines:
-		outlines.refresh(targets)
+		outlines.refresh(targets,player.model)
 	primary_label = "Punch" if journey.weapon < 0 else "Strike"
 	hud.prompt = interaction.get_meta("action") if interaction and not attack and not player.link_ready() else ""
 	# Combat always takes priority over a cast, including a bite in progress.
@@ -1132,6 +1167,8 @@ func _nearest() -> void:
 		primary_label = "Gather"
 	if hud.prompt.begins_with("Inspect "):
 		primary_label = "Inspect"
+	if hud.prompt=="Enter house":
+		hud.prompt = "Enter "+interaction.get_meta("sign","house")
 	if hud.prompt.begins_with("Enter "):
 		primary_label = "Enter"
 	if hud.prompt == "Rest" and journey.changes.has("shrine/loot"):
@@ -1171,7 +1208,7 @@ func _use_target() -> void:
 		if busy:
 			hud.notify("Finishing discovery. Try the door again.")
 		elif _save():
-			_enter_house(chunk.settlement,id.get_file())
+			_enter_house(chunk.settlement,id.get_file(),chunk.houses.size())
 		else:
 			hud.notify(journey.fault)
 		return
@@ -1254,7 +1291,7 @@ func _use_target() -> void:
 			text = journey.collect(id, {"Coins":Journey.Inventory.Market.chest_coins(chunk.sector_seed+id), "Herbs": 2, "Berries":2}, drop)
 		"Collect loot":
 			var source := id.trim_suffix("/loot")
-			text = _claim(chunk, source, interaction.get_meta("wolf"))
+			text = _claim(source)
 		"Take sunstone":
 			text = journey.collect(id, {"Sunstones": 1})
 		_:
@@ -1262,8 +1299,6 @@ func _use_target() -> void:
 	if not journey.changes.has(id):
 		hud.notify(text)
 		return
-	if action=="Open chest" and chunk.area==Vector2i.ZERO:
-		journey.discover(0)
 	if action=="Gather herb":
 		Errands.Contracts.record(journey,Errands.TRACK,["G","H"] if interaction.get_meta("resource","Herbs")=="Herbs" else ["G"])
 	chunk.collect(interaction)
@@ -1272,29 +1307,21 @@ func _use_target() -> void:
 	_feedback(text)
 
 
-func _claim(chunk: Chunk, id: String, wolf: bool, level := -1, trophy := "") -> String:
-	if level < 0:
-		level = int(journey.changes.get(id+"/level",chunk.danger))
+func _claim(id: String, trophy := "") -> String:
+	if not trophy:
 		trophy = journey.changes.get(id+"/trophy","")
-	var loot := {"Fangs": 1, "Coins": 12} if wolf else {"Shells": 1, "Coins": 4}
-	if trophy in Journey.Inventory.Goods.prices:
-		loot[trophy] = 1
-	loot.Coins += clampi(level-1,0,99)
-	if wolf and not id.ends_with("/fang") and posmod(id.hash(), 12) == 0:
-		loot.Sunstones = 1
-	var drop := Journey.Inventory.roll(chunk.sector_seed + id,level)
-	var key := id + "/loot"
-	var text := journey.collect(key, loot, drop)
+		# Very old overflow records had only a flag for the part owed.
+		if not trophy and journey.changes.has(id+"/unclaimed"):
+			var fanged: bool = journey.changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang"))
+			trophy = "Fangs" if fanged else "Shells"
+	var key := id+"/loot"
+	var text := journey.collect(key,{trophy:1} if trophy else {})
 	if journey.changes.has(key):
-		journey.changes.erase(id + "/unclaimed")
-		journey.changes.erase(id + "/fangs")
-		journey.changes.erase(id + "/level")
-		journey.changes.erase(id + "/trophy")
+		for suffix in ["/unclaimed","/fangs","/level","/trophy"]:
+			journey.changes.erase(id+suffix)
 	else:
-		journey.changes[id + "/unclaimed"] = true
-		journey.changes[id + "/fangs"] = wolf
-		journey.changes[id + "/level"] = level
-		journey.changes[id + "/trophy"] = trophy
+		journey.changes[id+"/unclaimed"] = true
+		journey.changes[id+"/trophy"] = trophy
 	return text
 
 
@@ -1407,12 +1434,11 @@ func _defeat(enemy: Beetle, events := []) -> void:
 	journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
 	if arena:
 		var rank := journey.story.tier
-		journey.story.prize = rank
 		journey.story.tier += 1
 		journey.changes.erase(Errands.TRACK)
 		var trials: Array = arena.definition.get("trials",[])
 		var chapter := journey.reward(enemy.id, {}, Journey.Progression.warden(rank,trials.size()))
-		_feedback("Warden slain    •    " + chapter + "   " + _shield())
+		_feedback("Warden slain    •    " + chapter + "   " + _trophy("Warden"))
 		cache.fetch_boss(journey.story.tier)
 		return
 	var chunk := enemy.get_parent() as Chunk
@@ -1425,9 +1451,9 @@ func _defeat(enemy: Beetle, events := []) -> void:
 		return
 	var xp := Journey.Progression.kill(enemy.level,enemy.fanged)
 	var earned := journey.reward(enemy.id, {}, xp)
-	var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level,Journey.Inventory.Goods.trophy(enemy.species))
+	var loot := _claim(enemy.id,Journey.Inventory.Goods.trophy(enemy.species))
 	if journey.changes.has(enemy.id + "/unclaimed"):
-		chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id, enemy.fanged)
+		chunk.loot_chest(Vector2(enemy.home.x, -enemy.home.z), enemy.id)
 		loot = "Bag full. Loot left at the nest."
 	_feedback(loot + "   " + earned)
 
@@ -1479,13 +1505,17 @@ func _bolt(source: Beetle, target: Beetle) -> void:
 func _elite_reward(enemy: Beetle, kind: String) -> String:
 	# Kill credit is independent of bag space. Keep overflow at the shrine.
 	var result := journey.reward(enemy.id,{},Journey.Progression.elite(enemy.level))
+	return result+"  "+_trophy(kind)
+
+
+func _trophy(kind: String) -> String:
 	var trophy := Journey.Inventory.Goods.trophy(kind)
 	if journey.inventory.exchange({},{trophy:1}):
-		return result+"  +"+trophy
+		return "+"+trophy
 	var due: Dictionary = journey.changes.get("shrine/loot",{})
 	due[trophy] = int(due.get(trophy,0))+1
 	journey.changes["shrine/loot"] = due
-	return result+"  Collect trophy at shrine."
+	return "Collect trophy at shrine."
 
 
 func _shield() -> String:
@@ -1511,11 +1541,11 @@ func _leave_overworld() -> void:
 	$Mist.hide()
 
 
-func _enter_house(site: String, role: String) -> void:
+func _enter_house(site: String, role: String, count: int) -> void:
 	_leave_overworld()
 	room = Interior.new()
 	add_child(room)
-	room.build(site,role,paint)
+	room.build(site,role,paint,count)
 	curtain.arrive()
 	player.stop_action()
 	player.position = Interior.START
@@ -1523,7 +1553,7 @@ func _enter_house(site: String, role: String) -> void:
 	player.model.rotation.y = PI
 	player.wait_for_release = true
 	camera.set_indoor(true)
-	hud.biome = People.profile(site,role).first + "'s house"
+	hud.biome = People.profile(site,"mira").first + "'s shop" if role=="home0" else People.profile(site,role).first + "'s house"
 	hud.remaining = 0.0
 	hud.prompt = ""
 	prompt_interval = 0

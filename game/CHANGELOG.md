@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Reshaped the 3D traveler for a flatter face, shorter limbs, a red scarf and a readable armored silhouette. Enlarged the smallest trees and broke up grass, roads and shoreline edges with larger, irregular pixel clusters.
+- Moved town residents inside signed buildings and routed quest markers to their doors. Enemies now spawn and stay outside the 34-metre town boundary. The two starter mantises live along the south and east roads.
+- Moved recipe learning to the outfitter. Purchases use rarity-based prices and survive death. Kills award XP and a species trophy. Salvage selected trophies in the bag for shells or fangs, or trade a Warden seal for a shield.
+- Refreshed the character galleries, gameplay captures and crafting guide. Added checks for indoor quests, safe towns, shop prices, duplicate purchases, trophy salvage and full bags.
 - Added a shared terrain surface for movement, scenery and rendering with a 16 cm road cut, rolling ground, exposed turf edges, broken paving, animated water and banks. Kept collision, heat and ice rules intact.
 - Added cached landscape meshes for stepped crags, pink tree crowns, roots, stumps, faceted stone, crystal clusters and inscribed standards. Batched flowers, reeds and grass per chunk and spread distant scenery creation over four frames.
 - Matched the map to new meadow, woodland and marsh colors. Added directional indigo shadows across chunk edges, grounded shadows for villagers and leaping enemies, crystal glows, stepped sunlight, drifting leaves, sparks and foliage motion.

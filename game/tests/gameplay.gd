@@ -43,7 +43,8 @@ func _find(group: StringName, id: String) -> Node3D:
 
 func _place(pos: Vector3) -> void:
 	game.player.position = pos
-	game._follow_ground()
+	if not game.room:
+		game._follow_ground()
 	game.camera.snap_to_target()
 
 
@@ -210,7 +211,7 @@ func run(scene: World) -> bool:
 	var chest := _find("interactions", prefix + "cache")
 	_place(chest.global_position + Vector3.BACK * 1.5)
 	await _action("attack")
-	check(game.journey.book.learned.has(0) and game.journey.book.learned.size()>=2,"Starter chest patterns")
+	check(game.journey.book.learned.is_empty(),"Starter chest taught recipes")
 	check(game.journey.xp == 0 and game.journey.bag.Coins >= 12 and game.journey.bag.Herbs == 2 and game.journey.bag.Berries == 2, "Chest loot")
 	game.journey.stamina = 1
 	_key(KEY_V)
@@ -243,6 +244,8 @@ func run(scene: World) -> bool:
 	if not foe or foe.species!="Straw mantis" or foe.habitat!="meadow":
 		push_error("Missing mantis")
 		return false
+	var before_coins: int = game.journey.bag.Coins
+	var before_weapons: int = game.journey.inventory.pack.filter(func(v): return v is Dictionary and v.kind in Journey.Inventory.WEAPONS).size()
 	_place(foe.global_position + Vector3.LEFT * 1.45)
 	await _frames(53)
 	check(game.journey.health < 100, "Beetle did not land its telegraphed attack")
@@ -273,7 +276,7 @@ func run(scene: World) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
 		await _frames(34)
-	check(not _find("enemies", prefix + "ember") and game.journey.bag.Shells == 1,
+	check(not _find("enemies", prefix + "ember") and game.journey.bag.Shells == 0 and game.journey.bag.get("Mantis blade")==1,
 		"Melee combat and enemy reward")
 	check(game.journey.level == 1 and game.journey.xp == 5 and game.journey.max_health() == 100, "First defeat XP")
 	var pond := _find("enemies", "12,11/ember")
@@ -298,15 +301,40 @@ func run(scene: World) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _action("attack")
 		await _frames(34)
-	check(game.journey.bag.Shells == 2 and game.journey.bag.get("Mantis blade")==2, "The pond mantis must drop the second shell")
+	check(game.journey.bag.Coins==before_coins and game.journey.book.learned.is_empty(),"Enemy gave coins or plans")
+	check(game.journey.inventory.pack.filter(func(v): return v is Dictionary and v.kind in Journey.Inventory.WEAPONS).size()==before_weapons,"Enemy dropped gear")
+	await _visit("mira")
+	_key(KEY_1)
+	game.tap_game(game.hud.PLANS.get_center())
+	check(game.hud.service=="plans","Recipe counter inaccessible")
+	var ids := {}
+	for i in game.hud.PLAN_TABS.size():
+		game.tap_game(game.hud._plan_tab_rect(i).get_center())
+		for j in game.hud._catalog_count(true):
+			var plan: int = game.hud.plan_id(j)
+			check(not ids.has(plan) and Journey.Patterns.valid_id(plan),"Shop plan ID")
+			ids[plan] = true
+	check(ids.size()==584,"Incomplete recipe catalog")
+	_key(KEY_1)
+	game.tap_game(game.hud.MAKE.get_center())
+	_key(KEY_ENTER)
+	check(game.journey.book.learned.has(0) and game.journey.bag.Coins==before_coins-3,"Vest recipe purchase or duplicate charge")
+	_key(KEY_ESCAPE)
+	_key(KEY_ESCAPE)
+	await _outside()
+	check(game.journey.bag.Shells == 0 and game.journey.bag.get("Mantis blade")==2,"Only mantis blades should drop")
 	_key(KEY_I)
+	game.hud.cell = game.journey.inventory.pack.find({"kind":"Mantis blade","count":2})
+	_key(KEY_ENTER)
+	_key(KEY_ENTER)
+	check(game.journey.bag.Shells==2 and not game.journey.bag.get("Mantis blade"),"Trophy salvage failed")
 	_key(KEY_C)
 	_key(KEY_C)
 	check(game.journey.armored and game.journey.bag.Wood == 0 and game.journey.bag.Shells == 0,
 		"Crafting resources must be consumed exactly once")
 	_key(KEY_I)
 	await _frames(70)
-	_place(start + Vector3.FORWARD * 5)
+	_place(game._local(game.spawn)+Vector3.FORWARD*5)
 	await _action("interact")
 	check(game.journey.hour >= 20, "Shrine rest")
 	var revision := game.journey.revision
@@ -629,8 +657,11 @@ func _fieldcraft(start: Vector3) -> bool:
 	if not await _loaded():
 		return false
 	check(not game.room and game.player.position.distance_to(outside)<0.5,"Failed to return to cottage")
-	var trader := _find("interactions",site+"/mira")
-	check(trader.has_node("Counter") and trader.has_node("Face00"),"Outfitter is missing counter or model")
+	for role in World.People.INDOORS:
+		check(not _find("interactions",site+"/"+role),"Town resident on street")
+	for foe in tree.get_nodes_in_group("enemies"):
+		if game.is_ancestor_of(foe):
+			check(not game.in_town(foe.global_position),"Enemy inside town")
 	# Fish downstream, clear of the tutorial mantis and its aggro radius.
 	var river := game._local(Vector2i(415,380))
 	_place(river+Vector3.LEFT*4)
@@ -769,6 +800,9 @@ func _swept_hits(start: Vector3) -> void:
 	check(blade.durability==wear-1,"Wear should be per swing")
 	left.queue_free()
 	right.queue_free()
+	# Several physics ticks may share a frame on software renderers.
+	# Wait for both temporary bodies to actually leave the scene.
+	await tree.process_frame
 	await _frames(1)
 	hero.stop_action()
 	blade.durability = wear
@@ -787,8 +821,11 @@ func _encounters(start: Vector3) -> bool:
 	game._use_target()
 	check(game.journey.bag.Herbs==gathered+1 and game.journey.xp==0 and game.journey.level==1,"Gathering XP")
 	game.journey.pay({"Herbs":1})
+	var field := game._local(Vector2i(400,439))
+	_place(field)
+	field = game.player.position
 	var foe := World.Beetle.new()
-	foe.setup("volley-test",start + Vector3.RIGHT * 5.0,game.paint.duplicate(),1,false,roster.rime)
+	foe.setup("volley-test",field + Vector3.RIGHT * 5.0,game.paint.duplicate(),1,false,roster.rime)
 	game.add_child(foe)
 	game.player.direction = Vector3.RIGHT
 	check(not game._can_hit(foe) and foe.behavior == "volley", "Melee range or enemy profile changed")
@@ -799,8 +836,15 @@ func _encounters(start: Vector3) -> bool:
 	check(foe.shards.size() == 3, "Rime should launch three projectiles")
 	await _frames(30)
 	check(game.journey.health == 76, "A projectile should hit once")
+	foe._volley()
+	_place(game._local(Vector2i(400,433)))
+	await _frames(5)
+	check(game.in_town(game.player.position) and not foe.alerted and foe.shards.is_empty(),"Village did not break pursuit")
 	foe.queue_free()
-	await _frames(1)
+	_place(game._local(game.spawn))
+	game._moved(game.player.position)
+	await _loaded()
+	check(game.player.position.is_equal_approx(start),"Encounter test failed to restore spawn")
 	var arrangements := {}
 	for tier in range(1,257):
 		var signature := str(game.sound.arrangement(tier))
@@ -847,17 +891,39 @@ func _den(site: String) -> Node3D:
 	return _find("enemies", site + "/fang")
 
 
+func _visit(role: String) -> void:
+	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	var at := game._contact(Vector2i.ZERO,role)
+	_place(game._local(Vector2i(400,400)+Vector2i(at))+Vector3.BACK)
+	await _frames(2)
+	await _action("interact")
+	await _frames(3)
+	var npc := _find("interactions",site+"/"+role)
+	check(game.room and npc and game.room.is_ancestor_of(npc),"Missing indoor "+role)
+	if role=="mira":
+		check(npc.has_node("Counter") and npc.has_node("Face00"),"Missing outfitter model")
+	_place(npc.global_position+Vector3.BACK)
+	await _frames(2)
+	await _action("attack")
+
+
+func _outside() -> void:
+	_place(World.Interior.START)
+	await _frames(2)
+	await _action("interact")
+	await _loaded()
+	check(not game.room,"Could not leave house")
+
+
 func _hunt() -> bool:
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
-	var merchant := _find("interactions", site + "/mira")
 	var wolf := _den(site)
-	if not merchant or not wolf or not wolf.wolf or wolf.species!="Road wolf" or game.habitat_at(wolf.global_position)!="forest" or game._water(wolf.global_position):
+	if not wolf or not wolf.wolf or wolf.species!="Road wolf" or game.habitat_at(wolf.global_position)!="forest" or game._water(wolf.global_position):
 		push_error("Missing outfitter or wolf")
 		return false
-	var stall := merchant.global_position + Vector3.BACK * 1.3
+	var stall := game._local(game.objective().metres)+Vector3.BACK
 	var stall_origin := game.origin
-	_place(stall)
-	await _action("attack")
+	await _visit("mira")
 	check(game.book.visible and game.book.speaker == "Mira", "Primary action should start a conversation")
 	_key(KEY_1)
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
@@ -872,7 +938,6 @@ func _hunt() -> bool:
 	_key(KEY_ESCAPE)
 	check(game.hud.shop == site and not game.hud.service,"Back should return to shop")
 	_key(KEY_1)
-	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den" and game.objective().metres==Vector2i(268,400), "Quest should point west")
 	_key(KEY_3)
 	check(game.journey.inventory.held().rank == 0, "Cannot forge without materials")
 	Input.action_press("interact")
@@ -880,6 +945,8 @@ func _hunt() -> bool:
 	await _frames(2)
 	check(not game.paused and game.hud.shop.is_empty(), "Leaving the stall reopened it")
 	Input.action_release("interact")
+	await _outside()
+	check(game.journey.bounty(site) == 1 and game.objective().label == "Wolf den" and game.objective().metres==Vector2i(268,400), "Quest should point west")
 	game.player.direction = Vector3.RIGHT
 	Input.action_press("guard")
 	await _frames(16)
@@ -891,8 +958,9 @@ func _hunt() -> bool:
 	var den := game._local(game.objective().metres)
 	var prior: Vector3 = game.player.position
 	game.player.position = den + Vector3.LEFT * 2.6
-	game._moved(prior)
+	game._moved(game.player.position)
 	await _frames(1)
+	wolf = _den(site)
 	_place(wolf.global_position + Vector3.LEFT * 2.6)
 	game.player.direction = Vector3.RIGHT
 	for i in 90:
@@ -925,15 +993,16 @@ func _hunt() -> bool:
 		else:
 			await _frames(28)
 			check(not game.player.link_ready(), "Finisher should end the chain")
-	check(game.journey.xp == 18 and game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1 and game.journey.bag.get("Wolf pelt")==1
-		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
+	check(game.journey.xp == 18 and game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 0 and game.journey.bag.get("Wolf pelt")==1
+		and game.objective().label == "Return to Mira", "Wolf kill, pelt or return marker missing")
+	game.journey.consume("Wolf pelt")
+	check(game.journey.bag.Fangs==1 and not game.journey.bag.get("Wolf pelt"),"Wolf salvage failed")
 	prior = game.player.position
 	game.player.position = game._local(stall_origin)+stall
-	game._moved(prior)
+	game._moved(game.player.position)
 	if not await _loaded():
 		return false
-	_place(stall)
-	await _action("interact")
+	await _visit("mira")
 	_key(KEY_1)
 	_key(KEY_1)
 	var coins: int = game.journey.bag.Coins
@@ -944,7 +1013,7 @@ func _hunt() -> bool:
 	_key(KEY_2)
 	check(game.journey.bag.Herbs == herbs + 1 and game.journey.bag.Coins == coins - 6, "Herb trade")
 	# Isolate the remaining recipes from random tree and roaming wolf placement.
-	game.journey.inventory.exchange({}, {"Wood": 3})
+	game.journey.inventory.exchange({}, {"Wood": 3,"Coins":35})
 	var power := game.journey.power()
 	_key(KEY_3)
 	_key(KEY_3)
@@ -955,6 +1024,7 @@ func _hunt() -> bool:
 	_key(KEY_4)
 	check(game.journey.defense() == defense + 9 and game.journey.bag.Fangs == 0, "Vest reinforcement")
 	_key(KEY_ESCAPE)
+	await _outside()
 	_key(KEY_I)
 	var attack := game.journey.power()
 	var stamina := game.journey.max_stamina()
@@ -1349,7 +1419,7 @@ func _recover_loot() -> bool:
 	for index in range(16):
 		game.journey.inventory.transfer(index, false)
 	await _action("interact")
-	check(game.journey.bag.get("Mantis blade")==1 and game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 5
+	check(game.journey.bag.get("Mantis blade")==1 and game.journey.bag.Shells == 0 and game.journey.bag.Coins == 0 and game.journey.xp == 5
 		and not game.journey.changes.has(id + "/unclaimed") and not _find("interactions", id + "/loot"),
 		"Overflow loot duplicated XP or lost drops")
 	if not failed:
@@ -1366,13 +1436,11 @@ func wardens() -> bool:
 	check(logbook.clue_tier(1048576) == 21 and logbook.clue_tier(1048577) == 1, "Capped clue progression")
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	var gate := _find("interactions",site + "/gate")
-	var npc := _find("interactions",site + "/Nell")
-	if not npc or not gate:
+	if not gate:
 		return false
 	var outside := gate.global_position + Vector3.BACK * 1.5
 	game.journey.story.speak(site + "/Nell", 0.02)
-	_place(npc.global_position + Vector3.BACK)
-	await _action("interact")
+	await _visit("Nell")
 	check(game.book.visible and game.paused and game.book.tier == 1, "NPC did not share a clue")
 	_key(KEY_2)
 	check(game.book.reply == "clue", "Missing dialogue reply")
@@ -1381,8 +1449,12 @@ func wardens() -> bool:
 	check(game.book.reply == "tale", "Missing story branch")
 	_key(KEY_1)
 	_key(KEY_3)
-	check(game.book.reply == "job" and game.objective().label == "Find Jory","Nell did not start the errand")
+	check(game.book.reply == "job","Missing job response")
 	_key(KEY_ESCAPE)
+	await _outside()
+	check(game.objective().label == "Find Jory","Nell did not start the errand")
+	gate = _find("interactions",site+"/gate")
+	outside = gate.global_position + Vector3.BACK * 1.5
 	_key(KEY_L)
 	_key(KEY_RIGHT)
 	await _frames(3)
@@ -1432,7 +1504,9 @@ func wardens() -> bool:
 	check(foe.health == 0 and not foe.is_in_group("enemies") and not foe.is_queued_for_deletion(),
 		"Defeated warden must leave combat immediately and finish its death animation")
 	await _frames(2)
-	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 6, "Victory reward missing")
+	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 0 and game.journey.bag.get("Warden seal")==1, "Victory trophy missing or free shield")
+	game.journey.trade(site,9)
+	check(game.journey.inventory.shield_defense()==6 and not game.journey.bag.get("Warden seal"),"Seal exchange failed")
 	check(Journey.Progression.cost(1,game.journey.level-1)+game.journey.xp == before_victory+400, "Warden quest XP")
 	await _frames(56)
 	check(not is_instance_valid(foe), "Death animation leaked the guardian")
@@ -1487,7 +1561,9 @@ func wardens() -> bool:
 				game.interaction = actor
 				game._use_target()
 				check(not game.journey.changes.has(stop.id),"Accepted an empty delivery")
-				game.journey.inventory.exchange({},{"Herbs":1,"Flax":1})
+				check(not game.journey.book.learned.has(1),"Supply objective taught a recipe")
+				game.journey.inventory.exchange({},{"Herbs":1,"Flax":1,"Coins":Journey.plan_price(1)})
+				game.journey.buy_plan(1)
 				game.journey.craft(1)
 			game.interaction = actor
 			game._use_target()

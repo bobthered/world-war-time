@@ -219,7 +219,7 @@ func _fly(delta: float, world: Node3D) -> void:
 		var diff: Vector3 = next - world.player.global_position
 		var hit := Vector2(diff.x,diff.z).length() < 0.78 and absf(diff.y-0.9) < 1.35
 		var ray := PhysicsRayQueryParameters3D.create(shard.global_position, next, 1)
-		if (habitat.is_empty() or world.habitat_at(next)==habitat) and next.distance_to(global_position) < (30 if warden else 18) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		if not world.in_town(next) and (habitat.is_empty() or world.habitat_at(next)==habitat) and next.distance_to(global_position) < (30 if warden else 18) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			if not hit:
 				shard.global_position = next
 				continue
@@ -617,14 +617,18 @@ func _pursue(delta: float, offset: Vector3) -> Vector3:
 	return heading*speed*(1.85 if wolf else 2.45)
 
 
-func tick(delta: float, world: Node3D) -> void:
+func tick(delta: float, world: Node3D, safe := false) -> void:
 	if health <= 0:
 		return
 	if flash>0:
 		flash = maxf(0,flash-delta)
 		if flash==0:
 			body_paint.set_shader_parameter("impact",Color.TRANSPARENT)
-	if not shards.is_empty():
+	if safe:
+		for shard in shards:
+			shard.queue_free()
+		shards.clear()
+	elif not shards.is_empty():
 		_fly(delta,world)
 		if world.respawn:
 			return
@@ -641,7 +645,7 @@ func tick(delta: float, world: Node3D) -> void:
 	cooldown = maxf(0,cooldown-delta)
 	stagger = maxf(0,stagger-delta)
 	var outside: bool = not habitat.is_empty() and distance < 23 and world.habitat_at(target.global_position) != habitat
-	if not warden and (outside or distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17)):
+	if safe or (not warden and (outside or distance > (21 if tough else 16) or homeward.length() > (23 if tough else 17))):
 		if alerted:
 			_expose(0)
 			stagger = 0
@@ -707,7 +711,7 @@ func tick(delta: float, world: Node3D) -> void:
 	var previous := global_position
 	move_and_slide()
 	var height: float = world.height_at(global_position)
-	if is_nan(height) or (not habitat.is_empty() and world.habitat_at(global_position) != habitat):
+	if is_nan(height) or world.in_town(global_position) or (not habitat.is_empty() and world.habitat_at(global_position) != habitat):
 		global_position = previous
 	else:
 		global_position.y = height

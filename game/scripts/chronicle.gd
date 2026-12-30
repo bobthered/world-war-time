@@ -223,8 +223,10 @@ func _journal() -> void:
 
 
 static func requirement(boss: Dictionary) -> String:
-	if boss.requirement == "hunt" and boss.tier > 1:
-		return "Carry two fangs from forest wolves or meadow rams."
+	if boss.requirement == "shells":
+		return "Use mantis blades or beetle horns in the bag to salvage two shells."
+	if boss.requirement == "fangs" or (boss.requirement == "hunt" and boss.tier > 1):
+		return "Use wolf pelts in the bag to salvage two fangs."
 	if boss.requirement == "hunt":
 		return "Claim the bell keeper's key with Mira's wolf bounty."
 	return boss.hint

@@ -37,6 +37,15 @@ const TROPHIES := {
 	"Pick bearer":"Pick head", "Quarry gun":"Gun barrel",
 }
 const SPECIAL := {"Ashwing":"Ashwing crest","Guard":"Guard insignia","Warden":"Warden seal"}
+# Salvage one identified part in the bag, or leave the trophy intact to
+# sell, trade, socket or tailor it. The kill itself never grants a stack.
+const SALVAGE := {
+	"Wolf pelt":"Fangs","Fox brush":"Fangs","Bear hide":"Fangs","Bobcat claw":"Fangs",
+	"Wolverine fang":"Fangs","Sidewinder scale":"Fangs","Cobra hood":"Fangs",
+	"Cougar whisker":"Fangs","Hound collar":"Fangs","Gravel scale":"Fangs",
+	"Beetle horn":"Shells","Mantis blade":"Shells","Rime carapace":"Shells",
+	"Scorpion barb":"Shells","Fiddler claw":"Shells","Basalt plate":"Shells"
+}
 static var prices := {}
 
 
@@ -52,6 +61,8 @@ static func _static_init() -> void:
 
 
 static func trophy(species: String) -> String:
+	if species == "Rime beetle":
+		return TROPHIES["Rime tick"]
 	if species == "Road wolf":
 		return TROPHIES.Wolf
 	return TROPHIES.get(species,SPECIAL.get(species,""))
@@ -66,4 +77,8 @@ static func hint(kind: String) -> String:
 	if rank >= 0:
 		var food := meal(rank)
 		return "Eat • +%d HP  +%d stamina" % [food.x,food.y]
+	if kind in SALVAGE:
+		return "Use for 1 %s or sell for %d coins" % ["fang" if SALVAGE[kind]=="Fangs" else "shell",prices[kind]]
+	if kind=="Warden seal":
+		return "Exchange for a shield at the outfitter"
 	return "Hunting trophy • Sell for %d coins" % prices[kind]

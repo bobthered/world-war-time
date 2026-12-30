@@ -10,7 +10,18 @@ const ENDINGS := ["an","ia","is","et","en","a","on","il","in","es","yn","ra","as
 const TOWNS := ["Ashford","Redbank","Alder's End","Hillwatch","Harrow","Elmwick","Dunbar","Starling"]
 const POSTS := [Vector2(-5,0),Vector2(-3,7),Vector2(9,1),Vector2(-10,1),
 	Vector2(100,0),Vector2(0,100),Vector2(-100,0),Vector2(0,-100)]
+const INDOORS := ["mira","Nell","Orrin","Vale"]
 const LAIR := Vector2(-200,0)
+
+
+# A town has two to four cottages. Keep the shop at the first door
+# and distribute the other jobs without changing anyone's save key.
+static func tenants(index: int, count: int) -> Array[String]:
+	var result: Array[String] = []
+	for i in INDOORS.size():
+		if i%count == index:
+			result.append(INDOORS[i])
+	return result
 
 
 static func part(piece: String, material: Material) -> MeshInstance3D:

@@ -8,6 +8,11 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Reshaped the 3D traveler for a flatter face, shorter limbs, a red scarf and a readable armored silhouette. Enlarged the smallest trees and broke up grass, roads and shoreline edges with larger, irregular pixel clusters.
+- Moved town residents inside signed buildings and routed quest markers to their doors. Enemies now spawn and stay outside the 34-metre town boundary. The two starter mantises live along the south and east roads.
+- Moved recipe learning to the outfitter. Purchases use rarity-based prices and survive death. Kills award XP and a species trophy. Salvage selected trophies in the bag for shells or fangs, or trade a Warden seal for a shield.
+- Updated the character creation skill with the new player proportions, palette and in-game pixel checks.
+- Updated the mobile playtest to leave town for combat, enter the outfitter's shop, browse the recipe catalog and return outside before opening the map.
 - Rebuilt the Godot overworld presentation with shallow walkable tracks, stepped cliffs, layered magenta foliage, animated water, shifting daylight and crystal light. The new native-resolution HUD groups vitals, equipment, directions and location at the edges and opens Stats and Skills directly.
 - Spread scenery streaming across frames while retaining existing sector recipes, object identities, combat rules and save data. Added regression checks for ground contact, shared edges and HUD input.
 - Set new sectors to 150% of the discovering player's level rounded up, with danger 1 at the origin. Preserved older sectors and added connected mountain passes, winding roads, variable outcrops and current-sector exits on the map.

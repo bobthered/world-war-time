@@ -69,7 +69,7 @@ static func change(inventory, index: int, learned := false) -> String:
 	if slots.size()>=capacity(weapon):
 		return "All sockets filled. Remove a crystal first."
 	if not learned and inventory.totals().get(crystal,0)==0:
-		return "Find the crystal recipe first."
+		return "Buy the crystal recipe at the shop."
 	var cost: Dictionary = {crystal:1} if inventory.totals().get(crystal,0)>0 else COST[index]
 	if not inventory.exchange(cost):
 		return "Gather the missing materials first."

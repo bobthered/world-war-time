@@ -270,16 +270,16 @@ try {
 	await mode('prologue');
 	await canvasTap(78,446);
 	await mode('play');
-	// Run southeast toward the stream mantis at (+10, -4). Leave a
+	// Sprint down the south road past the sanctuary to the first mantis. Leave a
 	// pointer down through death and release it on the new scene.
 	const move = await point(1,'stick');
-	const toward = {id:1, x:move.x+25, y:move.y+59};
+	const toward = {id:1, x:move.x-55, y:move.y+50};
 	let release;
 	if (!safari) {
 		const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints});
 		await touch('touchStart',move);
 		await touch('touchMove',toward);
-		await page.waitForTimeout(1000);
+		await page.locator('main[data-score="battle"]').waitFor();
 		await touch('touchMove',move);
 		release = () => touch('touchEnd');
 	} else {
@@ -287,7 +287,7 @@ try {
 		await page.mouse.move(move.x,move.y);
 		await page.mouse.down();
 		await page.mouse.move(toward.x,toward.y);
-		await page.waitForTimeout(1000);
+		await page.locator('main[data-score="battle"]').waitFor();
 		await page.mouse.move(move.x,move.y);
 		release = () => page.mouse.up();
 	}
@@ -340,13 +340,19 @@ try {
 	assert.ok(selected,'The bottom-right cell should have the gold highlight after respawn');
 	await canvasTap(515,52);
 	await mode('play');
-	// The isometric camera projects the walk from spawn towards Mira almost straight up.
-	const walk = await point(1,'stick');
-	await page.mouse.move(walk.x,walk.y);
-	await page.mouse.down();
-	await page.mouse.move(walk.x,walk.y-30);
-	await page.getByText('Talk',{exact:true}).waitFor({timeout:12000});
-	await page.mouse.up();
+	// Go northwest to the shop, then approach the counter inside.
+	async function walkTo(label,dx,dy) {
+		const walk = await point(1,'stick');
+		await page.mouse.move(walk.x,walk.y);
+		await page.mouse.down();
+		await page.mouse.move(walk.x+dx,walk.y+dy);
+		await page.getByText(label,{exact:true}).waitFor({timeout:15000});
+		await page.mouse.up();
+	}
+	await walkTo('Enter',-3,-44);
+	await tap('attack');
+	await page.getByText('Leave',{exact:true}).waitFor();
+	await walkTo('Talk',13,-38);
 	await tap('attack');
 	await mode('talk');
 	await page.waitForTimeout(500);
@@ -369,6 +375,14 @@ try {
 	await tap('back');
 	await mode('shop');
 	console.log('PASS: open the materials catalog and select the second page');
+	await canvasTap(296,399);
+	await mode('counter');
+	await canvasTap(244,368);
+	await tap('right');
+	await page.waitForTimeout(400);
+	await shot('plans');
+	await tap('back');
+	await mode('shop');
 	await tap('sell');
 	await mode('counter');
 	await canvasTap(76,150);
@@ -384,6 +398,9 @@ try {
 	console.log('PASS: sell, repair, grid selection and return to shop');
 	await tap('back');
 	await mode('play');
+	await walkTo('Leave',-13,38);
+	await tap('attack');
+	await page.getByText('Enter',{exact:true}).waitFor();
 	await tap('map');
 	await mode('map');
 	await tap('back');

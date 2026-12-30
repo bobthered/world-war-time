@@ -62,7 +62,7 @@ Recipes and verified content live under `user://worlds/`, grouped by backend URL
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for plank crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The 34 metres around a town shrine are safe from enemies. Door signs identify the shop and the residents who give quests. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for plank crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
@@ -90,15 +90,15 @@ Travel works offline when the destination and its surrounding sectors are fully 
 
 ## Your first playthrough
 
-Three strokes of the bell were supposed to end the war. Only two rang. In the [illustrated prologue](art/prologue.md), Orrin, Vale, Nell and Mira tell you what happened in Lantern Vale. Your first lead is Mira’s wolf bounty, west of the starting shrine.
+Three strokes of the bell were supposed to end the war. Only two rang. In the [illustrated prologue](art/prologue.md), Orrin, Vale, Nell and Mira tell you what happened in Lantern Vale. Your first lead is Mira’s wolf bounty. Enter the [shop northwest of the starting shrine](docs/outfitter.png).
 
 Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to advance. **Back** or **←** returns to the previous scene. **Skip intro** or **End** goes straight to play. The game waits for you on each scene. Turn off **Menu motion** to remove the animated effects.
 
 The prologue plays on a new adventure, including when you switch to an empty slot from the bag. Continuing or respawning skips it. Select **How to play → Watch intro** on the title screen to replay it without changing a save or contacting the server.
 
-A thin dark outline separates the traveler, villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
+The traveler uses flat colors and larger pixels. A thin dark outline separates villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Open the gold chest to the right of the shrine for coins, healing herbs, two berries, a weapon and the shell vest pattern. Press **Q** or tap **Switch** to equip it. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
+Open the gold chest to the right of the shrine for coins, healing herbs, two berries, and a weapon. Press **Q** or tap **Switch** to equip the weapon. Buy the shell vest pattern for 3 coins from Mira in the shop northwest of the shrine. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Follow the south and east roads about 42 metres from the shrine to find two Straw mantises outside town. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a mantis blade. Select a blade in the bag and use it to salvage one shell. Repeat for the second blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -116,11 +116,12 @@ Open the gold chest to the right of the shrine for coins, healing herbs, two ber
 | Enter or E at a bank | Deposit or withdraw the selected item or stack |
 | E | Optional shortcut for the nearest interaction |
 | Arrows and Enter, 1–4 or click | Choose a reply in a conversation |
-| L | Read the field journal, or talk to Mira at her stall |
+| L | Read the field journal, or talk to Mira at her shop |
 | Left or Right in journal | Turn the page |
 | T in inventory | Save and return to the title |
 | 5 or 6 at an outfitter | Sell items or repair weapons |
-| 1–4 at Mira's stall | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
+| 7, 8 or 9 at an outfitter | Order materials, buy recipes or trade a Warden seal for a shield |
+| 1–4 at Mira's shop | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
 | H / V | Use an herb for 35 HP or blue berries for 55 stamina |
 | U / P / G / R in the bag | Open Stats, Skills, Armor or Recipes |
@@ -168,7 +169,7 @@ Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
 ### Selling, repairs and crafting
 
-Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png).
+Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png) and [browse recipes](docs/outfitter-recipes.png).
 
 - **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Worn weapons fetch less.
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
@@ -179,7 +180,7 @@ Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **
 
 Equip a sword or axe. Open **Bag → Enhance** (**I**, then **X**) to see how many crystals it holds. Common weapons have no sockets. Fine has one, Rare two, Epic and Legendary three, Mythic and Astral four, and Eternal five. The weapon keeps its original rolls, element, honing and other upgrades.
 
-Discover the crystal recipe, then select **Craft & fit**. Each weapon accepts one of each type. If you have a loose crystal, **Fit** uses it first, even without its recipe.
+Buy the crystal recipe at the outfitter, then select **Craft & fit**. Each weapon accepts one of each type. If you have a loose crystal, **Fit** uses it first, even without its recipe.
 
 | Crystal | Ingredients | Effect |
 | --- | --- | --- |
@@ -195,7 +196,7 @@ Elite guards still block damage. **Remove** costs 3 coins and needs room in the 
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira inside the shop northwest of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
 Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
@@ -205,23 +206,23 @@ Land a **slash** with **J**, left click or the main touch button. Press again wh
 
 Each window lasts 0.20 seconds. With a 360 ms sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick edge change the rhythm. Timing widens the combo window. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
 
-Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
+Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
-Return to Mira for 20 coins, a sunstone and 250 XP at Danger 1. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Forest wolves and meadow rams provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 250 XP at Danger 1. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Use wolf pelts in the bag to salvage fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
 ### Hunting trophies and armor
 
-Every roaming species has its own trophy, including wolf pelts and hawk feathers. Outfitter prices reflect the species' rarity within its habitat. Existing shell, fang and weapon drops still apply. When your bag is full, return to the nest for normal drops or visit a shrine for elite rewards.
+Every roaming species has its own trophy, including wolf pelts and hawk feathers. Outfitter prices reflect the species' rarity within its habitat. Kills award XP and a species trophy. In the bag, select a trophy to see whether you can salvage a fang or shell from it. **Equip / use** consumes one trophy. Keep it intact if you need it for a different recipe. When your bag is full, return to the nest for normal drops or visit a shrine for elite rewards.
 
-Start with an empty recipe book. Open chests, defeat enemies and finish quests to find patterns. Learn the shell vest from the chest east of the starting shrine. Accepting a commission teaches its recipe. Vale teaches the lamp wick when you take her job. Inspect a supply objective if you still need its crafting recipe. Recipes stay in that save through death. Worn gear is lost.
+Start with an empty recipe book. Visit an outfitter inside the shop and choose **Recipes (8)**. The seven tabs cover basics (including crystal plans), orders and each armor slot. Tap a tab or press **1-7**, select a recipe, then choose **Buy recipe**. **Tracked order** or **Tab** jumps to the current commission. Prices follow the rarity of the recipe or its signature material. A purchased plan stays in its slot through death. Worn gear is lost.
 
 Open **Bag → Armor** (**I**, then **G**). Choose a slot, browse with the left and right arrows and compare the minimum bonuses to your current gear. **Craft & equip** consumes the listed materials. **Replace** takes two confirmations and destroys the previous piece. Recrafting rolls quality again.
 
 [Eight material families](docs/armor-patterns.png) combine with eight grades of lining in five slots for 320 new patterns. Common patterns give one small bonus, such as +1 attack. Eternal pieces improve attack, defense, maximum HP, maximum stamina and walking and sprinting speed together. For example, a Starlit Reed Hood gives at least +26 attack, +20 defense, +80 HP, +60 stamina and +20% speed. Roll distance and stamina cost stay the same.
 
-Armor pattern grade and workmanship roll independently with the [shared rarity curve](scripts/market.gd). The first grade has a 50% chance and the last has 0.01%. Each armor roll looks for an unread pattern in that grade. Completing a grade leaves the other odds unchanged. Workmanship can double the minimum bonuses. The game saves the result when you craft. Field and crystal plans use a second grade draw. Once its group is complete, the game rolls for a commission recipe from the 248-entry table.
+The shop sells every pattern grade. The [shared rarity curve](scripts/market.gd) sets prices and rolls workmanship when crafting. The most common workmanship has a 50% chance and the rarest has 0.01%. Workmanship can double the minimum bonuses. The game saves the result when you craft.
 
 The five original patterns still give fixed defense. Wearing the whole set gives 16 defense before reinforcement.
 
@@ -285,7 +286,7 @@ Open **Bag → Recipes** (**I**, then **R**). Highlight a recipe to see your sup
 
 ### Gathering and weapon rarity
 
-Roaming enemies, gathering spots, weapon grades and chest coin rewards use the [same rarity curve](scripts/market.gd). Each list starts at 50%, ends at 0.01% (one in 10,000) and sums to 100%. The curve adapts to the list length. A spot selects one of 256 materials. A chest awards 12, 18, 30, 60, 120, 240, 480 or 960 coins and always rolls a weapon. An ordinary enemy has a separate 25% chance to drop a weapon, so an Eternal weapon drops from about one in 40,000 ordinary enemies. Existing carried and banked weapons retain their rolls, including legacy Eternal + grades.
+Roaming enemies, gathering spots, weapon grades and chest coin rewards use the [same rarity curve](scripts/market.gd). Each list starts at 50%, ends at 0.01% (one in 10,000) and sums to 100%. The curve adapts to the list length. A spot selects one of 256 materials. A chest awards 12, 18, 30, 60, 120, 240, 480 or 960 coins and always rolls a weapon. Weapon rolls come from chests. Sell hunting trophies to earn coins. Existing carried and banked weapons retain their rolls, including legacy Eternal + grades.
 
 | Gathering material | Chance per spot | Buy | Sell |
 | --- | ---: | ---: | ---: |
@@ -332,7 +333,7 @@ Each sector has one biome or a single split between two. A value of 1.25 means 7
 
 This test traced a synthetic loop through an older world. Both eastern sectors show desert. The return leg passes through rocky terrain before reaching meadow.
 
-Every habitat has [eight roaming species](BESTIARY.md). The roll is per nest, so returning to the same spot or reloading a save keeps the same opponent. Wolves and Ember beetles live only in forests. The west side of Lantern Vale becomes forest 90 metres west of the shrine. The gold-collared quest wolf always appears at its den until defeated. The two Straw mantises near town always drop shells.
+Every habitat has [eight roaming species](BESTIARY.md). The roll is per nest, so returning to the same spot or reloading a save keeps the same opponent. Wolves and Ember beetles live only in forests. The west side of Lantern Vale becomes forest 90 metres west of the shrine. The gold-collared quest wolf always appears at its den until defeated. The two Straw mantises outside town drop blades that can be salvaged for shells.
 
 ![Eight forest animals and their chances per roaming nest](docs/woods.png)
 
@@ -351,7 +352,7 @@ The warring armies agreed to lay down their weapons at noon. Someone stole the h
 
 The Bell Hound silenced the third bell, the signal for a ceasefire. The hospital is still under fire. Claim Mira's wolf bounty to recover the bell keeper's key, then follow the compass to [the Hound's cave](docs/cave.png) near the starting shrine. Press **E** and **Enter** to enter the Sunken Belfry. Only the current entrance appears. Look for a grove, lift, well, arch or hole on later hunts. The next gates require a sunstone, a riddle answer (**1–3**) and two shells in turn. Later Hound encounters require two fangs. Required items stay in the bag. Previously cached routes still work offline. Connect to get the new routes.
 
-Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a shield. If the bag is full, free a 2×2 space and collect it at any lantern shrine. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
+Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a Warden seal. Recover overflow at any shrine. Trade the seal at the outfitter for a shield with a free 2×2 space. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
 
 After victory, open **Journal → Main story** to follow the next stop. The four warden stories repeat with harder fights, longer journeys and more tasks, up to nine stops before the gate. The compass guides you without revealing unvisited terrain.
 
@@ -370,11 +371,11 @@ Wardens stay engaged across the arena. Their guard breaks after a sequence or a 
 
 ### Field work
 
-Look for **!** above the nurse, veteran and lamplighter. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
+Check the signs at the houses. Look for **!** above the nurse, veteran and lamplighter inside. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
 
 - **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 350 XP.
 - **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 550 XP and a sunstone in addition to the kill XP.
-- **Keep the lamps lit** starts with Vale. Gather two flax and one resin, make a lamp wick in Recipes and deliver it for 31 coins and 250 XP at Danger 1.
+- **Keep the lamps lit** starts with Vale. Buy the lamp wick plan for 5 coins, gather two flax and one resin, make a lamp wick in Recipes and deliver it for 31 coins and 250 XP at Danger 1.
 
 Other towns draw up to three jobs from a book of **248 commissions**. Meeting a client reserves that job for the rest of the life, even if you defer it. When all 248 have been offered, new clients have no further orders until the next life. Accepted jobs from older saves retain their original tasks.
 
@@ -418,7 +419,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 ![The traveler at the shrine in Lantern Vale](docs/lantern-vale.png)
 
-The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is about two heads tall. The large face, short boots, stepped lighting and simple poses keep expressions and actions readable at gameplay size. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
+The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass aligns 2 by 2 pixel samples with the moving figure. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
 
 Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Use these options for a smaller rebuild.
 
@@ -512,4 +513,4 @@ The gameplay checks also visit two lanterns, travel in both directions offline a
 
 The same run checks a level-13 crossing and a level-one offline visitor, road alignment, fen weights, a wolf charge and parry, the three-hit combination, merchant transactions, bounty and gear persistence, fighting styles, level 1 resets, bag limits, vault transfers, migration, procedural stats and save isolation. The progression checks simulate levels 1,000, 10,000 and 100,000, spend points, reload gear and verify every skill rank. Combat tests reposition the traveler between checks and supply extra crafting materials for the final upgrades.
 
-The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, shield rewards, map isolation, riddle answers and death in the arena. Title checks cover preview, prologue navigation, Continue, saved settings, cancellation, delete, overwrite, damaged copies and recovery.
+The suite also tests multi-cell gear and migration of completely full grids. It checks the 10% cutoff and clue sequence with controlled rolls, gate location and requirements, journal persistence, all four warden patterns, the Ashwing, recovery windows, the damage cap, a simulated arena victory, resident uniqueness and errand persistence, seal exchanges, map isolation, riddle answers and death in the arena. Title checks cover preview, prologue navigation, Continue, saved settings, cancellation, delete, overwrite, damaged copies and recovery.

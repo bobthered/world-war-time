@@ -97,7 +97,8 @@ static func resolve(stop: Dictionary, journey) -> String:
 		var plan: int = {"Lamp wick":6,"Bandage":1,"Tonic":2,"Repair kit":3}.get(stop.item,-1)
 		if plan<0:
 			return "Bring %d %s. Gather it or visit Materials." % [stop.amount,stop.item]
-		journey.discover(plan)
+		if not journey.book.learned.has(plan):
+			return "Buy the %s recipe from the outfitter." % stop.item
 		return "Need %d × %s. Open Bag → Recipes." % [stop.amount,stop.item]
 	journey.changes[stop.id] = true
 	return "%s    •    %d / %d complete" % [stop.label,stop.step,stop.total]

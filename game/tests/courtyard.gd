@@ -52,7 +52,7 @@ func _run() -> void:
 	var height := 0.0
 	for vertex in head.mesh.get_faces():
 		height = maxf(height,(head.transform*vertex).y)
-	check(height > 2.0 and height < 2.55 and head.get_aabb().size.x>1.16, "Compact hero lost its silhouette")
+	check(height > 2.0 and height < 2.55 and head.get_aabb().size.x>0.94 and head.get_aabb().size.x<1.10, "Compact hero lost its silhouette")
 	var tree := current_scene.find_child("Maple", true, false) as MeshInstance3D
 	check(tree != null and tree.get_aabb().size.y > 2.3 * height and tree.get_aabb().size.y < 3.0 * height,
 			"Maple size should frame the road without covering the village")
