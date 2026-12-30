@@ -185,6 +185,7 @@ func _enter(next: Journey) -> void:
 	hud.confirm_sale = false
 	atlas.hide()
 	hud.remaining = 0
+	hud.discovery_time = 0
 	hud.prompt = ""
 	for chunk in chunks.values():
 		chunk.queue_free()
@@ -333,12 +334,13 @@ func _follow_ground() -> void:
 	player.position.y = chunk.field.at(offset.x, -offset.z).w
 
 
-func _water(pos: Vector3) -> bool:
+func _water(pos: Vector3, include_rocks := false) -> bool:
 	var chunk: Chunk = chunks.get(_key(pos, origin))
 	if not chunk:
 		return false
 	var offset := pos - chunk.position
-	return chunk.water(chunk.base + Vector2(offset.x, -offset.z))
+	var p := chunk.base + Vector2(offset.x,-offset.z)
+	return chunk.water(p) or (include_rocks and chunk.passes.obstructed(p))
 
 
 func _restore_dry_ground() -> void:
@@ -388,11 +390,15 @@ func _moved(previous: Vector3) -> void:
 		_status()
 	# Check the actual physics displacement, including rolls and knockback.
 	var steps := maxi(1, ceili(previous.distance_to(player.position) / 0.25))
+	var from_area := Discovery.region(previous,origin)
 	for step in range(1, steps + 1):
-		if _water(previous.lerp(player.position, float(step) / steps)):
+		var sample := previous.lerp(player.position, float(step) / steps)
+		var area := Discovery.region(sample,origin)
+		if _water(sample,true) or Chunk.Passes.sealed(from_area,area,cache.recipes):
 			player.position = previous
 			player.glide = Vector3.ZERO
 			return
+		from_area = area
 	var anchor := _key(player.position, origin) * SIZE
 	if anchor != origin:
 		# Recenter every chunk. Global metre and sector indices stay integers.
@@ -463,7 +469,7 @@ func main_goal() -> Dictionary:
 			position_on_road = Chunk.DEN
 		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
 		var detail: String = ["Speak to %s west of the shrine. Take the wolf bounty to recover the bell keeper's key." % trader,
-			"Follow the west road past the first ridge. Find the gold-collared wolf 132 m west of the shrine.",
+			"Follow the west road past Flint. Find the gold-collared wolf 132 m west of the shrine.",
 			"Report to %s at the shop. She can open the way to the Sunken Belfry." % trader][stage]
 		if needs_stone:
 			detail = ["Take %s's bounty to earn a sunstone." % trader,"Defeat the marked beast west of the shrine.","Claim the sunstone from %s." % trader][stage]
@@ -665,16 +671,19 @@ func _command(key: Key) -> void:
 				if player.swing_time>0:
 					hud.info = "Wait for your swing to finish."
 				else:
-					_feedback(Journey.Inventory.Crystals.change(journey.inventory,hud.row))
+					_feedback(Journey.Inventory.Crystals.change(journey.inventory,hud.row,journey.book.learned.has(Journey.Patterns.CRYSTAL+hud.row)))
 			elif hud.page == "stats":
 				_feedback(journey.learn(hud.row,0,hud.BATCHES[hud.batch]))
 			elif hud.page == "skills":
 				_feedback(journey.learn(hud.row,hud.col))
 			elif hud.page == "armor":
-				_feedback(journey.tailor(hud.row))
+				_feedback(hud.make_armor(journey))
 				player.refresh_armor()
 			else:
-				_feedback(journey.craft(hud.row))
+				var plans := journey.book.fields()
+				if plans.is_empty():
+					return
+				_feedback(journey.craft(plans[hud.row]))
 				player.refresh_armor()
 		else:
 			hud.page_key(key)
@@ -748,6 +757,7 @@ func _command(key: Key) -> void:
 		if arena or room:
 			hud.notify("Step outside to open the map." if room else "The arena lies outside the world map.")
 			return
+		atlas.passes = Chunk.Passes.exits(sector,cache.recipes)
 		atlas.open(journey,sector,origin,player.position,player.direction,objective(),
 			cache.bosses.get(journey.story.tier,{}).get("entrance",{}))
 		_status()
@@ -779,6 +789,8 @@ func _command(key: Key) -> void:
 		if key in [KEY_U,KEY_P,KEY_G,KEY_R,KEY_X] and not hud.banking:
 			hud.page = {KEY_U:"stats",KEY_P:"skills",KEY_G:"armor",KEY_R:"recipes",KEY_X:"enhance"}[key]
 			hud.row = hud.first_entry(false) if key==KEY_R else 0
+			hud.replace_id = -1
+			hud.plan_offsets.fill(0)
 			hud.col = 1 if key==KEY_P else 0
 			hud.batch = 0
 			hud.info = ""
@@ -939,7 +951,7 @@ func height_at(pos: Vector3) -> float:
 	if arena:
 		return 0.0 if pos.length() <= Arena.RADIUS else NAN
 	var key := _key(pos, origin)
-	if not chunks.has(key) or _water(pos):
+	if not chunks.has(key) or _water(pos,true):
 		return NAN
 	var chunk: Chunk = chunks[key]
 	var local := pos - chunk.position
@@ -1197,6 +1209,8 @@ func _use_target() -> void:
 	if not journey.changes.has(id):
 		hud.notify(text)
 		return
+	if action=="Open chest" and chunk.area==Vector2i.ZERO:
+		journey.discover(0)
 	if action=="Gather herb":
 		Errands.Contracts.record(journey,Errands.TRACK,["G","H"] if interaction.get_meta("resource","Herbs")=="Herbs" else ["G"])
 	chunk.collect(interaction)
@@ -1491,6 +1505,7 @@ func _fallen() -> void:
 	chop_target = null
 	_status()
 	hud.remaining = 0
+	hud.discovery_time = 0
 	hud.prompt = ""
 	journey.restart_life()
 	journey.anchor = _key(Vector3.ZERO, spawn) * SIZE

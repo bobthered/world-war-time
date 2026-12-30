@@ -63,6 +63,8 @@ var service := ""
 var confirm_sale := false
 var message := ""
 var remaining := 0.0
+var discovery := ""
+var discovery_time := 0.0
 var prompt := ""
 var biome := ""
 var saves := []
@@ -108,6 +110,10 @@ func _process(delta: float) -> void:
 	if active:
 		if not world.paused:
 			remaining = maxf(0, remaining - delta)
+			discovery_time = maxf(0,discovery_time-delta)
+			if discovery_time<=0 and world.journey.book.notices:
+				discovery = world.journey.book.notices.pop_front()
+				discovery_time = 2.4
 		update_light()
 	queue_redraw()
 
@@ -360,6 +366,8 @@ func _world_markers() -> void:
 	var panels: Array[Rect2] = [Rect2(9,9,622,60),MENU_BUTTON]
 	if remaining > 0:
 		panels.append(_tag_rect(103,message))
+	if discovery_time>0:
+		panels.append(_tag_rect(131,discovery))
 	if prompt and not world.fishing.hooked():
 		panels.append(_tag_rect(420,prompt))
 	if Waypoints.nearby(world):
@@ -485,6 +493,8 @@ func _draw() -> void:
 		_tag(103,message,GOLD)
 	if not prompt.is_empty() and not world.fishing.hooked():
 		_tag(420,prompt,MINT)
+	if discovery_time>0 and not data.fault:
+		_tag(131,discovery,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
@@ -630,7 +640,13 @@ func _inventory(data) -> void:
 		_button(ENHANCE,key_hint+"Enhance  %d/%d" % [weapon.get("sockets",[]).size(),Crystals.capacity(weapon)],Crystals.capacity(weapon)>0)
 		_text(273,152,"H    Herbs × %d      V    Berries × %d   +%d SP" % [data.bag.Herbs,data.bag.Berries,data.berry_energy()],SOFT,12)
 		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
-		_text(273,174,("Reinforced vest   +14" if data.reinforced else "Shell vest   +5") if data.armored else ("" if PlaytestControls.touch else "C   ") + recipe,MINT,13)
+		if data.armored:
+			recipe = "Wearing   "+data.equipped_name(1)
+		elif not data.book.learned.has(0):
+			recipe = "Find recipes in chests, battles and quests."
+		elif not PlaytestControls.touch:
+			recipe = "C   "+recipe
+		_text(273,174,recipe,MINT,13)
 		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
 			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
 		_text(273,223,"1 / 2 / 3    EXIT TEST AND SWITCH" if data.cheats.active() else "1 / 2 / 3    SAVE AND SWITCH",MINT,12)
@@ -651,7 +667,7 @@ func _inventory(data) -> void:
 	var item: Variant = slots[Inventory.anchor(slots, cell)]
 	var detail := "Empty cell"
 	if item and item.has("count"):
-		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.use_text(item.kind)]
+		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.use_text(item.kind,data.book.learned)]
 	elif item and item.kind == "Shield":
 		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
 	elif item:
@@ -788,6 +804,10 @@ func _batch_rect(i: int) -> Rect2:
 
 func page_key(key: Key) -> void:
 	info = ""
+	replace_id = -1
+	if page=="armor" and key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
+		plan_offsets[row] += 1 if key in [KEY_RIGHT,KEY_D] else -1
+		return
 	if page=="travel":
 		if routes.is_empty():
 			return
@@ -827,6 +847,11 @@ func _choice(i: int) -> Rect2:
 
 func page_tap(point: Vector2) -> void:
 	info = ""
+	if page=="armor" and not BUY.has_point(point):
+		replace_id = -1
+		if PLAN_LEFT.has_point(point) or PLAN_RIGHT.has_point(point):
+			page_key(KEY_LEFT if PLAN_LEFT.has_point(point) else KEY_RIGHT)
+			return
 	if page == "recipes":
 		_catalog_tap(point,false)
 		return
@@ -874,30 +899,77 @@ func _choice_back(i: int) -> int:
 	return int(rect.get_center().y)
 
 
+const PLAN_LEFT := Rect2(48,366,56,38)
+const PLAN_RIGHT := Rect2(184,366,56,38)
+var plan_offsets := [0,0,0,0,0]
+var replace_id := -1
+
+
+func armor_plan(data, slot: int) -> int:
+	var ids: Array = data.book.choices(slot)
+	return -1 if ids.is_empty() else ids[posmod(plan_offsets[slot],ids.size())]
+
+
+func make_armor(data) -> String:
+	var id := armor_plan(data,row)
+	if id<0:
+		return "Find a pattern in a chest, battle or quest."
+	if data.wearing(row) and id!=replace_id:
+		replace_id = id
+		return "Confirm again to destroy your current "+data.equipped_name(row)+"."
+	replace_id = -1
+	return data.tailor(row,id,true)
+
+
 func _armor(data) -> void:
 	_text(48,54,"Armor",PAPER,22)
-	_text(158,53,"+%d defense from armor" % data.armor_defense(),MINT,15)
+	_text(151,52,"+%d defense from gear" % data.armor_defense(),MINT,15)
+	_text(48,73,"Select a slot, then browse its patterns. Shown bonuses are minimums.",SOFT,13)
 	var bag: Dictionary = data.bag
+	var ready := false
 	for i in data.ARMOR.size():
-		var piece: Array = data.ARMOR[i]
 		var y := _choice_back(i)
-		_text(62,y+5,piece[0],GOLD,14)
-		_text(137,y-4,piece[1],PAPER,16)
-		_text(345,y-4,"+%d DEF" % (piece[3]+(9 if i==1 and data.reinforced else 0)),MINT,13)
-		var parts := PackedStringArray()
-		var ready := true
-		for ingredient in piece[2]:
-			var need: int = piece[2][ingredient]
-			var have: int = bag.get(ingredient,0)
-			ready = ready and have>=need
-			parts.append("%s  %d/%d" % [ingredient,have,need])
-		var worn: bool = data.wearing(i)
-		_text(137,y+15,"     ".join(parts) if not worn else "Reinforced" if i==1 and data.reinforced else "Fitted",SOFT,13)
-		_text(524,y+5,"Equipped" if worn else ("Ready" if ready else "Missing"),MINT if worn or ready else SOFT,14,true)
-	_text(49,385,"Craft to equip. Armor is lost on death.",PAPER,14)
-	_text(49,407,"Hunt for trophies. Buy materials in town.",SOFT,13)
-	_text(49,441,info,GOLD,14)
-	_button(BUY,"Equipped" if data.wearing(row) else "Craft & equip",not data.wearing(row))
+		_text(61,y+5,data.ARMOR[i][0],GOLD,14)
+		var id := armor_plan(data,i)
+		var label: String = "No pattern found"
+		var benefit := ""
+		if id>=0:
+			var basic: bool = id<data.Patterns.FIRST
+			label = data.ARMOR[i][1] if basic else data.Patterns.title(id)
+			benefit = "+%d DEF" % data.ARMOR[i][3] if basic else data.Patterns.describe(data.Patterns.stats(id,0))
+			if not basic:
+				label = Inventory.QUALITY[id%8]+" "+label
+		_text(123,y-4,label,PAPER if id>=0 else SOFT,fitted_size(label,218,15))
+		_text(349,y-4,benefit,MINT,fitted_size(benefit,235,13))
+		var equipped := "Nothing equipped"
+		if data.wearing(i):
+			equipped = "Wearing   "+data.equipped_name(i)+"     "+data.Patterns.describe(data.equipped_stats(i))
+		_text(123,y+15,equipped,SOFT,fitted_size(equipped,458,13))
+	var count: int = data.book.choices(row).size()
+	var plan := armor_plan(data,row)
+	if count:
+		_button(PLAN_LEFT,"<",count>1)
+		_button(PLAN_RIGHT,">",count>1)
+		_text(144,390,"%d / %d" % [posmod(plan_offsets[row],count)+1,count],PAPER,14,true)
+		var cost: Dictionary = data.ARMOR[row][2] if plan<data.Patterns.FIRST else data.Patterns.cost(plan)
+		ready = true
+		var needs := PackedStringArray()
+		for item in cost:
+			var have := int(bag.get(item,0))
+			needs.append("%s  %d/%d" % [item,have,cost[item]])
+			ready = ready and have>=int(cost[item])
+		var line := "     ".join(needs)
+		_text(49,423,line,MINT if ready else PAPER,fitted_size(line,387,14))
+		_text(259,390,"Materials ready" if ready else "Missing materials",MINT if ready else SOFT,14)
+	else:
+		_text(49,389,"Look for patterns in chests and on defeated foes.",PAPER,14)
+	var action := "Craft & equip"
+	if data.wearing(row):
+		action = "Confirm" if replace_id==plan and plan>=0 else "Replace"
+	if count:
+		_button(BUY,action,ready)
+	var note := info if info else "Armor is lost on death. Learned patterns stay in this save."
+	_text(49,446,note,GOLD if info else SOFT,fitted_size(note,536,13))
 
 
 func _enhance(data) -> void:
@@ -923,20 +995,26 @@ func _enhance(data) -> void:
 			parts.append("%s  %d/%d" % [material,bag.get(material,0),Crystals.COST[i][material]])
 		var owned: int = bag.get(Crystals.item(i),0)
 		var detail := "%d in bag" % owned if owned else "    ".join(parts)
+		if not owned and not data.book.learned.has(data.Patterns.CRYSTAL+i):
+			detail = "Recipe undiscovered"
 		_text(175,y-3,"Fitted" if kind in gems else detail,MINT if kind in gems else SOFT,13)
 		if kind in gems:
 			_text(522,y+5,"◆",MINT,16,true)
 	var action := Crystals.action(blade,bag,row)
+	if action=="Craft & fit" and not data.book.learned.has(data.Patterns.CRYSTAL+row):
+		action = "Locked"
 	var hint := "One of each type per weapon."
 	if not limit:
 		hint = "Equip a Fine or rarer weapon."
+	elif action=="Locked":
+		hint = "Find a crystal recipe in chests or battles."
 	elif action=="Remove":
 		hint = "Return to bag for %d coins." % Crystals.REMOVE
 	elif limit==gems.size():
 		hint = "Full. Select a fitted crystal to remove it."
 	_text(49,384,hint,PAPER,14)
 	_text(49,405,"Crystals are lost if the weapon breaks.",SOFT,13)
-	_button(BUY,action,limit>0 and (action=="Remove" or gems.size()<limit))
+	_button(BUY,action,action!="Locked" and limit>0 and (action=="Remove" or gems.size()<limit))
 	_text(49,440,info if info else "Sockets by rarity    0 Common    1 Fine    2 Rare    3 Epic+    4 Mythic+    5 Eternal",GOLD if info else SOFT,12)
 
 
@@ -1077,11 +1155,15 @@ const ROWS := 7
 
 func first_entry(stock: bool) -> int:
 	var job: Dictionary = world.Errands.tracked(world.journey)
-	return int(job.index)+(8 if stock else 7) if job.has("index") else 0
+	if not job.has("index"):
+		return 0
+	return int(job.index)+8 if stock else maxi(0,world.journey.book.fields().find(int(job.index)+7))
 
 
 func catalog_key(key: Key, stock: bool) -> void:
-	var count: int = Inventory.FORAGE.size() if stock else world.journey.RECIPES.size()
+	var count: int = Inventory.FORAGE.size() if stock else world.journey.book.fields().size()
+	if not count:
+		return
 	var pages := ceili(float(count)/ROWS)
 	match key:
 		KEY_UP,KEY_W: row = posmod(row-1,count)
@@ -1107,7 +1189,7 @@ func _catalog_tap(point: Vector2, stock: bool) -> void:
 	elif MAKE.has_point(point):
 		world._command(KEY_ENTER)
 	elif Rect2(58,112,524,231).has_point(point):
-		var count: int = Inventory.FORAGE.size() if stock else world.journey.RECIPES.size()
+		var count: int = Inventory.FORAGE.size() if stock else world.journey.book.fields().size()
 		var choice := row/ROWS*ROWS+floori((point.y-112)/33)
 		if choice<count:
 			row = choice
@@ -1120,9 +1202,15 @@ func _catalog(data, stock: bool) -> void:
 		_box(36,20,568,3,GOLD)
 		_button(_back_rect(),"‹   Back")
 	var bag: Dictionary = data.bag
-	var count: int = Inventory.FORAGE.size() if stock else data.RECIPES.size()
+	var plans: Array = [] if stock else data.book.fields()
+	var count: int = Inventory.FORAGE.size() if stock else plans.size()
 	var start := row/ROWS*ROWS
 	_text(58,56,"Outfitter    /    Materials" if stock else "Field recipes",PAPER,21)
+	if count==0:
+		_text(320,200,"No recipes discovered",GOLD,21,true)
+		_text(320,234,"Search chests, defeat enemies or take a commission.",PAPER,15,true)
+		_text(320,267,"Armor and crystal plans appear under Armor and Enhance.",SOFT,14,true)
+		return
 	_button(PREV,"‹")
 	_text(153,94,"%d/%d" % [1+row/ROWS,ceili(float(count)/ROWS)],PAPER,13,true)
 	_button(NEXT,"›")
@@ -1140,7 +1228,7 @@ func _catalog(data, stock: bool) -> void:
 			_text(352,y+21,"%d held" % bag.get(name,0),SOFT,13)
 			_text(463,y+21,"%d coins" % data.price(i),MINT if bag.Coins>=data.price(i) else SOFT,14)
 		else:
-			var recipe: Array = data.RECIPES[i]
+			var recipe: Array = data.RECIPES[plans[i]]
 			_text(70,y+21,recipe[0],GOLD if row==i else PAPER,14)
 			var x := 205
 			for kind in recipe[1]:
@@ -1159,7 +1247,7 @@ func _catalog(data, stock: bool) -> void:
 			if not info:
 				_text(58,407,"Raw material sells for %s coins" % Market.material_price(row,true),SOFT,14)
 	else:
-		use = str(data.RECIPES[row][2])
+		use = str(data.RECIPES[plans[row]][2])
 	_text(58,371,use,PAPER,14)
 	_text(58,407,info,GOLD,14)
 	_text(58,437,("%d coins    •    " % bag.Coins if stock else "")+("Tap an item to preview" if PlaytestControls.touch else "← / →  Page    •    Tab  Tracked    •    Enter  Confirm"),MINT,13)

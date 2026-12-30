@@ -66,7 +66,7 @@ Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance o
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
-**Danger** shows the stored sector level. New sectors take the discovering player's level at acquisition, including prefetched neighbors. The first insert wins and the level is bounded to 0–1,000,000. The atlas defaults to level 1. Prototype sectors stay at level 1. Returning at a different level or switching playthroughs leaves that difficulty unchanged.
+**Danger** shows the stored sector level. A fresh world starts at danger 1 in Bellmarch. Elsewhere, newly generated sectors take 150% of the discovering player's level, rounded up. At level 1 the eight neighbors are danger 2. At level 6 new sectors are danger 9. The server locks danger on first generation, including prefetched neighbors, up to 1,500,000. Previously generated sectors keep their danger across visits, deaths and new saves.
 
 ### World map
 
@@ -98,7 +98,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 A thin dark outline separates the traveler, villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Press **Q** or tap **Switch** to equip it. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
+Open the gold chest to the right of the shrine for coins, healing herbs, two berries, a weapon and the shell vest pattern. Press **Q** or tap **Switch** to equip it. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -155,7 +155,7 @@ Use **Sort bag** or **Sort vault** to pack large gear first and merge partial st
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
 
-**Death returns you to Lantern Vale in Bellmarch at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
+**Death returns you to Lantern Vale in Bellmarch at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items and learned recipes survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
 Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. A broken weapon frees its grid cells and equips the next available weapon. With empty hands, use **J** or **Punch** at close range.
 
@@ -179,7 +179,7 @@ Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **
 
 Equip a sword or axe. Open **Bag → Enhance** (**I**, then **X**) to see how many crystals it holds. Common weapons have no sockets. Fine has one, Rare two, Epic and Legendary three, Mythic and Astral four, and Eternal five. The weapon keeps its original rolls, element, honing and other upgrades.
 
-Choose a crystal and select **Craft & fit**. Each weapon accepts one of each type. If you have a loose crystal, **Fit** uses it first.
+Discover the crystal recipe, then select **Craft & fit**. Each weapon accepts one of each type. If you have a loose crystal, **Fit** uses it first, even without its recipe.
 
 | Crystal | Ingredients | Effect |
 | --- | --- | --- |
@@ -195,7 +195,7 @@ Elite guards still block damage. **Remove** costs 3 coins and needs room in the 
 
 ### The Western Hunt
 
-Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road around the first ridge, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira just west of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
 Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
@@ -215,7 +215,15 @@ At level 2, open the inventory and press **B** to cycle through Duelist (+20% at
 
 Every roaming species has its own trophy, including wolf pelts and hawk feathers. Outfitter prices reflect the species' rarity within its habitat. Existing shell, fang and weapon drops still apply. When your bag is full, return to the nest for normal drops or visit a shrine for elite rewards.
 
-Open **Bag → Armor** (**I**, then **G**) and choose **Craft & equip**. One fitted piece per slot stays on the character for this life. The [five pieces together](docs/armor.png) add 16 defense before reinforcement.
+Start with an empty recipe book. Open chests, defeat enemies and finish quests to find patterns. Learn the shell vest from the chest east of the starting shrine. Accepting a commission teaches its recipe. Vale teaches the lamp wick when you take her job. Inspect a supply objective if you still need its crafting recipe. Recipes stay in that save through death. Worn gear is lost.
+
+Open **Bag → Armor** (**I**, then **G**). Choose a slot, browse with the left and right arrows and compare the minimum bonuses to your current gear. **Craft & equip** consumes the listed materials. **Replace** takes two confirmations and destroys the previous piece. Recrafting rolls quality again.
+
+[Eight material families](docs/armor-patterns.png) combine with eight grades of lining in five slots for 320 new patterns. Common patterns give one small bonus, such as +1 attack. Eternal pieces improve attack, defense, maximum HP, maximum stamina and walking and sprinting speed together. For example, a Starlit Reed Hood gives at least +26 attack, +20 defense, +80 HP, +60 stamina and +20% speed. Roll distance and stamina cost stay the same.
+
+Armor pattern grade and workmanship roll independently with the [shared rarity curve](scripts/market.gd). The first grade has a 50% chance and the last has 0.01%. Each armor roll looks for an unread pattern in that grade. Completing a grade leaves the other odds unchanged. Workmanship can double the minimum bonuses. The game saves the result when you craft. Field and crystal plans use a second grade draw. Once its group is complete, the game rolls for a commission recipe from the 248-entry table.
+
+The five original patterns still give fixed defense. Wearing the whole set gives 16 defense before reinforcement.
 
 | Slot | Piece | Materials | Defense |
 | --- | --- | --- | ---: |
@@ -300,7 +308,7 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 ### Finding a pass
 
-Rock spurs cut across the direct line between shrines. Follow the winding trail around the ends or scout a shortcut between the broken ridges off the road. The map records outcrops as you walk past them. Paths straighten at field posts, mission sites and sector crossings.
+Open **M** and check **Passes** under the current sector name. Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails and crossings into legacy sectors stay open.
 
 ![A trail bending around a rocky pass](docs/passes.png)
 
@@ -490,11 +498,11 @@ try {
 }
 ```
 
-The test starts the world scene at (794, 400) metres using an isolated test cache and walks across X = 800 and back. It checks the initial two POSTs and twelve stored recipes before acquiring additional neighborhoods for the boss routes. It also checks terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
+The test starts at (882, 400) metres in an isolated test cache and walks across the eastern Voronoi boundary and back. It checks the initial two POSTs and twelve stored recipes before acquiring additional neighborhoods for the boss routes. It also checks terrain seams, camera steps, repeatable layout, offline travel, missing-sector restrictions, world identity and damaged asset recovery. [Inspect the result](http://127.0.0.1:43128/world?x=1&y=0&radius=2) before stopping the demo. Stopping it discards the temporary world.
 
 The same run invokes `tests/gameplay.gd` offline with isolated saves. It checks tree collision, chopping, independent slots and restart, chest loot, sprinting, dodging, damage immunity, both weapons, two meadow encounters, leveling, crafting, respawn, shrine rest, autosave and recovery after an interrupted write.
 
-The expedition checks cover 42,025 sector names, signed world limits and the available space for long labels. The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
+The expedition checks cover 42,025 sector names, 320 armor crafts, recipe locks, fitted stats, 64 legacy and 32 new trail layouts, and a west-only pass. The map checks cover hidden prefetched terrain, sector entry and backtracking, blocked boundaries, negative coordinates, keyboard navigation, pause behavior, independent slots, offline reload and pre-map save compatibility.
 
 The gameplay checks also visit two lanterns, travel in both directions offline and verify fare rollback, hidden terrain and death resets. They exercise all socket counts, removal with a full bag, vault persistence, malformed saves and kill rewards from lightning and poison.
 

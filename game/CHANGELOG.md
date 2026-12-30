@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Read new danger levels up to 1,500,000 and retain legacy terrain. Added winding roads, sparse and dense outcrops, faceted mountains, collision at closed Voronoi borders and open directions on the map.
+- Added an initially empty recipe book for field crafts, crystals and armor. Chests, enemies and quests teach recipes. Required jobs teach their own patterns. Saved knowledge survives death alongside the bank.
+- Added 320 craftable armor patterns, eight material palettes and rolled attack, defense, HP, stamina and speed bonuses. Added keyboard and touch comparisons, replacement confirmation, save migration and checks for every pattern.
 - Moved the world, lighting and outlines into a nearest-filtered viewport. Drew the HUD, [inventory](docs/inventory-1080p.png), map, dialog and floating markers at display resolution. Kept click and touch positions aligned through resizing, fullscreen and phone rotation. Added desktop checks for both 4:3 and widescreen layouts.
 - Set the first level cost to 250 XP with a 150 XP increase per level. Limited XP to kills and completed quests. A basic Danger 1 kill gives 5 XP. Simple quests pay 50 basic kills, with larger payouts for extra steps, minibosses, vigils and warden trials. Updated offers, gate rewards and level progress.
 - Made New game check the current server world before displaying slots. Continue and Delete save can open earlier worlds separately. Added checks for the 50-kill threshold, zero pickup XP, commissions, full bags, level limits and save isolation after a world reset.

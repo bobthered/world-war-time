@@ -5,6 +5,7 @@ const Journey := preload("res://scripts/journey.gd")
 const HUD := preload("res://scripts/hud.gd")
 const ROUTES := Rect2(293,410,161,32)
 var linked := {}
+var passes := ""
 const BACK := Rect2(533,8,98,34)
 const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
@@ -255,7 +256,9 @@ func _frame() -> void:
 	_diamond(Vector2(25, 25), 6, HUD.INK)
 	_text(44, 33, "World map", HUD.PAPER, 22)
 	var place := Chart.Discovery.Names.at(sector)
-	_text(188, 30, place, HUD.MINT, HUD.fitted_size(place, 176, 14))
+	_text(188, 21 if passes else 30, place, HUD.MINT, HUD.fitted_size(place, 176, 14))
+	if passes:
+		_text(188,39,"Passes    "+passes,HUD.GOLD,12)
 	var count := journal.sectors.size()
 	_text(374, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
 	draw_rect(BACK,HUD.PANEL)

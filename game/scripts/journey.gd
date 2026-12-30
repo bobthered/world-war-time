@@ -5,7 +5,9 @@ const SLOTS := 3
 const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 8
+const VERSION := 9
+const Patterns := preload("res://scripts/patterns.gd")
+var book := Patterns.new()
 const Progression := preload("res://scripts/progression.gd")
 const MAX_LEVEL := Progression.MAX_LEVEL
 var old_chart := false
@@ -46,16 +48,16 @@ var yaw := PI / 4
 
 
 func max_health() -> int:
-	return 100 + training.bonus(2)
+	return 100 + training.bonus(2) + book.totals[2]
 
 
 func max_stamina() -> int:
-	return 100 + training.bonus(3) + (40 if style == 3 else 0)
+	return 100 + training.bonus(3) + book.totals[3] + (40 if style == 3 else 0)
 
 
 func power() -> int:
 	var item := inventory.held()
-	var base := Inventory.Crystals.attack(training.bonus(0) + item.damage + [0, 7, 18][item.rank],item)
+	var base := Inventory.Crystals.attack(training.bonus(0) + book.totals[0] + item.damage + [0, 7, 18][item.rank],item)
 	return roundi(base * 1.2) if style == 1 else base
 
 
@@ -73,26 +75,98 @@ func wearing(slot_index: int) -> bool:
 	return armored if slot_index==1 else changes.has("armor/"+ARMOR[slot_index][0])
 
 
-func tailor(slot_index: int) -> String:
+func discover(id: int, announce := true) -> void:
+	if not Patterns.valid_id(id) or book.learned.has(id):
+		return
+	book.learned[id] = true
+	if not announce:
+		return
+	if id>=Patterns.FIRST:
+		book.notices.append("Armor pattern    "+Patterns.title(id))
+	elif id>=Patterns.CRYSTAL:
+		book.notices.append("Enhance    "+Inventory.Crystals.item(id-Patterns.CRYSTAL))
+	elif id in Patterns.BASIC:
+		book.notices.append("Armor pattern    "+ARMOR[Patterns.slot_of(id)][1])
+	else:
+		book.notices.append("Recipe    "+RECIPES[id][0])
+
+
+func find_recipes(source: String) -> void:
+	# Stable drops survive interrupted saves. Within a rolled tier, prefer
+	# unread plans. Completing a tier never increases rarer tiers' odds.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (source+"/patterns-v1").hash()
+	var grade := Inventory.Market.draw(8,rng)
+	var first := rng.randi_range(0,39)
+	for i in 40:
+		var id := Patterns.FIRST+((first+i)%40)*8+grade
+		if not book.learned.has(id):
+			discover(id)
+			break
+	var options: Array = Patterns.WORKSHOP[Inventory.Market.draw(8,rng)]
+	var start := rng.randi_range(0,options.size()-1)
+	for i in options.size():
+		var id: int = options[(start+i)%options.size()]
+		if not book.learned.has(id):
+			discover(id)
+			return
+	discover(7+Inventory.Market.draw(Inventory.Catalog.LIST.size(),rng))
+
+
+func equipped_name(index: int) -> String:
+	if book.fitted.has(str(index)):
+		return Patterns.title(book.fitted[str(index)][0])
+	if index==1 and reinforced:
+		return "Reinforced vest"
+	return ARMOR[index][1] if wearing(index) else "Empty"
+
+
+func equipped_stats(index: int) -> Array:
+	if book.fitted.has(str(index)):
+		var roll: Array = book.fitted[str(index)]
+		return Patterns.stats(roll[0],roll[1])
+	return [0,ARMOR[index][3]+(9 if index==1 and reinforced else 0) if wearing(index) else 0,0,0,0]
+
+
+func tailor(slot_index: int, id := -1, replace := false) -> String:
 	if slot_index < 0 or slot_index >= ARMOR.size():
 		return "Choose an armor slot."
-	if slot_index == 1:
-		return craft(0)
-	var piece: Array = ARMOR[slot_index]
-	if wearing(slot_index):
+	if id == -1:
+		id = Patterns.BASIC[slot_index]
+	if not book.learned.has(id) or Patterns.slot_of(id)!=slot_index:
+		return "Find a pattern first."
+	if wearing(slot_index) and not replace:
 		return "Already equipped."
-	if not pay(piece[2]):
+	var cost: Dictionary = Patterns.cost(id) if id>=Patterns.FIRST else ARMOR[slot_index][2]
+	if not pay(cost):
 		return "Gather the missing materials first."
-	changes["armor/"+piece[0]] = true
-	return piece[1]+" equipped."
+	var hp := max_health()
+	var energy := max_stamina()
+	if slot_index==1:
+		armored = true
+		reinforced = false
+	else:
+		changes["armor/"+ARMOR[slot_index][0]] = true
+	if id>=Patterns.FIRST:
+		book.equip(id,RandomNumberGenerator.new())
+	else:
+		book.fitted.erase(str(slot_index))
+		book.recount()
+	health = maxi(1,health+max_health()-hp)
+	stamina = maxf(0,stamina+max_stamina()-energy)
+	return equipped_name(slot_index)+" equipped."
 
 
 func armor_defense() -> int:
-	var total := 9 if reinforced else 0
+	var total: int = book.totals[1]+(9 if reinforced else 0)
 	for i in ARMOR.size():
-		if wearing(i):
+		if wearing(i) and not book.fitted.has(str(i)):
 			total += ARMOR[i][3]
 	return total
+
+
+func pace() -> float:
+	return 1.0+book.totals[4]/100.0
 
 
 func defense() -> int:
@@ -213,6 +287,10 @@ func barter(index: int) -> String:
 func craft(index: int) -> String:
 	if index < 0 or index >= RECIPES.size():
 		return "Choose a recipe."
+	if not book.learned.has(index):
+		return "Find the recipe first."
+	if index == 0 and book.fitted.has("1"):
+		return "Open Armor to replace your current coat."
 	if index == 0 and armored:
 		return "Vest equipped. Reinforce it at a shop."
 	if index in [4,5]:
@@ -285,7 +363,7 @@ func trade(site: String, choice: int, danger := 1) -> String:
 				0:
 					changes[site + "/hunt"] = true
 					changes[site + "/hunt_danger"] = danger
-					return "Follow the west road past the ridge into the woods."
+					return "Follow the west road past Flint into the woods."
 				1: return "Hunt the wolf in the woods 132 m west of the shrine."
 				2:
 					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, bounty_xp(site,danger))
@@ -310,6 +388,8 @@ func trade(site: String, choice: int, danger := 1) -> String:
 			inventory.held().rank += 1
 			return gear() + " equipped."
 		4:
+			if book.fitted.has("1"):
+				return "Only a shell vest can be reinforced."
 			if reinforced or not armored:
 				return "Already reinforced." if reinforced else "Craft a shell vest first."
 			if not pay({"Coins": 20, "Fangs": 2}):
@@ -330,6 +410,9 @@ func restart_life() -> void:
 	style = 0
 	armored = false
 	reinforced = false
+	book.fitted.clear()
+	book.notices.clear()
+	book.recount()
 	health = max_health()
 	stamina = max_stamina()
 	hour = 9.0
@@ -353,6 +436,8 @@ func reward(id: String, items: Dictionary, amount: int, drop := {}) -> String:
 	if not inventory.exchange({}, items, drop):
 		return "Bag full. Store items at a bank."
 	changes[id] = true
+	if amount>0 or id.ends_with("/cache"):
+		find_recipes(id)
 	return experience(items, amount, drop)
 
 
@@ -407,7 +492,7 @@ func _read(number: int) -> Dictionary:
 			continue
 		if not Inventory._integer(data.revision,1,9007199254740991):
 			continue
-		if not data.changes is Dictionary or not data.get("reinforced", false) is bool:
+		if not data.changes is Dictionary or not data.armored is bool or not data.get("reinforced", false) is bool:
 			continue
 		if not Waypoints.valid(data.changes.get(Waypoints.KEY,{})):
 			continue
@@ -423,6 +508,19 @@ func _read(number: int) -> Dictionary:
 			if data.version < 7:
 				data.health += 10
 				data.stamina += 5
+		var patterns := Patterns.new()
+		if data.version >= 9:
+			if not patterns.restore(data.get("patterns")):
+				continue
+			var valid := true
+			for key in patterns.fitted:
+				if key=="1":
+					valid = valid and data.armored and not data.get("reinforced",false)
+				else:
+					valid = valid and data.changes.has("armor/"+ARMOR[int(key)][0])
+			if not valid:
+				continue
+		data.patterns = patterns
 		var progress := Training.new()
 		if data.version >= 5 and not progress.restore(data.get("training"),int(data.level),data.version < 7):
 			continue
@@ -496,6 +594,18 @@ func open(directory: String, number: int, overwrite := false) -> bool:
 	reinforced = data.get("reinforced", false)
 	style = int(data.get("style", 0))
 	changes = data.changes
+	book = data.patterns
+	if data.version < 9:
+		# Honor patterns already fitted or promised by an accepted commission.
+		armored = data.armored
+		for i in ARMOR.size():
+			if wearing(i):
+				discover(Patterns.BASIC[i],false)
+		for key: String in changes:
+			if key.ends_with("/errand-2") and not changes.has(key+"/index"):
+				discover(6,false)
+			if key.ends_with("/index") and changes.has(key.trim_suffix("/index")) and Inventory._integer(changes[key],0,Inventory.Catalog.LIST.size()-1):
+				discover(7+int(changes[key]),false)
 	old_chart = data.version < 8
 	chart.restore(data.get("map", {}))
 	level = int(data.level)
@@ -523,6 +633,7 @@ func save() -> bool:
 func _write_snapshot() -> bool:
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
+		"patterns": {"known":book.learned.keys(),"gear":book.fitted},
 		"story": story.snapshot(),
 		"training": training.snapshot(),
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],

@@ -28,6 +28,8 @@ func _run() -> void:
 	_return_visit()
 	_contracts()
 	_paths()
+	_new_paths()
+	_patterns()
 	_surfaces()
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
@@ -282,6 +284,118 @@ func _paths() -> void:
 				check(pass_data.obstructed(center),"Straight shortcut through outcrop")
 			chunk.passes = null
 	chunk.free()
+
+
+func _new_paths() -> void:
+	var chunk := Chunk.new()
+	var min_radius := INF
+	var max_radius := 0.0
+	var total := 0
+	for i in 32:
+		var seed_text := "road%d" % i
+		var area := Vector2i(i-12,0)
+		var tiles := {}
+		chunk.passes = Chunk.Passes.new(seed_text,Vector2.ZERO,true,area)
+		for vertical in [false,true]:
+			var previous := 0.0
+			for t in range(-800,801):
+				var a := t*0.5
+				var bend := chunk.road(a,vertical)
+				var p := Vector2(bend,a) if vertical else Vector2(a,bend)
+				var base := ((p+Vector2.ONE*400)/32).floor()*32-Vector2.ONE*400
+				if not tiles.has(base):
+					tiles[base] = Chunk.Passes.new(seed_text,base,true,area)
+					for r in tiles[base].radii:
+						min_radius = minf(r,min_radius)
+						max_radius = maxf(r,max_radius)
+						total += 1
+				chunk.passes = tiles[base]
+				check(not chunk.passes.obstructed(p,1.0) and not chunk.water(p),"Impassable bend "+str(p))
+				check(absf(previous-bend)<1.5,"New road jumped")
+				if t%100==0:
+					check(absf(bend)<0.001,"New trail misses post")
+				previous = bend
+	check(min_radius<2.5 and max_radius>20 and total>100,"Outcrops lack variation")
+	var a := Vector2i(1,0)
+	var b := Vector2i(2,0)
+	var walls := {a:{"traversal":{"policy":"mountain-passes-v1","obstacles":["north","east","south"]}},
+		b:{"traversal":{"policy":"mountain-passes-v1","obstacles":["west"]}}}
+	check(Chunk.Passes.exits(a,walls)=="W" and Chunk.Passes.sealed(b,a,walls),"West-only approach")
+	var regions := Chunk.Terrain.Regions.new()
+	var samples := 0
+	for x in range(1450,1751):
+		var at := Vector2i(x,400)
+		var block := Chunk.Passes.Discovery.coordinate(Vector3.ZERO,at)
+		var left := Chunk.Passes.Discovery.region(Vector3.LEFT,at)
+		var right := Chunk.Passes.Discovery.region(Vector3.RIGHT,at)
+		if left==right:
+			continue
+		var start := Vector2i((Vector2(at)/32).floor())*32
+		var base := Vector2(start-block*800-Vector2i(400,400))
+		regions.prepare(start,walls[block],walls)
+		var ridge := Chunk.Passes.new("test",base,true,block)
+		ridge.borders(base,block,regions,walls)
+		check(ridge.obstructed(base+Vector2(at-start)),"Missing visible Voronoi wall")
+		samples += 1
+	check(samples==2,"Wrong edge tested")
+	walls[b].traversal.policy = "open-ground-v1"
+	check(not Chunk.Passes.sealed(a,b,walls),"Closed old trail")
+	chunk.free()
+	if not failed:
+		print("PASS: 32 winding layouts, quest landings, varied peaks, west-only pass and shared wall")
+
+
+func _patterns() -> void:
+	var book := Journey.Patterns
+	var data := Journey.new()
+	data.open("user://test-expeditions/patterns",1,true)
+	check(data.book.learned.is_empty() and data.book.fields().is_empty(),"Starting recipes")
+	data.inventory.exchange({},{"Herbs":1,"Flax":1})
+	data.craft(1)
+	check(data.bag.Herbs==1 and data.bag.Flax==1 and not data.bag.get("Bandage"),"Crafted before discovery")
+	var blade := Inventory.new(true)
+	blade.held().grade = 2
+	blade.exchange({},Inventory.Crystals.COST[0])
+	Inventory.Crystals.change(blade,0)
+	check(not blade.held().has("sockets") and blade.totals().Iron==1,"Crafted unknown crystal")
+	data.collect("test/cache",{"Coins":1})
+	var n := data.book.learned.size()
+	data.collect("test/cache",{"Coins":1})
+	check(n==2 and data.book.learned.size()==n,"Chest reward repeated")
+	var names := {}
+	var costs := {}
+	for id in range(book.FIRST,book.END):
+		var slot := book.slot_of(id)
+		var cost := book.cost(id)
+		var title := book.title(id)
+		check(not names.has(title) and not costs.has(str(cost)),"Repeated armor "+title)
+		names[title] = true
+		costs[str(cost)] = true
+		var low := book.stats(id,0)
+		var high := book.stats(id,7)
+		check(low.count(0)==5-book.COUNT[id%8],"Wrong number of bonuses")
+		for stat in 5:
+			check(high[stat]==low[stat]*2,"Invalid quality scaling")
+			if id%8==7:
+				check(low[stat]>=20,"Weak Eternal armor")
+		check(data.inventory.exchange({},cost),"Unobtainable ingredient "+title)
+		if not data.book.learned.has(id):
+			var before := data.bag
+			data.tailor(slot,id,true)
+			check(before==data.bag,"Paid for unknown pattern")
+		data.discover(id,false)
+		data.tailor(slot,id,true)
+		check(data.equipped_name(slot)==title,"Did not equip "+title)
+		check(data.book.fitted[str(slot)][0]==id,"Lost pattern")
+	check(data.max_health()>=500 and data.max_stamina()>=400 and data.power()>=108 and data.defense()>=100 and data.pace()>=2,"Inactive gear stats")
+	check(data.health==data.max_health() and data.stamina==data.max_stamina(),"Gear resource limits")
+	var restored := Journey.new()
+	check(data.save() and restored.open(data.folder,1) and restored.book.totals==data.book.totals and restored.book.fitted==data.book.fitted,"Gear rerolled on reload")
+	check(not Journey.Patterns.new().restore({"known":[400],"gear":{"0":[400,8]}}),"Invalid quality accepted")
+	restored.restart_life()
+	check(restored.book.fitted.is_empty() and restored.max_health()==100 and restored.defense()==0 and restored.book.learned==data.book.learned,"Death changed knowledge or kept armor")
+	if not failed:
+		print("PASS: 320 distinct armor crafts, recipe locks, five bonuses, save, death and invalid quality")
 
 
 func _surfaces() -> void:

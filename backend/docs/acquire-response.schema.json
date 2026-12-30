@@ -174,13 +174,23 @@
           "enemies": { "type": "array", "minItems": 39 }
         } },
         "else": { "properties": { "terrain": { "type": "object", "properties": { "biome": false } } } }
+      }, {
+        "if": { "properties": { "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v2" } } } } },
+        "then": { "properties": {
+          "contentVersion": { "const": "frontier-v6" },
+          "traversal": { "type": "object", "properties": { "policy": { "const": "mountain-passes-v1" } } }
+        } },
+        "else": { "properties": {
+          "difficulty": { "type": "object", "properties": { "level": { "type": "integer", "maximum": 1000000 } } },
+          "traversal": { "const": { "policy": "open-ground-v1", "obstacles": [] } }
+        } }
       }],
       "oneOf": [
         {
           "required": ["features"],
           "properties": {
             "contentVersion": { "enum": ["frontier-v4", "frontier-v5", "frontier-v6"] },
-            "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v1" } } },
+            "difficulty": { "type": "object", "properties": { "policy": { "enum": ["discoverer-v1", "discoverer-v2"] } } },
             "enemies": { "type": "array", "minItems": 7, "maxItems": 71, "uniqueItems": true, "items": { "type": "string" } },
             "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
           },
@@ -288,10 +298,10 @@
           ],
           "properties": {
             "level": {
-              "type": "integer", "minimum": 0, "maximum": 1000000
+              "type": "integer", "minimum": 0, "maximum": 1500000
             },
             "policy": {
-              "enum": ["fixed-prototype", "discoverer-v1"]
+              "enum": ["fixed-prototype", "discoverer-v1", "discoverer-v2"]
             }
           }
         },
@@ -396,11 +406,12 @@
           ],
           "properties": {
             "policy": {
-              "const": "open-ground-v1"
+              "enum": ["open-ground-v1", "mountain-passes-v1"]
             },
             "obstacles": {
               "type": "array",
-              "maxItems": 0
+              "maxItems": 3, "uniqueItems": true,
+              "items": { "enum": ["north", "east", "south", "west"] }
             }
           }
         },

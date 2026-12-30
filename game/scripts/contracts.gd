@@ -136,6 +136,7 @@ static func advance(data, site: String, id: String, job: int, index: int, danger
 		return ""
 	if not data.changes.has(id):
 		data.changes[id] = danger
+		data.discover(7+index)
 	else:
 		var task := next(data,site,id,job,index)
 		if task.is_empty():

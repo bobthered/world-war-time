@@ -87,8 +87,14 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
-	passes = Passes.new(sector_seed,base)
-	ground.set_shader_parameter("detours",passes.shifts)
+	passes = Passes.new(sector_seed,base,Passes.modern(recipe),area)
+	if passes.curves.is_empty():
+		ground.set_shader_parameter("detours",passes.shifts)
+	else:
+		ground.set_shader_parameter("winding",true)
+		ground.set_shader_parameter("curves",passes.curves)
+	# A border can lie in a third storage tile, including an older one.
+	passes.borders(base,area,field.regions,nearby)
 	if frontier:
 		houses.clear()
 		for item in recipe.features:
@@ -187,7 +193,7 @@ func _solid(model: Node3D, footprint: Vector2, offset := Vector3.ZERO) -> void:
 	if footprint.y == 0:
 		var cylinder := CylinderShape3D.new()
 		cylinder.radius = footprint.x
-		cylinder.height = 2.5
+		cylinder.height = 2.5 if footprint.x<=Passes.STONE else maxf(2.5,footprint.x*1.6)
 		shape.shape = cylinder
 	else:
 		var box := BoxShape3D.new()
@@ -613,17 +619,77 @@ static func _wet(p: Vector2, half_width := 3.2, radius := 1.12) -> bool:
 	return absf(p.x - brook) < half_width or pool.length() < radius or pools.length() < radius
 
 
+# A dark scree skirt, broken faces and offset summit. Reuse a handful of
+# silhouettes per habitat so a full ridgeline needs no per-frame mesh work.
+static var peaks := {}
+
+
+static func peak(family: String, variant: int) -> ArrayMesh:
+	var key := family+str(variant)
+	if peaks.has(key):
+		return peaks[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key.hash()
+	var stone := Color({"desert":"bb8562","ice":"70a9c5","lava":"66465e","marsh":"587578",
+		"forest":"5c7281","ruins":"8a7785"}.get(family,"777395"))
+	var cap := Color("e0f4ff") if family=="ice" else stone.lightened(0.24)
+	var summit := Vector3(rng.randf_range(-0.25,0.25),1.3+0.16*variant,rng.randf_range(-0.18,0.18))
+	var rings: Array[PackedVector3Array] = []
+	var sides := 12
+	for layer in 5:
+		var ring := PackedVector3Array()
+		for j in sides:
+			var h: float = [-0.18,0.12,0.43,0.79,1.0][layer]
+			if layer in [1,2,3]:
+				h += rng.randf_range(-0.095,0.095)
+			var r: float = [1.04,0.96,0.66,0.3,0][layer]
+			var axis := Vector3.RIGHT.rotated(Vector3.UP,TAU*j/sides+0.06*layer)
+			ring.append(summit*h+axis*r*rng.randf_range(0.79 if j%2 else 0.95,1.04))
+		rings.append(ring)
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for layer in 4:
+		for j in sides:
+			var next := (j+1)%sides
+			var a := rings[layer][j]
+			var b := rings[layer][next]
+			var c := rings[layer+1][j]
+			var d := rings[layer+1][next]
+			var light := 0.70+0.23*cos(TAU*j/sides+0.5)+0.055*layer
+			if layer==0:
+				light *= 0.64
+			var tint := cap if layer==3 else stone
+			for k in (1 if layer==3 else 2):
+				points.append_array(PackedVector3Array([a,b,c] if k==0 else [c,b,d]))
+				var shade := (tint*(light+rng.randf_range(-0.12,0.12))).srgb_to_linear()
+				colors.append_array(PackedColorArray([shade,shade,shade]))
+	peaks[key] = Terrain.build_mesh(points,colors)
+	return peaks[key]
+
+
 func _outcrops() -> void:
-	for center in passes.ridges:
+	for i in passes.ridges.size():
+		var center := passes.ridges[i]
+		var radius := passes.radii[i]
 		if not _owns(center):
 			continue
 		var p := center-base
 		var family := field.regions.habitat(p)
 		var variation := posmod(hash(Vector2i(center*100)),100)*0.01
-		var rock := _prop(ROCK,p,2.24+variation*0.4,TAU*variation)
+		if radius>=5.0:
+			var summit := MeshInstance3D.new()
+			summit.mesh = peak(family,int(variation*4))
+			summit.material_override = paint
+			summit.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+			summit.scale = Vector3.ONE*radius
+			summit.rotation.y = variation*TAU
+			add_child(summit)
+			_solid(summit,Vector2(radius,0))
+			continue
+		var rock := _prop(ROCK,p,(2.24+variation*0.4)*radius/Passes.STONE,TAU*variation)
 		rock.scale.y *= 0.75+variation*0.8
-		_solid(rock,Vector2(Passes.STONE,0))
-		if variation<0.55:
+		_solid(rock,Vector2(radius,0))
+		if variation<0.55 and radius<3:
 			var crest: PackedScene = FEATURES.get(family,CYPRESS if family=="marsh" else (FIR if family=="forest" else CRYSTAL))
 			_prop(crest,p,0.6+variation,variation*TAU).position.y += 1.4
 
@@ -634,7 +700,9 @@ func road(axis: float, vertical: bool) -> float:
 
 
 func _path(p: Vector2) -> float:
-	return minf(absf(p.x-road(p.y,true))/Passes.width(p.y),absf(p.y-road(p.x,false))/Passes.width(p.x))
+	if not passes:
+		return _original_path(p)
+	return minf(absf(p.x-road(p.y,true))/passes.scale_at(p.y,true),absf(p.y-road(p.x,false))/passes.scale_at(p.x,false))
 
 
 func _original_path(p: Vector2) -> float:
@@ -667,7 +735,7 @@ func _scatter_props() -> void:
 		for j in 4:
 			var p := Vector2(i * 8 + rng.randf_range(1, 7), j * 8 + rng.randf_range(1, 7))
 			var offset := base + p
-			if _original_path(offset) < 3.4 or offset.length() < 8:
+			if (passes.curves.is_empty() and _original_path(offset) < 3.4) or offset.length() < 8:
 				continue
 			var biome := field.at(p.x, p.y, not modern)
 			var habitat := field.regions.habitat(p)

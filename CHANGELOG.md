@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Set new sectors to 150% of the discovering player's level rounded up, with danger 1 at the origin. Preserved older sectors and added connected mountain passes, winding roads, variable outcrops and current-sector exits on the map.
+- Added 320 armor patterns across five slots, material colors, rolled stat combinations and recipe discovery from chests, kills and quests. Learned recipes persist per save and worn gear is lost on death.
 - The [game interface](game/docs/hud-1080p.png) now renders at display resolution over the pixel-art world, including menus, the map, signs, NPC names and health bars. Updated the browser playtest and its touch checks for high-density displays.
 - Slowed leveling and limited XP to defeats and completed quests. A Danger 1 basic enemy pays 5 XP and a simple quest pays 250 XP. Archived the old server world and verified the new world has no generated sectors. New game uses the current world while Continue retains older cached adventures.
 - Restyled [Lantern Vale](game/docs/vale.png) as a colorful isometric pixel-art adventure. The compact 3D traveler has interchangeable gear and simpler [movement and combat poses](game/docs/motion.gif). Updated the character creation skill, villagers, wolf, beetle, scenery and camera to match.

@@ -9,7 +9,7 @@ import { inspect } from './diagnostics.js';
 import { IntegrityError } from './integrity.js';
 import { checkRecipe } from './contract.js';
 import { assets, catalog, assetReference, markerAsset, markerBytes, frontierAssets } from './assets.js';
-import { createSite, frontierFeatures, frontierLayout, hasTown, sectorBiome, sectorMix } from './generator.js';
+import { closedSides, createSite, frontierFeatures, frontierLayout, hasTown, sectorBiome, sectorMix } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
 	const recipes = new Map<string, Recipe>();
@@ -52,9 +52,38 @@ export function assertSeams(recipes: Recipe[]) {
 }
 
 describe('missing-coordinate acquisition', () => {
+	it('raises new danger by half, rounding up once, and fixes the origin at one', async () => {
+		const store = memoryStore();
+		const ring = await acquire(store, neighborhood({x: 0, y: 0}), 1);
+		expect(ring.map(r => r.difficulty.level)).toEqual([2,2,2,2,1,2,2,2,2]);
+		const [next, same] = await acquire(store, [{x: -2, y: 0}, {x: -1, y: 0}], 6);
+		expect([next.difficulty.level, same.difficulty.level]).toEqual([9,2]);
+		const [last] = await acquire(store, [{x: -3, y: 0}], 1_000_000);
+		expect(last.difficulty.level).toBe(1_500_000);
+		last.traversal.obstacles = last.traversal.obstacles.length ? [] : ['south'];
+		expect(() => checkRecipe(last,last.worldId,last.coordinate)).toThrow(IntegrityError);
+	});
+	it('agrees on both sides of every pass and always has a shorter way home', () => {
+		const directions = [[0,1],[1,0],[0,-1],[-1,0]];
+		const names = ['north','east','south','west'];
+		const counts = new Set<number>();
+		for (let x = -30; x <= 30; x++) for (let y = -30; y <= 30; y++) {
+			const walls = closedSides('example', {x,y});
+			counts.add(walls.length);
+			let home = !x && !y;
+			directions.forEach(([dx,dy],i) => {
+				const other = closedSides('example', {x: x+dx, y: y+dy});
+				const open = !walls.includes(names[i]);
+				expect(open).toBe(!other.includes(names[(i+2)%4]));
+				if (open && x*dx + y*dy < 0) home = true;
+			});
+			expect(home).toBe(true);
+		}
+		expect(counts).toEqual(new Set([0,1,2,3]));
+	});
 	it('averages known mixes, varies in both directions and keeps the center normalized', async () => {
 		const [a, b] = await acquire(memoryStore(), [{ x: -1, y: -1 }, { x: 0, y: 0 }], 0);
-		expect(a.difficulty.level).toBe(0);
+		expect(a.difficulty.level).toBe(2);
 		expect(a.terrain.biome).toBeDefined();
 		a.terrain.mix = { meadow: 1, forest: 0, heath: 0, fen: 0 };
 		b.terrain.mix = { meadow: 0, forest: 0, heath: 0, fen: 1 };
@@ -69,6 +98,8 @@ describe('missing-coordinate acquisition', () => {
 		const store = memoryStore();
 		const [old, far] = await acquire(store, [{ x: -1, y: -1 }, { x: 2, y: 2 }], 23);
 		old.contentVersion = 'frontier-v1';
+		old.difficulty.policy = 'discoverer-v1';
+		old.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		old.npcs = ['mira'];
 		old.quests = ['wolf-bounty'];
 		old.enemies = ['ember', 'fang'];
@@ -92,7 +123,7 @@ describe('missing-coordinate acquisition', () => {
 	it('locks first discovery including neighbors and retains legacy recipes', async () => {
 		const store = memoryStore();
 		const [old] = await acquire(store, [{ x: 0, y: 0 }]);
-		const legacy = { ...old, contentVersion: 'prototype-v1' as const,
+		const legacy = { ...old, traversal: { policy: 'open-ground-v1' as const, obstacles: [] }, contentVersion: 'prototype-v1' as const,
 			difficulty: { level: 1, policy: 'fixed-prototype' as const }, npcs: [], enemies: [], quests: [] };
 		delete legacy.features;
 		delete legacy.terrain.mix;
@@ -110,7 +141,7 @@ describe('missing-coordinate acquisition', () => {
 		const result = await acquire(store, points, 34);
 		expect(result[4]).toEqual(legacy);
 		for (const r of result.filter((r) => r.id !== old.id)) {
-			expect(r.difficulty).toEqual({ level: 34, policy: 'discoverer-v1' });
+			expect(r.difficulty).toEqual({ level: 51, policy: 'discoverer-v2' });
 			expect(r.features?.some((f) => f.kind === 'arch')).toBe(false);
 		}
 		expect(await acquire(store, points, 100_000)).toEqual(result);
@@ -160,6 +191,8 @@ describe('missing-coordinate acquisition', () => {
 		const [a] = await acquire(memoryStore(), [{x: 2,y: -3}]);
 		Object.assign(a, frontierLayout(1,false,true,true));
 		a.contentVersion = 'frontier-v5';
+		a.difficulty.policy = 'discoverer-v1';
+		a.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		delete a.terrain.biome;
 		a.terrain.mix = {meadow:1, forest:0, heath:0, fen:0};
 		a.terrain.regions = {meadow:.1,forest:.2,marsh:0,lava:.7,ice:0,desert:0,rocky:0,ruins:0};
@@ -175,6 +208,8 @@ describe('missing-coordinate acquisition', () => {
 		const old = structuredClone(recipe);
 		expect(old.quests.pop()).toBe('lamp-wick');
 		old.contentVersion = 'frontier-v4';
+		old.difficulty.policy = 'discoverer-v1';
+		old.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		delete old.terrain.biome;
 		delete old.terrain.regions;
 		old.enemies = old.enemies.slice(0,7);

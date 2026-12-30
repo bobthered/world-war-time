@@ -81,10 +81,18 @@ func add_ground_shadow(floor_y: float) -> ShaderMaterial:
 	return ink
 
 
+var finishes := {}
+
+
 func armor(data) -> void:
 	for i in gear.size():
 		var worn: bool = data.wearing(i)
+		if not finishes.has(i):
+			finishes[i] = gear[i][0].material_override.duplicate()
+		var roll: Array = data.book.fitted.get(str(i),[])
+		finishes[i].set_shader_parameter("armor_dye",Vector3.ZERO if not roll else data.Patterns.dye(roll[0]))
 		for item in gear[i]:
+			item.material_override = finishes[i]
 			item.visible = worn
 		for item in clothes[i]:
 			item.visible = not worn

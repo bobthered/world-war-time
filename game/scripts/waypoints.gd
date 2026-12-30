@@ -60,7 +60,7 @@ static func valid(links: Variant) -> bool:
 		if not entry is Dictionary or not entry.get("town") is bool:
 			return false
 		var level: Variant = entry.get("danger")
-		if not (level is int or level is float) or level<0 or level>Discovery.MAX_LEVEL or level!=int(level):
+		if not (level is int or level is float) or level<0 or level>Discovery.MAX_DANGER or level!=int(level):
 			return false
 	return true
 

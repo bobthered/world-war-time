@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { sectorValue, habitats, BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
+import { COORDINATE_LIMIT, sectorValue, habitats, BIOMES, INFLUENCE_RADIUS, QUADRANT_METERS, SITE_SPACING, coordinateKey, sampleTerrain,
 	type Coordinate, type Feature, type Mix, type Recipe, type Site } from '../world.js';
 import definitions from '../../../content/biomes-1.json';
 import bestiary from '../../../content/bestiary-1.json';
@@ -89,6 +89,51 @@ export function frontierLayout(plan: number, rare: boolean, town: boolean, regio
 	};
 }
 
+const sides = [['north', 0, 1], ['east', 1, 0], ['south', 0, -1], ['west', -1, 0]] as const;
+
+// Shared edges are independent of acquisition order, even for concurrent inserts.
+function routeHash(key: string) {
+	let h = 2166136261;
+	for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+	h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+	return (h ^ (h >>> 16)) >>> 0;
+}
+
+// Each non-origin sector keeps an edge that strictly reduces Manhattan distance.
+function parent(world: string, p: Coordinate) {
+	const horizontal = !p.y || (p.x && routeHash(world + ':' + coordinateKey(p)) % 2);
+	return { x: p.x - (horizontal ? Math.sign(p.x) : 0), y: p.y - (horizontal ? 0 : Math.sign(p.y)) };
+}
+
+// Mirror Godot's jittered Voronoi sites. Never wall off a road post up to
+// 300 m out from either shrine, including room for interaction and the ridge.
+function siteOffset(p: Coordinate) {
+	const mod = 2147483647;
+	let n = ((p.x * 73856093 + p.y * 19349663 + 137) % mod + mod) % mod;
+	n = ((n ^ (n >> 13)) * 48271) % mod;
+	return { x: n % 273 - 136, y: Math.floor(n / 273) % 273 - 136 };
+}
+
+export function closedSides(world: string, a: Coordinate) {
+	const closed: string[] = [];
+	for (const [side, dx, dy] of sides) {
+		const b = { x: a.x + dx, y: a.y + dy };
+		if (Math.max(Math.abs(b.x), Math.abs(b.y)) > COORDINATE_LIMIT) {
+			closed.push(side);
+			continue;
+		}
+		if (coordinateKey(parent(world, a)) === coordinateKey(b) ||
+			coordinateKey(parent(world, b)) === coordinateKey(a)) continue;
+		const edge = [coordinateKey(a), coordinateKey(b)].sort().join('/');
+		if (routeHash(world + ':' + edge) % 100 < 19) continue;
+		const u = siteOffset(a), v = siteOffset(b);
+		if (Math.hypot(u.x - dx * 320, u.y - dy * 320) >= Math.hypot(v.x + dx * 480, v.y + dy * 480) ||
+			Math.hypot(v.x + dx * 320, v.y + dy * 320) >= Math.hypot(u.x - dx * 480, u.y - dy * 480)) continue;
+		closed.push(side);
+	}
+	return closed;
+}
+
 export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = []): Recipe {
 	const id = `${worldId}:${coordinateKey(point)}`;
 	const biome = sectorBiome(point, known);
@@ -98,11 +143,13 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
 		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
-		createdAt: new Date().toISOString(), difficulty: { level, policy: 'discoverer-v1' },
+		createdAt: new Date().toISOString(), difficulty: {
+			level: point.x || point.y ? Math.ceil(Math.max(1, level) * 1.5) : 1, policy: 'discoverer-v2'
+		},
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome,
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
-		traversal: { policy: 'open-ground-v1', obstacles: [] },
+		traversal: { policy: 'mountain-passes-v1', obstacles: closedSides(worldId, point) },
 		...frontierLayout(plan, rare, hasTown(point), true, biome)
 	};
 }

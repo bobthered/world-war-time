@@ -121,7 +121,7 @@ func _run() -> void:
 	var layout := _layout(first)
 	var expected := ["prototype-landmark", "biomes", "bank", "enemies","regions"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != 1 or recipe.contentVersion != "frontier-v6":
+		if recipe.difficulty.level != (1 if recipe.coordinate.x == 0 and recipe.coordinate.y == 0 else 2) or recipe.contentVersion != "frontier-v6":
 			return _fail("Unexpected initial difficulty or content")
 		if recipe.terrain.has("mix") or recipe.terrain.has("regions"):
 			return _fail("Multiple sources of habitat")
@@ -141,9 +141,9 @@ func _run() -> void:
 		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
 	for point in EAST_STRIP:
-		if recipes[point].difficulty.level != 13:
+		if recipes[point].difficulty.level != 20:
 			return _fail("New neighbors must use the discovering player's level")
-	print("PASS: first nine stay level 1, new strip is level 13")
+	print("PASS: origin 1, neighbors 2, new strip 20")
 	var east: Dictionary = await api.get_world_stats()
 	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
 			or requests.size() != 2 or requests[1] != EAST_STRIP or game.chunks.size() != 25:
@@ -179,16 +179,18 @@ func _run() -> void:
 	if not await _walk(true) or offline.calls != 0:
 		return _fail("Cached crossing should require no network calls")
 	if not await _open(offline, Vector2i(2000, 394)):
-		return _fail("Failed to open level 13 sector offline")
+		return _fail("Failed to open level 20 sector offline")
 	var high := false
 	for enemy in get_nodes_in_group("enemies"):
 		if game.is_ancestor_of(enemy) and enemy.habitat != "" and enemy.habitat == game.habitat_at(enemy.global_position):
-			high = enemy.level == 13 and enemy.max_hp > 160 and enemy.attack >= 84
+			high = enemy.level == 20 and enemy.max_hp > 160 and enemy.attack >= 84
 			if high:
 				break
 	if not high or game.journey.level != 1:
 		return _fail("Offline visitor rescaled a high-level encounter")
 	var old := recipes[Vector2i.ZERO].duplicate(true) as Dictionary
+	old.difficulty.policy = "discoverer-v1"
+	old.traversal = {"policy":"open-ground-v1","obstacles":[]}
 	old.difficulty.level = 100000.0
 	if not Cache._content_valid(old):
 		return _fail("Rejected high-level sector")
@@ -199,7 +201,7 @@ func _run() -> void:
 	old.features[0].x = 400.0
 	if Cache._content_valid(old):
 		return _fail("Unsupported house placement accepted")
-	print("PASS: offline level 1 visitor faces the original level 13 wildlife")
+	print("PASS: offline level 1 visitor faces the original level 20 wildlife")
 	if not await _open(offline, Vector2i(2399, 400)) or await _walk(true) or not game.blocked:
 		return _fail("Missing terrain should stop the player")
 	if not game.player.controls_enabled or game.sector != Vector2i(2, 0):

@@ -51,7 +51,7 @@ static func action(weapon: Dictionary, bag: Dictionary, index: int) -> String:
 	return "Fit" if bag.get(item(index),0)>0 else "Craft & fit"
 
 
-static func change(inventory, index: int) -> String:
+static func change(inventory, index: int, learned := false) -> String:
 	if index<0 or index>=TYPES.size():
 		return "Choose a crystal."
 	var weapon: Dictionary = inventory.held()
@@ -68,6 +68,8 @@ static func change(inventory, index: int) -> String:
 		return crystal+" returned to the bag."
 	if slots.size()>=capacity(weapon):
 		return "All sockets filled. Remove a crystal first."
+	if not learned and inventory.totals().get(crystal,0)==0:
+		return "Find the crystal recipe first."
 	var cost: Dictionary = {crystal:1} if inventory.totals().get(crystal,0)>0 else COST[index]
 	if not inventory.exchange(cost):
 		return "Gather the missing materials first."

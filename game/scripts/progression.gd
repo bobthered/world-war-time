@@ -1,5 +1,6 @@
 extends RefCounted
 ## All rewards use the encounter's fixed danger, never the player's current level.
+const MAX_DANGER := preload("res://scripts/quadrant_discovery.gd").MAX_DANGER
 const MAX_LEVEL := preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL
 const FIRST_LEVEL_XP := 250
 const LEVEL_STEP := 150
@@ -13,11 +14,11 @@ static func cost(level: int, gains := 1) -> int:
 
 
 static func kill(danger: int, fanged := false) -> int:
-	return (8 if fanged else 5) + clampi(danger,1,MAX_LEVEL) - 1
+	return (8 if fanged else 5) + clampi(danger,1,MAX_DANGER) - 1
 
 
 static func elite(danger: int) -> int:
-	return 15 + 2 * (clampi(danger,1,MAX_LEVEL) - 1)
+	return 15 + 2 * (clampi(danger,1,MAX_DANGER) - 1)
 
 
 static func quest(danger: int, difficulty := 1) -> int:

@@ -2,7 +2,21 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform vec2 detours[8];
+uniform bool winding = false;
+uniform vec2 curves[16];
+float trail(float axis, bool vertical) {
+	float a = abs(axis);
+	int i = min(7,int(a/50.0));
+	float t = clamp(a/50.0-float(i),0.0,1.0);
+	vec2 shift = curves[i+(axis>0.0 ? 8 : 0)];
+	float skew = 0.9*(fract(abs(shift.x+shift.y))-0.5);
+	float wave = sin(PI*(t+skew*t*(1.0-t)));
+	float bend_offset = (vertical ? shift.x : shift.y)*wave*wave;
+	float old = (vertical ? 4.0 : -3.0)*sin(axis*TAU/100.0);
+	return bend_offset + old*(1.0-smoothstep(32.,50.,a)+smoothstep(365.,400.,a));
+}
 float pass_offset(float axis, float old, bool vertical) {
+	if (winding) { return trail(axis,vertical); }
 	float a = abs(axis);
 	int i = a<125.0 ? 0 : (a<225.0 ? 1 : (a<313.0 ? 2 : 3));
 	float d = abs(a - vec4(72.,177.,276.,350.)[i]);
@@ -10,7 +24,11 @@ float pass_offset(float axis, float old, bool vertical) {
 	float landing = smoothstep(2.,6.,min(abs(a-150.),abs(a-250.)));
 	return mix(vertical ? shift.x : shift.y, old*landing, smoothstep(4.,21.,d));
 }
-float pass_width(float axis) {
+float pass_width(float axis, bool vertical) {
+	if (winding) {
+		float slope = trail(axis+0.5,vertical)-trail(axis-0.5,vertical);
+		return sqrt(1.0+slope*slope);
+	}
 	float a = abs(axis);
 	int i = a<125.0 ? 0 : (a<225.0 ? 1 : (a<313.0 ? 2 : 3));
 	float d = abs(a-vec4(72.,177.,276.,350.)[i]);
@@ -60,7 +78,7 @@ void fragment() {
 	turn *= 1.0 - smoothstep(vec2(310.0),vec2(370.0),abs(p.yx));
 	turn += sin(p.yx * (TAU / 100.0)) * vec2(4.0, -3.0);
 	vec2 path = abs(p - vec2(pass_offset(p.y,turn.x,true),pass_offset(p.x,turn.y,false)));
-	path /= vec2(pass_width(p.y),pass_width(p.x));
+	path /= vec2(pass_width(p.y,true),pass_width(p.x,false));
 	float dist = min(path.x, path.y);
 	float r = length(p);
 	// A shallow stream, irregular pools and stepping stones at trail crossings.

@@ -16,6 +16,8 @@ For a player moving east from (0,0) to (1,0) with the first nine sectors cached,
 
 Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–1,000,000. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
 
+For new sectors the origin always has danger 1. Every other sector receives `ceil(1.5 * max(1, playerLevel))`. A level 1 start gives danger 2 in all eight adjacent sectors. Level 6 produces danger 9. Zero is accepted for legacy callers.
+
 Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats and loot.
 
 Success (`200`):
@@ -73,6 +75,8 @@ The download route checks the media type, size and digest against the approved [
 
 ## Recipe structure
 
+The [pass generator](../src/lib/server/generator.ts) keys an undirected edge by world identity and both coordinates. Each non-origin sector selects one cardinal neighbor strictly closer to the origin in Manhattan distance. Either endpoint can reserve the crossing. Other edges have a 19% chance to open, with additional openings to protect distant road posts. Repeating the guaranteed step reaches the origin, even from a sector with a single entrance. No neighbor lookup or extra generation is required. North is positive Y. The game blocks diagonal shortcuts between new sectors and leaves crossings into legacy sectors open. The client uses the stored seed for roads and outcrops and clips the mountain walls to the shared Voronoi edges.
+
 All seven content versions use the schema v1 envelope. Frontier recipes include `features`. Frontier v2 through v5 include `terrain.mix`. Frontier v5 also includes `terrain.regions`. Frontier v6 uses one number, `terrain.biome`, in place of both weight tables. The server stores square quadrants. Godot uses deterministic Voronoi boundaries for exploration, the map and danger while keeping the same integer addresses for neighborhood requests.
 
 | Field | Type / meaning |
@@ -86,10 +90,10 @@ All seven content versions use the schema v1 envelope. Frontier recipes include 
 | `generator` | `"discovery-sites-v1"` |
 | `contentVersion` | `"frontier-v6"` on new inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
-| `difficulty` | New sectors use `{level:0..1000000,policy:"discoverer-v1"}`. Frontier v1 retains 1–100. Prototype sectors retain `{level:1,policy:"fixed-prototype"}` |
+| `difficulty` | New frontier-v6 sectors use `{level:1..1500000,policy:"discoverer-v2"}`. Previously stored `discoverer-v1` and `fixed-prototype` levels remain unchanged. |
 | `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x:400,y:400`, `blocking:false`, and `asset` reference |
-| `traversal` | `{policy:"open-ground-v1",obstacles:[]}` |
+| `traversal` | New frontier-v6 sectors use `mountain-passes-v1`. The `obstacles` array lists closed cardinal sides in north, east, south, west order. Legacy sectors retain `{policy:"open-ground-v1",obstacles:[]}`. |
 | `features` | Stored local `{key,kind,x,y}` entries scoped to the recipe. Frontier v4 through v6 towns have cottages, merchant, bounty wolf and bank. Wilderness omits those features. Both can have a sunstone. Earlier frontier recipes also store an arch. |
 | `npcs`, `enemies`, `quests` | Frontier v4 through v6 have a scout in the wilderness. Towns add residents, the wolf bounty and two errands. Frontier v5 and v6 towns also list `lamp-wick`. V6 lists the seven legacy enemy IDs followed by the 32 or 64 model IDs for its habitats. Frontier v3 has ember, fang and rime. Earlier frontier versions omit rime. Prototype lists remain empty. |
 | `assets` | Required `{id,revision,sha256}` references |

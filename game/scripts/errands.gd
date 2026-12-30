@@ -134,6 +134,7 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 			if not data.inventory.exchange({"Lamp wick":1},items):
 				return "I need a lamp wick. Use 2 flax and 1 resin in Recipes. Leave room for coins."
 			data.changes[id+"/paid"] = true
+			data.find_recipes(id+"/paid")
 			result = data.experience(items,pay.XP)
 		else:
 			result = data.reward(id+"/paid",items,pay.XP)
@@ -147,6 +148,8 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 	if stage < 0:
 		# Keep the promised reward visible beyond the cached 3×3 neighborhood.
 		data.changes[id] = danger
+		if job==2:
+			data.discover(6)
 	else:
 		if role == "runner" and not data.pay({"Herbs":2}):
 			return "I need two herbs. Gather them along the road or buy them at the village shop."
@@ -214,6 +217,6 @@ static func greeting(data, site: String, role: String) -> String:
 	if People.area(site)!=Vector2i.ZERO and role in ["runner","medic","miner","scout"]:
 		return {"runner":"Every sealed order comes through me. Ask around town for work.",
 			"medic":"We take the wounded from both armies here. Bring supplies if the town asks.",
-			"miner":"Every ridge hides another passage. Follow the paving to get around.",
+			"miner":"If the road runs into a ridge, check your map for open passes.",
 			"scout":"The lamps still mark the road home. Rest there to wait for a signal."}[role]
 	return People.introduction(data,site,role)

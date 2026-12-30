@@ -414,11 +414,11 @@ func _actions(delta: float, walking: bool) -> float:
 		var drain := training.effect(Training.PACE,10)*delta
 		if journey.cheats.free_stamina or (journey.stamina >= roll_cost + drain and _spend(drain)):
 			sprinting = true
-			return SPRINT_SPEED*(1.0+training.effect(Training.STRIDE)/100.0)
+			return SPRINT_SPEED*journey.pace()*(1.0+training.effect(Training.STRIDE)/100.0)
 		exhausted = true
 	if recovery <= 0 and frost <= 0:
 		journey.restore_stamina(delta*(training.effect(Training.BREATH,32)+journey.max_stamina()*training.effect(Training.RESERVE)/100.0))
-	return 2.6 if swing_time > 0 else SPEED*(1.0+training.effect(Training.DASH)/100.0)
+	return 2.6 if swing_time > 0 else SPEED*journey.pace()*(1.0+training.effect(Training.DASH)/100.0)
 
 
 # Ground heat has its own clock. It never grants combat immunity or

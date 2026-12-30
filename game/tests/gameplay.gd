@@ -210,6 +210,7 @@ func run(scene: World) -> bool:
 	var chest := _find("interactions", prefix + "cache")
 	_place(chest.global_position + Vector3.BACK * 1.5)
 	await _action("attack")
+	check(game.journey.book.learned.has(0) and game.journey.book.learned.size()>=2,"Starter chest patterns")
 	check(game.journey.xp == 0 and game.journey.bag.Coins >= 12 and game.journey.bag.Herbs == 2 and game.journey.bag.Berries == 2, "Chest loot")
 	game.journey.stamina = 1
 	_key(KEY_V)
@@ -341,6 +342,10 @@ func run(scene: World) -> bool:
 	# Read an actual pre-tree snapshot, then save and reload its replacement.
 	var previous := legacy.duplicate(true)
 	previous.version = 6
+	previous.erase("patterns")
+	previous.changes["legacy:3,4/errand-1/index"] = 9
+	previous.changes["legacy:3,4/errand-1"] = 4
+	previous.armored = true
 	previous.level = 10
 	previous.health = 190
 	previous.stamina = 145
@@ -351,7 +356,7 @@ func run(scene: World) -> bool:
 	old_file.close()
 	var migrated := Journey.new()
 	check(migrated.open(test.folder,3) and migrated.health==100 and migrated.stamina==100
-		and migrated.training.spent==9 and migrated.training.learned(Journey.Training.FINISH)
+		and migrated.book.learned.has(16) and migrated.book.learned.has(0) and migrated.training.spent==9 and migrated.training.learned(Journey.Training.FINISH)
 		and migrated.training.stats==[1,1,0,0] and migrated.bag.Wood==9,"Version 6 training migration")
 	# Use a separate directory to leave both original backup fixtures in place.
 	migrated.folder = test.folder.path_join("migrated-training")
@@ -468,30 +473,30 @@ func _crystals() -> bool:
 		check(Gems.capacity(inv.held())==limits[grade],"Socket capacity")
 	inv.held().grade = 1
 	inv.exchange({},{"Iron":1,"Mantis blade":1,"Coins":3})
-	Gems.change(inv,0)
+	Gems.change(inv,0,true)
 	check(inv.totals().Iron==1 and not inv.held().has("sockets"),"Common blade took a crystal")
 	inv.held().grade = 2
-	Gems.change(inv,0)
+	Gems.change(inv,0,true)
 	check(data.power()==19 and inv.held().damage==16 and inv.totals().Iron==0,"Force changed the base roll or paid wrong cost")
 	inv.exchange({},Gems.COST[1])
-	Gems.change(inv,1)
+	Gems.change(inv,1,true)
 	check(inv.held().sockets==["Force"] and data.bag.Resin==1,"Overfilled weapon")
 	inv.held().grade = 8
 	inv.held().element = "Storm"
 	for index in range(1,5):
 		if index>1: inv.exchange({},Gems.COST[index])
-		Gems.change(inv,index)
+		Gems.change(inv,index,true)
 	check(inv.held().sockets==Gems.TYPES and inv.held().element=="Storm","Element or crystals lost")
-	Gems.change(inv,2)
+	Gems.change(inv,2,true)
 	check(data.bag.get("Rime crystal")==1 and data.bag.Coins==0 and inv.held().sockets.size()==4,"Extraction")
-	Gems.change(inv,2)
+	Gems.change(inv,2,true)
 	check(not data.bag.has("Rime crystal") and inv.held().sockets.size()==5,"Refitting")
 	var previous := inv.pack
 	inv.exchange({},{"Coins":4})
 	for i in inv.pack.size():
 		if inv.pack[i]==null:
 			inv.pack[i] = {"kind":"Wood","count":20}
-	Gems.change(inv,2)
+	Gems.change(inv,2,true)
 	check(inv.totals().Coins==4 and inv.held().sockets.size()==5,"Full bag ate a crystal or fee")
 	inv.pack = previous
 	var expected := inv.held().duplicate(true)
@@ -584,6 +589,8 @@ func _fieldcraft(start: Vector3) -> bool:
 	check(inventory.vault[0].count==10 and inventory.vault[1].count==5,"Sorting bypassed vault stack limits")
 	inventory.transfer(0,true)
 	inventory.organize(true)
+	for id in Journey.Patterns.BASIC:
+		data.discover(id)
 	check(data.tailor(0).contains("missing"),"Free armor")
 	for i in data.ARMOR.size():
 		inventory.exchange({},data.ARMOR[i][2])
@@ -1131,6 +1138,7 @@ func _growth() -> void:
 	data.consume("Berries")
 	check(data.stamina==65 and data.bag.Berries==2,"Berry restore")
 	for recipe in range(1,7):
+		data.discover(recipe)
 		data.craft(recipe)
 	var blade := inv.held()
 	check(data.bag.Tonic==1 and data.bag.Bandage==1 and data.bag["Repair kit"]==1 and blade.damage==22 and blade.element!="",

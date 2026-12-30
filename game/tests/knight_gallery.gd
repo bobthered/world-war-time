@@ -10,8 +10,9 @@ func _initialize() -> void:
 
 
 func render() -> void:
-	var armored := "--armored" in OS.get_cmdline_user_args()
-	var name := "knight" if armored else "traveler"
+	var patterns := "--patterns" in OS.get_cmdline_user_args()
+	var armored := patterns or "--armored" in OS.get_cmdline_user_args()
+	var name := "armor-patterns" if patterns else ("knight" if armored else "traveler")
 	var port := SubViewport.new()
 	port.size = CELL*Vector2i(4,2)
 	port.own_world_3d = true
@@ -41,6 +42,12 @@ func render() -> void:
 			data.armored = true
 			for slot in data.ARMOR:
 				data.changes["armor/"+slot[0]] = true
+		if patterns:
+			for slot in 5:
+				var id := Journey.Patterns.FIRST+slot*64+i*8+i
+				data.discover(id,false)
+				data.inventory.exchange({},Journey.Patterns.cost(id))
+				data.tailor(slot,id,true)
 		actor.equip(data)
 		var corner := Vector2i(i%4,i/4)*CELL
 		var center := Vector2(corner)+Vector2(232,198)

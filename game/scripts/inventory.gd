@@ -28,7 +28,7 @@ const USES := {
 const WEAPONS := ["Sword", "Axe"]
 const DURABILITY := {"Sword": 80, "Axe": 100}
 # The largest possible axe roll includes grade bonuses and one honing.
-const MAX_DAMAGE := 22 + 9 + 2*(preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL-1) + 12*4 + 6
+const MAX_DAMAGE := 22 + 9 + 2*(preload("res://scripts/quadrant_discovery.gd").MAX_DANGER-1) + 12*4 + 6
 const FISTS := {"kind": "Fists", "damage": 8, "cost": 6, "ms": 300, "rank": 0}
 static var materials := {}
 static var products := {}
@@ -48,12 +48,14 @@ static func capacity(kind: String) -> int:
 	return LIMIT.get(kind, 10 if materials.has(kind) or Goods.prices.has(kind) or crystals.has(kind) else (5 if products.has(kind) else 0))
 
 
-static func use_text(kind: String) -> String:
+static func use_text(kind: String, learned := {}) -> String:
 	if crystals.has(kind):
 		return "Fit to your weapon in Bag / Enhance"
 	if Goods.prices.has(kind):
 		return Goods.hint(kind)
 	if materials.has(kind):
+		if not learned.has(7+materials[kind]):
+			return "Commission material    "+Market.odds(FORAGE.size(),materials[kind]+8)
 		return "Craft " + Catalog.product(materials[kind]) + "  •  " + Market.odds(FORAGE.size(),materials[kind]+8)
 	if products.has(kind):
 		return Catalog.effect(products[kind])+"  •  Commission"

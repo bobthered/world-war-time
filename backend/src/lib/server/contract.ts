@@ -1,7 +1,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from '../../../docs/acquire-response.schema.json';
 import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
-import { frontierFeatures, frontierLayout, siteCells } from './generator.js';
+import { closedSides, frontierFeatures, frontierLayout, siteCells } from './generator.js';
 import { assets, assetReference, frontierAssets } from './assets.js';
 import { ensure } from './integrity.js';
 
@@ -32,6 +32,11 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
 	const biome = recipe.terrain.biome;
 	const scalar = recipe.contentVersion === 'frontier-v6';
+	if (recipe.difficulty.policy === 'discoverer-v2') {
+		const level = recipe.difficulty.level;
+		ensure(point.x || point.y ? level >= 2 && level % 3 !== 1 : level === 1, 'Invalid discovery danger.');
+		ensure(recipe.traversal.obstacles.join() === closedSides(worldId, point).join(), 'Invalid mountain passes.');
+	}
 	const regions = scalar || recipe.contentVersion === 'frontier-v5';
 	if (scalar && !point.x && !point.y) ensure(biome === 0, 'Starting meadow required.');
 	const shares = recipe.terrain.regions;

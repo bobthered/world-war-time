@@ -158,7 +158,23 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 static func _content_valid(recipe: Dictionary) -> bool:
 	var d: Variant = recipe.get("difficulty")
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
-			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else 1) or d.level > Discovery.MAX_LEVEL:
+			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else 1) or d.level > Discovery.MAX_DANGER:
+		return false
+	if d.get("policy") == "discoverer-v2":
+		var traversal: Variant = recipe.get("traversal")
+		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") != "mountain-passes-v1" or not traversal.get("obstacles") is Array:
+			return false
+		if not recipe.get("coordinate") is Dictionary or not recipe.coordinate.has_all(["x","y"]):
+			return false
+		var origin: bool = recipe.coordinate.x == 0 and recipe.coordinate.y == 0
+		if (d.level != 1 if origin else d.level < 2 or int(d.level)%3 == 1):
+			return false
+		if traversal.obstacles.size() > (0 if origin else 3):
+			return false
+		for side in traversal.obstacles:
+			if side not in ["north","east","south","west"] or traversal.obstacles.count(side) != 1:
+				return false
+	elif d.level > Discovery.MAX_LEVEL or recipe.get("traversal") != {"policy":"open-ground-v1","obstacles":[]}:
 		return false
 	if recipe.get("contentVersion") == "prototype-v1":
 		return d.get("policy") == "fixed-prototype" and d.level == 1 and not recipe.has("features") \
@@ -176,7 +192,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		for family in Content.Regions.families(recipe.terrain.biome):
 			for move in Content.MOVES:
 				enemies.append(family+"-"+move)
-	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") != "discoverer-v1" \
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") not in ["discoverer-v1","discoverer-v2"] \
 			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
 	var known := {

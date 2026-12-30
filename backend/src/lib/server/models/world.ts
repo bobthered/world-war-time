@@ -22,7 +22,6 @@ const placement = new Schema<Recipe['placements'][number]>({
 	id: text, kind: text, x: number, y: number, blocking: { type: Boolean, required: true, cast: false },
 	asset: { type: asset, required: true }
 }, nested);
-const reserved = { ...list, type: [String], validate: (items: unknown[]) => items.length === 0 };
 const feature = new Schema<Feature>({ key: text, kind: text, x: number, y: number }, nested);
 const references = { ...list, type: [String] };
 const recipe = new Schema<Recipe>({
@@ -35,7 +34,7 @@ const recipe = new Schema<Recipe>({
 		regions: { type: new Schema({ meadow: number, forest: number, desert: number, ice: number, marsh: number, lava: number, ruins: number, rocky: number }, nested), default: undefined },
 		mix: { type: new Schema({ meadow: number, forest: number, heath: number, fen: number }, nested), default: undefined } },
 	placements: { ...list, type: [placement] },
-	traversal: { policy: text, obstacles: reserved },
+	traversal: { policy: text, obstacles: references },
 	features: { type: [feature], default: undefined, castNonArrays: false },
 	npcs: references, enemies: references, quests: references, assets: { ...list, type: [asset] }
 }, nested);
