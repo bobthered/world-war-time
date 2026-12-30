@@ -33,8 +33,13 @@ class Limb:
 @onready var guard_arm := Limb.new($RightArm,$RightWrist)
 @onready var legs := [Limb.new($LeftThigh,$LeftShin),Limb.new($RightThigh,$RightShin)]
 @onready var feet := [$LeftFoot,$RightFoot]
-@onready var gear := [[$Hat],[$Vest],[$LeftGlove,$RightGlove],
-	[$LeftLeg,$RightLeg],[$LeftShoe,$RightShoe]]
+# Each armor slot swaps its base meshes. Both variants use the same pivots.
+@onready var clothes := [[$Head],[$TravelerBody,$LeftArm,$RightArm],[$LeftWrist,$RightWrist],
+	[$LeftThigh,$RightThigh,$LeftShin,$RightShin],[$LeftFoot,$RightFoot]]
+@onready var gear := [[$Hat],[$Vest,$LeftPlatedArm,$RightPlatedArm,$Cloak],
+	[$LeftPlatedWrist,$RightPlatedWrist],
+	[$LeftPlatedThigh,$RightPlatedThigh,$LeftPlatedShin,$RightPlatedShin],
+	[$LeftPlatedFoot,$RightPlatedFoot]]
 @onready var grip := Node3D.new()
 @onready var sword := preload("res://assets/sword.glb").instantiate()
 @onready var axe := preload("res://assets/axe.glb").instantiate()
@@ -44,12 +49,6 @@ func _ready() -> void:
 	add_child(grip)
 	grip.add_child(sword)
 	grip.add_child(axe)
-	$LeftGlove.reparent($LeftWrist,false)
-	$RightGlove.reparent($RightWrist,false)
-	$LeftLeg.reparent($LeftThigh,false)
-	$RightLeg.reparent($RightThigh,false)
-	$LeftShoe.reparent($LeftFoot,false)
-	$RightShoe.reparent($RightFoot,false)
 	for slot in gear:
 		for item in slot:
 			item.visible = false
@@ -57,13 +56,30 @@ func _ready() -> void:
 	paint.shader = MATERIAL
 	for mesh in find_children("*","MeshInstance3D",true,false):
 		mesh.material_override = paint
-	pose(0,0,false,false,false,false,0,false)
+	var matte := paint.duplicate()
+	matte.set_shader_parameter("gloss",0.085)
+	for slot in clothes:
+		for item in slot:
+			item.material_override = matte
+	pose(0,0,false,false,false,false,-1,false)
 
 
 func armor(data) -> void:
 	for i in gear.size():
+		var worn: bool = data.wearing(i)
 		for item in gear[i]:
-			item.visible = data.wearing(i)
+			item.visible = worn
+		for item in clothes[i]:
+			item.visible = not worn
+	# Keep the moving joints as direct references to the visible meshes.
+	var arms: Array = gear[1] if data.wearing(1) else clothes[1]
+	var wrists: Array = gear[2] if data.wearing(2) else clothes[2]
+	var legs_now: Array = gear[3] if data.wearing(3) else clothes[3]
+	sword_arm = Limb.new(arms[1],wrists[0])
+	guard_arm = Limb.new(arms[2],wrists[1])
+	for i in 2:
+		legs[i] = Limb.new(legs_now[i],legs_now[i+2])
+	feet = gear[4] if data.wearing(4) else clothes[4]
 
 
 func pose(phase: float, breath: float, walking: bool, run: bool, guard: bool,
@@ -88,6 +104,10 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: bool,
 	var tilt := Basis(Vector3.RIGHT,lean)
 	var torso := Transform3D(tilt,pivot-tilt*pivot)
 	$TravelerBody.transform = torso
+	# Lift the gaze a little from the high camera, pivoting at the neck.
+	var neck := Vector3.UP*1.56
+	var look := Basis(Vector3.RIGHT,-.17)
+	$Head.transform = torso*Transform3D(look,neck-look*neck)
 	$Vest.transform = torso
 	$Hat.transform = torso
 	$Cloak.position = torso*Vector3(0,1.553,-.122)
@@ -96,7 +116,8 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: bool,
 		var side := float(2*i-1)
 		var swing := side*pace
 		var lift := maxf(0,side*cos(phase)) if walking else 0.0
-		var step := Vector3(side*0.392,0.086-dip,side*0.195)
+		var spread := .392 if weapon>=0 or guard else .298
+		var step := Vector3(side*spread,0.086-dip,side*0.195)
 		if walking:
 			step = Vector3(side*.127,.086-dip+lift*(.31 if run else .17),swing*(.42 if run else .32))
 		if tuck:
@@ -117,7 +138,7 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: bool,
 	elif tuck or fishing:
 		offhand = Vector3(.139,1.19,.32)
 	elif not shield:
-		offhand = Vector3(.325,1.103,.23-.22*pace)
+		offhand = Vector3(.291,1.18,.316-.22*pace)
 	$Shield.position = guard_arm.place(torso*Vector3(.231,1.448,0),offhand,Vector3(.6,-.5,-1),ARM,FOREARM)
 	var target := Vector3(-.46,1.077+.012*breath,.273+.18*pace)
 	var angle := Vector3(1.845+.038*breath,-.465,0)
@@ -127,7 +148,7 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: bool,
 	elif tuck or fishing:
 		target = Vector3(-.13,1.16,.34)
 	elif weapon<0:
-		target = Vector3(-.306,1.107,.269+.18*pace)
+		target = Vector3(-.288,1.142,.309+.18*pace)
 	reach(target,angle)
 
 

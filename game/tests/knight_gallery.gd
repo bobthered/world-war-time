@@ -10,6 +10,8 @@ func _initialize() -> void:
 
 
 func render() -> void:
+	var armored := "--armored" in OS.get_cmdline_user_args()
+	var name := "knight" if armored else "traveler"
 	var port := SubViewport.new()
 	port.size = CELL*Vector2i(4,2)
 	port.own_world_3d = true
@@ -46,10 +48,17 @@ void fragment(){ ALBEDO = vec3(0.035,0.083,0.117); }
 		port.add_child(actor)
 		var data := Journey.new()
 		data.yaw = PI/4 - i*PI/4
-		data.inventory.exchange({}, {}, {"kind":"Shield","defense":4})
+		if armored:
+			data.inventory = Journey.Inventory.new(true)
+			data.inventory.exchange({}, {}, {"kind":"Shield","defense":4})
+			data.armored = true
+			for slot in data.ARMOR:
+				data.changes["armor/"+slot[0]] = true
 		actor.equip(data)
 		var corner := Vector2i(i%4,i/4)*CELL
-		var center := Vector2(corner)+Vector2(232,198)+Vector2([0,54,40,0,0,-54,-40,0][i],0)
+		var center := Vector2(corner)+Vector2(232,198)
+		if armored:
+			center.x += [0,54,40,0,0,-54,-40,0][i]
 		actor.position = camera.basis*Vector3((center.x-port.size.x*.5)/ppm,
 			(port.size.y*.5-center.y)/ppm,0)-Vector3.UP*.9
 		# Project the actual equipped silhouette on the presentation floor.
@@ -74,10 +83,10 @@ void fragment(){ ALBEDO = vec3(0.035,0.083,0.117); }
 	for j in 4:
 		await RenderingServer.frame_post_draw
 	var sheet := port.get_texture().get_image()
-	var result := sheet.save_png("res://docs/knight.png")
+	var result := sheet.save_png("res://docs/%s.png"%name)
 	for i in 8:
 		var frame := sheet.get_region(Rect2i(Vector2i(i%4,i/4)*CELL,CELL))
-		frame.save_png("res://.godot/knight-%d.png"%i)
+		frame.save_png("res://.godot/%s-%d.png"%[name,i])
 	port.queue_free()
 	await process_frame
 	quit(result)

@@ -41,6 +41,11 @@ func capture(name: String) -> void:
 
 
 func run() -> void:
+	var legacy := Journey.Inventory.new()
+	check(legacy.restore({"version":1,"weapon":1,"ranks":[1,2],
+			"bag":{"Wood":1,"Herbs":0,"Shells":0,"Coins":0}}) and
+			legacy.held().kind=="Axe" and legacy.held().rank==2 and legacy.pack[0].kind=="Sword",
+			"Pre-grid save lost its original weapons")
 	var local := Local.new()
 	root.add_child(local)
 	cache = Cache.new(local,"user://tests/slots-%d-%d" % [OS.get_process_id(),Time.get_ticks_usec()])
@@ -53,6 +58,7 @@ func run() -> void:
 		check(cache._write(name,"fixture".to_utf8_buffer()),"Cache fixture")
 	var old := Journey.new()
 	check(old.open(folder,1),"Open empty slot")
+	old.inventory.exchange({},{"Wood":2})
 	old.inventory.transfer(0,false)
 	old.changes["oak"] = true
 	old.story.tier = 3

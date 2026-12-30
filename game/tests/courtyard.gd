@@ -39,8 +39,8 @@ func _run() -> void:
 	check(root.get_visible_rect().size == Vector2(640, 480), "Wrong viewport size")
 	var pixels_per_metre := camera.unproject_position(camera.global_basis.x).distance_to(origin)
 	check(is_equal_approx(pixels_per_metre, 12.0), "Unexpected orthographic zoom")
-	var traveler := player.get_node("Traveler/TravelerBody") as MeshInstance3D
-	var height := traveler.to_global(traveler.get_aabb().end).y - player.global_position.y
+	var head := player.get_node("Traveler/Head") as MeshInstance3D
+	var height := head.to_global(head.get_aabb().end).y - player.global_position.y
 	check(height > 1.8 and height < 1.9, "Traveler should be human scale")
 	var tree := current_scene.find_child("Maple", true, false) as MeshInstance3D
 	check(tree != null and tree.global_basis.y.length() * tree.get_aabb().size.y > 5.0 * height,
@@ -157,8 +157,12 @@ func _run() -> void:
 
 
 func check_equipment(rig: Knight, data) -> void:
-	check(rig.sword.visible and not rig.axe.visible and not rig.get_node("Shield").visible,
+	check(not rig.sword.visible and not rig.axe.visible and not rig.get_node("Shield").visible,
 			"Unexpected starter equipment")
+	check(data.weapon == -1 and data.inventory.pack.count(null)==64 and data.defense()==0,"Starter gear leaked")
+	for slot in rig.clothes:
+		for mesh in slot:
+			check(mesh.visible, "Plain clothing missing")
 	for foot in rig.feet:
 		check(absf(foot.global_position.y-.086)<.005,"Standing foot is off the floor")
 	rig.pose(.8,0,true,true,false,false,1,false)
@@ -166,6 +170,19 @@ func check_equipment(rig: Knight, data) -> void:
 	rig.pose(0,0,false,false,true,false,-1,true)
 	check(not rig.axe.visible and not rig.sword.visible and rig.get_node("Shield").visible,
 			"Unarmed guard")
+	for worn in data.ARMOR.size():
+		data.armored = worn == 1
+		data.changes["armor/"+data.ARMOR[worn][0]] = true
+		rig.armor(data)
+		rig.pose(.6,0,true,false,false,false,-1,false)
+		for i in rig.gear.size():
+			for mesh in rig.gear[i]:
+				check(mesh.visible == (i==worn), "Unrelated gear changed")
+			for mesh in rig.clothes[i]:
+				check(mesh.visible == (i!=worn), "Unrelated clothing changed")
+		check(rig.sword_arm.upper.visible and rig.sword_arm.lower.visible and
+				rig.legs[0].lower.visible and rig.feet[0].visible, "Animating hidden clothing")
+		data.changes.clear()
 	for slot in data.ARMOR:
 		data.changes["armor/"+slot[0]] = true
 	data.armored = true
@@ -173,6 +190,11 @@ func check_equipment(rig: Knight, data) -> void:
 	for slot in rig.gear:
 		for mesh in slot:
 			check(mesh.visible, "Missing fitted armor")
+	for slot in rig.clothes:
+		for mesh in slot:
+			check(not mesh.visible, "Duplicate body under armor")
+	rig.pose(0,0,false,false,false,false,0,true)
+	check(rig.sword.visible, "Missing sword")
 	for step in [1,2,3]:
 		for frame in 21:
 			var t := frame/20.0

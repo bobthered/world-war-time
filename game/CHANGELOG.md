@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added 65% to 400% camera zoom with a live preview in Cheats, keyboard shortcuts and touch buttons. Preserved pixel snapping, map zoom and saving.
+- Gave new travelers a plain shirt, trousers, boots and empty hands. Kept existing inventory migrations and swapped clothing per equipped armor slot.
+- Simplified small details in the player and weapon meshes. Added plain-clothes and armored gallery modes, a camera preview and regression tests for zoom, equipment and old saves.
 - Rebuilt the knight, weapons and fitted gear in Blender. Added articulated arm and leg poses, shaded armor, a carried shield and an eight-view Godot gallery. Added checks for foot placement, equipment changes and grip alignment during combos.
 
 ### 2026-12-29

@@ -388,7 +388,7 @@ func _fresh_slot(gameplay) -> bool:
 	if not await gameplay._loaded():
 		return false
 	var data := replacement.journey
-	if data.revision < prior+2 or data.slot != 3 or data.weapon < 0 or data.inventory.vault.count(null) != 96:
+	if data.revision < prior+2 or data.slot != 3 or data.weapon != -1 or data.inventory.pack.count(null)!=64 or data.inventory.vault.count(null) != 96:
 		return false
 	if replacement.sector != Vector2i.ZERO or replacement.player.position.distance_to(replacement._local(replacement.spawn)) > 10:
 		return false

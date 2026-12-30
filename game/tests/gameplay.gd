@@ -75,6 +75,11 @@ func run(scene: World) -> bool:
 	if not await _loaded():
 		return false
 	var start := game.player.position
+	check(game.journey.weapon == -1 and game.journey.inventory.pack.count(null)==64 and
+		game.journey.defense()==0,"New timeline must start unarmed")
+	# Supply fixed legacy weapons for exact wear, timing and save checks.
+	game.journey.inventory = Journey.Inventory.new(true)
+	check(game._save(),"Save fixed test loadout")
 	if not await _fast_travel() or not await _crystals():
 		return false
 	if not await _fieldcraft(start):
@@ -455,6 +460,7 @@ func _fast_travel() -> bool:
 func _crystals() -> bool:
 	const Gems := Journey.Inventory.Crystals
 	var data := Journey.new()
+	data.inventory = Journey.Inventory.new(true)
 	var inv := data.inventory
 	var limits := [0,1,2,3,3,4,4,5]
 	for grade in 8:
@@ -544,6 +550,7 @@ func _crystals() -> bool:
 
 func _fieldcraft(start: Vector3) -> bool:
 	var data := Journey.new()
+	data.inventory = Journey.Inventory.new(true)
 	var inventory := data.inventory
 	data.open(game.journey.folder.path_join("outfit"),1)
 	const Goods := Journey.Inventory.Goods
@@ -1097,6 +1104,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 
 func _growth() -> void:
 	var data := Journey.new()
+	data.inventory = Journey.Inventory.new(true)
 	data.open(game.journey.folder.path_join("training-test"),1)
 	var inv := data.inventory
 	data.experience({},80)
@@ -1164,7 +1172,7 @@ func _long_progression() -> void:
 	for target in [1000,10000,100000]:
 		data.experience({},10*(target*target-data.level*data.level))
 		check(data.level==target and data.xp==0 and data.target_xp()==20*target+10,"Incorrect XP threshold")
-		check(data.max_health()==100 and data.max_stamina()==100 and data.defense()==0 and data.power()==16
+		check(data.max_health()==100 and data.max_stamina()==100 and data.defense()==0 and data.power()==8
 			and data.health==42 and data.stamina==31,"Level gain changed stats or refilled resources")
 		check(data.training.available(target,false)==target-1 and data.training.available(target,true)==target-1,
 			"Lost points during a multi-level gain")
@@ -1173,7 +1181,7 @@ func _long_progression() -> void:
 	data.learn(2,0,40000)
 	data.learn(3,0,29999)
 	data.learn(0,0)
-	check(data.power()==40016 and data.defense()==60000 and data.health==720042 and data.stamina==450016
+	check(data.power()==40008 and data.defense()==60000 and data.health==720042 and data.stamina==450016
 		and data.training.available(data.level,false)==0,"Bulk stat assignment or overspending")
 	var item := Journey.Inventory.roll("high-test",data.level,true)
 	check(item.damage>199000 and data.inventory.exchange({}, {},item),"High-level drop")
@@ -1211,6 +1219,7 @@ func _long_progression() -> void:
 	var hero = game.player
 	var previous: Journey = hero.journey
 	var sample := Journey.new()
+	sample.inventory = Journey.Inventory.new(true)
 	sample.training = tree_data
 	hero.journey = sample
 	hero.stop_action()
@@ -1231,7 +1240,7 @@ func _long_progression() -> void:
 
 
 func _full_bag() -> void:
-	var stock := Journey.Inventory.new()
+	var stock := Journey.Inventory.new(true)
 	stock.wear(13)
 	stock.held().rank = 1
 	check(stock.quote(8,true) == 3 and stock.service(8,true).contains("enough") and stock.held().durability == 67,
@@ -1254,7 +1263,7 @@ func _full_bag() -> void:
 	check(crowded.totals().Wood == 1280 and not crowded.totals().Coins,"A failed coin payout removed goods")
 	if not failed:
 		print("PASS: repair, sale confirmation, stack pricing, equipment coverage and failed payment rollback")
-	var weapons := Journey.Inventory.new()
+	var weapons := Journey.Inventory.new(true)
 	var old_save := {"version": 3, "pack": weapons.snapshot(weapons.pack), "vault": weapons.snapshot(weapons.vault), "equipped": 0}
 	old_save.pack[0].erase("durability")
 	check(weapons.restore(old_save) and weapons.held().durability == 80, "Legacy sword durability")
@@ -1265,6 +1274,7 @@ func _full_bag() -> void:
 	old_save.version = 4
 	check(not weapons.restore(old_save), "Reject broken weapons in a save")
 	var test := Journey.new()
+	test.inventory = Journey.Inventory.new(true)
 	var inv := test.inventory
 	var variants := {}
 	for i in 14:
@@ -1308,7 +1318,7 @@ func _recover_loot() -> bool:
 	if not foe:
 		return false
 	var storage := game.journey.inventory
-	storage.exchange({}, {"Wood": 58 * 20})
+	storage.exchange({}, {"Wood": storage.pack.count(null) * 20})
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	game.player.swing_power = 999
@@ -1378,7 +1388,7 @@ func wardens() -> bool:
 	_key(KEY_ESCAPE)
 	game.journey.changes[site + "/paid"] = true
 	# Clear the test filler used by the capacity scenario.
-	game.journey.inventory = Journey.Inventory.new()
+	game.journey.inventory = Journey.Inventory.new(true)
 	var chart := game.journey.chart.snapshot().duplicate()
 	await _action("interact")
 	_key(KEY_ENTER)
@@ -1563,6 +1573,13 @@ func riddle() -> bool:
 	var player := game.journey
 	var logbook := player.story
 	check(logbook.tier == 1 and logbook.count == 0, "New game inherited progress")
+	check(player.weapon == -1 and player.inventory.pack.count(null)==64, "New game inherited gear")
+	var chest := _find("interactions","12,12/cache")
+	_place(chest.global_position + Vector3.BACK * 1.5)
+	await _action("attack")
+	_key(KEY_Q)
+	check(player.weapon >= 0, "Cannot equip a weapon from the first chest")
+	player.inventory = Journey.Inventory.new(true)
 	check(logbook.blocked(game.cache.boss(4),player,""), "Missing shells accepted")
 	player.inventory.exchange({}, {"Shells":2})
 	check(logbook.blocked(game.cache.boss(4),player,""), "Shells bypassed the well expedition")

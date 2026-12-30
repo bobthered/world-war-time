@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform float gloss = 1.0;
+
 // The camera is fixed in elevation. Keep the bright steel edge on the
 // upper left of the screen as the player changes direction.
 void fragment() {
@@ -13,7 +15,7 @@ void fragment() {
 	tint = mix(tint,vec3(1.13,1.05,0.97),shine);
 	float glint = pow(max(dot(n,normalize(vec3(-0.34,0.5,0.79))),0.),38.);
 	float rim = (1.-smoothstep(0.0,0.23,n.z))*smoothstep(0.1,0.6,n.x+0.4*n.y);
-	vec3 paint = COLOR.rgb*tint + (0.89*glint+0.33*rim)*sqrt(COLOR.rgb);
+	vec3 paint = COLOR.rgb*tint + (gloss*0.89*glint+0.33*rim)*sqrt(COLOR.rgb);
 	if (OUTPUT_IS_SRGB) {
 		paint = max(1.055*pow(paint,vec3(1./2.4))-0.055,vec3(0.));
 	}

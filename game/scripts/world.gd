@@ -78,7 +78,7 @@ func _layout() -> void:
 		prologue.queue_redraw()
 	# A 45-degree yaw and isometric tilt project each corner along both
 	# ground axes. Keep a little room for following a roll at chunk edges.
-	var reach: float = (extent.x + sqrt(3.0)*extent.y) / (2.0*sqrt(2.0)*$Camera.PIXELS_PER_METRE) + 3.0
+	var reach: float = (extent.x + sqrt(3.0)*extent.y) / (2.0*sqrt(2.0)*$Camera.outdoor_density) + 3.0
 	var radius := clampi(ceili(reach/SIZE),MIN_RADIUS,4)
 	if radius != render_radius:
 		render_radius = radius
@@ -164,6 +164,7 @@ func _enter(next: Journey) -> void:
 		journey.old_chart = false
 	save_blocked = false
 	hud.pause_page = ""
+	journey.cheats.zoom_open = false
 	hud.return_to_cheats = false
 	remember_slot = not journey.cheats.active()
 	started = false
@@ -609,7 +610,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_command(event.keycode)
 
 
+func adjust_camera(step: int) -> void:
+	$Camera.set_zoom_percent(100 if step == 0 else $Camera.zoom_percent + step)
+	_layout()
+	if not paused:
+		hud.notify("Camera zoom  %d%%" % $Camera.zoom_percent)
+
+
 func _command(key: Key) -> void:
+	if started and not paused and key in [KEY_EQUAL,KEY_PLUS,KEY_KP_ADD,KEY_MINUS,KEY_KP_SUBTRACT,KEY_0]:
+		adjust_camera(0 if key==KEY_0 else (-5 if key in [KEY_MINUS,KEY_KP_SUBTRACT] else 5))
+		return
 	if hud.pause_page:
 		hud.menu_key(key)
 		return

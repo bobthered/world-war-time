@@ -68,6 +68,7 @@ var fishing := false
 
 func refresh_armor() -> void:
 	model.armor(journey)
+	_pose(0,false)
 
 
 func equip(data: Journey) -> void:
@@ -81,7 +82,7 @@ func equip(data: Journey) -> void:
 		edge.vertex_color_is_srgb = true
 		trail.material_override = edge
 		add_child(trail)
-	refresh_armor()
+	model.armor(journey)
 	model.rotation.y = journey.yaw
 	direction = Vector3(sin(journey.yaw), 0, cos(journey.yaw))
 	stop_action()
@@ -468,7 +469,7 @@ func _pose(delta: float, walking: bool) -> void:
 	idle += delta
 	var breath := sin(idle*3.6)
 	var run := velocity.length() > SPEED + 0.1
-	var weapon := journey.weapon if journey else 0
+	var weapon := journey.weapon if journey else -1
 	var shield := journey != null and journey.inventory.shield_defense() > 0
 	model.pose(stride,breath,walking,run,guarding,roll_time>0,weapon,shield,fishing)
 	if not journey:

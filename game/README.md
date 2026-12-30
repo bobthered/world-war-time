@@ -8,6 +8,10 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 Use **Menu → Cheats** or press **F3** during play. Tap a button or use the arrow keys and Enter. **Resume** returns to the game with your changes active.
 
+Choose **Zoom** or press **Z** in Cheats to pause with an unobstructed view of the player. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (12 pixels per metre outdoors). **Resume** keeps that framing for the current session. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls. Camera adjustments leave saving enabled and never change the saved character.
+
+![Camera preview at 200% with the plain-clothes traveler](docs/zoom.png)
+
 ![Testing a level 101 character in mobile WebKit](docs/phone-cheats.png)
 
 - **No damage** blocks hits, traps, burns and hot ground. You can still practice guards and parries.
@@ -85,7 +89,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Approach the maple just above and left of the starting spot. Press **Q** to equip the axe. Press **J** or tap **Chop** six times, allowing each chop to land. A fallen tree gives three wood. Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
+Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Press **Q** or tap **Switch** to equip it. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -134,7 +138,7 @@ Approach the steps of a cottage, choose **Enter**, and walk toward the [resident
 
 ### Inventory, banks and death
 
-A new slot starts at level 1 with a sword and an axe. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+A new slot starts at level 1 in plain clothes with an empty bag. Use your fists until you equip a weapon. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
 Use **Sort bag** or **Sort vault** to pack large gear first and merge partial stacks alphabetically. At a bank, tap the desired grid or use **Tab** first. Sorting keeps the same weapon equipped.
 
@@ -188,7 +192,7 @@ Watch the enemy's motion and ground ring. Orange signals a windup, red signals i
 
 Land a **slash** with **J**, left click or the main touch button. Press again when the moving mark reaches the mint band and **NOW** lights up. The **thrust** has 32% more reach, a narrower arc and 125% damage. Wait for the second **NOW** to trigger the **spin**, which hits all around you for 180% damage. Walls still stop all three attacks. The blade checks for contact throughout each attack. A swing can catch several enemies, damaging each once and costing just one point of durability. A pale flash means damage. An amber flash means an elite guarded the blow. Wait for the mint ring.
 
-Each window lasts 0.20 seconds. With the starting sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick edge change the rhythm. Timing widens the combo window. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
+Each window lasts 0.20 seconds. With a 360 ms sword, aim for about 0.37 seconds after the first press and 0.44 seconds after the second. Weapon speed and Quick edge change the rhythm. Timing widens the combo window. Pressing early, missing, taking damage, guarding, rolling, pausing or changing weapons breaks the chain. Each strike consumes stamina. The same rhythm works with fists at shorter range.
 
 Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
@@ -352,7 +356,7 @@ From the bag, use **Title** or **T** to save and return to the title screen.
 - **New game** highlights an empty slot when one is available. Select an occupied slot and [confirm Overwrite](docs/overwrite.png) to start fresh. The old save stays on disk through the prologue and initial loading. The first successful save writes the new adventure to both recovery copies.
 - Both actions default to **Cancel** and work on damaged slots. Confirming permanently clears that slot’s map, quests, progress, carried items and **bank vault**. Other slots, settings and downloaded world content stay intact.
 
-Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and the starter weapons. Switch back to see the stump and your own inventory.
+Three independent playthroughs share the downloaded world. Each stores position, facing, time, stats, equipment, inventory, harvested objects, opened chests and defeated enemies. Living enemies return to full health and their patrols when their chunk loads again. Switch to an unused slot to see the original tree and an empty bag. Switch back to see the stump and your own inventory.
 
 Saves live in `user://worlds/<backend hash>/<world ID>/journeys/`, alongside the immutable `v1/` cache. Godot saves every ten seconds of play, on rewards, rest, equipment or inventory changes, slot switches, loss of focus and normal exit. Each slot alternates between two checksummed snapshots. The newest readable revision wins. If both are damaged, choose another slot while preserving the affected files. Back up the entire world directory to keep both progress and offline content.
 
@@ -378,9 +382,11 @@ Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to 
 
 ### Player model
 
-[Eight isometric views of the knight](docs/knight.png) show the player model rotated in 45-degree steps. The gallery uses a sword and a carried shield, a projected shadow and a closer view for inspection. A new character begins with a sword and an axe. The shield appears when the player carries one in the bag.
+Compare the [plain-clothes traveler](docs/traveler.png) and the [fully equipped knight](docs/knight.png) in eight directions. These galleries use the same player rig at inspection scale. Each armor piece replaces the corresponding clothing. The shield appears when carried in the bag.
 
-Append `-- --traveler` to the Blender command above to rebuild just the knight and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the sheet and the individual frames in `game/.godot/`.
+Append `-- --traveler` to the Blender command above to rebuild just the player and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the plain-clothes gallery. Append `-- --armored` for the knight. Individual frames go to `game/.godot/`.
+
+Use the [World War Time character skill](../.agents/skills/wwt-characters/SKILL.md) when adding humanoids or equipment in the same style.
 
 ## Local backend
 

@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Added a session-only camera zoom preview with keyboard and touch controls. Zoom leaves saving enabled.
+- New travelers start in plain clothes with an empty bag and fight with fists until equipped. Kept existing save equipment and reduced the player and weapon model sizes.
+- Added the `wwt-characters` skill for building and reviewing human-proportioned Blender characters in Godot.
 - Replaced the player with a human-proportioned 3D knight and added an eight-direction isometric gallery. Kept the existing camera, collision size and combat rules.
 
 ### 2026-12-29

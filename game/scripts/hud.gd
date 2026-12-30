@@ -32,7 +32,7 @@ const KEYS := [
 ]
 const TOUCH := [
 	["Stick","Move. Push to the rim to sprint."],["Roll","Dodge in the direction of travel"],
-	["Strike","Attack, talk, gather, chop or fish"],["Guard","Hold to block. Tap late to parry."],
+	["Punch / Strike","Attack, talk, gather, chop or fish"],["Guard","Hold to block. Tap late to parry."],
 	["Switch","Cycle weapons"],["Heal   /   Berry","Restore health or stamina"],
 	["Bag","Stats, skills, armor and crafting"],["Map   /   Journal","Explore and track quests"],
 	["Travel   /   Enhance","Use a shrine, fit bag crystals"],
@@ -202,7 +202,9 @@ func open_menu() -> void:
 
 
 func menu_key(key: Key) -> void:
-	if key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
+	if pause_page=="cheats" and world.journey.cheats.zoom_open and key in [KEY_BACKSPACE,KEY_ESCAPE]:
+		world.journey.cheats.zoom_open = false
+	elif key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
 		pause_page = "pause" if pause_page in ["controls","cheats"] and key != KEY_F1 else ""
 	elif pause_page == "cheats":
 		if key == KEY_F3:
@@ -243,7 +245,8 @@ func tap_menu(point: Vector2) -> void:
 
 
 func _pause_menu() -> void:
-	_shade(Color("08081baf"))
+	if pause_page!="cheats" or not world.journey.cheats.zoom_open:
+		_shade(Color("08081baf"))
 	if pause_page == "cheats":
 		world.journey.cheats.draw(self)
 		return

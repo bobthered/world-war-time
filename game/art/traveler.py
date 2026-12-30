@@ -1,4 +1,4 @@
-"""The Vale knight. Model in metres in Godot's basis (+Y up, +Z forward).
+"""The Vale traveler and optional armor. Model in metres in Godot's basis (+Y up, +Z forward).
 
 Run through build_models.py -- --traveler. Limbs point down their local Y
 axes. The game places the joint origins, including the two weapon grips.
@@ -48,7 +48,7 @@ class Part:
         if caps:
             self.polys.append(tuple(reversed(ids)))
 
-    def profile(self, color, levels, n=20, arc=None, warp=None):
+    def profile(self, color, levels, n=12, arc=None, warp=None):
         # Cross sections are (height, half width, half depth, [forward, side]).
         def point(level, angle):
             y, w, d, *offsets = level
@@ -62,15 +62,16 @@ class Part:
         self.surface([[point(level, -a) for a in angles] for level in levels],
                      color, not arc, not arc)
 
-    def oval(self, color, x, y, z, w, h, d, n=12):
+    def oval(self, color, x, y, z, w, h, d, n=9):
         levels = []
-        for i in range(9):
-            a = (i-4)*pi/8
+        steps = 4 if max(w, h, d) < .04 else 6
+        for i in range(steps+1):
+            a = (i/steps-.5)*pi
             r = max(.03, cos(a))
             levels.append((y + h*sin(a), w*r, d*r, z, x))
         self.profile(color, levels, n)
 
-    def stroke(self, color, points, radius=.006, n=7):
+    def stroke(self, color, points, radius=.006, n=5):
         points = list(map(Vector, points))
         rows = []
         for i, p in enumerate(points):
@@ -117,11 +118,131 @@ def hourglass(m, x, y, z, size):
         plate(light, [(-.79, s), (.79, s), (.72, .86*s), (-.72, .86*s)], .006)
 
 
-def torso():
+skin = "e99867"
+sunkissed = "f2a46c"
+hair = "432329"
+chestnut = "71362a"
+linen = "ffebbf"
+seam = "b58454"
+shirt = "2f9794"
+fold = "145364"
+pants = "453749"
+boot = "854730"
+
+
+def civilian():
+    m = Part()
+    # The belt, loose tunic and back yoke share the cuirass pivot.
+    m.profile(pants,[(.806,.166,.116),(.917,.193,.127),(1.04,.159,.114)])
+    m.profile(shirt,[(.842,.234,.161),(.931,.213,.153),(1.051,.16,.121),
+                     (1.122,.18,.138),(1.266,.185,.129),(1.4,.224,.142),
+                     (1.469,.219,.127),(1.519,.117,.098),(1.531,.079,.071)],
+              16,warp=lambda x,y,z,a: (x*(1+.034*cos(7*a)),y+.012*sin(4*a),z*(1+.041*cos(7*a))))
+    m.profile(fold,[(.835,.238,.166),(.857,.235,.165)],16,
+              warp=lambda x,y,z,a:(x,y+.012*sin(4*a),z))
+    m.profile(fold,[(1.409,.224,.151),(1.475,.22,.132),(1.521,.11,.101)],14,
+              (1.38,4.9),lambda x,y,z,a:(x,y-.056*max(0,-cos(a))**3,z))
+    band(m,leather,.977,.194,.146,.069)
+    band(m,boot,1.029,.195,.147,.011)
+    m.stroke(seam,[(-.037,1.032,.15),(.036,1.032,.15),(.036,.99,.15),
+                   (-.037,.99,.15),(-.037,1.032,.15)],.008)
+    m.stroke(boot,[(.07,1.018,.142),(.104,.949,.142),(.164,.903,.12)],.019)
+    m.profile(skin,[(1.465,.087,.073),(1.514,.072,.077),(1.624,.068,.072,.02)])
+    # Open neck and a folded cream collar.
+    m.panel(skin,[(-.055,1.512),(.055,1.512),(0,1.392)],lambda x,y:.159-(y-1.39)*.29)
+    for s in [-1,1]:
+        m.surface([[(s*.012,1.388,.15),(s*.048,1.489,.106)],
+                   [(s*.124,1.463,.12),(s*.093,1.556,.063)],
+                   [(s*.123,1.516,-.021),(s*.085,1.56,-.022)],
+                   [(s*.076,1.524,-.107),(s*.046,1.557,-.085)],
+                   [(0,1.523,-.113),(0,1.557,-.09)]],linen,False)
+        m.stroke(fold,[(s*.012,1.389,.151),(s*.012,1.308,.144)],.005)
+    for y in [1.368,1.34]:
+        m.stroke(linen,[(-.02,y,.151),(.02,y+.006,.151)],.004)
+    m.finish("TravelerBody")
+
+    # Head and helmet swap at the neck. The angular fringe and offset part
+    # keep the face readable from overhead without increasing the skull size.
+    m = Part()
+    m.profile(skin,[(1.576,.046,.054,.073),(1.596,.073,.077,.049),
+                    (1.64,.092,.1,.034),(1.684,.098,.108,.03),
+                    (1.741,.092,.105,.027),(1.794,.075,.092,.016),
+                    (1.814,.041,.054,.019)],16)
+    for s in [-1,1]:
+        m.oval(skin,s*.096,1.661,.017,.019,.031,.022,8)
+        m.oval("944638",s*.107,1.664,.025,.008,.018,.012,6)
+        m.stroke(hair,[(s*.015,1.689,.14),(s*.043,1.696,.131),(s*.067,1.692,.109)],.007)
+        m.oval("472938",s*.039,1.675,.129,.017,.007,.005,8)
+        m.oval("ffddb0",s*.045,1.675,.13,.005,.004,.004,5)
+    m.profile(sunkissed,[(1.635,.014,.011,.143),(1.644,.016,.014,.145),
+                         (1.683,.008,.006,.135)],7)
+    m.stroke("904036",[(-.025,1.615,.128),(.0,1.612,.131),(.024,1.616,.129)],.0035)
+    m.profile(hair,[(1.557,.073,.057,-.029),(1.618,.099,.097,-.018),
+                    (1.705,.109,.13,.002),(1.771,.112,.129,.009),
+                    (1.81,.086,.089,.012),(1.832,.038,.042,.009)],14,
+              warp=lambda x,y,z,a:(x,y+max(0,1.737-y)*max(0,cos(a)*1.16),z))
+    # Overlapping, swept locks follow the round of the skull.
+    m.oval(hair,.002,1.778,.005,.104,.065,.12,12)
+    for i,(x,y,z) in enumerate([(-.085,1.734,.102),(-.053,1.697,.132),
+                                (-.018,1.714,.144),(.03,1.721,.14),(.087,1.704,.092)]):
+        shade = [chestnut,"55232a","7f402b","5a2922",chestnut][i]
+        drift = -.032 if i==4 else .036
+        m.profile(shade,[(y,.003,.004,z,x),(y+.047,.034,.032,z-.019,x+drift*.5),
+                         (1.798,.038,.06,z-.073,x+drift),
+                         (1.847-abs(x)*.34,.011,.035,z-.13,x+drift*.8)],7)
+    for s in [-1,1]:
+        for i in range(3):
+            z = .044-.05*i
+            m.profile([hair,"5c2b22","47272b"][i],[(1.666-.025*i,.004,.011,z-.037,s*.103),
+                      (1.738,.025,.045,z,s*.089),(1.79,.026,.05,z,s*.072),
+                      (1.82,.019,.027,z,s*.047)],7)
+    m.finish("Head")
+
+
+def everyday_limbs(sign, side):
+    m = Part()
+    m.profile(pants,[(-.49,.065,.072),(-.403,.082,.089),(-.34,.083,.09),
+                     (-.197,.105,.111),(-.094,.112,.113),(0,.097,.092)])
+    m.profile("564354",[(-.416,.079,.084),(-.375,.089,.093),(-.362,.083,.089)])
+    m.finish(side+"Thigh")
+    m = Part()
+    m.profile(pants,[(-.46,.052,.061),(-.28,.065,.075),(-.16,.076,.086,-.011),
+                     (-.107,.084,.091,-.008),(-.044,.071,.079),(.009,.079,.082),(.06,.061,.059)])
+    m.profile(leather,[(-.465,.059,.07),(-.396,.069,.083),(-.369,.065,.078),
+                       (-.354,.072,.078),(-.299,.072,.084)])
+    band(m,boot,-.316,.077,.088,.04)
+    m.finish(side+"Shin")
+    m = Part()
+    m.profile("352433",[(-.086,.068,.139,.064),(-.062,.076,.145,.063),(-.052,.076,.145,.063)])
+    m.profile(boot,[(-.056,.076,.144,.063),(-.029,.077,.143,.063),(-.003,.073,.132,.058),
+                    (.028,.065,.096,.022),(.09,.061,.077,.003)])
+    for i in range(2):
+        m.stroke(leather,[(-.065,.002,.059+i*.031),(0,.033-i*.013,.075+i*.033),
+                          (.065,.002,.059+i*.031)],.006)
+    m.finish(side+"Foot")
+    m = Part()
+    m.profile(skin,[(-.346,.058,.063),(-.203,.074,.076),(-.05,.078,.078)])
+    m.profile(shirt,[(-.244,.079,.086),(-.21,.093,.096),(-.158,.085,.088),
+                     (-.117,.089,.095),(-.045,.094,.101),(.029,.088,.09),
+                     (.073,.069,.075),(.084,.031,.039)])
+    m.profile(linen,[(-.268,.077,.087),(-.232,.097,.1),(-.22,.091,.093)],
+              warp=lambda x,y,z,a:(x,y+sign*.016*sin(a),z))
+    m.finish(side+"Arm")
+    m = Part()
+    m.profile(skin,[(-.278,.038,.042),(-.231,.041,.045),(-.132,.058,.067),
+                    (-.086,.066,.072),(-.021,.066,.067),(.043,.052,.051)])
+    m.oval(skin,0,-.31,.009,.052,.069,.056)
+    for i in range(4):
+        m.oval(sunkissed,0,-.292-i*.019,.032,.05,.014,.031,7)
+    m.oval(skin,-sign*.041,-.305,.042,.021,.037,.023,7)
+    m.finish(side+"Wrist")
+
+
+def armor():
     m = Part()
     m.profile(mail, [(.82,.158,.102),(.97,.17,.12),(1.14,.144,.112),
                      (1.41,.217,.124),(1.49,.222,.112),(1.563,.095,.087)])
-    band(m, ink, 1.52,.083,.081,.131)
+    band(m, skin, 1.52,.075,.077,.103)
     # Ridged cuirass, articulated waist plates and buckled leather belt.
     for i in range(3):
         y, w = 1.064 + i*.057, .164+i*.007
@@ -155,27 +276,29 @@ def torso():
     m.oval(gold,0,1.026,.159,.062,.051,.017)
     m.oval(ink,0,1.026,.172,.045,.036,.009)
     m.oval(light,0,1.026,.181,.023,.024,.006)
-    for i in range(12):
-        a = tau*(i+.5)/12
+    for i in range(8):
+        a = tau*(i+.5)/8
         m.oval(gold,.204*sin(a),1.026,.156*cos(a),.009,.01,.009,8)
     # Scarf, gorget and closed fluted sallet.
     m.profile(wine, [(1.467,.15,.127),(1.52,.201,.145),(1.583,.122,.137)])
     m.profile(crimson, [(1.505,.176,.148),(1.554,.184,.156),(1.605,.121,.128)],
               warp=lambda x,y,z,a: (x, y-.033*cos(a)+.016*sin(2*a),z))
+    m.finish("Vest")
+    m = Part()
     m.profile(ink, [(1.58,.086,.1,.037),(1.694,.116,.132,.046),
                     (1.767,.101,.121,.034)])
     m.profile(steel, [(1.668,.122,.136,.026),(1.738,.124,.152,.04),
                       (1.798,.108,.136,.041),(1.838,.074,.096,.042),
-                      (1.859,.027,.041,.04),(1.862,.008,.016,.04)], 28,
+                      (1.859,.027,.041,.04),(1.862,.008,.016,.04)], 18,
               warp=lambda x,y,z,a: (x, y-.076*max(0,-cos(a))*max(0,(1.75-y)/.082), z))
     # The brow drops away into the cheek plates, leaving a thin black eye slit.
-    m.profile(ink, [(1.67,.123,.134,.048),(1.737,.124,.152,.061)],24,(-1.37,1.37))
+    m.profile(ink, [(1.67,.123,.134,.048),(1.737,.124,.152,.061)],16,(-1.37,1.37))
     def brow(x,y,z,a):
         return (x,y-.034*abs(sin(a))+.01*cos(3*a),z)
     for color,y,w,d,h in [(iron,1.735,.131,.168,.028),(gold,1.735,.132,.17,.009)]:
         band(m,color,y,w,d,h,.059,arc=(-1.55,1.55),warp=brow)
     m.profile(steel, [(1.594,.06,.078,.078),(1.644,.092,.102,.084),
-                      (1.708,.127,.165,.071)],24,(-1.49,1.49),
+                      (1.708,.127,.165,.071)],16,(-1.49,1.49),
               warp=lambda x,y,z,a: (x,y-.025*abs(sin(a)),z+.016*(1-abs(sin(a)))**6))
     m.stroke(silver,[(0,1.594,.17),(0,1.644,.202),(0,1.707,.252)],.005)
     for s in (-1,1):
@@ -185,7 +308,7 @@ def torso():
             m.stroke(ink,[(s*x,1.652,.195-j*.011),(s*(x+.006),1.684,.224-j*.011)],.005,5)
     m.stroke(gold,[(0,1.751,.204),(0,1.812,.168),(0,1.86,.101),
                    (0,1.873,.041),(0,1.852,-.045),(0,1.79,-.1),(0,1.67,-.113)],.012)
-    m.finish("TravelerBody")
+    m.finish("Hat")
 
     cape = Part()
     # A shoulder mantle with stitched hems and long angular folds.
@@ -202,7 +325,7 @@ def torso():
     cape.finish("Cloak",(0,1.553,-.122))
 
 
-def limbs(sign, side):
+def armor_limbs(sign, side):
     m = Part()
     m.profile(mail,[(-.48,.068,.073),(-.4,.081,.085),(-.25,.101,.11),
                     (-.105,.113,.118),(0,.09,.085)])
@@ -210,7 +333,7 @@ def limbs(sign, side):
               arc=(-1.86,1.86))
     band(m,leather,-.367,.09,.102,.032)
     band(m,gold,-.342,.093,.104,.009)
-    m.finish(side+"Thigh")
+    m.finish(side+"PlatedThigh")
     m = Part()
     m.oval(ink,0,0,0,.084,.077,.081)
     m.oval(steel,0,-.001,.057,.09,.093,.063)
@@ -223,7 +346,7 @@ def limbs(sign, side):
     band(m,iron,-.114,.088,.095,.038)
     band(m,gold,-.095,.09,.097,.012)
     band(m,ink,-.406,.067,.082,.034,.009)
-    m.finish(side+"Shin")
+    m.finish(side+"PlatedShin")
     m = Part()
     m.profile(ink,[(-.086,.067,.136,.06),(-.057,.075,.148,.062),(-.024,.073,.143,.06)])
     m.profile(leather,[(-.06,.074,.142,.059),(-.015,.077,.14,.06),
@@ -232,7 +355,7 @@ def limbs(sign, side):
         z=.14-.043*i
         m.profile(iron if i==1 else steel,[(-.05,.076,.076,z),(-.012+i*.014,.07,.074,z),
                                            (.004+i*.016,.036,.047,z)],14)
-    m.finish(side+"Foot")
+    m.finish(side+"PlatedFoot")
     m = Part()
     m.profile(mail,[(-.342,.06,.062),(-.233,.074,.085),(-.093,.085,.09),(0,.084,.08)])
     band(m,leather,-.239,.078,.086,.022)
@@ -246,7 +369,7 @@ def limbs(sign, side):
     band(m,gold,-.043,.146,.146,.016,0,.025*sign)
     for i in [-1,0,1]:
         m.oval(gold,sign*(.025+.143*cos(i*.87)),-.002,.139*sin(i*.87),.012,.012,.012,8)
-    m.finish(side+"Arm")
+    m.finish(side+"PlatedArm")
     m = Part()
     m.oval(iron,0,0,0,.077,.076,.081)
     m.profile(steel,[(-.289,.043,.051),(-.248,.051,.054),(-.106,.073,.08),(-.063,.075,.072)])
@@ -257,32 +380,7 @@ def limbs(sign, side):
     for i in range(4):
         m.oval(iron,0,-.286-i*.022,.027,.061,.018,.045,10)
     m.oval(leather,-sign*.042,-.301,.031,.031,.047,.035,10)
-    m.finish(side+"Wrist")
-
-    # Craftable overlays are separate meshes on the corresponding limb.
-    for name, y, w, d, h, z in [("Glove",-.213,.077,.083,.091,0),
-            ("Leg",-.295,.109,.122,.081,0),("Shoe",-.051,.082,.101,.047,.119)]:
-        part = Part()
-        band(part,blue,y,w,d,h,z)
-        for t in [y,y+h-.012]:
-            band(part,gold,t,w+.003,d+.003,.012,z)
-        part.finish(side+name)
-
-
-def upgrades():
-    m = Part()
-    m.stroke(gold,[(0,1.845,.012),(0,1.91,-.05)],.029)
-    for i in [-1,0,1]:
-        m.profile(crimson if i==0 else wine,[(1.762,.009,.013,-.294,i*.045),
-                  (1.89,.027,.092,-.187,i*.034),(1.942,.025,.14,-.128,i*.017),
-                  (1.988,.019,.078,-.106,i*.009),(2,.01,.033,-.117)],10)
-    m.finish("Hat")
-    m = Part()
-    for i in range(3):
-        y = 1.175+i*.061
-        band(m,blue,y,.191+i*.017,.174+i*.008,.065,.008,arc=(-1.3,1.3))
-        band(m,gold,y,.194+i*.017,.177+i*.008,.012,.008,arc=(-1.3,1.3))
-    m.finish("Vest")
+    m.finish(side+"PlatedWrist")
 
 
 def shield():
@@ -346,11 +444,12 @@ def weapon(axe):
 
 
 reset()
-torso()
-limbs(-1,"Left")
-limbs(1,"Right")
+civilian()
+armor()
+for sign, side in [(-1, "Left"), (1, "Right")]:
+    everyday_limbs(sign, side)
+    armor_limbs(sign, side)
 shield()
-upgrades()
 export("traveler")
 for axe in (False,True):
     reset()

@@ -189,7 +189,7 @@ func _contracts() -> void:
 					var slot := data.inventory.pack.find({"kind":row[1],"count":1})
 					check(slot>=0 and data.inventory.quote(slot,false)>0,"Sale price missing")
 					data.inventory.transfer(slot,false)
-					var archive := {"version":7,"pack":Inventory.snapshot(data.inventory.pack),"vault":Inventory.snapshot(data.inventory.vault),"equipped":0}
+					var archive := {"version":7,"pack":Inventory.snapshot(data.inventory.pack),"vault":Inventory.snapshot(data.inventory.vault),"equipped":data.inventory.equipped}
 					check(data.inventory.restore(archive),"Cannot reload goods")
 					data.inventory.transfer(0,true)
 				Errands.advance(data,site,person,2)

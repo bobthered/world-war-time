@@ -65,13 +65,18 @@ var vault := []
 var equipped := -1
 
 
-func _init(starter := true) -> void:
+func _init(legacy_kit := false) -> void:
 	pack.resize(PACK_SIZE)
 	vault.resize(VAULT_SIZE)
-	if starter:
-		_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0, "durability": DURABILITY.Sword})
-		_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0, "durability": DURABILITY.Axe})
-		equipped = 0
+	if legacy_kit:
+		_legacy_weapons()
+
+
+# Only pre-grid saves assumed that these two weapons existed.
+func _legacy_weapons() -> void:
+	_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0, "durability": DURABILITY.Sword})
+	_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0, "durability": DURABILITY.Axe})
+	equipped = 0
 
 
 static func anchor(slots: Array, index: int) -> int:
@@ -440,6 +445,7 @@ func _legacy(data: Dictionary) -> bool:
 	var ranks: Variant = data.get("ranks", [0, 0])
 	if not ranks is Array or ranks.size() != 2:
 		return false
+	_legacy_weapons()
 	for i in 2:
 		if not _integer(ranks[i], 0, 2):
 			return false

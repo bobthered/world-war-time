@@ -1,0 +1,4 @@
+interface:
+  display_name: "World War Time Characters"
+  short_description: "Build human-scale Blender characters for isometric Godot play"
+  default_prompt: "Use $wwt-characters to build a new character for World War Time and show the eight isometric views."
