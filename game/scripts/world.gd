@@ -176,6 +176,7 @@ func _enter(next: Journey) -> void:
 	hud.menu = false
 	hud.page = ""
 	hud.banking = false
+	hud.worn_slot = -1
 	hud.withdraw = false
 	hud.cell = 0
 	hud.discard_pending = false
@@ -797,7 +798,7 @@ func _command(key: Key) -> void:
 					hud.confirm_sale = true
 					return
 				hud.confirm_sale = false
-				hud.info = journey.inventory.service(hud.cell,repair)
+				hud.info = journey.inventory.service(Journey.Inventory.IN_HAND if repair and hud.worn_slot==0 else hud.cell,repair)
 				player.chain_time = 0
 				if not _save():
 					hud.info = journey.fault
@@ -805,7 +806,8 @@ func _command(key: Key) -> void:
 		if key in [KEY_5,KEY_6]:
 			hud.service = "sell" if key == KEY_5 else "repair"
 			hud.withdraw = false
-			hud.cell = maxi(journey.inventory.equipped,0)
+			hud.cell = 0
+			hud.worn_slot = 0 if key==KEY_6 and journey.inventory.weapon else -1
 			hud.info = ""
 			return
 		if key == KEY_L:
@@ -852,7 +854,8 @@ func _command(key: Key) -> void:
 			hud.withdraw = false
 		else:
 			_save()
-			hud.cell = maxi(0, journey.inventory.equipped)
+			hud.cell = 0
+			hud.worn_slot = -1
 			hud.show_slots()
 		_status()
 		return
@@ -860,8 +863,7 @@ func _command(key: Key) -> void:
 		if key == KEY_O:
 			hud.cell = 0
 			_feedback(journey.inventory.organize(hud.withdraw))
-			if not hud.withdraw:
-				hud.cell = maxi(0,journey.inventory.equipped)
+			hud.worn_slot = -1
 			return
 		if key in [KEY_U,KEY_P,KEY_G,KEY_R,KEY_X] and not hud.banking:
 			hud.page = {KEY_U:"stats",KEY_P:"skills",KEY_G:"armor",KEY_R:"recipes",KEY_X:"enhance"}[key]
@@ -874,7 +876,7 @@ func _command(key: Key) -> void:
 			return
 		if key == KEY_DELETE and not hud.banking:
 			var storage := journey.inventory
-			if player.swing_time > 0 or storage.pack[hud.cell] == null:
+			if hud.worn_slot>=0 or player.swing_time > 0 or storage.pack[hud.cell] == null:
 				return
 			if hud.discard_pending:
 				storage.discard(hud.cell)
@@ -909,8 +911,10 @@ func _command(key: Key) -> void:
 				_feedback(journey.change_style())
 		KEY_Q:
 			if player.swing_time == 0:
-				journey.inventory.cycle()
-				hud.cell = maxi(0, journey.inventory.equipped)
+				if not journey.inventory.cycle():
+					_feedback("No other weapon fits. Check your bag.")
+					return
+				hud.cell = 0
 				player.chain_time = 0
 				_feedback(journey.gear() + " equipped")
 		KEY_H: _feedback(journey.consume("Herbs"))
@@ -933,6 +937,14 @@ func shop_danger(site: String) -> int:
 
 func _use_cell() -> void:
 	var storage := journey.inventory
+	if hud.worn_slot>=0:
+		if player.swing_time>0:
+			hud.info = "Wait for your swing to finish."
+			return
+		_feedback(journey.take_off(hud.worn_slot,hud.banking))
+		player.refresh_armor()
+		player.chain_time = 0
+		return
 	if hud.banking:
 		_feedback(storage.transfer(hud.cell, hud.withdraw))
 		player.chain_time = 0
@@ -941,10 +953,13 @@ func _use_cell() -> void:
 	var item: Variant = storage.pack[index]
 	if not item:
 		hud.info = "Empty cell."
-	elif item.kind in Journey.Inventory.WEAPONS and player.swing_time == 0:
-		storage.equipped = index
+	elif item.kind in Journey.Inventory.SHAPES:
+		if player.swing_time>0:
+			hud.info = "Wait for your swing to finish."
+			return
 		player.chain_time = 0
-		_feedback(journey.gear() + " equipped")
+		_feedback(journey.equip_cell(index))
+		player.refresh_armor()
 	elif item.has("count"):
 		_feedback(journey.consume(item.kind))
 	else:
@@ -1224,6 +1239,7 @@ func _use_target() -> void:
 		player.direction = facing.normalized()
 	if action == "Open vault":
 		hud.banking = true
+		hud.worn_slot = -1
 		hud.withdraw = false
 		hud.cell = 0
 		hud.info = ""

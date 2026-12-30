@@ -5,7 +5,12 @@ const VAULT_COLS := 12
 const ROWS := 8
 const PACK_SIZE := PACK_COLS * ROWS
 const VAULT_SIZE := VAULT_COLS * ROWS
-const SHAPES := {"Sword": Vector2i(1, 2), "Axe": Vector2i(2, 2), "Shield": Vector2i(2, 2)}
+const ARMOR_SLOTS := ["Head","Chest","Hands","Legs","Feet"]
+const SLOTS := ["Weapon","Shield","Head","Chest","Hands","Legs","Feet"]
+const SHAPES := {"Sword": Vector2i(1,2), "Axe": Vector2i(2,2), "Shield": Vector2i(2,2),
+	"Head":Vector2i(2,1), "Chest":Vector2i(2,2), "Hands":Vector2i(2,1),
+	"Legs":Vector2i(2,2), "Feet":Vector2i(2,1)}
+const IN_HAND := -1
 const Crystals := preload("res://scripts/weapon_crystals.gd")
 static var crystals := {}
 const Goods := preload("res://scripts/field_goods.gd")
@@ -64,7 +69,9 @@ static func use_text(kind: String, learned := {}) -> String:
 
 var pack := []
 var vault := []
-var equipped := -1
+var weapon := {}
+var shield := {}
+var next_weapon := 0
 
 
 func _init(legacy_kit := false) -> void:
@@ -72,13 +79,13 @@ func _init(legacy_kit := false) -> void:
 	vault.resize(VAULT_SIZE)
 	if legacy_kit:
 		_legacy_weapons()
+		equip_hand(0)
 
 
 # Only pre-grid saves assumed that these two weapons existed.
 func _legacy_weapons() -> void:
 	_place(pack, 0, {"kind": "Sword", "damage": 16, "cost": 9, "ms": 360, "rank": 0, "durability": DURABILITY.Sword})
 	_place(pack, 1, {"kind": "Axe", "damage": 25, "cost": 14, "ms": 520, "rank": 0, "durability": DURABILITY.Axe})
-	equipped = 0
 
 
 static func anchor(slots: Array, index: int) -> int:
@@ -123,16 +130,47 @@ static func _clear(slots: Array, index: int) -> void:
 func discard(index: int) -> void:
 	index = anchor(pack, index)
 	_clear(pack, index)
-	if equipped == index:
-		equipped = -1
 
 
 func shield_defense() -> int:
-	var best := 0
-	for item in pack:
-		if item is Dictionary and item.kind == "Shield":
-			best = maxi(best, item.defense)
-	return best
+	return shield.get("defense",0)
+
+
+# Removing the selected item may be what frees the space for the old one.
+# Only commit once the outgoing item fits. No sorting or dropping on failure.
+func swap_from_pack(index: int, previous: Dictionary) -> bool:
+	var next := pack.duplicate()
+	_clear(next,index)
+	if previous and not _place(next,index,previous) and not _place(next,-1,previous):
+		return false
+	pack = next
+	return true
+
+
+func equip_hand(index: int) -> bool:
+	index = anchor(pack,index)
+	var item: Variant = pack[index]
+	if not item or (item.kind not in WEAPONS and item.kind!="Shield"):
+		return false
+	if not swap_from_pack(index,shield if item.kind=="Shield" else weapon):
+		return false
+	if item.kind=="Shield":
+		shield = item
+	else:
+		weapon = item
+		next_weapon = (index+1)%PACK_SIZE
+	return true
+
+
+func stow_hand(slot: int, bank := false) -> bool:
+	var item := weapon if slot==0 else shield
+	if not item or not _place(vault if bank else pack,-1,item):
+		return false
+	if slot==0:
+		weapon = {}
+	else:
+		shield = {}
+	return true
 
 
 static func snapshot(slots: Array) -> Array:
@@ -172,27 +210,27 @@ static func roll(source: String, danger: int, guaranteed := false) -> Dictionary
 
 
 func held() -> Dictionary:
-	return pack[equipped] if equipped >= 0 else FISTS
+	return weapon if weapon else FISTS
 
 
 func wear(amount: int) -> String:
-	if equipped < 0:
+	if not weapon:
 		return ""
 	var item := held()
 	item.durability -= amount
 	if item.durability > 0:
 		return ""
-	discard(equipped)
+	weapon = {}
 	cycle()
 	return "%s broke · %s ready" % [item.kind, held().kind]
 
 
-func cycle() -> void:
+func cycle() -> bool:
 	for i in PACK_SIZE:
-		var index := (equipped + 1 + i) % PACK_SIZE
-		if pack[index] is Dictionary and pack[index].kind in WEAPONS:
-			equipped = index
-			return
+		var index := (next_weapon+i)%PACK_SIZE
+		if pack[index] is Dictionary and pack[index].kind in WEAPONS and equip_hand(index):
+			return true
+	return false
 
 
 const VALUES := {"Wood":1,"Shells":3,"Fangs":6,"Sunstones":15,
@@ -200,8 +238,8 @@ const VALUES := {"Wood":1,"Shells":3,"Fangs":6,"Sunstones":15,
 
 
 func quote(index: int, repair: bool) -> int:
-	var item: Variant = pack[anchor(pack,index)]
-	if not item or item.kind == "Coins":
+	var item: Variant = weapon if index==IN_HAND else pack[anchor(pack,index)]
+	if not item or item.kind == "Coins" or (index==IN_HAND and not repair):
 		return 0
 	if item.kind in WEAPONS:
 		var max_wear: int = DURABILITY[item.kind]
@@ -212,6 +250,8 @@ func quote(index: int, repair: bool) -> int:
 		return base + Market.value(QUALITY.size(),grade-1,2)-2
 	if repair:
 		return 0
+	if item.kind in ARMOR_SLOTS:
+		return 4+item.quality+Market.value(8,item.pattern%8,2) if item.pattern>=400 else (15 if item.get("reinforced") else 4)
 	var rank := FORAGE.find(item.kind)
 	if rank>=0:
 		return Market.material_price(rank,true)
@@ -225,15 +265,19 @@ func quote(index: int, repair: bool) -> int:
 
 
 func service(index: int, repair: bool) -> String:
-	index = anchor(pack,index)
+	if index!=IN_HAND:
+		index = anchor(pack,index)
 	var amount := quote(index,repair)
-	var item: Variant = pack[index]
+	var item: Variant = weapon if index==IN_HAND else pack[index]
 	if not amount:
-		return "Choose a worn weapon." if repair else "Choose something to sell."
+		return "Choose a damaged weapon." if repair else "Choose something to sell."
 	if repair:
 		if not exchange({"Coins":amount}):
 			return "Not enough coins."
-		pack[index].durability = DURABILITY[item.kind]
+		if index==IN_HAND:
+			weapon.durability = DURABILITY[item.kind]
+		else:
+			pack[index].durability = DURABILITY[item.kind]
 		return "%s restored for %d coins." % [item.kind,amount]
 	# Remove from the selected stack only. A failed payout consumes nothing.
 	var next := pack.duplicate(true)
@@ -244,9 +288,6 @@ func service(index: int, repair: bool) -> String:
 	if not _put(next,"Coins",amount):
 		return "Make space for the coins first."
 	pack = next
-	if equipped == index:
-		equipped = -1
-		cycle()
 	return "Sold one unit of %s for %d coins." % [item.kind,amount]
 
 
@@ -279,7 +320,7 @@ static func _put(slots: Array, kind: String, amount: int) -> bool:
 
 
 # Costs and rewards commit together, even when payment frees the last cell.
-func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
+func exchange(cost: Dictionary, items := {}, gear := {}) -> bool:
 	var next := pack.duplicate(true)
 	for kind in cost:
 		var due: int = cost[kind]
@@ -293,7 +334,7 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 		if due:
 			return false
 	# Reserve contiguous space before single-cell rewards can fragment it.
-	if not weapon.is_empty() and not _place(next, -1, weapon.duplicate()):
+	if not gear.is_empty() and not _place(next, -1, gear.duplicate(true)):
 		return false
 	for kind in items:
 		if not _put(next, kind, items[kind]):
@@ -303,7 +344,6 @@ func exchange(cost: Dictionary, items := {}, weapon := {}) -> bool:
 
 
 # Fill the widest shapes first so no single-cell stack fragments a footprint.
-# Keep the actual equipped object, including when two rolls have identical stats.
 func organize(bank: bool) -> String:
 	var slots := vault if bank else pack
 	var next := []
@@ -325,12 +365,9 @@ func organize(bank: bool) -> String:
 		if shape(a).x != shape(b).x: return shape(a).x > shape(b).x
 		if a.kind != b.kind: return a.kind < b.kind
 		return a.get("damage",a.get("defense",0)) > b.get("damage",b.get("defense",0)))
-	var selected := -1
 	for item in gear:
 		if not _place(next,-1,item):
 			return "No room to rearrange."
-		if not bank and equipped >= 0 and is_same(pack[equipped],item):
-			selected = next.find_custom(func(entry): return is_same(entry,item))
 	for stack in legacy:
 		if not _place(next,-1,stack):
 			return "No room to rearrange."
@@ -343,7 +380,6 @@ func organize(bank: bool) -> String:
 		vault = next
 	else:
 		pack = next
-		equipped = selected
 	return "Vault sorted." if bank else "Bag sorted."
 
 
@@ -373,8 +409,6 @@ func transfer(index: int, withdraw: bool) -> String:
 		pack = next
 	else:
 		vault = next
-		if equipped == index:
-			equipped = -1
 	return ("Withdrew " if withdraw else "Stored ") + item.kind
 
 
@@ -382,16 +416,61 @@ static func _integer(value: Variant, low: int, high: int) -> bool:
 	return (value is float or value is int) and value >= low and value <= high and value == int(value)
 
 
+static func _validate(item: Variant, version: int, carried: bool) -> bool:
+	if not item is Dictionary or not item.get("kind") is String:
+		return false
+	if item.kind in SHAPES and item.has("count"):
+		return false
+	if item.has("sockets") and (item.kind not in WEAPONS or not _integer(item.get("grade",1),1,2147483647) or not Crystals.valid(item)):
+		return false
+	if capacity(item.kind)>0:
+		var cap: int = capacity(item.kind) if carried else 2147483647
+		if not _integer(item.get("count"), 1, cap):
+			return false
+		item.count = int(item.count)
+	elif item.kind in ARMOR_SLOTS:
+		if version<10 or not _integer(item.get("pattern"),0,719) or not _integer(item.get("quality"),0,7):
+			return false
+		if not item.get("reinforced",false) is bool:
+			return false
+		item.pattern = int(item.pattern)
+		item.quality = int(item.quality)
+	elif item.kind == "Shield":
+		if not _integer(item.get("defense"), 1, 9007199254740991):
+			return false
+		item.defense = int(item.defense)
+	elif item.kind in WEAPONS:
+		if not _integer(item.get("grade",1),1,2147483647) or item.get("element","") not in ELEMENTS \
+				or not item.get("honed",false) is bool:
+			return false
+		if item.has("grade"):
+			item.grade = int(item.grade)
+		if version < 4 and not item.has("durability"):
+			item.durability = DURABILITY[item.kind]
+		if not _integer(item.get("durability"), 1, DURABILITY[item.kind]):
+			return false
+		item.durability = int(item.durability)
+		for key in ["rank", "damage", "cost", "ms"]:
+			if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else (MAX_DAMAGE if key == "damage" else 1000)):
+				return false
+			item[key] = int(item[key])
+	else:
+		return false
+	return true
+
+
 func restore(data: Dictionary) -> bool:
+	weapon = {}
+	shield = {}
+	next_weapon = 0
 	if data.version == 1:
 		return _legacy(data)
 	var old: bool = data.version == 2
 	var pack_size := 16 if old else PACK_SIZE
 	if not data.get("pack") is Array or data.pack.size() != pack_size \
 			or not data.get("vault") is Array or data.vault.size() != (24 if old else VAULT_SIZE) \
-			or not _integer(data.get("equipped"), -1, pack_size - 1):
+			or (data.version<10 and not _integer(data.get("equipped"), -1, pack_size - 1)):
 		return false
-	equipped = -1
 	for slots in [data.pack, data.vault]:
 		var carried := is_same(slots, data.pack)
 		var target := pack if carried else vault
@@ -400,44 +479,37 @@ func restore(data: Dictionary) -> bool:
 			var item: Variant = slots[i]
 			if item == null:
 				continue
-			if not item is Dictionary or not item.get("kind") is String:
-				return false
-			if item.has("sockets") and (item.kind not in WEAPONS or not _integer(item.get("grade",1),1,2147483647) or not Crystals.valid(item)):
-				return false
-			if capacity(item.kind)>0:
-				var cap: int = capacity(item.kind) if carried else 2147483647
-				if not _integer(item.get("count"), 1, cap):
-					return false
-				item.count = int(item.count)
-			elif item.kind == "Shield":
-				if not _integer(item.get("defense"), 1, 9007199254740991):
-					return false
-				item.defense = int(item.defense)
-			elif item.kind in WEAPONS:
-				if not _integer(item.get("grade",1),1,2147483647) or item.get("element","") not in ELEMENTS \
-						or not item.get("honed",false) is bool:
-					return false
-				if item.has("grade"):
-					item.grade = int(item.grade)
-				if data.version < 4 and not item.has("durability"):
-					item.durability = DURABILITY[item.kind]
-				if not _integer(item.get("durability"), 1, DURABILITY[item.kind]):
-					return false
-				item.durability = int(item.durability)
-				for key in ["rank", "damage", "cost", "ms"]:
-					if not _integer(item.get(key), 0 if key == "rank" else 1, 2 if key == "rank" else (MAX_DAMAGE if key == "damage" else 1000)):
-						return false
-					item[key] = int(item[key])
-			else:
+			if not _validate(item,data.version,carried):
 				return false
 			# Reserve a 2x2 region per old slot, even for a completely full save.
 			var columns := 4 if carried else 6
 			var index: int = (i / columns * columns * 4 + i % columns * 2) if old else i
 			if not _place(target, index, item):
 				return false
-			if carried and data.equipped == i and item.kind in WEAPONS:
-				equipped = index
-	return data.equipped == -1 or equipped >= 0
+	if data.version>=10:
+		for key in ["weapon","shield"]:
+			var item: Variant = data.get(key)
+			if not item is Dictionary:
+				return false
+			if item and (not _validate(item,data.version,true) or (item.kind not in WEAPONS if key=="weapon" else item.kind!="Shield")):
+				return false
+		weapon = data.weapon
+		shield = data.shield
+		return true
+	# Old saves wore the strongest carried shield and pointed at a pack cell.
+	if data.equipped>=0:
+		var equipped := int(data.equipped)
+		if old:
+			equipped = equipped/4*16 + (equipped%4)*2
+		if not pack[equipped] is Dictionary or pack[equipped].kind not in WEAPONS or not equip_hand(equipped):
+			return false
+	var best := -1
+	for i in pack.size():
+		if pack[i] is Dictionary and pack[i].kind=="Shield" and (best<0 or pack[i].defense>pack[best].defense):
+			best = i
+	if best>=0:
+		equip_hand(best)
+	return true
 
 
 func _legacy(data: Dictionary) -> bool:
@@ -452,7 +524,7 @@ func _legacy(data: Dictionary) -> bool:
 		if not _integer(ranks[i], 0, 2):
 			return false
 		pack[i].rank = int(ranks[i])
-	equipped = int(data.weapon)
+	equip_hand(int(data.weapon))
 	for kind in LIMIT:
 		var count: Variant = data.bag.get(kind, 0)
 		if not _integer(count, 0, 2147483647):

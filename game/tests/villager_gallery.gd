@@ -23,14 +23,12 @@ func render() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 13.0
 	port.add_child(camera)
-	camera.look_at_from_position(Vector3(-10,15,50),Vector3.ZERO)
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/paint.gdshader")
-	material.set_shader_parameter("is_player",true)
+	camera.look_at_from_position(Vector3.ONE*24,Vector3.ZERO)
 	for i in 32:
 		var x := (i%8)*170
 		var y := (i/8)*260
-		var actor := People.part("Face%02d"%i,material)
+		var actor := People.character(i)
+		actor.rotation.y = PI/4
 		port.add_child(actor)
 		actor.position = camera.basis*Vector3((x+109-680)/80.0,(520-y-224)/80.0,0)
 		var picture := TextureRect.new()

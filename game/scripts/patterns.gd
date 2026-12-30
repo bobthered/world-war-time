@@ -76,11 +76,6 @@ static func describe(values: Array) -> String:
 	return "   ".join(parts)
 
 
-func equip(id: int, rng: RandomNumberGenerator) -> void:
-	fitted[str(slot_of(id))] = [id,Inventory.Market.draw(8,rng)]
-	recount()
-
-
 func recount() -> void:
 	totals.fill(0)
 	for roll: Array in fitted.values():

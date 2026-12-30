@@ -4,8 +4,11 @@ Run through build_models.py -- --traveler. Limbs point down their local Y
 axes. The game places the joint origins, including the two weapon grips.
 """
 from math import cos, sin, tau, pi
-from mathutils import Vector
-import bpy
+import runpy
+from pathlib import Path
+
+parts = runpy.run_path(str(Path(__file__).with_name("character_parts.py")))
+Part, band, face = parts["Part"], parts["band"], parts["face"]
 
 steel, silver, dark = "6d9fcc", "edfcff", "354278"
 ink, leather, gold, light = "221b3b", "543350", "ffce77", "fff396"
@@ -14,103 +17,9 @@ red, orange, skin = "ed2553", "ff3b61", "ffcc9e"
 hair, auburn, copper = "542347", "9e3841", "dc513a"
 
 
-class Part:
-    def __init__(self):
-        self.verts = []
-        self.colors = []
-        self.polys = []
-
-    def ring(self, points, color):
-        start = len(self.verts)
-        rgb = [int(color[i:i+2], 16) / 255 for i in (0, 2, 4)]
-        for x, y, z in points:
-            self.verts.append((x, -z, y))
-            self.colors.extend((*rgb, 1.0))
-        return list(range(start, len(self.verts)))
-
-    def surface(self, rows, color, closed=True, caps=False):
-        prev = None
-        for row in rows:
-            ids = self.ring(row, color)
-            if prev is None:
-                if caps:
-                    self.polys.append(tuple(ids))
-            else:
-                for i in range(0 if closed else 1, len(ids)):
-                    self.polys.append((prev[i-1], ids[i-1], ids[i], prev[i]))
-            prev = ids
-        if caps:
-            self.polys.append(tuple(reversed(ids)))
-
-    def profile(self, color, levels, n=12, arc=None, warp=None):
-        # Cross sections are (height, half width, half depth, [forward, side]).
-        def point(level, angle):
-            y, w, d, *offsets = level
-            z, x = (offsets + [0, 0])[:2]
-            p = (x + w*sin(angle), y, z + d*cos(angle))
-            return warp(*p, angle) if warp else p
-
-        angles = ([arc[0] + (arc[1]-arc[0])*i/n for i in range(n+1)]
-                  if arc else [tau*i/n for i in range(n)])
-        # sin/cos traverse the section clockwise when seen from below.
-        self.surface([[point(level, -a) for a in angles] for level in levels],
-                     color, not arc, not arc)
-
-    def oval(self, color, x, y, z, w, h, d, n=9):
-        levels = []
-        steps = 4 if max(w, h, d) < .04 else 6
-        for i in range(steps+1):
-            a = (i/steps-.5)*pi
-            r = max(.03, cos(a))
-            levels.append((y + h*sin(a), w*r, d*r, z, x))
-        self.profile(color, levels, n)
-
-    def stroke(self, color, points, radius=.006, n=5):
-        points = list(map(Vector, points))
-        rows = []
-        for i, p in enumerate(points):
-            along = (points[min(i+1, len(points)-1)] - points[max(i-1, 0)]).normalized()
-            if i == 0:
-                axis = along.orthogonal()
-            across = along.cross(axis).normalized()
-            axis = across.cross(along).normalized()
-            rows.append([p + radius * (axis*cos(tau*k/n) - across*sin(tau*k/n)) for k in range(n)])
-        self.surface(rows, color, caps=True)
-
-    def panel(self, color, path, depth):
-        # Shape in the XY plane, with a curved or flat front surface.
-        points = [(x, y, depth(x, y) if callable(depth) else depth) for x, y in path]
-        self.polys.append(tuple(self.ring(points, color)))
-
-    def finish(self, name, pivot=(0, 0, 0)):
-        data = bpy.data.meshes.new(name)
-        origin = Vector((pivot[0], -pivot[2], pivot[1]))
-        data.from_pydata([Vector(p)-origin for p in self.verts], [], self.polys)
-        for p in data.polygons:
-            p.use_smooth = len(p.vertices) == 4
-        attr = data.color_attributes.new(name="Enamel", type="BYTE_COLOR", domain="POINT")
-        attr.data.foreach_set("color_srgb", self.colors)
-        data.color_attributes.active_color = attr
-        data.update()
-        obj = bpy.data.objects.new(name, data)
-        obj.location = origin
-        bpy.context.scene.collection.objects.link(obj)
-
-
-def band(m, color, y, w, d, h, z=0, x=0, **kwargs):
-    m.profile(color, [(y, w, d, z, x), (y+h, w, d, z, x)], **kwargs)
-
-
 def head(helmet):
     m = Part()
-    # Square cheeks under a low brow. Flat eye bars stay readable after
-    # sampling the on-screen silhouette at approximately 11 dots/metre.
-    m.profile(skin,[(1.22,.26,.27,.06),(1.31,.413,.367,.065),
-                    (1.51,.437,.389,.071),(1.83,.446,.39,.063),(1.94,.364,.345)])
-    for s in (-1,1):
-        x = s*.18
-        m.panel(ink,[(x-.056,1.395),(x+.056,1.395),(x+.056,1.58),(x-.056,1.58)],
-                lambda a,b: .481-.39*(abs(a)-.12))
+    face(m,skin)
     if helmet:
         m.profile(dark,[(1.31,.451,.44),(1.8,.512,.495),(1.91,.49,.46)],12,arc=(.99,tau-.99))
         m.profile(steel,[(1.722,.509,.497),(1.952,.482,.461),(2.088,.343,.334),(2.14,.126,.123)])

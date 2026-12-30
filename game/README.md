@@ -48,7 +48,7 @@ Use the [home-network playtest host](../backend/README.md#home-network-playtest)
 
 - Drag the left stick to walk and push it to the edge to sprint. Face an enemy and tap **Strike**. Tap once on each **NOW** prompt to chain a thrust and spin. Hold **Guard** to block or tap **Roll** to evade.
 - The main button changes to **Talk**, **Chop**, **Gather**, **Open** and other actions as you approach. An enemy in your swing takes priority. In a conversation, tap the reply you want or use the arrows and **Select**.
-- Touch a cell to select gear or use the side arrows. **Equip / use** activates it. At a bank, select a cell in either grid and tap **Move**. **Drop** asks for a second tap.
+- Tap a bag item or an equipped slot, then **Equip / use** to equip or remove it. At a bank, select a cell in either grid or an equipped slot and tap **Move**. **Drop** asks for a second tap.
 - Open **Map** to drag the map or use the zoom and center buttons. **Journal** opens collected clues. Use the numbered buttons for shops and riddles.
 - **Bag → Title** saves before you leave. Safari holds its own playthroughs and cached sectors in browser storage. Clearing site data or changing origin can make that progress unavailable. Keep the PC running to open or reload the game and discover new ground.
 
@@ -110,9 +110,11 @@ Open the gold chest to the right of the shrine for coins, healing herbs, two ber
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Cycle through weapons in the bag |
 | WASD or arrows in a grid | Select a cell |
-| Enter or E in the bag | Equip a weapon or use a consumable |
+| Tab in the bag or repair shop | Switch between carried and equipped gear |
+| Enter or E in the bag | Equip or remove gear, or use a consumable |
 | Delete twice in the bag | Discard the selected stack. Another key cancels. |
 | Tab at a bank | Switch between bag and vault |
+| G at a bank | Select worn gear to store directly in the vault |
 | Enter or E at a bank | Deposit or withdraw the selected item or stack |
 | E | Optional shortcut for the nearest interaction |
 | Arrows and Enter, 1–4 or click | Choose a reply in a conversation |
@@ -150,15 +152,25 @@ Approach the steps of a cottage, choose **Enter**, and walk toward the [resident
 
 ### Inventory, banks and death
 
-A new slot starts at level 1 in plain clothes with an empty bag. Use your fists until you equip a weapon. **I** opens the 8×8 bag. Swords occupy 1×2 cells. Axes and shields occupy 2×2. These footprints also apply in the bank. Selecting any covered cell selects the entire item. Your equipped weapon stays in the grid. Only your strongest carried shield adds defense. Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+A new slot starts at level 1 in plain clothes with an empty bag. Use your fists until you equip a weapon. **I** opens the 8×8 bag. Select a piece of gear and press **Enter** to wear it. The [seven equipped slots](docs/equipment.png) hold a weapon, shield, headgear, chest armor, gloves, leg armor and boots. Equipped gear uses no bag space. Only worn gear grants its bonuses. Press **Tab**, select a slot with the arrows and press **Enter** to put the item back in the bag.
+
+| Gear in the bag or vault | Cells across × down |
+| --- | --- |
+| Sword | 1×2 |
+| Headgear, gloves, boots | 2×1 |
+| Axe, shield, chest armor, leg armor | 2×2 |
+
+Selecting any covered cell selects the entire item. An equipment swap needs room for the outgoing piece after freeing the new piece's cells. If it won't fit, both items stay where they are.
+
+Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
 Use **Sort bag** or **Sort vault** to pack large gear first and merge partial stacks alphabetically. At a bank, tap the desired grid or use **Tab** first. Sorting keeps the same weapon equipped.
 
-Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. A deposited weapon retains its exact stats and upgrades. Older grids expand on load, preserving every item and the equipped weapon even when both grids were full.
+Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. Press **G** to select worn gear and **Enter** to deposit it directly, even with a full bag. Deposited gear retains its stats, quality and upgrades. Older saves move the active weapon and strongest carried shield into their slots and keep existing armor equipped.
 
 **Death returns you to Lantern Vale in Bellmarch at level 1 with zero XP, full health and stamina, an empty bag and fists. Banked items and learned recipes survive.** Armor, styles, quests, map exploration and changes to the world reset for this life. Other slots, cached assets and sector danger stay intact. Recover a banked weapon or open the starter chest to rearm.
 
-Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. A broken weapon frees its grid cells and equips the next available weapon. With empty hands, use **J** or **Punch** at close range.
+Each swing that hits an enemy costs one durability, even if it hits multiple enemies. Misses cost stamina only. Check the remaining durability on the HUD or select a weapon in the bag or vault. When a weapon breaks, you automatically equip the next available weapon from your bag. With empty hands, use **J** or **Punch** at close range.
 
 | Weapon | Full durability | Hits to fell a tree | Wear per chop |
 | --- | ---: | ---: | ---: |
@@ -171,7 +183,7 @@ Partial cuts survive saving and reloading. Fists cannot harvest wood.
 
 Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png) and [browse recipes](docs/outfitter-recipes.png).
 
-- **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Worn weapons fetch less.
+- **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Damaged weapons fetch less. Put equipped gear in the bag before selling it.
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
 - **Bag → Armor → Shell vest** (shortcut **I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
 - **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.
@@ -218,7 +230,7 @@ Every roaming species has its own trophy, including wolf pelts and hawk feathers
 
 Start with an empty recipe book. Visit an outfitter inside the shop and choose **Recipes (8)**. The seven tabs cover basics (including crystal plans), orders and each armor slot. Tap a tab or press **1-7**, select a recipe, then choose **Buy recipe**. **Tracked order** or **Tab** jumps to the current commission. Prices follow the rarity of the recipe or its signature material. A purchased plan stays in its slot through death. Worn gear is lost.
 
-Open **Bag → Armor** (**I**, then **G**). Choose a slot, browse with the left and right arrows and compare the minimum bonuses to your current gear. **Craft & equip** consumes the listed materials. **Replace** takes two confirmations and destroys the previous piece. Recrafting rolls quality again.
+Open **Bag → Armor** (**I**, then **G**). Choose a slot, browse with the left and right arrows and compare the minimum bonuses to your current gear. **Craft & equip** consumes the listed materials. **Craft & swap** puts your previous piece in the bag. If it won't fit after consuming the materials, you keep the materials and the original equipment. Recrafting rolls quality again.
 
 [Eight material families](docs/armor-patterns.png) combine with eight grades of lining in five slots for 320 new patterns. Common patterns give one small bonus, such as +1 attack. Eternal pieces improve attack, defense, maximum HP, maximum stamina and walking and sprinting speed together. For example, a Starlit Reed Hood gives at least +26 attack, +20 defense, +80 HP, +60 stamina and +20% speed. Roll distance and stamina cost stay the same.
 
@@ -352,7 +364,7 @@ The warring armies agreed to lay down their weapons at noon. Someone stole the h
 
 The Bell Hound silenced the third bell, the signal for a ceasefire. The hospital is still under fire. Claim Mira's wolf bounty to recover the bell keeper's key, then follow the compass to [the Hound's cave](docs/cave.png) near the starting shrine. Press **E** and **Enter** to enter the Sunken Belfry. Only the current entrance appears. Look for a grove, lift, well, arch or hole on later hunts. The next gates require a sunstone, a riddle answer (**1–3**) and two shells in turn. Later Hound encounters require two fangs. Required items stay in the bag. Previously cached routes still work offline. Connect to get the new routes.
 
-Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a Warden seal. Recover overflow at any shrine. Trade the seal at the outfitter for a shield with a free 2×2 space. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
+Roll out of the red circle before it flashes. Winning unlocks the next tier and awards a Warden seal. Recover overflow at any shrine. Trade the seal at the outfitter for a shield. It fills an empty shield slot automatically. A spare needs a 2×2 space in the bag. Press **E** by the arena arch to leave. Arena travel never charts overworld terrain. If you quit during a fight, Continue returns you to the entrance and the unfinished fight resets. Death clears the journal and boss progress along with the rest of that life. Cached definitions work offline. If one is missing, reconnect and press **R** in the journal or at the entrance.
 
 After victory, open **Journal → Main story** to follow the next stop. The four warden stories repeat with harder fights, longer journeys and more tasks, up to nine stops before the gate. The compass guides you without revealing unvisited terrain.
 
@@ -419,7 +431,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 ![The traveler at the shrine in Lantern Vale](docs/lantern-vale.png)
 
-The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass aligns 2 by 2 pixel samples with the moving figure. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
+The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass aligns 2 by 2 pixel samples with the moving figure and with the world grid for residents. Both use the same eye geometry and shader. The [cutaway](docs/cutaway.png) clears a larger circle through foreground scenery. Compass directions use the camera's orientation and stay fixed as it follows the traveler. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
 
 Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Use these options for a smaller rebuild.
 
@@ -432,7 +444,7 @@ Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to 
 | `-- --woods` | Six other woodland species |
 | `-- --people` | Villagers and counter |
 
-Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
+Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the [portrait comparison](docs/villagers.png). Compare the characters in the [outfitter](docs/outfitter.png). Run `godot --path game --script res://tests/character_pixels.gd` to test eye widths and compass stability during movement.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
@@ -444,7 +456,7 @@ Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh
 
 This close-up shows the in-game poses at 30 fps. The figures stay centered and the combat range effects are hidden so you can see the blade and feet. The walk and sprint use eight held 3D poses per two-step cycle. The first two combo strikes can ease back into stance for up to 0.075 seconds after their active animations. The next action can interrupt that recovery immediately.
 
-Compare the [plain-clothes traveler](docs/traveler.png) and the [fully equipped knight](docs/knight.png) in eight directions. These galleries use the same player rig at inspection scale. Each armor piece replaces the corresponding clothing. The shield appears when carried in the bag.
+Compare the [plain-clothes traveler](docs/traveler.png) and the [fully equipped knight](docs/knight.png) in eight directions. These galleries use the same player rig at inspection scale. Each armor piece replaces the corresponding clothing. The shield appears when equipped.
 
 Append `-- --traveler` to the Blender command above to rebuild just the player and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the plain-clothes gallery. Append `-- --armored` for the knight. Individual frames go to `game/.godot/`. Run `godot --path game --script res://tests/motion_gallery.gd` to render the 90 animation frames as `action-000.png` through `action-089.png` in the same directory.
 

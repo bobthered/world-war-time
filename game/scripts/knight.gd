@@ -67,10 +67,14 @@ func _ready() -> void:
 # Flatten the live pose along one light direction. The copy shares its
 # source mesh and inherits every joint transform and visibility switch.
 func add_ground_shadow(floor_y: float) -> ShaderMaterial:
+	return project_shadow(self,floor_y)
+
+
+static func project_shadow(figure: Node3D, floor_y: float) -> ShaderMaterial:
 	var ink := ShaderMaterial.new()
 	ink.shader = preload("res://assets/traveler_shadow.gdshader")
 	ink.set_shader_parameter("floor_y",floor_y)
-	for mesh in find_children("*","MeshInstance3D",true,false):
+	for mesh in figure.find_children("*","MeshInstance3D",true,false):
 		var shadow := MeshInstance3D.new()
 		shadow.name = "GroundShadow"
 		shadow.mesh = mesh.mesh

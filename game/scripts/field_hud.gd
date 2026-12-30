@@ -187,14 +187,21 @@ func location(ui,right: int) -> void:
 		label(ui,right-56,457,"%d FPS"%Engine.get_frames_per_second(),CYAN,52)
 
 
+# Orthographic directions depend only on rotation. Projecting two translated
+# points put the N/S labels exactly on a half-pixel rounding boundary.
+static func screen_heading(view: Basis, direction: Vector3) -> Vector2:
+	var v := view*direction
+	return Vector2(v.x,-v.y).normalized()
+
+
 func tracker(ui,x: int,goal: Dictionary) -> void:
-	var camera: Camera3D = ui.world.camera
+	var view: Basis = ui.world.camera.global_basis.inverse()
 	var pos: Vector3 = ui.world.player.global_position
 	var center := Vector2(x+23,77)
 	plate(ui,Rect2(x,56,190,42))
 	var axes := [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT]
 	for i in 4:
-		var axis := (camera.unproject_position(pos+axes[i])-camera.unproject_position(pos)).normalized()
+		var axis := screen_heading(view,axes[i])
 		var letter := center+(axis*19).round()
 		label(ui,letter.x-2,letter.y-3,"NESW"[i],CYAN if not i else SOFT)
 		draw_tick(ui,center,axis)
@@ -203,7 +210,7 @@ func tracker(ui,x: int,goal: Dictionary) -> void:
 	if not goal.has("target"): return
 	var delta: Vector3 = goal.target-pos
 	delta.y = 0
-	var bearing := (camera.unproject_position(pos+delta)-camera.unproject_position(pos)).normalized()
+	var bearing := screen_heading(view,delta)
 	var side := bearing.orthogonal()
 	if delta.length()<1.:
 		ui.draw_circle(center,3,AMBER)

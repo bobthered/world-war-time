@@ -40,6 +40,7 @@ func render() -> void:
 		if i>0:
 			data.inventory = Journey.Inventory.new(true)
 			data.inventory.exchange({}, {}, {"kind":"Shield","defense":4})
+			data.inventory.equip_hand(data.inventory.pack.find_custom(func(item): return item is Dictionary and item.kind=="Shield"))
 			data.armored = true
 			for slot in data.ARMOR:
 				data.changes["armor/"+slot[0]] = true

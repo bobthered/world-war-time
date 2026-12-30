@@ -70,6 +70,8 @@ var col := 0
 var banking := false
 var withdraw := false
 var cell := 0
+var worn_slot := -1
+const REPAIR_HAND := Rect2(292,235,265,29)
 var discard_pending := false
 var shop := ""
 var service := ""
@@ -318,7 +320,11 @@ func tap_panel(point: Vector2) -> void:
 		_catalog_tap(point,true)
 		return
 	if service:
-		if Rect2(60,113,200,200).has_point(point):
+		if service=="repair" and REPAIR_HAND.has_point(point) and world.journey.inventory.weapon:
+			worn_slot = 0
+			info = ""
+		elif Rect2(60,113,200,200).has_point(point):
+			worn_slot = -1
 			cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
 			info = ""
 			confirm_sale = false
@@ -337,6 +343,12 @@ func tap_panel(point: Vector2) -> void:
 		elif Rect2(74,334,492,37).has_point(point):
 			world._command(KEY_5 if point.x < 324 else KEY_6)
 		return
+	for i in Inventory.SLOTS.size():
+		if _slot_rect(i).has_point(point):
+			worn_slot = i
+			discard_pending = false
+			info = ""
+			return
 	if not banking and ENHANCE.has_point(point):
 		world._command(KEY_X)
 		return
@@ -352,6 +364,7 @@ func tap_panel(point: Vector2) -> void:
 	var left := 282 if banking and point.x >= 282 else 60
 	var columns := Inventory.VAULT_COLS if left == 282 else Inventory.PACK_COLS
 	if Rect2(left,113,columns * 25,Inventory.ROWS * 25).has_point(point):
+		worn_slot = -1
 		withdraw = left == 282
 		cell = floori((point.y-113)/25) * columns + floori((point.x-left)/25)
 		discard_pending = false
@@ -472,6 +485,26 @@ func _draw() -> void:
 
 
 func navigate(key: Key) -> bool:
+	if key==KEY_TAB and (service=="repair" or (not banking and not service)):
+		if service=="repair" and not world.journey.inventory.weapon:
+			return true
+		worn_slot = 0 if worn_slot<0 else -1
+		info = ""
+		return true
+	if banking and key==KEY_G:
+		worn_slot = 0 if worn_slot<0 else -1
+		info = ""
+		return true
+	if worn_slot>=0:
+		if key in [KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D,KEY_UP,KEY_W,KEY_DOWN,KEY_S]:
+			var step := 1 if key in [KEY_RIGHT,KEY_D,KEY_DOWN,KEY_S] else -1
+			worn_slot = -1 if service else posmod(worn_slot+step,Inventory.SLOTS.size())
+			info = ""
+			return true
+		if key==KEY_TAB:
+			worn_slot = -1
+			return true
+		return false
 	var columns := Inventory.VAULT_COLS if withdraw else Inventory.PACK_COLS
 	var count := columns * Inventory.ROWS
 	match key:
@@ -491,6 +524,11 @@ func navigate(key: Key) -> bool:
 
 # Hand-drawn silhouettes on a three-pixel grid.
 const ICONS := {
+	"Head":["   ggg","  ggggg","  wcccw"," wccwwccw"," cccccccc"," gggggggg"," cc    cc"," cc    cc"],
+	"Chest":[" ww   ww","wwgcccgww","cccgggccc","c cgggc c","  ccccc","  wcgcw","  ggggg","  cc cc"],
+	"Hands":[" wcc  ccw"," wcc  ccw"," cccwwccc"," cccwwccc","  cc  cc","  gg  gg","  cc  cc"],
+	"Legs":[" ggggggg"," ccccccc"," wccwccw"," wcc ccw"," ccc ccc"," ccc ccc"," ggg ggg"," cc   cc"],
+	"Feet":[" cc   cc"," gg   gg"," wc   cw"," cc   cc","wcc   ccw","ccc   ccc","bbb   bbb"],
 	"Berries":["      mm","  m  mm","   mm"," gg  gg","gwgggwgg"," ggg gg","   gg","  gwgg","   gg"],
 	"Flax":["   g g","g  g g  g"," g g g g","  ggggg","   ggg","  mmmmm","   ggg","  g g g"," g  g  g"],
 	"Iron":["    ww","  wwggg"," ggggggg","wgggccggg","wggccgggg"," ggccggg","  ccccc"],
@@ -515,7 +553,29 @@ const ICONS := {
 const PAINT := {"c": SOFT, "w": PAPER, "b": Color("b76c50"), "g": GOLD, "y": Color("ed942b"), "m": MINT, "r": RED}
 
 
-func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) -> void:
+func _slot_rect(i: int) -> Rect2:
+	return Rect2(60+74*i,385,71,40) if banking else Rect2(274+44*i,143,41,52)
+
+
+func _equipment(data) -> void:
+	for i in Inventory.SLOTS.size():
+		var rect := _slot_rect(i)
+		var item: Dictionary = data.equipment(i)
+		var hot := worn_slot==i
+		draw_rect(rect,Color("514054") if hot else PANEL)
+		draw_rect(rect,GOLD if hot else (MINT if item else LINE),false,1)
+		var center := rect.get_center()
+		var icon: Array = ICONS[item.kind if item else ("Sword" if not i else Inventory.SLOTS[i])]
+		var scale := 2 if banking else 3
+		for j in icon.size():
+			for k in icon[j].length():
+				var pixel: String = icon[j][k]
+				if pixel!=" ":
+					_box(roundi(center.x)+(k-4)*scale-1,rect.position.y+4+j*scale,scale,scale,PAINT[pixel] if item else Color("47465d"))
+		_text(center.x,rect.end.y-6,Inventory.SLOTS[i],GOLD if hot else (PAPER if item else SOFT),10,true)
+
+
+func _grid(items: Array, left: int, columns: int, focused: bool) -> void:
 	var selected := Inventory.anchor(items, cell) if focused else -1
 	for i in items.size():
 		var item: Variant = items[i]
@@ -544,7 +604,7 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 			if item.kind in Inventory.crystals:
 				resource = 1
 				accent = Color(Crystals.COLORS[Inventory.crystals[item.kind]])
-			var scale_px := 4 if footprint.x == 2 else 2
+			var scale_px := 4 if footprint==Vector2i(2,2) else 2
 			for row in icon.size():
 				for col in icon[row].length():
 					var pixel: String = icon[row][col]
@@ -562,8 +622,6 @@ func _grid(items: Array, left: int, columns: int, focused: bool, equipped: int) 
 				var fitted: Array = item.get("sockets",[])
 				var shade := Color(Crystals.COLORS[Crystals.TYPES.find(fitted[j])]) if j<fitted.size() else SOFT
 				_box(x+3+j*4,y+h-4,3,3,shade)
-			if i == equipped:
-				_box(x+1,y+2,3,h-4,MINT)
 	if focused:
 		_box(left + cell % columns * 25 + 17,113 + cell / columns * 25 + 2,4,4,GOLD)
 
@@ -580,40 +638,30 @@ func _inventory(data) -> void:
 	_text(60,81,progress,GOLD,fitted_size(progress,236,12))
 	_text(302,81,"ATK %d   DEF %d   HP %d" % [data.power(),data.defense(),data.max_health()],PAPER,12)
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
-	_grid(inv.pack,60,Inventory.PACK_COLS,not withdraw,inv.equipped)
+	_grid(inv.pack,60,Inventory.PACK_COLS,not withdraw and worn_slot<0)
+	_equipment(data)
 	if banking:
 		_text(282,106,"VAULT     %d / %d" % [inv.vault.size()-inv.vault.count(null),inv.vault.size()],GOLD if withdraw else SOFT,12)
-		_grid(inv.vault,282,Inventory.VAULT_COLS,withdraw,-1)
+		_grid(inv.vault,282,Inventory.VAULT_COLS,withdraw and worn_slot<0)
 		var transfer := "Move    " if PlaytestControls.touch else "Tab    Switch grids      •      Enter    "
-		_text(60,373,transfer + ("Withdraw" if withdraw else "Deposit"),MINT,14)
-		_text(60,402,"Only banked items survive death. All banks share this slot’s vault.",SOFT,13)
+		var action := "Store equipped" if worn_slot>=0 else ("Withdraw" if withdraw else "Deposit")
+		_text(60,373,transfer + action + ("" if PlaytestControls.touch else "       G    Gear"),MINT,14)
 	else:
 		_text(273,106,"EQUIPPED",MINT,12)
 		_text(273,129,data.gear(),PAPER,12)
 		var weapon: Dictionary = inv.held()
 		var key_hint := "" if PlaytestControls.touch else "X   "
 		_button(ENHANCE,key_hint+"Enhance  %d/%d" % [weapon.get("sockets",[]).size(),Crystals.capacity(weapon)],Crystals.capacity(weapon)>0)
-		_text(273,152,"H    Herbs × %d      V    Berries × %d   +%d SP" % [data.bag.Herbs,data.bag.Berries,data.berry_energy()],SOFT,12)
-		var recipe := "Craft vest   %d/3 wood   %d/2 shells" % [data.bag.Wood,data.bag.Shells]
-		if data.armored:
-			recipe = "Wearing   "+data.equipped_name(1)
-		elif not data.book.learned.has(0):
-			recipe = "Buy recipes at the town shop."
-		elif data.bag.Shells<2:
-			recipe = "Use mantis blades in the bag for shells."
-		elif not PlaytestControls.touch:
-			recipe = "C   "+recipe
-		_text(273,174,recipe,MINT,13)
-		_text(273,196,"B    " + data.STYLES[data.style] + "   •   " +
-			("Unlocks at Lv 2" if data.level < 2 else data.BONUSES[data.style]),SOFT)
+		var style := "B   %s    %s" % [data.STYLES[data.style],"Unlocks at Lv 2" if data.level<2 else data.BONUSES[data.style]]
+		_text(274,209,style,SOFT,11)
 		_text(273,223,"1 / 2 / 3    EXIT TEST AND SWITCH" if data.cheats.active() else "1 / 2 / 3    SAVE AND SWITCH",MINT,12)
 		for i in 3:
 			var active_slot: bool = data.slot == i+1
 			_box(273,231+i*23,305,21,PANEL if active_slot else Color("191b32"))
 			_text(281,246+i*23,str(i+1),GOLD if active_slot else SOFT,12)
 			_text(306,246+i*23,saves[i],PAPER if active_slot else SOFT,12)
-		var options := "Equip / use      •      Drop twice to discard" if PlaytestControls.touch else "Enter    Equip or use      •      Del    Discard"
-		_text(60,373,options + "      •      Mint stripe    Equipped",MINT,13)
+		var options := "Select gear, then Equip / use to put it in the bag." if PlaytestControls.touch else "Tab   Bag / gear     Enter   Equip or remove     Del   Discard from bag"
+		_text(60,373,options,MINT,13)
 		var labels := ["Stats  %d" % data.training.available(data.level,false),"Skills  %d" % data.training.available(data.level,true),"Armor","Recipes"]
 		for i in 4:
 			_box(60+130*i,386,126,29,PANEL)
@@ -621,12 +669,15 @@ func _inventory(data) -> void:
 			_text(123+130*i,406,key+labels[i],GOLD if i<2 else MINT,fitted_size(key+labels[i],121,13),true)
 	_box(60,315,518,1,LINE)
 	var slots: Array = inv.vault if withdraw else inv.pack
-	var item: Variant = slots[Inventory.anchor(slots, cell)]
-	var detail := "Empty cell"
+	var item: Variant = data.equipment(worn_slot) if worn_slot>=0 else slots[Inventory.anchor(slots, cell)]
+	var detail: String = Inventory.SLOTS[worn_slot]+" slot empty" if worn_slot>=0 else "Empty cell"
 	if item and item.has("count"):
 		detail = "%s   × %d     •     %s" % [item.kind,item.count,Inventory.use_text(item.kind,data.book.learned)]
 	elif item and item.kind == "Shield":
-		detail = "Shield    •    +%d defense while carried    •    Best shield applies" % item.defense
+		detail = "Shield    •    +%d defense when equipped" % item.defense
+	elif item and item.kind in Inventory.ARMOR_SLOTS:
+		_text(60,333,data.item_name(item),GOLD,13)
+		detail = data.Patterns.describe(data.item_stats(item))
 	elif item:
 		var special: String = item.get("element","")
 		var gems: Array = item.get("sockets",[])
@@ -637,39 +688,46 @@ func _inventory(data) -> void:
 	if item and item.kind in Inventory.SHAPES:
 		var footprint := Inventory.shape(item)
 		detail += "   •   %d×%d" % [footprint.x,footprint.y]
-	_text(60,352,detail,PAPER,13)
+	_text(60,352,detail,PAPER,fitted_size(detail,518,13))
 	if discard_pending:
 		var warning := "Tap Drop again to discard. Select another cell to cancel." if PlaytestControls.touch else "Press Del again to destroy this stack. Any other key cancels."
 		_text(60,436,warning,RED,13)
 	else:
 		var hint := "Arrows / WASD    Select cell" + ("" if banking else "        T    Save and return to title")
 		if PlaytestControls.touch:
-			hint = "Tap a cell in either grid, then Move." if banking else "Tap a cell to inspect it. Title saves and exits."
+			hint = "Tap a cell or equipped item, then Move." if banking else "Select a bag item to inspect it. Tap Drop twice to discard."
 		if data.cheats.active():
 			hint = "Temporary test   •   Returning to title or switching slots discards changes."
-		_text(60,436,info if info else hint,GOLD,13)
+		_text(60,446 if banking else 436,info if info else hint,GOLD,13)
 
 
 func _counter(data) -> void:
 	var inv: Inventory = data.inventory
 	var repair := service == "repair"
-	var item: Variant = inv.pack[Inventory.anchor(inv.pack,cell)]
-	var amount := inv.quote(cell,repair)
+	var in_hand := repair and worn_slot==0
+	var item: Variant = inv.weapon if in_hand else inv.pack[Inventory.anchor(inv.pack,cell)]
+	var amount := inv.quote(Inventory.IN_HAND if in_hand else cell,repair)
 	_shade(Color("08081bc7"))
 	_box(38,22,564,436,INK)
 	_box(38,22,564,3,GOLD)
 	_text(60,58,"Weapon repair" if repair else "Sell from bag",GOLD,22)
 	_button(_back_rect(),"‹   Back")
 	_text(60,92,"PICK AN ITEM",MINT,13)
-	_grid(inv.pack,60,Inventory.PACK_COLS,true,inv.equipped)
+	_grid(inv.pack,60,Inventory.PACK_COLS,not in_hand)
 	_box(278,113,298,198,PANEL)
 	_text(294,139,"%d coins available" % data.bag.Coins,GOLD,14)
-	_text(294,174,("Equipped   •   " if inv.equipped == Inventory.anchor(inv.pack,cell) else "") + (item.kind if item else "Empty cell"),PAPER,17)
+	var name: String = ("Equipped   •   " if in_hand else "") + (data.item_name(item) if item else "Empty cell")
+	_text(294,174,name,PAPER,fitted_size(name,277,17))
+	if repair and inv.weapon:
+		_button(REPAIR_HAND,("Tab   " if not PlaytestControls.touch else "")+"Equipped "+inv.weapon.kind,in_hand)
 	if item and item.kind in Inventory.WEAPONS:
 		_text(294,203,"%s   •   %d damage" % [Inventory.rarity(item),Crystals.attack(item.damage+[0,7,18][item.rank],item)],SOFT)
 		_text(294,229,"Durability    %d / %d" % [item.durability,Inventory.DURABILITY[item.kind]],SOFT)
 	elif item and item.kind == "Shield":
 		_text(294,203,"Defense   +%d" % item.defense,SOFT)
+	elif item and item.kind in Inventory.ARMOR_SLOTS:
+		var effect: String = data.Patterns.describe(data.item_stats(item))
+		_text(294,203,effect,SOFT,fitted_size(effect,270,13))
 	elif item:
 		_text(294,203,"Quantity    %d" % item.count,SOFT)
 	if amount:
@@ -877,7 +935,7 @@ func make_armor(data) -> String:
 		return "Buy a pattern at the outfitter."
 	if data.wearing(row) and id!=replace_id:
 		replace_id = id
-		return "Confirm again to destroy your current "+data.equipped_name(row)+"."
+		return "Confirm to put your "+data.equipped_name(row)+" in the bag."
 	replace_id = -1
 	return data.tailor(row,id,true)
 
@@ -926,10 +984,10 @@ func _armor(data) -> void:
 		_text(49,389,"Visit the shop and choose Recipes to buy patterns.",PAPER,14)
 	var action := "Craft & equip"
 	if data.wearing(row):
-		action = "Confirm" if replace_id==plan and plan>=0 else "Replace"
+		action = "Confirm" if replace_id==plan and plan>=0 else "Craft & swap"
 	if count:
 		_button(BUY,action,ready)
-	var note := info if info else "Armor is lost on death. Learned patterns stay in this save."
+	var note := info if info else "Banked gear and learned patterns survive death."
 	_text(49,446,note,GOLD if info else SOFT,fitted_size(note,536,13))
 
 

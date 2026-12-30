@@ -45,7 +45,8 @@ void fragment() {
 	float height = relative.y + 0.93;
 	if (!is_player && height > 0.2 && view_offset.z > 0.0) {
 		// Open a wider window beneath the canopy so the path ahead stays visible.
-		float opening = mix(1.30, 1.92, smoothstep(2.0, 5.0, height));
+		float ppm = VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) * .5;
+		float opening = max(48.0 / ppm, mix(2.35, 3.2, smoothstep(2.0, 5.0, height)));
 		if (radius < opening || (radius < opening * 1.12 &&
 				mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) < 1.0)) {
 			discard;

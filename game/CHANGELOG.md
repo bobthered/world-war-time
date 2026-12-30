@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added seven equipment slots. Worn gear frees bag space. Spare armor occupies multiple cells in the bag and vault, and replacing armor keeps the old piece. Older saves retain equipped gear and its upgrades.
+- Added direct deposits of worn gear, repairs for the weapon in hand and keyboard and touch controls for managing equipment. Swaps that would overflow storage leave the original gear in place.
+- Rebuilt all 32 resident models with the traveler's proportions, eye geometry, pixel shading and indoor ground shadows. Refreshed the portrait comparison, player galleries and inventory screenshots.
+- Stabilized eye widths and compass directions during movement, enlarged the opening through foreground scenery and added regression tests for rendering and equipment.
 - Reshaped the 3D traveler for a flatter face, shorter limbs, a red scarf and a readable armored silhouette. Enlarged the smallest trees and broke up grass, roads and shoreline edges with larger, irregular pixel clusters.
 - Moved town residents inside signed buildings and routed quest markers to their doors. Enemies now spawn and stay outside the 34-metre town boundary. The two starter mantises live along the south and east roads.
 - Moved recipe learning to the outfitter. Purchases use rarity-based prices and survive death. Kills award XP and a species trophy. Salvage selected trophies in the bag for shells or fangs, or trade a Warden seal for a shield.

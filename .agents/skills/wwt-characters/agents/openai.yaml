@@ -1,4 +1,4 @@
 interface:
   display_name: "World War Time Characters"
-  short_description: "Build flat-shaded 3D heroes for isometric pixel art"
-  default_prompt: "Use $wwt-characters to build a new character for World War Time and show the eight isometric views."
+  short_description: "Match 3D heroes and NPCs in isometric pixel art"
+  default_prompt: "Use $wwt-characters to build a World War Time character matching the traveler. Show eight isometric views for a player or compare the NPC with its portrait and the player in-game."

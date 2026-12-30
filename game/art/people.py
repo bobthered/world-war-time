@@ -37,97 +37,125 @@ LOOKS = [
 INK, GOLD, BOOT = "251d36", "ffbe47", "502834"
 
 
+import runpy
+from pathlib import Path
+parts = runpy.run_path(str(Path(__file__).with_name("character_parts.py")))
+Part, band, face = parts["Part"], parts["band"], parts["face"]
+
+
 def villager(m, skin, hair, scarf, coat, width, style):
-    w = width
-    disk(m,0,.014,.04,.645,.413,"433949",12,0)
-    for s in (-1, 1):
-        x = s*.18*w
-        m.lathe(x, 0, [(.12,.13,.15),(.48,.14,.15),(.96,.18,.2)], INK, 6)
-        m.box(x,.06,.01,.29,.44,.24,BOOT)
-        m.box(x,0,.26,.28,.31,.08,"b36838")
-        m.lathe(s*.42*w,0,[(.85,.12,.13,0,.17),(1.12,.15,.16,s*.07,.04),
-                          (1.43,.15,.19)],coat,6)
-        m.gem(s*.42*w,.18,.74,.13,.14,.26,skin,6)
-        m.gem(s*.425*w,.15,.93,.15,.16,.12,GOLD,6)
-    hem = .43 if w < 1 else .7
-    m.lathe(0,0,[(hem,.47*w,.33),(.99,.33*w,.23),(1.35,.45*w,.26),(1.5,.29,.19)],coat)
-    m.lathe(0,0,[(hem,.48*w,.34),(hem+.07,.46*w,.33)],scarf)
-    m.lathe(0,0,[(.92,.4*w,.28),(1.04,.37*w,.26)],BOOT)
-    m.box(0,.27,.94,.15,.07,.105,GOLD)
-    m.lathe(0,-.14,[(hem+.04,.52*w,.19,0,-.17),(1.43,.44*w,.24)],scarf)
-    m.gem(0,0,1.25,.58*w,.35,.35,scarf,9)
+    # Match the player's hip, wrist, boot and shoulder heights in the idle pose.
+    w = .5 + width*.5
+    for side in [-1,1]:
+        x = .22*side*w
+        band(m,INK,.12,.157,.162,.445,x=x,n=8)
+        band(m,BOOT,.13,.18,.186,.2,x=x,n=8)
+        band(m,"a45541",.286,.182,.188,.062,x=x,n=8)
+        m.profile(INK,[(0,.17,.219,.077,x),(.066,.192,.255,.083,x)],10)
+        m.profile(BOOT,[(.06,.195,.253,.083,x),(.186,.203,.246,.075,x),(.25,.153,.184,.045,x)],10)
+        x = .47*side*w
+        m.profile(coat,[(.716,.153,.157,.09,x),(.914,.188,.19,.04,x*.94),
+                        (1.057,.152,.16,.01,x*.8)],9)
+        band(m,scarf,.754,.165,.171,.08,.09,x,n=9)
+        m.oval(skin,x,.608,.157,.14,.15,.14,8)
+        m.oval(skin,x-side*.085,.618,.262,.065,.075,.058,6)
+    hem = .34 if width < 1 else .426
+    m.profile(coat,[(hem,.393*w,.305),(.675,.31*w,.26),(.945,.388*w,.3),(1.185,.271,.237)])
+    band(m,scarf,hem,.399*w,.308,.056)
+    band(m,INK,.615,.354*w,.277,.101)
+    m.panel(GOLD,[(-.063,.63),(.063,.63),(.063,.714),(-.063,.714)],.286)
+    m.profile(scarf,[(.954,.29,.309),(1.104,.478*w,.396),(1.251,.437,.38),(1.28,.326,.321)])
+    m.panel(scarf,[(-.287,1.104),(.29,1.104),(-.02,.842)],.404)
+    m.profile(scarf,[(hem+.06,.426*w,.115,-.266),(1.147,.398*w,.197,-.17)],9)
     if "fur" in style:
         for k in range(-3,4):
-            m.gem(.14*k,.25,1.28+.04*abs(k),.14,.13,.22,"dfbc88",5)
-    m.gem(-.26,.31,1.34,.085,.045,.15,GOLD,6,False)
-    head = len(m.vertices)
-    m.lathe(0,.03,[(1.48,.18,.2),(1.73,.34*w,.33),(2.02,.34*w,.32),(2.17,.21,.23)],skin)
-    m.gem(0,.354,1.69,.055,.064,.127,skin,5)
-    for s in (-1,1):
-        m.gem(s*.325*w,.03,1.67,.07,.065,.16,skin,5)
-        m.gem(.139*s,.356,1.721,.055,.033,.168,INK,8,False)
-        m.gem(.139*s-.009,.387,1.829,.023,.012,.036,"fff1c7",6,False)
-        m.gem(.21*s,.297,1.69,.048,.027,.042,"e67854",6,False)
-        m.box(.136*s,.339,1.932,.128,.043,.028,hair)
-        if "glasses" in style or ("patch" in style and s<0):
-            m.gem(.129*s,.36,1.744,.132,.046,.19,INK,8)
-            if "glasses" in style:
-                m.gem(.129*s,.38,1.763,.098,.041,.15,"8dcace",8)
-        if "bald" not in style:
-            m.gem(s*.284*w,0,1.72,.1,.21,.35,hair,6)
-    if "bald" not in style:
-        m.gem(0,-.048,1.936,.399*w,.424,.348,hair,9)
+            m.oval("ffe3b2",.133*k,1.052+.01*k*k,.37-.017*k*k,.123,.13,.094,6)
+    m.oval(GOLD,-.242,1.062,.356,.067,.067,.035,6)
+    head = len(m.verts)
+    face(m,skin)
+    # Dark root and a shaped fringe. Keep the central eye band clear.
+    def tint(hexcode, gain):
+        return "".join(f"{min(255,round(int(hexcode[j:j+2],16)*gain)):02x}" for j in (0,2,4))
+    fringe, roots = tint(hair,1.25),tint(hair,.72)
+    bald = "bald" in style
+    hood = "hood" in style
+    back = tint(scarf,.68) if hood else roots
+    if not bald:
+        bottom = .942 if hood or "long" in style or "locks" in style else 1.207
+        m.profile(back,[(bottom,.447,.447,-.092),(1.505,.507,.495,-.067),
+                        (1.77,.503,.494,-.038)],12,arc=(1.09,tau-1.09))
+    m.profile(skin if bald else hair,[(1.673,.448 if bald else .49,.464,.008),
+              (1.886,.464,.456),(2.034,.351,.351),(2.125,.158,.155)])
+    if not bald:
+        for side in [-1,1]:
+            end = 1.025 if "long" in style or hood else (1.206 if "bob" in style else 1.385)
+            m.profile(back,[(end,.073,.079,.219,.421*side),(1.665,.118,.187,.21,.404*side),
+                            (1.895,.133,.191,.143,.367*side)],7)
+        for k in range(3):
+            x = (k-1)*.215
+            m.profile(fringe,[(1.651+.049*(k%2),.031,.04,.482,x-.124),
+                            (1.835,.19,.132,.413,x),(1.991,.145,.093,.26,x*.73)],7)
     if "swept" in style or "crest" in style:
-        m.lathe(0,.13,[(2,.32,.25),(2.22,.31,.23), (2.39,.1,.12,.154,-.23)],hair)
+        m.profile(fringe,[(1.874,.416,.347,.11),(2.088,.329,.29,.056,.04),
+                        (2.255,.089,.103,-.142,.243)],9)
     if "bun" in style or "tail" in style:
-        m.gem(0,-.31,2.03,.25,.21,.4,hair)
-        m.box(0,-.3,2.1,.42,.34,.08,GOLD)
+        m.oval(hair,0,2.083,-.411,.26,.236,.224,8)
+        band(m,GOLD,1.957,.253,.222,.074,-.411,n=8)
         if "tail" in style:
-            m.gem(0,-.45,1.18,.2,.18,1.07,hair)
-    for k in range(12):
-        a = k*tau/12
-        x, y = .348*cos(a), .32*sin(a)-.07
-        if "curls" in style or "twists" in style:
-            m.gem(x,y,1.81+.13*sin(a),.154,.152,.35+rand(0,.15),hair,6)
-        if y < .17:
-            for cut,z in [("bob",1.55),("long",1.15),("locks",1.22),("hood",1.32)]:
-                if cut in style:
-                    m.gem(x,y,z,.14,.183,2.13-z,scarf if cut=="hood" else hair,6)
+            m.profile(hair,[(1.083,.057,.088,-.596,.219),(1.526,.16,.159,-.58,.18),
+                            (1.942,.172,.174,-.474)],8)
+    if any(cut in style for cut in ["curls","twists","locks"]):
+        for k in range(10):
+            a = k*tau/10
+            down = 1.67 if cos(a)>.46 else (.97 if "locks" in style else 1.33)
+            if "twists" in style:
+                down += .054*(k%3)
+            m.profile(fringe if k%2 else hair,[(down,.064,.075,.502*cos(a),.492*sin(a)),
+                    (1.874,.168,.162,.438*cos(a),.432*sin(a)),
+                    (2.088+.071*(k%2),.087,.086,.31*cos(a),.286*sin(a))],7)
     if "braid" in style:
-        for i in range(6):
-            m.gem(.36+.031*(-1)**i,.12+.055*i,1.69-i*.114,.106,.105,.186,hair if i<5 else GOLD,6)
-    if "trim" in style or "beard" in style or "stache" in style:
-        for s in (-1,1):
-            m.gem(s*.11,.35,1.592,.155,.082,.12,hair,6)
+        for i in range(5):
+            m.oval((fringe if i%2 else roots) if i<4 else GOLD,.466+.041*(-1)**i,1.535-i*.161,.249+.058*i,
+                   .114,.124,.11,7)
+    if any(cut in style for cut in ["beard","trim","stache"]):
+        for side in [-1,1]:
+            m.oval(hair,side*.135,1.305,.458,.159,.079,.073,7)
         if "stache" not in style:
-            z = 1.202 if "beard" in style else 1.456
-            m.lathe(0,.198,[(z,.072,.08,0,.183),(1.565,.31,.238),(1.644,.3,.157)],hair,7)
-    for headwear, radius, height in [("hood",.49,.51),("turban",.51,.52),("wrap",.438,.3),("cap",.47,.36),("coif",.45,.37)]:
-        if headwear in style:
-            m.gem(0,-.066,1.99,radius,radius,height,scarf,9)
-            m.gem(-.28,.24,2.045,.08,.068,.165,GOLD,6,False)
-            if headwear=="turban":
-                m.gem(0,0,2.195,.448,.451,.32,scarf,9)
-    if "circlet" in style:
-        m.lathe(0,0,[(1.988,.43,.41),(2.064,.42,.41)],GOLD)
-        m.gem(0,.412,1.945,.09,.055,.145,"62dbff",6,False)
-
-    # Match the short legs and wide head of the traveler. Tilt each face
-    # up to the camera as a unit, including glasses, braids and hats.
-    for i,(x,y,z) in enumerate(m.vertices):
-        if i < head:
-            m.vertices[i] = (x*1.09,y*1.16,z*.78)
+            m.profile(hair,[(.924 if "beard" in style else 1.14,.086,.08,.441),
+                            (1.27,.346,.176,.318),(1.345,.416,.151,.21)],9)
+    if "glasses" in style or "patch" in style:
+        for side in [-1,1] if "glasses" in style else [-1]:
+            m.oval(INK,.181*side,1.49,.49,.156,.147,.039,9)
+            if "glasses" in style:
+                m.oval("86d7ea",.181*side,1.5,.521,.113,.108,.028,9)
+        m.panel(INK,[(-.18,1.47),(.18,1.47),(.18,1.516),(-.18,1.516)],.491)
+    if hood or any(hat in style for hat in ["turban","wrap","cap","coif"]):
+        h = 2.292 if hood else 2.164
+        m.profile(scarf,[(1.764,.527,.535),(1.925,.561,.537),(h-.073,.378,.413,-.03),
+                        (h,.176,.209,-.05,.05)],12)
+        if "turban" in style:
+            m.oval(scarf,0,2.12,0,.473,.207,.464,10)
+        if "cap" in style:
+            m.oval(scarf,-.095,1.794,.371,.404,.068,.278,9)
         else:
-            depth, height = -y, z-1.847
-            m.vertices[i] = (x*1.424, -1.37*(.98*depth-.20*height),
-                             1.627+1.28*(.98*height+.20*depth))
+            band(m,GOLD if hood else tint(scarf,.72),1.757,.544,.548,.083)
+            m.oval(GOLD,-.327,1.846,.461,.079,.084,.062,7)
+    if "circlet" in style:
+        band(m,GOLD,1.785,.563,.552,.069)
+        m.oval("4eeaff",0,1.773,.554,.098,.107,.061,7)
+    # Same upward tilt as the traveler's idle face. The eye shader uses
+    # this pivot in the resident material.
+    for i in range(head,len(m.verts)):
+        x,depth,height = m.verts[i]
+        y,z = height-1.677,-depth
+        m.verts[i] = (x, -(cos(.285)*z-sin(.285)*y), 1.65+cos(.285)*y+sin(.285)*z)
 
 
 reset()
 for index, look in enumerate(LOOKS):
-    actor = Mesh()
+    actor = Part()
     villager(actor,*look)
-    actor.build(f"Face{index:02d}")
+    actor.finish(f"Face{index:02d}")
 
 desk = Mesh()
 desk.box(0,.85,.02,1.75,.56,.84,"64343b")

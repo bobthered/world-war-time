@@ -31,6 +31,7 @@ func _run() -> void:
 	_new_paths()
 	_salvage()
 	_patterns()
+	_equipment()
 	_surfaces()
 	_relief()
 	if not failed:
@@ -244,7 +245,7 @@ func _contracts() -> void:
 					var slot := data.inventory.pack.find({"kind":row[1],"count":1})
 					check(slot>=0 and data.inventory.quote(slot,false)>0,"Sale price missing")
 					data.inventory.transfer(slot,false)
-					var archive := {"version":7,"pack":Inventory.snapshot(data.inventory.pack),"vault":Inventory.snapshot(data.inventory.vault),"equipped":data.inventory.equipped}
+					var archive := {"version":7,"pack":Inventory.snapshot(data.inventory.pack),"vault":Inventory.snapshot(data.inventory.vault),"equipped":-1}
 					check(data.inventory.restore(archive),"Cannot reload goods")
 					data.inventory.transfer(0,true)
 				Errands.advance(data,site,person,2)
@@ -413,7 +414,13 @@ func _patterns() -> void:
 			data.tailor(slot,id,true)
 			check(before==data.bag,"Paid for unknown pattern")
 		data.discover(id,false)
+		var previous := data.equipment(2+slot)
 		data.tailor(slot,id,true)
+		if previous:
+			var stored := data.inventory.pack.find(previous)
+			check(stored>=0,"Craft replacement destroyed the previous piece")
+			if stored>=0:
+				data.inventory.discard(stored)
 		check(data.equipped_name(slot)==title,"Did not equip "+title)
 		check(data.book.fitted[str(slot)][0]==id,"Lost pattern")
 	check(data.max_health()>=500 and data.max_stamina()>=400 and data.power()>=108 and data.defense()>=100 and data.pace()>=2,"Inactive gear stats")
@@ -425,6 +432,73 @@ func _patterns() -> void:
 	check(restored.book.fitted.is_empty() and restored.max_health()==100 and restored.defense()==0 and restored.book.learned==data.book.learned,"Death changed knowledge or kept armor")
 	if not failed:
 		print("PASS: 320 distinct armor crafts, recipe locks, five bonuses, save, death and invalid quality")
+
+
+func _equipment() -> void:
+	var data := Journey.new()
+	data.open("user://test-expeditions/gear",1,true)
+	var inv := data.inventory
+	var sword := Inventory.roll("hand",3,true)
+	var shield := {"kind":"Shield","defense":11}
+	inv.exchange({}, {}, sword)
+	inv.exchange({}, {}, shield)
+	for item in [sword,shield]:
+		data.equip_cell(inv.pack.find(item)+8)
+	check(inv.held()==sword and inv.shield==shield and inv.pack.count(null)==64,"Hands filled bag")
+	var worn := []
+	for i in 5:
+		var id := 0 if i==1 else Journey.Patterns.FIRST+i*64+7
+		data.discover(id,false)
+		inv.exchange({},data.ARMOR[i][2] if id==0 else Journey.Patterns.cost(id))
+		data.tailor(i,id)
+		if i==1:
+			inv.exchange({},{"Coins":20,"Fangs":2})
+			data.trade("smith",4)
+		worn.append(data.equipment(i+2))
+	var stats := data.book.totals.duplicate()
+	check(inv.pack.count(null)==64 and worn[1].reinforced,"Worn armor filled bag")
+	for i in 5:
+		data.take_off(i+2)
+	check(inv.pack.count(null)==50 and data.armor_defense()==0,"Armor occupied wrong footprint or gave stored bonus")
+	inv.organize(false)
+	for item in worn:
+		inv.transfer(inv.pack.find(item)+1,false)
+	check(inv.vault.count(null)==82 and data.save(),"Stored armor footprint")
+	var loadout := Journey.new()
+	check(loadout.open(data.folder,1) and loadout.inventory.held()==sword and loadout.inventory.shield==shield,"Hand save lost stats")
+	loadout.restart_life()
+	inv = loadout.inventory
+	check(not inv.weapon and not inv.shield and inv.vault.count(null)==82,"Death kept hands or lost banked gear")
+	for item in worn:
+		inv.transfer(inv.vault.find(item)+1,true)
+		loadout.equip_cell(inv.pack.find(item)+1)
+	check(loadout.book.totals==stats and loadout.reinforced and inv.pack.count(null)==64,"Vault rerolled or weakened gear")
+	inv.exchange({},{"Wood":20*63,"Shells":20})
+	var before := loadout.bag
+	loadout.take_off(3)
+	loadout.tailor(1,0,true)
+	check(loadout.reinforced and before==loadout.bag,"Failed swap consumed gear or payment")
+	# Direct deposits work with a full pack. A full vault leaves gear equipped.
+	var vest := loadout.equipment(3)
+	loadout.take_off(3,true)
+	check(not loadout.armored and inv.vault[0]==vest and inv.pack.count(null)==0,"Direct deposit used pack space")
+	var hat := loadout.equipment(2)
+	check(Inventory._put(inv.vault,"Wood",20*inv.vault.count(null)),"Fill vault")
+	loadout.take_off(2,true)
+	check(loadout.equipment(2)==hat and loadout.book.totals==stats and inv.vault[0]==vest,"Full vault removed gear or stats")
+	var legacy := Inventory.new(true)
+	legacy.stow_hand(0)
+	legacy.exchange({},{},shield)
+	legacy.exchange({},{},{"kind":"Shield","defense":2})
+	var old := {"version":9,"pack":Inventory.snapshot(legacy.pack),"vault":Inventory.snapshot(legacy.vault),"equipped":0}
+	check(inv.restore(old) and inv.held().kind=="Sword" and inv.shield==shield and inv.pack.count(null)==56,"Old equipment migration")
+	var full := Inventory.new(true)
+	full.cycle()
+	full.exchange({},{"Wood":20*full.pack.count(null)})
+	var original := full.pack.duplicate(true)
+	check(not full.cycle() and full.pack==original and full.held().kind=="Axe","Lost larger weapon during swap")
+	if not failed:
+		print("PASS: seven equipment slots, armor footprints, v9 migration, full-bag swaps, vault and death")
 
 
 func _relief() -> void:

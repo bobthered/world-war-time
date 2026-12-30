@@ -5,7 +5,7 @@ const SLOTS := 3
 const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 9
+const VERSION := 10
 const Patterns := preload("res://scripts/patterns.gd")
 var book := Patterns.new()
 const Progression := preload("res://scripts/progression.gd")
@@ -142,6 +142,86 @@ func equipped_stats(index: int) -> Array:
 	return [0,ARMOR[index][3]+(9 if index==1 and reinforced else 0) if wearing(index) else 0,0,0,0]
 
 
+# A worn piece is represented once by the existing fit records. Materialize
+# the same pattern, quality and reinforcement when it goes into a grid.
+func equipment(slot: int) -> Dictionary:
+	if slot==0:
+		return inventory.weapon
+	if slot==1:
+		return inventory.shield
+	var index := slot-2
+	if not wearing(index):
+		return {}
+	var roll: Array = book.fitted.get(str(index),[Patterns.BASIC[index],0])
+	return {"kind":ARMOR[index][0],"pattern":roll[0],"quality":roll[1],"reinforced":index==1 and reinforced}
+
+
+static func item_name(item: Dictionary) -> String:
+	if not item.has("pattern"):
+		return item.kind
+	return "Reinforced vest" if item.get("reinforced") else plan_name(item.pattern)
+
+
+static func item_stats(item: Dictionary) -> Array:
+	if item.pattern>=Patterns.FIRST:
+		return Patterns.stats(item.pattern,item.quality)
+	return [0,ARMOR[Patterns.slot_of(item.pattern)][3]+(9 if item.get("reinforced") else 0),0,0,0]
+
+
+func _fit(index: int, piece: Dictionary) -> void:
+	var hp := max_health()
+	var energy := max_stamina()
+	if index==1:
+		armored = not piece.is_empty()
+		reinforced = piece.get("reinforced",false)
+	else:
+		var key: String = "armor/"+ARMOR[index][0]
+		if piece:
+			changes[key] = true
+		else:
+			changes.erase(key)
+	if piece and piece.pattern>=Patterns.FIRST:
+		book.fitted[str(index)] = [piece.pattern,piece.quality]
+	else:
+		book.fitted.erase(str(index))
+	book.recount()
+	# Keep the current fraction, without letting a swap refill spent points.
+	health = maxi(1,floori(float(health)*max_health()/hp))
+	stamina = clampf(stamina*max_stamina()/energy,0,max_stamina())
+
+
+func equip_cell(index: int) -> String:
+	index = Inventory.anchor(inventory.pack,index)
+	var item: Variant = inventory.pack[index]
+	if not item or item.kind not in Inventory.SHAPES:
+		return "Choose equipment."
+	var slot := Inventory.ARMOR_SLOTS.find(item.kind)
+	if slot<0:
+		if not inventory.equip_hand(index):
+			return "Make room in the bag for your current gear."
+	else:
+		if not inventory.swap_from_pack(index,equipment(slot+2)):
+			return "Make room in the bag for your current armor."
+		_fit(slot,item)
+	return item_name(item)+" equipped."
+
+
+func take_off(slot: int, bank := false) -> String:
+	var item := equipment(slot)
+	if not item:
+		return "Slot empty."
+	var placed := false
+	if slot<2:
+		placed = inventory.stow_hand(slot,bank)
+	else:
+		placed = Inventory._place(inventory.vault if bank else inventory.pack,-1,item)
+		if placed:
+			_fit(slot-2,{})
+	if not placed:
+		return ("Vault" if bank else "Bag")+" full. Need adjacent cells."
+	return ("Stored " if bank else "Packed ")+item_name(item)+"."
+
+
 func tailor(slot_index: int, id := -1, replace := false) -> String:
 	if slot_index < 0 or slot_index >= ARMOR.size():
 		return "Choose an armor slot."
@@ -152,22 +232,14 @@ func tailor(slot_index: int, id := -1, replace := false) -> String:
 	if wearing(slot_index) and not replace:
 		return "Already equipped."
 	var cost: Dictionary = Patterns.cost(id) if id>=Patterns.FIRST else ARMOR[slot_index][2]
-	if not pay(cost):
+	# Commit ingredient payment and storage of the previous piece atomically.
+	var old := equipment(slot_index+2)
+	if not inventory.exchange(cost,{},old):
+		if old and cost.keys().all(func(kind): return bag.get(kind,0)>=cost[kind]):
+			return "Free space for your current armor first."
 		return "Gather the missing materials first."
-	var hp := max_health()
-	var energy := max_stamina()
-	if slot_index==1:
-		armored = true
-		reinforced = false
-	else:
-		changes["armor/"+ARMOR[slot_index][0]] = true
-	if id>=Patterns.FIRST:
-		book.equip(id,RandomNumberGenerator.new())
-	else:
-		book.fitted.erase(str(slot_index))
-		book.recount()
-	health = maxi(1,health+max_health()-hp)
-	stamina = maxf(0,stamina+max_stamina()-energy)
+	var quality := Inventory.Market.draw(8,RandomNumberGenerator.new()) if id>=Patterns.FIRST else 0
+	_fit(slot_index,{"pattern":id,"quality":quality})
 	return equipped_name(slot_index)+" equipped."
 
 
@@ -417,6 +489,9 @@ func trade(site: String, choice: int, danger := 1) -> String:
 			return "Vest reinforced. Defense increased by 9."
 		9:
 			var shield := {"kind":"Shield","defense":4+2*maxi(1,story.tier-1)}
+			if not inventory.shield and pay({"Warden seal":1}):
+				inventory.shield = shield
+				return "Shield equipped."
 			if inventory.exchange({"Warden seal":1},{},shield):
 				return "Shield received."
 			return "Bring a Warden seal and free a 2x2 space."
@@ -534,7 +609,13 @@ func _read(number: int) -> Dictionary:
 		if data.version >= 9:
 			if not patterns.restore(data.get("patterns")):
 				continue
-			var valid := true
+			var valid: bool = data.armored or not data.get("reinforced",false)
+			for item in storage.pack+storage.vault:
+				if item is Dictionary and item.kind in Inventory.ARMOR_SLOTS:
+					var id: int = item.pattern
+					if Patterns.slot_of(id)!=Inventory.ARMOR_SLOTS.find(item.kind) or (id<Patterns.FIRST and item.quality!=0) or (id!=0 and item.get("reinforced",false)) or not patterns.learned.has(id):
+						valid = false
+						break
 			for key in patterns.fitted:
 				if key=="1":
 					valid = valid and data.armored and not data.get("reinforced",false)
@@ -660,7 +741,8 @@ func _write_snapshot() -> bool:
 		"training": training.snapshot(),
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "changes": changes,
-		"equipped": inventory.equipped, "pack": Inventory.snapshot(inventory.pack),
+		"equipped": -1, "weapon":inventory.weapon, "shield":inventory.shield,
+		"pack": Inventory.snapshot(inventory.pack),
 		"vault": Inventory.snapshot(inventory.vault),
 		"armored": armored, "level": level, "xp": xp,
 		"reinforced": reinforced, "style": style,

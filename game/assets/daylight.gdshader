@@ -54,16 +54,15 @@ vec3 wind(vec2 p, vec3 color, float day) {
 void fragment() {
 	vec2 pixel = SCREEN_UV/SCREEN_PIXEL_SIZE;
 	vec2 p = floor(pixel+pan);
-	// Quantize the articulated figure on its own grid. Follow its feet as
-	// the camera pans so stationary facial features never switch samples.
-	vec2 offset = pixel-hero_anchor;
+	// Screen pixels have half-integer centers. Keep each pair on one side
+	// of a shared integer boundary, even at fractional camera zoom.
 	vec2 uv = SCREEN_UV;
-	bool hero = false;
-	if (abs(offset.x)<96. && abs(offset.y)<132.) {
-		vec2 snap = floor(hero_anchor+floor(offset*.5)*2.+1.)+.5;
-		vec2 at = snap*SCREEN_PIXEL_SIZE;
-		hero = texture(silhouettes,at).b>.5;
-		if (hero || texture(silhouettes,uv).b>.5) { uv = at; }
+	vec3 mask = texture(silhouettes,uv).rgb;
+	bool hero = mask.b>.5 && max(mask.r,mask.g)<.5;
+	if (mask.b>.5) {
+		vec2 anchor = floor((hero ? hero_anchor : -pan)+.5);
+		vec2 at = (anchor+floor((pixel-anchor)*.5)*2.+.5)*SCREEN_PIXEL_SIZE;
+		if (texture(silhouettes,at).b>.5) { uv = at; }
 	}
 	vec3 base = texture(frame, uv).rgb;
 	float altitude = sin((hour-6.0)*TAU/24.0);

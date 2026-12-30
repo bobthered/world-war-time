@@ -73,7 +73,6 @@ static func change(inventory, index: int, learned := false) -> String:
 	var cost: Dictionary = {crystal:1} if inventory.totals().get(crystal,0)>0 else COST[index]
 	if not inventory.exchange(cost):
 		return "Gather the missing materials first."
-	# exchange() committed a copy of the whole pack, including the equipped weapon.
 	slots.append(kind)
 	inventory.held().sockets = slots
 	return crystal+" fitted."

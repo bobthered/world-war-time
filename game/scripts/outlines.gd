@@ -3,6 +3,8 @@ extends SubViewport
 ## stroke width constant across every mesh, including multi-part characters.
 var camera := Camera3D.new()
 var traveler := StandardMaterial3D.new()
+var resident := StandardMaterial3D.new()
+var speaking := StandardMaterial3D.new()
 var normal := StandardMaterial3D.new()
 var close := StandardMaterial3D.new()
 var copies := {}
@@ -15,10 +17,13 @@ func initialize(daylight: ShaderMaterial) -> void:
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	add_child(camera)
-	for material in [normal, close, traveler]:
+	for material in [normal, close, traveler, resident, speaking]:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	traveler.albedo_color = Color.BLUE
+	# R/G select the outline. Blue marks both kinds of pixel-art figure.
+	resident.albedo_color = Color.CYAN
+	speaking.albedo_color = Color.MAGENTA
 	normal.albedo_color = Color.GREEN
 	close.albedo_color = Color.RED
 	daylight.set_shader_parameter("silhouettes", get_texture())
@@ -45,8 +50,14 @@ func refresh(targets: Dictionary, hero: Node3D = null) -> void:
 				copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				add_child(copy)
 				copies[target][part] = copy
-		for copy in copies[target].values():
-			copy.material_override = traveler if target==hero else (close if targets[target] else normal)
+		for part in copies[target]:
+			var copy: MeshInstance3D = copies[target][part]
+			if target==hero:
+				copy.material_override = traveler
+			elif part.has_meta("resident"):
+				copy.material_override = speaking if targets[target] else resident
+			else:
+				copy.material_override = close if targets[target] else normal
 
 
 func _process(_delta: float) -> void:

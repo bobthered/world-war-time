@@ -1,6 +1,7 @@
 extends Node3D
 ## A cutaway with its own local coordinates. Nothing here occupies a sector.
 const People := preload("res://scripts/people.gd")
+const Knight := preload("res://scripts/knight.gd")
 const START := Vector3(0,0,3.4)
 const WOOD := Color("633b41")
 const OAK := Color("a36241")
@@ -88,6 +89,8 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 	for i in residents.size():
 		var npc := People.resident(site,residents[i],paint)
 		npc.position = places[i]
+		# Clear the raised carpet as well as the floorboards.
+		Knight.project_shadow(npc,.05)
 		add_child(npc)
 	var door := _block(Vector3(0,0.045,5.38),Vector3(3,0.09,1.15),WOOD)
 	door.set_meta("id",site+"/"+role+"/exit")

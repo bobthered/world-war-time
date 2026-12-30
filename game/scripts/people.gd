@@ -37,15 +37,27 @@ static func part(piece: String, material: Material) -> MeshInstance3D:
 	return model
 
 
+static func character(index: int) -> MeshInstance3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://assets/knight.gdshader")
+	paint.set_shader_parameter("gloss",.085)
+	var eyes := Vector3(.18,1.49,.486)
+	eyes = Vector3.UP*1.65 + Basis(Vector3.RIGHT,-.285)*(eyes-Vector3.UP*1.677)
+	paint.set_shader_parameter("eye_anchor",eyes)
+	var model := part("Face%02d"%index,paint)
+	model.set_meta("resident",true)
+	return model
+
+
 static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3D:
 	var person := profile(site,role)
-	var skin := paint.duplicate()
-	skin.set_shader_parameter("is_player",true)
 	var npc := Node3D.new()
 	npc.rotation.y = PI/4
-	npc.add_child(part("Face%02d" % person.face,skin))
+	npc.add_child(character(person.face))
 	if role == "mira":
-		npc.add_child(part("Counter",skin))
+		var desk := paint.duplicate()
+		desk.set_shader_parameter("is_player",true)
+		npc.add_child(part("Counter",desk))
 	npc.set_meta("action","Speak to "+person.name)
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")

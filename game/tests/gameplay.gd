@@ -528,7 +528,7 @@ func _crystals() -> bool:
 	check(inv.totals().Coins==4 and inv.held().sockets.size()==5,"Full bag ate a crystal or fee")
 	inv.pack = previous
 	var expected := inv.held().duplicate(true)
-	inv.transfer(inv.equipped,false)
+	check(inv.stow_hand(0,true),"Could not deposit fitted weapon")
 	data.open(game.journey.folder.path_join("crystals"),1)
 	check(data.save() and data.open(data.folder,1),"Socket reload")
 	data.restart_life()
@@ -538,6 +538,7 @@ func _crystals() -> bool:
 	check(inv.held()==expected,"Banked weapon lost gems at death")
 	for bad in [["Arc","Arc"],["Fake"],"Rime",[false],["Blaze","Arc","Force","Venom","Rime","Arc"]]:
 		var snapshot := {"version":8,"pack":inv.snapshot(inv.pack).duplicate(true),"vault":inv.snapshot(inv.vault),"equipped":0}
+		snapshot.pack[0] = inv.held().duplicate(true)
 		snapshot.pack[0].sockets = bad
 		check(not Journey.Inventory.new().restore(snapshot),"Invalid crystal list loaded")
 	var original := game.journey
@@ -601,12 +602,12 @@ func _fieldcraft(start: Vector3) -> bool:
 		part.free()
 	var sword := inventory.held()
 	inventory._place(inventory.pack,28,sword.duplicate())
-	inventory.equipped = 28
+	check(inventory.equip_hand(28),"Equip the second sword")
 	var twin := inventory.held()
 	inventory._place(inventory.pack,36+5,{"kind":"Hawk feather","count":3})
 	inventory._place(inventory.pack,61,{"kind":"Hawk feather","count":2})
 	inventory.organize(false)
-	check(is_same(twin,inventory.held()) and inventory.pack.count(null)==55,"Lost selected sword or failed to merge")
+	check(is_same(twin,inventory.held()) and inventory.pack.count(null)==57,"Lost selected sword or failed to merge")
 	var pos := inventory.pack.find_custom(func(item): return item is Dictionary and item.kind=="Hawk feather")
 	check(inventory.quote(pos,false)>0,"Trophy has no value")
 	inventory.transfer(pos,false)
@@ -663,11 +664,14 @@ func _fieldcraft(start: Vector3) -> bool:
 		if game.is_ancestor_of(foe):
 			check(not game.in_town(foe.global_position),"Enemy inside town")
 	# Fish downstream, clear of the tutorial mantis and its aggro radius.
-	var river := game._local(Vector2i(415,380))
-	_place(river+Vector3.LEFT*4)
-	game.player.direction = Vector3.RIGHT
-	await _frames(4)
-	game._nearest()
+	# A generated tree can take priority over fishing at any one spot.
+	for north in range(380,391):
+		_place(game._local(Vector2i(411,north)))
+		game.player.direction = Vector3.RIGHT
+		await _frames(4)
+		game._nearest()
+		if game.primary_label=="Cast":
+			break
 	if game.primary_label!="Cast":
 		push_error("No cast at river. Got "+game.hud.prompt)
 		return false
@@ -928,6 +932,7 @@ func _hunt() -> bool:
 	_key(KEY_1)
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
 	_key(KEY_5)
+	game.hud.cell = game.journey.inventory.pack.find_custom(func(item): return item is Dictionary and item.kind!="Coins")
 	_key(KEY_ENTER)
 	check(game.hud.confirm_sale and game.hud.service == "sell","A sale must wait for confirmation")
 	_key(KEY_RIGHT)
@@ -1079,16 +1084,18 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	var counter := bank.global_position + Vector3.BACK * 1.4
 	_place(counter)
 	var inv := game.journey.inventory
-	var index := 3
-	while index < inv.pack.size() and (not inv.pack[index] is Dictionary or not inv.pack[index].kind in inv.WEAPONS):
-		index += 1
+	var index := inv.pack.find_custom(func(item): return item is Dictionary and item.has("grade"))
+	if index<0:
+		check(inv.held().has("grade"),"Lost rolled weapon")
+		inv.cycle()
+		index = inv.pack.find_custom(func(item): return item is Dictionary and item.has("grade"))
 	var blade: Dictionary = inv.pack[index].duplicate()
 	check(blade.kind in inv.WEAPONS, "Chest weapon missing")
 	_key(KEY_I)
-	for i in index - inv.equipped:
+	for i in index:
 		_key(KEY_RIGHT)
 	_key(KEY_ENTER)
-	check(inv.equipped == index, "Cannot equip rolled weapon")
+	check(inv.held()==blade and not inv.pack.has(blade), "Cannot equip rolled weapon")
 	_key(KEY_I)
 	inv.wear(7)
 	blade.durability -= 7
@@ -1101,11 +1108,10 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	check(inv.held().durability == durability, "A missed attack wore out the weapon")
 	await _action("interact")
 	check(game.hud.banking and game.paused, "Cannot open bank")
-	for i in index:
-		_key(KEY_RIGHT)
-	_key(KEY_DOWN)
+	_key(KEY_G)
 	_key(KEY_ENTER)
-	check(inv.vault[0] == blade and inv.pack[index] == null and inv.equipped == -1, "Equipped deposit")
+	check(inv.vault[0] == blade and not inv.pack.has(blade) and not inv.weapon, "Equipped deposit")
+	_key(KEY_G)
 	_key(KEY_TAB)
 	_key(KEY_ENTER)
 	check(inv.pack.has(blade) and inv.vault[0] == null, "Withdrawal failed")
@@ -1167,9 +1173,15 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	_key(KEY_Q)
 	check(fresh.inventory.held() == blade and fresh.inventory.vault.count(null) == 96, "Post-death withdrawal")
 	_key(KEY_I)
+	_key(KEY_TAB)
+	_key(KEY_DELETE)
+	check(not game.hud.discard_pending and fresh.inventory.held()==blade,"Discarded worn item")
+	_key(KEY_ENTER)
+	_key(KEY_TAB)
+	check(fresh.inventory.pack[0]==blade and fresh.weapon==-1,"Could not remove weapon")
 	_key(KEY_DELETE)
 	_key(KEY_RIGHT)
-	check(fresh.inventory.held() == blade and not game.hud.discard_pending, "Discard cancellation")
+	check(fresh.inventory.pack[0]==blade and not game.hud.discard_pending, "Discard cancellation")
 	_key(KEY_LEFT)
 	_key(KEY_DELETE)
 	_key(KEY_DELETE)
@@ -1325,20 +1337,22 @@ func _full_bag() -> void:
 	var stock := Journey.Inventory.new(true)
 	stock.wear(13)
 	stock.held().rank = 1
-	check(stock.quote(8,true) == 3 and stock.service(8,true).contains("enough") and stock.held().durability == 67,
+	check(stock.quote(-1,true) == 3 and stock.service(-1,true).contains("enough") and stock.held().durability == 67,
 		"Weapon should remain worn if payment fails")
 	stock.exchange({},{"Coins":7,"Wood":2})
-	stock.service(8,true)
+	stock.service(-1,true)
 	check(stock.held().durability == 80 and stock.held().rank == 1 and stock.held().damage == 16 and stock.totals().Coins == 4,
 		"Repair changed the roll or charged incorrectly")
-	stock.service(0,true)
-	stock.service(3,false)
+	stock.service(-1,true)
+	stock.service(0,false)
 	check(stock.totals().Coins == 4,"Sold coins or paid for an undamaged item")
-	stock.service(4,false)
+	stock.service(3,false)
 	check(stock.totals().Coins == 5 and stock.totals().Wood == 1,"Stack sale removed too many units")
-	stock.service(8,false)
-	check(stock.held().kind == "Axe" and stock.pack[0] == null and stock.pack[8] == null and stock.totals().Coins == 18,
-		"Selling an equipped multi-cell weapon lost the payout or left a ghost")
+	check(not stock.quote(-1,false) and stock.stow_hand(0),"Remove before selling")
+	var index := stock.pack.find_custom(func(item): return item is Dictionary and item.kind=="Sword")
+	stock.service(index+8,false)
+	check(not stock.weapon and stock.pack[index]==null and stock.pack[index+8]==null and stock.totals().Coins==18,
+		"Selling a stored multi-cell weapon lost the payout or left a ghost")
 	var crowded := Journey.Inventory.new(false)
 	crowded.exchange({},{"Wood":1280})
 	crowded.service(0,false)
@@ -1346,11 +1360,12 @@ func _full_bag() -> void:
 	if not failed:
 		print("PASS: repair, sale confirmation, stack pricing, equipment coverage and failed payment rollback")
 	var weapons := Journey.Inventory.new(true)
+	weapons.stow_hand(0)
 	var old_save := {"version": 3, "pack": weapons.snapshot(weapons.pack), "vault": weapons.snapshot(weapons.vault), "equipped": 0}
 	old_save.pack[0].erase("durability")
-	check(weapons.restore(old_save) and weapons.held().durability == 80, "Legacy sword durability")
+	check(weapons.restore(old_save.duplicate(true)) and weapons.held().durability == 80, "Legacy sword durability")
 	weapons.wear(80)
-	check(weapons.held().kind == "Axe" and weapons.pack.count(null) == 60, "Break must free the sword and switch")
+	check(weapons.held().kind == "Axe" and weapons.pack.count(null) == 64, "Break must free the sword and switch")
 	weapons.wear(100)
 	check(weapons.held().kind == "Fists" and weapons.pack.count(null) == 64, "Broken axe should leave fists")
 	old_save.version = 4
@@ -1364,12 +1379,13 @@ func _full_bag() -> void:
 		variants[weapon.kind] = true
 		check(weapon == inv.roll(str(i), 4, true), "Unstable loot")
 	check(variants.size() == 2, "Weapon types never varied")
+	check(inv.pack.count(null)==60 and inv.stow_hand(0),"Held sword used bag space")
 	check(inv.pack.count(null) == 58 and inv.anchor(inv.pack, 10) == 1, "Weapon coverage")
 	check(inv.exchange({}, {"Wood": 58 * 20}), "Fill remaining cells")
 	check(test.collect("chest", {"Wood": 2}).contains("full") and not test.changes.has("chest")
 		and test.xp == 0, "Full bag consumed a chest")
 	inv.transfer(8, false)
-	check(inv.equipped == -1 and inv.vault.count(null) == 94, "Transfer from covered cell")
+	check(not inv.weapon and inv.vault.count(null) == 94, "Transfer from covered cell")
 	check(inv.exchange({}, {"Coins": 7, "Shells": 1}), "Should fit coins")
 	test.trade("site", 2)
 	check(test.bag.Coins == 7 and test.bag.Herbs == 0, "Full bag charged for failed purchase")
@@ -1383,11 +1399,13 @@ func _full_bag() -> void:
 		old.vault.append(inv.pack[1].duplicate())
 		if i < 16:
 			old.pack.append(inv.pack[1].duplicate())
-	check(inv.restore(old) and inv.pack.count(null) == 0 and inv.vault.count(null) == 0
-		and inv.equipped == 54, "Full legacy grids lost gear")
+	check(inv.restore(old) and inv.pack.count(null)==4 and inv.vault.count(null)==0
+		and inv.held().kind=="Axe", "Full legacy grids lost gear")
+	check(inv.stow_hand(0),"Former weapon cell unavailable")
 	inv.discard(63)
-	check(inv.pack.count(null) == 4 and inv.equipped == -1, "Discard from covered cell")
-	check(inv.exchange({}, {}, {"kind": "Shield", "defense": 6}) and test.defense() == 6, "Shield bonus")
+	check(inv.pack.count(null)==4 and not inv.weapon, "Discard from covered cell")
+	check(inv.exchange({}, {}, {"kind":"Shield","defense":6}) and test.defense()==0, "Carried shield gave defense")
+	check(inv.equip_hand(63) and test.defense()==6 and inv.stow_hand(1),"Shield slot")
 	var snapshot := {"version": 3, "pack": inv.snapshot(inv.pack), "vault": inv.snapshot(inv.vault), "equipped": -1}
 	snapshot.pack[63] = {"kind": "Coins", "count": 1}
 	check(not inv.restore(snapshot), "Overlapping saved items")
@@ -1673,7 +1691,7 @@ func riddle() -> bool:
 	check(logbook.blocked(game.cache.boss(4),player,""), "Missing shells accepted")
 	player.inventory.exchange({}, {"Shells":2})
 	check(logbook.blocked(game.cache.boss(4),player,""), "Shells bypassed the well expedition")
-	player.inventory.transfer(0, false)
+	player.inventory.stow_hand(0,true)
 	logbook.tier = 3
 	# Resume an existing tier-three save where the player beat the Regent.
 	player.anchor = Vector2i(1184,384)
