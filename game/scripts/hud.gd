@@ -1,5 +1,5 @@
 extends Control
-## All coordinates here are native 640×480 pixels.
+## Layout uses a centered 640×480 design area. Godot rasterizes it at display resolution.
 const INK := Color("141529")
 const PANEL := Color("20223b")
 const LINE := Color("49496a")
@@ -8,6 +8,7 @@ const GOLD := Color("ffc462")
 const MINT := Color("74e5ca")
 const SOFT := Color("bbc3d9")
 const RED := Color("f05c60")
+const WorldLabel := preload("res://scripts/world_label.gd")
 const Market := preload("res://scripts/market.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
@@ -69,7 +70,7 @@ var info := ""
 var active := false
 
 @onready var world := get_parent().get_parent()
-@onready var daylight: ShaderMaterial = $"../Daylight".material
+@onready var daylight: ShaderMaterial = $"../../Pixels/Daylight".material
 
 
 func notify(text: String) -> void:
@@ -88,7 +89,7 @@ func show_slots() -> void:
 
 func update_light() -> void:
 	var lights := PackedVector2Array()
-	var camera := get_viewport().get_camera_3d()
+	var camera: Camera3D = world.camera
 	for source in get_tree().get_nodes_in_group("lights"):
 		var p := camera.unproject_position(source.global_position)
 		if get_viewport_rect().grow(74).has_point(p) and lights.size() < 8:
@@ -136,10 +137,15 @@ func _bar(x: int, y: int, w: int, value: float, total: float, color: Color) -> v
 	_box(x,y,pixels,4,color)
 
 
-func _tag(y: int, text: String, color: Color) -> void:
+func _tag_rect(y: int, text: String) -> Rect2:
 	var width := ceili(ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x) + 24
-	_box(320-width/2,y-16,width,23,INK)
-	_box(320-width/2,y-16,3,23,color)
+	return Rect2(320-width/2,y-16,width,23)
+
+
+func _tag(y: int, text: String, color: Color) -> void:
+	var box := _tag_rect(y,text)
+	draw_rect(box,INK)
+	draw_rect(Rect2(box.position,Vector2(3,23)),color)
 	_text(320,y,text,color,13,true)
 
 
@@ -158,7 +164,7 @@ func _combo_meter() -> void:
 
 
 func _compass(goal: Dictionary) -> void:
-	var camera := get_viewport().get_camera_3d()
+	var camera: Camera3D = world.camera
 	var pos: Vector3 = world.player.global_position
 	var center := Vector2(239, 39)
 	_box(198,9,257,60,INK)
@@ -348,6 +354,30 @@ func tap_panel(point: Vector2) -> void:
 		info = ""
 
 
+func _world_markers() -> void:
+	var camera: Camera3D = world.camera
+	var offset: Vector2 = get_parent().offset
+	var panels: Array[Rect2] = [Rect2(9,9,622,60),MENU_BUTTON]
+	if remaining > 0:
+		panels.append(_tag_rect(103,message))
+	if prompt and not world.fishing.hooked():
+		panels.append(_tag_rect(420,prompt))
+	if Waypoints.nearby(world):
+		panels.append(TRAVEL)
+	for label: WorldLabel in get_tree().get_nodes_in_group("world_labels"):
+		if label.is_visible_in_tree() and world.is_ancestor_of(label):
+			label.draw(self,camera,offset,panels)
+	# A health change only adjusts the fill width. No texture regeneration.
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not enemy.alerted or not enemy.is_visible_in_tree() or not world.is_ancestor_of(enemy):
+			continue
+		var height: float = enemy.bar_height + maxf(0,enemy.body.position.y)
+		var center := camera.unproject_position(enemy.to_global(Vector3.UP * height))
+		var corner := (center - offset - Vector2(14,2)).round()
+		draw_rect(Rect2(corner,Vector2(28,4)),Color("241a36"))
+		draw_rect(Rect2(corner + Vector2.ONE,Vector2(26.0 * enemy.health / enemy.max_hp,2)),Color("ff5d56"))
+
+
 func _draw() -> void:
 	if world.respawn or (not active and not menu):
 		return
@@ -363,6 +393,8 @@ func _draw() -> void:
 		else:
 			_merchant(data)
 		return
+	if not world.paused:
+		_world_markers()
 	var minutes := int(data.hour * 60.0)
 	_box(9,9,179,42,INK)
 	_box(12,12,49,36,PANEL)

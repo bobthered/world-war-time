@@ -84,7 +84,7 @@ func tick(world, delta: float) -> void:
 
 
 func draw(hud) -> void:
-	var camera: Camera3D = hud.get_viewport().get_camera_3d()
+	var camera: Camera3D = hud.world.camera
 	var offset: Vector2 = hud.get_parent().offset
 	var hand := camera.unproject_position(origin+Vector3.UP*1.17)-offset
 	var tip := camera.unproject_position(origin.lerp(spot,0.5)+Vector3.UP*2.7)-offset

@@ -3,17 +3,24 @@ extends Node3D
 var paint := ShaderMaterial.new()
 var shadow_ink: ShaderMaterial
 
+@onready var camera := $Pixels/Camera
+@onready var pixels: SubViewport = $Pixels
+
 
 func _layout() -> void:
 	var viewport := get_viewport().get_visible_rect().size
 	$Interface.offset = ((viewport-Vector2(640,480))*0.5).floor()
 	$Interface/Backdrop.position = -$Interface.offset
 	$Interface/Backdrop.size = viewport
-	# Keep the scale and the phase of the pixel grid when extending either axis.
-	$Camera.size = viewport.y/$Camera.pixels_per_metre
+	# Only the shared 3D world is rasterized at design resolution. The window
+	# draws the nearest-filtered result and the interface at display resolution.
+	pixels.size = Vector2i(viewport.round())
+	$WorldImage.size = viewport
+	camera.size = pixels.size.y / camera.pixels_per_metre
 
 
 func _ready() -> void:
+	$WorldImage.texture = pixels.get_texture()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	if not OS.has_feature("web"):

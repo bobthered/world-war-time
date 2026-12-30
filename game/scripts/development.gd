@@ -133,7 +133,7 @@ func tap(hud, point: Vector2) -> void:
 
 
 func draw(hud) -> void:
-	var camera = hud.world.get_node("Camera")
+	var camera = hud.world.camera
 	if zoom_open:
 		hud._button(BACK,"‹   Back")
 		hud._box(20,398,600,66,hud.INK)

@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- The [game interface](game/docs/hud-1080p.png) now renders at display resolution over the pixel-art world, including menus, the map, signs, NPC names and health bars. Updated the browser playtest and its touch checks for high-density displays.
 - Slowed leveling and limited XP to defeats and completed quests. A Danger 1 basic enemy pays 5 XP and a simple quest pays 250 XP. Archived the old server world and verified the new world has no generated sectors. New game uses the current world while Continue retains older cached adventures.
 - Restyled [Lantern Vale](game/docs/vale.png) as a colorful isometric pixel-art adventure. The compact 3D traveler has interchangeable gear and simpler [movement and combat poses](game/docs/motion.gif). Updated the character creation skill, villagers, wolf, beetle, scenery and camera to match.
 - Rebuilt the traveler's walk, sprint, attacks and defenses. A sprinting dodge now slides feet first. Refined the plain clothes and plate armor, added moving shadows and published a [nine-action preview](game/docs/motion.gif).

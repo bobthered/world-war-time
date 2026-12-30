@@ -75,8 +75,9 @@ try {
 	const canvasTap = async (x,y) => {
 		const point = await canvas.evaluate((node,[x,y]) => {
 			const box = node.getBoundingClientRect();
-			return [box.x+(x+Math.floor((node.width-640)/2))*box.width/node.width,
-				box.y+(y+Math.floor((node.height-480)/2))*box.height/node.height];
+			const {logicalWidth:w, logicalHeight:h} = window.playtest;
+			return [box.x+(x+Math.floor((w-640)/2))*box.width/w,
+				box.y+(y+Math.floor((h-480)/2))*box.height/h];
 		},[x,y]);
 		await page.touchscreen.tap(...point);
 	};
@@ -122,7 +123,7 @@ try {
 	await tap('back');
 	assert.ok(!requests.includes('api/quadrants/acquire'), 'Intro preview must never discover land');
 	await canvasTap(135,223);
-	await page.waitForTimeout(350);
+	await screen('new');
 	await canvasTap(240,176);
 	await mode('prologue');
 	await page.waitForTimeout(550);
@@ -139,9 +140,11 @@ try {
 	await shot('game');
 	assert.ok(await canvas.evaluate(node => {
 		const box = node.getBoundingClientRect();
-		return box.width === innerWidth && box.height === innerHeight && node.width > 640 &&
-			Math.abs(node.width / node.height - innerWidth / innerHeight) < 0.005;
-	}), 'The world should use the entire widescreen canvas');
+		return box.width === innerWidth && box.height === innerHeight &&
+			node.width === Math.round(box.width * devicePixelRatio) &&
+			node.height === Math.round(box.height * devicePixelRatio) &&
+			window.playtest.logicalWidth > 640 && window.playtest.logicalHeight === 480;
+	}), 'The overlay should use the full display resolution over a widescreen world');
 	await canvasTap(578,93);
 	await mode('pause');
 	await canvasTap(303,204);
@@ -324,9 +327,10 @@ try {
 		await img.decode();
 		const sample = document.createElement('canvas').getContext('2d');
 		const box = node.getBoundingClientRect();
-		const sx = box.width/node.width, sy = box.height/node.height;
-		sample.drawImage(img, box.x+(235+Math.floor((node.width-640)/2))*sx,
-			box.y+(288+Math.floor((node.height-480)/2))*sy,25*sx,25*sy,0,0,25,25);
+		const {logicalWidth:w, logicalHeight:h} = window.playtest;
+		const sx = box.width/w, sy = box.height/h;
+		sample.drawImage(img, box.x+(235+Math.floor((w-640)/2))*sx,
+			box.y+(288+Math.floor((h-480)/2))*sy,25*sx,25*sy,0,0,25,25);
 		const pixels = sample.getImageData(0,0,25,25).data;
 		for (let i=0; i<pixels.length; i+=4) {
 			if (pixels[i] > 210 && pixels[i+1] > 150 && pixels[i+2] < 140) return true;
@@ -440,8 +444,9 @@ try {
 	await mode('title');
 	await page.waitForTimeout(2400);
 	await canvasTap(128,223);
+	await screen('new');
 	await canvasTap(240,176);
-	await page.waitForTimeout(330);
+	await screen('overwrite');
 	await shot('replace');
 	await canvasTap(252,351);
 	await mode('prologue');

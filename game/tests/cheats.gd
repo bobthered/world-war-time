@@ -29,6 +29,36 @@ func tap(r: int, c: int) -> void:
 	assert(game.tap_game(game.journey.cheats.rect(r,c).get_center()))
 
 
+func check_overlay() -> void:
+	var original := root.size
+	for display in [Vector2i(1280,960),Vector2i(1920,1080)]:
+		root.size = display
+		await process_frame
+		await process_frame
+		var extent := Vector2i(640 if display.x == 1280 else 853,480)
+		assert(root.size == display and game.pixels.size == extent)
+		assert(game.hud.get_viewport() == root and game.camera.get_viewport() == game.pixels)
+		assert(game.get_node("Pixels/Daylight").size == Vector2(extent))
+		assert(game.get_node("WorldImage").size == Vector2(extent))
+		assert(game.get_node("Interface").offset == ((Vector2(extent) - Vector2(640,480))*0.5).floor())
+		if game.outlines:
+			assert(game.outlines.size == extent)
+		# Push a display-space event through the window's real coordinate mapping.
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = Vector2(display)*0.5 + Vector2(258,-147)*(display.y/480.0)
+		click.pressed = true
+		root.push_input(click)
+		assert(game.hud.pause_page == "pause")
+		click.pressed = false
+		root.push_input(click)
+		game._command(KEY_BACKSPACE)
+		assert(not game.paused)
+	root.size = original
+	await process_frame
+	print("PASS native HUD, pixel world and menu clicks at 4:3 and 16:9")
+
+
 func run() -> void:
 	var api := root.get_node("WorldApi")
 	if api.get_base_url()!=DEMO:
@@ -39,6 +69,7 @@ func run() -> void:
 	game.cache = World.Cache.new(api,directory)
 	root.add_child(game)
 	await loaded()
+	await check_overlay()
 	var data := game.journey
 	var p = game.player
 	var test := data.cheats
@@ -50,13 +81,11 @@ func run() -> void:
 	assert(game.hud.pause_page=="pause")
 	game._command(KEY_BACKSPACE)
 	assert(not test.active() and data.revision==rev and not game.paused)
-	var camera = game.get_node("Camera")
+	var camera = game.camera
 	var dev = game.hud.development
 	var where := game.player.position
 	# A foreground nameplate must yield to the player, then return.
-	var label := Label3D.new()
-	label.text = "Mira"
-	label.add_to_group("world_labels")
+	var label := World.People.WorldLabel.new("Mira",3.0,Color.WHITE)
 	game.add_child(label)
 	label.global_position = where + Vector3.UP + camera.global_basis.z * 4
 	game._nearest()

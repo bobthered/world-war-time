@@ -68,17 +68,16 @@ var prologue: Prologue
 func _layout() -> void:
 	super()
 	var extent := get_viewport().get_visible_rect().size
-	$Interface/Daylight.position = -$Interface.offset
-	$Interface/Daylight.size = extent
+	$Pixels/Daylight.size = pixels.size
 	if outlines:
-		outlines.size = Vector2i(extent)
+		outlines.size = pixels.size
 	for control in [hud,atlas,book,curtain]:
 		control.queue_redraw()
 	if prologue:
 		prologue.queue_redraw()
 	# A 45-degree yaw and isometric tilt project each corner along both
 	# ground axes. Keep a little room for following a roll at chunk edges.
-	var reach: float = (extent.x + sqrt(3.0)*extent.y) / (2.0*sqrt(2.0)*$Camera.outdoor_density) + 3.0
+	var reach: float = (extent.x + sqrt(3.0)*extent.y) / (2.0*sqrt(2.0)*camera.outdoor_density) + 3.0
 	var radius := clampi(ceili(reach/SIZE),MIN_RADIUS,4)
 	if radius != render_radius:
 		render_radius = radius
@@ -107,8 +106,8 @@ func _ready() -> void:
 	player.parry_landed.connect(_parried)
 	if DisplayServer.get_name() != "headless":
 		outlines = preload("res://scripts/outlines.gd").new()
-		add_child(outlines)
-		outlines.initialize($Interface/Daylight.material)
+		pixels.add_child(outlines)
+		outlines.initialize($Pixels/Daylight.material)
 	var slot := 1
 	if saves_enabled and Cache._valid_id(cache.world_id) and FileAccess.file_exists(_folder() + "/active"):
 		slot = clampi(FileAccess.get_file_as_string(_folder() + "/active").to_int(), 1, Journey.SLOTS)
@@ -153,7 +152,7 @@ func _enter(next: Journey) -> void:
 	if room:
 		room.queue_free()
 		room = null
-		$Camera.set_indoor(false)
+		camera.set_indoor(false)
 	if arena:
 		arena.queue_free()
 		arena = null
@@ -287,7 +286,7 @@ func _process(delta: float) -> void:
 			curtain.arrive()
 			_restore_dry_ground()
 			_follow_ground()
-			$Camera.snap_to_target()
+			camera.snap_to_target()
 			journey.folder = _folder()
 			cache.fetch_boss(journey.story.tier)
 			_reveal_gate()
@@ -407,7 +406,7 @@ func _moved(previous: Vector3) -> void:
 			if is_ancestor_of(enemy):
 				for shard in enemy.shards:
 					shard.global_position += delta
-		$Camera.shift_origin(delta)
+		camera.shift_origin(delta)
 		_plan()
 	if next != sector:
 		sector = next
@@ -610,10 +609,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func adjust_camera(step: int) -> void:
-	$Camera.set_zoom_percent(100 if step == 0 else $Camera.zoom_percent + step)
+	camera.set_zoom_percent(100 if step == 0 else camera.zoom_percent + step)
 	_layout()
 	if not paused:
-		hud.notify("Camera zoom  %d%%" % $Camera.zoom_percent)
+		hud.notify("Camera zoom  %d%%" % camera.zoom_percent)
 
 
 func _command(key: Key) -> void:
@@ -996,15 +995,15 @@ func _reveal_gate() -> void:
 # A billboard can cross the face even when its owner is several metres away.
 # Use the camera plane so the same clearance works indoors and at every zoom.
 func _clear_nameplates() -> void:
-	var view: Basis = $Camera.global_basis.inverse()
+	var view: Basis = camera.global_basis.inverse()
 	var center := player.global_position + Vector3.UP * 1.14
-	for label: Node3D in get_tree().get_nodes_in_group("world_labels"):
+	for label: People.WorldLabel in get_tree().get_nodes_in_group("world_labels"):
 		if not is_ancestor_of(label):
 			continue
 		var gap := view * (label.global_position - center)
 		var width := 1.55
-		if label is Label3D:
-			width = 0.85 + label.text.length() * label.font_size * label.pixel_size * 0.33
+		if not label.icon:
+			width = 0.85 + label.text.length() * label.height * 0.33
 		label.visible = absf(gap.x) > width or absf(gap.y) > 1.55
 
 
@@ -1038,7 +1037,7 @@ func _nearest() -> void:
 		var npc := action.begins_with("Speak to ")
 		if npc and distance < 50 and obj.has_meta("job"):
 			var id := Errands.key(obj.get_parent().settlement,obj.get_meta("job"))
-			var tag: Label3D = obj.get_meta("nameplate")
+			var tag: People.WorldLabel = obj.get_meta("nameplate")
 			var exhausted: bool = not journey.changes.has(id+"/index") and journey.changes.get(Errands.Contracts.USED,{}).size()>=Errands.Contracts.Catalog.LIST.size() and not id.begins_with(cache.world_id+":0,0/")
 			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") or exhausted else "  !")
 		if distance < INTERACTION_RANGE or (npc and distance < 50):
@@ -1456,7 +1455,7 @@ func _enter_house(site: String, role: String) -> void:
 	player.direction = Vector3.FORWARD
 	player.model.rotation.y = PI
 	player.wait_for_release = true
-	$Camera.set_indoor(true)
+	camera.set_indoor(true)
 	hud.biome = People.profile(site,role).first + "'s house"
 	hud.remaining = 0.0
 	hud.prompt = ""
@@ -1473,7 +1472,7 @@ func enter_arena(boss: Dictionary) -> void:
 	sound.score("boss", int(boss.tier))
 	player.stop_action()
 	player.position = Arena.START
-	$Camera.snap_to_target()
+	camera.snap_to_target()
 	interaction = null
 	hud.prompt = ""
 	hud.biome = boss.arena

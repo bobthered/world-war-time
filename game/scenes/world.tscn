@@ -23,19 +23,19 @@ position = Vector3(16, -0.1, -16)
 mesh = SubResource("MistPlane")
 material_override = ExtResource("3")
 
-[node name="Daylight" type="ColorRect" parent="Interface" index="0"]
+[node name="Daylight" type="ColorRect" parent="Pixels"]
 material = SubResource("Sky")
 offset_right = 640.0
 offset_bottom = 480.0
 mouse_filter = 2
 
-[node name="Hud" type="Control" parent="Interface" index="1"]
+[node name="Hud" type="Control" parent="Interface" index="0"]
 offset_right = 640.0
 offset_bottom = 480.0
 mouse_filter = 2
 script = ExtResource("5")
 
-[node name="Status" type="Label" parent="Interface" index="2"]
+[node name="Status" type="Label" parent="Interface" index="1"]
 offset_left = 10.0
 offset_top = 66.0
 offset_right = 630.0
@@ -47,14 +47,14 @@ theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
 text = "Opening world…"
 
-[node name="Map" type="Control" parent="Interface" index="3"]
+[node name="Map" type="Control" parent="Interface" index="2"]
 visible = false
 offset_right = 640.0
 offset_bottom = 480.0
 texture_filter = 1
 script = ExtResource("6")
 
-[node name="Chronicle" type="Control" parent="Interface" index="4"]
+[node name="Chronicle" type="Control" parent="Interface" index="3"]
 visible = false
 offset_right = 640.0
 offset_bottom = 480.0

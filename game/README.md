@@ -394,7 +394,9 @@ On Windows, install the standard editor with `winget install --id GodotEngine.Go
 
 ## Rendering and models
 
-The window starts at 1280×960. The 640×480 design area stays centered. A widescreen display reveals more world on each side, about 853×480 logical pixels at 16:9. Nearest filtering and proportional scaling fill the display even when a whole-number scale would leave borders. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled.
+The [HUD](docs/hud-1080p.png), [inventory](docs/inventory-1080p.png), map, menus and floating labels render at the window's full resolution. Their layout stays centered on a 640×480 design area. At the default 1280×960 window size the world renders at 640×480. At 1920×1080 the world expands to 853×480, revealing more on each side.
+
+The camera, lighting and outlines render in the `Pixels` SubViewport. `WorldImage` scales that texture with nearest filtering below the interface. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled. The browser sizes its drawing buffer in device pixels and reserves room for thumb controls in the logical layout.
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 

@@ -12,9 +12,10 @@ height = 1.86
 
 [node name="Stage" type="Node3D"]
 
-[node name="Player" type="CharacterBody3D" parent="."]
+[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("camera")]
 motion_mode = 1
 script = ExtResource("4")
+camera = NodePath("../Pixels/Camera")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 position = Vector3(0, 0.93, 0)
@@ -24,7 +25,11 @@ shape = SubResource("Body")
 rotation = Vector3(0, 0.7853982, 0)
 script = ExtResource("7")
 
-[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+[node name="Pixels" type="SubViewport" parent="."]
+size = Vector2i(640, 480)
+gui_disable_input = true
+
+[node name="Camera" type="Camera3D" parent="Pixels" node_paths=PackedStringArray("target")]
 rotation = Vector3(-0.6154797, 0.7853982, 0)
 position = Vector3(57.452, 58.302, 57.452)
 projection = 1
@@ -32,7 +37,12 @@ current = true
 size = 40.0
 far = 240.0
 script = ExtResource("5")
-target = NodePath("../Player")
+target = NodePath("../../Player")
+
+[node name="WorldImage" type="TextureRect" parent="."]
+texture_filter = 1
+mouse_filter = 2
+expand_mode = 1
 
 [node name="Interface" type="CanvasLayer" parent="."]
 

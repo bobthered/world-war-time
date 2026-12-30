@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Updated the browser playtest to check the full device-pixel canvas, tap and sample inventory slots in design coordinates, and wait for the slot list and overwrite confirmation before choosing a save.
 - Archived the previous world identity, 53 sector recipes and 464 boundary sites together in Atlas for the XP rebalance. Activated a new world identity and verified zero active recipes and sites through the read-only API. No content collections or client saves were cleared.
 
 ### 2026-12-29

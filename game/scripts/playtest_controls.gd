@@ -29,15 +29,21 @@ func _ready() -> void:
 	bridge = JavaScriptBridge.get_interface("playtest")
 	if bridge == null:
 		return
-	# The shell sets a native-pixel backing canvas with room for the thumb
-	# controls. A second stretch would change the coordinates of touch targets.
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	touch = bridge.touch
 	if touch:
+		_fit_controls()
+		get_window().size_changed.connect(_fit_controls)
 		Input.emulate_mouse_from_touch = false
 		callback = JavaScriptBridge.create_callback(_command)
 		bridge.connectGame(callback)
 		set_process(true)
+
+
+# Leave space for the HTML thumb controls without shrinking the drawing buffer.
+func _fit_controls() -> void:
+	var layout := Vector2i(int(bridge.logicalWidth),int(bridge.logicalHeight))
+	if get_window().content_scale_size != layout:
+		get_window().content_scale_size = layout
 
 
 func _process(_delta: float) -> void:
@@ -90,7 +96,7 @@ func _command(args: Array) -> void:
 	if action == "cancel":
 		_release()
 	elif action == "tap":
-		_tap(Vector2(float(args[1]),float(args[2])))
+		_tap(Vector2(float(args[1]),float(args[2])) * get_viewport().get_visible_rect().size)
 	elif action == "stick" and mode in ["play","offline"]:
 		var v := Vector2(float(args[1]),float(args[2])).limit_length()
 		var strengths := [maxf(-v.x,0),maxf(v.x,0),maxf(-v.y,0),maxf(v.y,0),1.0 if v.length() > 0.93 else 0.0]

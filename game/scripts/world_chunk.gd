@@ -171,14 +171,8 @@ func _landmark(p: Vector2, id: String, texture: Texture2D) -> void:
 	shrine.set_meta("placement_id", id)
 	_interactive(shrine, "Rest", id)
 	_glow(shrine, Vector3(0, 3, 0))
-	var symbol := Sprite3D.new()
-	symbol.add_to_group("world_labels")
-	symbol.texture = texture
-	symbol.position.y = 5.45
-	symbol.pixel_size = 0.032
-	symbol.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	symbol.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	symbol.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	var symbol := People.WorldLabel.new("",5.45,Color.WHITE)
+	symbol.icon = texture
 	shrine.add_child(symbol)
 	for side in [-1, 1]:
 		var lamp := _prop(LANTERN, p + Vector2(side * 4.9, 3.5), 0.56, PI / 4)
@@ -341,15 +335,7 @@ func reveal_trial(stop: Dictionary) -> void:
 	trial = _prop(CHEST if stop.kind=="supply" else (RELIC if stop.kind=="search" else LANTERN),p,1.3,PI/4)
 	_interactive(trial,"Inspect " + stop.label,stop.id)
 	_glow(trial,Vector3.UP*2.0)
-	var tag := Label3D.new()
-	tag.add_to_group("world_labels")
-	tag.text = stop.label
-	tag.position.y = 3.9
-	tag.pixel_size = 0.055
-	tag.font_size = 17
-	tag.modulate = Color("ffcf71")
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	trial.add_child(tag)
+	trial.add_child(People.WorldLabel.new(stop.label,3.9,Color("ffcf71"),0.94))
 
 
 static func light_gate(arch: Node3D, boss: Dictionary) -> void:
@@ -418,16 +404,7 @@ func _village() -> void:
 	if _owns(counter):
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
 		_interactive(bank, "Open vault", settlement + "/bank")
-		var sign := Label3D.new()
-		sign.add_to_group("world_labels")
-		sign.text = "Bank"
-		sign.font_size = 16
-		sign.pixel_size = 0.042
-		sign.position.y = 3.5 if bank_mesh else 2.6
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sign.modulate = Color("74e5ca")
-		sign.outline_size = 5
-		bank.add_child(sign)
+		bank.add_child(People.WorldLabel.new("Bank",3.5 if bank_mesh else 2.6,Color("74e5ca")))
 	for i in houses.size():
 		var point: Vector2 = houses[i]
 		if _owns(point):

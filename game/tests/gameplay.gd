@@ -44,7 +44,7 @@ func _find(group: StringName, id: String) -> Node3D:
 func _place(pos: Vector3) -> void:
 	game.player.position = pos
 	game._follow_ground()
-	game.get_node("Camera").snap_to_target()
+	game.camera.snap_to_target()
 
 
 func _loaded() -> bool:
@@ -606,7 +606,7 @@ func _fieldcraft(start: Vector3) -> bool:
 	if not game.room:
 		push_error("Could not enter cottage")
 		return false
-	check(game.chunks.is_empty() and game.get_node("Camera").indoor,"World still active indoors")
+	check(game.chunks.is_empty() and game.camera.indoor,"World still active indoors")
 	_key(KEY_M)
 	check(not game.atlas.visible,"House appeared on world map")
 	var host := _find("interactions",site+"/home0")

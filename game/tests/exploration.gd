@@ -69,7 +69,7 @@ func _walk(east: bool) -> bool:
 	var start := game.sector
 	var horizontal := "move_right" if east else "move_left"
 	var vertical := "move_down" if east else "move_up"
-	var camera := root.get_camera_3d()
+	var camera: Camera3D = game.camera
 	var marker := game.origin + Vector2i(16, 16)
 	var last := camera.unproject_position(game._local(marker))
 	Input.action_press(horizontal)

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Placement keys survive old saves. A key describes a job in a settlement, not a traveling clone.
+const WorldLabel := preload("res://scripts/world_label.gd")
 const ROLES := ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"]
 const MODELS := preload("res://assets/villagers.glb")
 static var meshes := {}
@@ -37,19 +38,11 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	npc.set_meta("action","Speak to "+person.name)
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")
-	var tag := Label3D.new()
-	tag.add_to_group("world_labels")
-	tag.text = person.first
+	var tag := WorldLabel.new(person.first,3.0,Color("ffe49d"),0.56 if role.begins_with("home") else 0.67)
 	if role in ["Nell","Orrin","Vale"]:
 		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
 		npc.set_meta("nameplate",tag)
 		npc.set_meta("first",person.first)
-	tag.font_size = 16
-	tag.pixel_size = 0.035 if role.begins_with("home") else 0.042
-	tag.position.y = 3.0
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.modulate = Color("ffe49d")
-	tag.outline_size = 5
 	npc.add_child(tag)
 	return npc
 

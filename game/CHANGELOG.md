@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Moved the world, lighting and outlines into a nearest-filtered viewport. Drew the HUD, [inventory](docs/inventory-1080p.png), map, dialog and floating markers at display resolution. Kept click and touch positions aligned through resizing, fullscreen and phone rotation. Added desktop checks for both 4:3 and widescreen layouts.
 - Set the first level cost to 250 XP with a 150 XP increase per level. Limited XP to kills and completed quests. A basic Danger 1 kill gives 5 XP. Simple quests pay 50 basic kills, with larger payouts for extra steps, minibosses, vigils and warden trials. Updated offers, gate rewards and level progress.
 - Made New game check the current server world before displaying slots. Continue and Delete save can open earlier worlds separately. Added checks for the 50-kill threshold, zero pickup XP, commissions, full bags, level limits and save isolation after a world reset.
 - Rebuilt the 3D traveler with a large expressive face, short limbs, a scarf and swappable armor and weapons. The walk and sprint now use eight poses at 3.6 and 5.6 steps per second. Kept movement speeds, hit timing and dodge mechanics intact.

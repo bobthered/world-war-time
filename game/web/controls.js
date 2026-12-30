@@ -1,4 +1,4 @@
-// The side controls sit outside Godot's 640 by 480 drawing surface.
+// The side controls flank the centered 640 by 480 interface.
 (() => {
 	const canvas = document.querySelector('canvas');
 	const stage = canvas.parentElement;
@@ -231,6 +231,7 @@
 		event.stopPropagation();
 		if (!event.repeat && !tip.open) toggleFull();
 	},true);
+	let logicalWidth = 640, logicalHeight = 480;
 	function fit() {
 		// The canvas fills the screen. Keep the original 640 × 480 interface
 		// centered between the thumb controls and render the world behind them.
@@ -240,7 +241,10 @@
 		const rail = touch ? Math.min(138,Math.max(96,(width - height*4/3)/2 - inset)) : 0;
 		stage.style.setProperty('--rail',rail+'px');
 		const scale = Math.min(height/480,Math.max(width/2,width-2*(rail+inset))/640);
-		const w = Math.round(width/scale), h = Math.round(height/scale);
+		logicalWidth = Math.round(width/scale);
+		logicalHeight = Math.round(height/scale);
+		// The drawing buffer includes every display pixel, even on Retina screens.
+		const w = Math.round(width * devicePixelRatio), h = Math.round(height * devicePixelRatio);
 		if (canvas.width !== w) canvas.width = w;
 		if (canvas.height !== h) canvas.height = h;
 	}
@@ -315,6 +319,8 @@
 	}
 	window.playtest = {
 		touch,
+		get logicalWidth() { return logicalWidth; },
+		get logicalHeight() { return logicalHeight; },
 		prepareAudio(name, data) {
 			const clip = { data, url: 'data:audio/mpeg;base64,' + data };
 			clips.set(name, clip);
@@ -356,8 +362,8 @@
 		if (!event.isPrimary || ['loading','fallen'].includes(mode)) return;
 		event.preventDefault();
 		const rect = canvas.getBoundingClientRect();
-		send('tap', (event.clientX - rect.left) * canvas.width / rect.width,
-			(event.clientY - rect.top) * canvas.height / rect.height);
+		send('tap', (event.clientX - rect.left) / rect.width,
+			(event.clientY - rect.top) / rect.height);
 	});
 	window.addEventListener('blur',cancel);
 	document.addEventListener('visibilitychange',cancel);

@@ -48,7 +48,7 @@ var windup := 0.0
 var stagger := 0.0
 var push := Vector3.ZERO
 var aim := Vector3.ZERO
-var bar: Sprite3D
+var bar_height: float
 var signal_ring: MeshInstance3D
 var ring_paint: StandardMaterial3D
 var chilled := 0.0
@@ -166,24 +166,16 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 	signal_ring.position.y = 0.16
 	signal_ring.hide()
 	add_child(signal_ring)
-	bar = Sprite3D.new()
-	bar.position.y = 3.1 if habitat else (2.32 if wolf else 2.0)
-	if behavior=="deer":
-		bar.position.y = 3.95
-	bar.pixel_size = 1.0 / preload("res://scripts/pixel_camera.gd").PIXELS_PER_METRE
-	bar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	bar.no_depth_test = true
-	add_child(bar)
-	_health_bar()
-
-
-func _health_bar() -> void:
-	var image := Image.create(28, 4, false, Image.FORMAT_RGBA8)
-	image.fill(Color("241a36"))
-	image.fill_rect(Rect2i(1, 1, ceili(26.0 * health / max_hp), 2), Color("ff5d56"))
-	bar.texture = ImageTexture.create_from_image(image)
-	bar.visible = alerted
+	bar_height = 3.1 if habitat else (2.32 if wolf else 2.0)
+	if behavior == "deer":
+		bar_height = 3.95
+	elif behavior == "hawk":
+		bar_height = 2.13
+	elif profile.has("mesh") or profile.has("appearance"):
+		# Tall crests and forward-leaning heads need space in the tilted view.
+		var shell := body.get_child(0) as MeshInstance3D
+		var bounds := shell.get_aabb()
+		bar_height = maxf(bar_height,bounds.end.y + 0.35 * maxf(bounds.size.x,bounds.size.z))
 
 
 func _volley() -> void:
@@ -234,7 +226,6 @@ func elite(kind: String, arena_guard := true) -> void:
 	scale = Vector3.ONE * (1.55 if warden else 1.3)
 	alerted = warden
 	notice = 15.0
-	_health_bar()
 	if "dive" in CHAINS[pattern]:
 		for side in [-1,1]:
 			var wing := MeshInstance3D.new()
@@ -343,7 +334,6 @@ func poison_tick(delta: float) -> bool:
 		return true
 	flash = 0.15
 	body_paint.set_shader_parameter("impact",Color(0.47,1.0,0.12,0.85))
-	_health_bar()
 	return false
 
 
@@ -380,7 +370,6 @@ func damage(amount: int, away: Vector3, element := "") -> bool:
 		# One strike can catch a patrol, but repeated strikes cannot pin it.
 		push = away.normalized() * 3
 		stagger = 0.10
-	_health_bar()
 	return false
 
 
@@ -390,7 +379,6 @@ func _die(away: Vector3) -> void:
 	remove_from_group("enemies")
 	collision_layer = 0
 	velocity = Vector3.ZERO
-	bar.hide()
 	signal_ring.hide()
 	if lane:
 		lane.hide()
@@ -516,7 +504,6 @@ func signature_hit(target: CharacterBody3D, direction: Vector3) -> void:
 	landed = true
 	if effect == "rebloom":
 		health = mini(max_hp,health+ceili(max_hp*0.22))
-		_health_bar()
 	else:
 		target.affliction(effect,direction)
 
@@ -649,7 +636,6 @@ func tick(delta: float, world: Node3D) -> void:
 			burst = 0
 	elif distance < notice and homeward.length() < 14:
 		alerted = true
-	bar.visible = alerted
 	body.visible = true
 	velocity = Vector3.ZERO
 	if stagger > 0:

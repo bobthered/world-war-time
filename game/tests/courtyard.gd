@@ -27,7 +27,14 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/courtyard.tscn")
 	await scene_changed
 	var player := current_scene.get_node("Player") as CharacterBody3D
-	var camera := root.get_camera_3d()
+	var pixels: SubViewport = current_scene.pixels
+	var camera := pixels.get_camera_3d()
+	var image: TextureRect = current_scene.get_node("WorldImage")
+	check(pixels.find_world_3d() == player.get_world_3d() and not root.get_camera_3d(),
+		"Only the pixel viewport should render the player's world")
+	check(pixels.size == Vector2i(640,480) and image.texture == pixels.get_texture() and
+		image.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and
+		image.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Pixel world must sit below clickable UI")
 	check(camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "Perspective projection")
 	var origin := camera.unproject_position(Vector3.ZERO)
 	var east := camera.unproject_position(Vector3.RIGHT) - origin
@@ -49,12 +56,12 @@ func _run() -> void:
 	var tree := current_scene.find_child("Maple", true, false) as MeshInstance3D
 	check(tree != null and tree.get_aabb().size.y > 2.3 * height and tree.get_aabb().size.y < 3.0 * height,
 			"Maple size should frame the road without covering the village")
-	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 		and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND,
 		"Window must fill the display without stretching proportions")
-	check(root.msaa_3d == Viewport.MSAA_DISABLED and not root.use_taa
-		and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Antialiasing enabled")
+	check(pixels.msaa_3d == Viewport.MSAA_DISABLED and not pixels.use_taa
+		and pixels.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "Antialiasing enabled")
 	var marker := Vector3(2.13, 0.57, -3.5)
 	var start := camera.unproject_position(marker)
 	var last := start

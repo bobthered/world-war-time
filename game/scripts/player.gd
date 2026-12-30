@@ -75,6 +75,7 @@ var slash := ImmediateMesh.new()
 var edge := StandardMaterial3D.new()
 var trail: MeshInstance3D
 
+@export var camera: Camera3D
 @onready var model: Knight = $Traveler
 var fishing := false
 
@@ -458,7 +459,6 @@ func _physics_process(delta: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = Vector3.ZERO
 	if input or journey:
-		var camera := get_viewport().get_camera_3d()
 		# Rotate the movement axes with the view, keeping speed on the ground plane.
 		var right := camera.global_basis.x
 		var down := right.cross(Vector3.UP)

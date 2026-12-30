@@ -181,7 +181,6 @@ func animate(actor, delta: float, travel: float) -> void:
 			parts["Foot%d"%i].rotation.x = -1.04*arc if name=="rake" else 0.74
 		head.rotation.x = 0.35 if actor.alerted else 0.14
 		tail.rotation.x = 0.28*sin(time*4)
-		actor.bar.position.y = flight_height+2.13
 		return
 	var length: float = {"fox":2.3,"deer":4.8,"bear":3.8,"bobcat":2.85,"wolverine":2.1}[kind]
 	stride = fmod(stride+travel*TAU/length,TAU)

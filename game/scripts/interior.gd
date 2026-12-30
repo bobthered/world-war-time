@@ -89,11 +89,4 @@ func build(site: String, role: String, paint: ShaderMaterial) -> void:
 	door.set_meta("id",site+"/"+role+"/exit")
 	door.set_meta("action","Leave house")
 	door.add_to_group("interactions")
-	var tag := Label3D.new()
-	tag.text = "Outside"
-	tag.position.y = 0.56
-	tag.pixel_size = 0.036
-	tag.font_size = 15
-	tag.modulate = BRASS
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	door.add_child(tag)
+	door.add_child(People.WorldLabel.new("Outside",0.56,BRASS,0.54))

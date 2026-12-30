@@ -9,7 +9,7 @@ var copies := {}
 
 func initialize(daylight: ShaderMaterial) -> void:
 	own_world_3d = true
-	size = get_parent().get_viewport().get_visible_rect().size
+	size = get_parent().size
 	transparent_bg = true
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -48,7 +48,7 @@ func refresh(targets: Dictionary) -> void:
 
 
 func _process(_delta: float) -> void:
-	var source: Camera3D = get_parent().get_node("Camera")
+	var source: Camera3D = get_parent().get_camera_3d()
 	camera.size = source.size
 	camera.global_transform = source.global_transform
 	for pieces: Dictionary in copies.values():
