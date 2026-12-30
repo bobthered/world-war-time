@@ -986,7 +986,23 @@ func _reveal_gate() -> void:
 			chunk.reveal_trial(stop)
 
 
+# A billboard can cross the face even when its owner is several metres away.
+# Use the camera plane so the same clearance works indoors and at every zoom.
+func _clear_nameplates() -> void:
+	var view: Basis = $Camera.global_basis.inverse()
+	var center := player.global_position + Vector3.UP * 1.14
+	for label: Node3D in get_tree().get_nodes_in_group("world_labels"):
+		if not is_ancestor_of(label):
+			continue
+		var gap := view * (label.global_position - center)
+		var width := 1.55
+		if label is Label3D:
+			width = 0.85 + label.text.length() * label.font_size * label.pixel_size * 0.33
+		label.visible = absf(gap.x) > width or absf(gap.y) > 1.55
+
+
 func _nearest() -> void:
+	_clear_nameplates()
 	interaction = null
 	var closest := INF
 	opponent = ""

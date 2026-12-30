@@ -38,13 +38,14 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")
 	var tag := Label3D.new()
+	tag.add_to_group("world_labels")
 	tag.text = person.first
 	if role in ["Nell","Orrin","Vale"]:
 		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
 		npc.set_meta("nameplate",tag)
 		npc.set_meta("first",person.first)
 	tag.font_size = 16
-	tag.pixel_size = 0.037 if role.begins_with("home") else 0.058
+	tag.pixel_size = 0.035 if role.begins_with("home") else 0.042
 	tag.position.y = 3.0
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.modulate = Color("ffe49d")

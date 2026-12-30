@@ -1,5 +1,7 @@
 # World War Time — Godot client
 
+[Lantern Vale](docs/vale.png) · [River crossing](docs/ford.png) · [West road](docs/west-road.png) · [Movement and combat](docs/motion.gif)
+
 [Title screen](docs/title.png) · [Prologue](docs/intro.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
 Start the [local backend](#local-backend) for first discovery. Open `project.godot` in Godot 4.7 (tested with 4.7.2) and press **F5**. Click or press a key to skip the hourglass splash. Choose **New game** to start in an empty slot or confirm an overwrite. **Continue** resumes an existing adventure. See [local saves](#local-saves) before replacing or deleting a slot. The title menu accepts mouse clicks or the arrow keys and Enter. **Settings** remembers fullscreen and menu motion. **How to play** lists the controls. During play, click **Menu → Controls** or press **F1** and choose **Controls**. Click **Back** or use **Backspace** to step back through menus. Browsers can use Escape to exit fullscreen. Move with **WASD** or **arrow keys**. Hold **D + S** for east or **D + W** for north. **F2** toggles diagnostics. **R** retries interrupted discovery. Open `scenes/courtyard.tscn` and press **F6** for the standalone movement sandbox.
@@ -8,8 +10,8 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 Open **Menu → Development** or press **F4** during play. The game pauses while two live previews show your current outfit and equipment. Use the arrows and Enter, click a button or tap it. **Resume** applies the current settings in play. Adjustments last until you return to the title or close the game. They leave the save and any active cheat test alone.
 
-- **Walk** starts at 2.2 steps per second and **Sprint** at 4.0. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
-- Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (12 pixels per metre outdoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
+- **Walk** starts at 3.6 steps per second and **Sprint** at 5.6. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
+- Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (21 pixels per metre outdoors, 30 indoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
 
 ![Walk and sprint previews with touch controls](docs/development.png)
 
@@ -60,7 +62,7 @@ Recipes and verified content live under `user://worlds/`, grouped by backend URL
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for paved crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for plank crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
@@ -70,7 +72,7 @@ The upper-right panel shows the current sector name above the local town or biom
 
 Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. Click **Back** or press **M** or **Backspace** to return to play.
 
-In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for paved crossings to get past water.
+In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for plank crossings to get past water.
 
 Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. [Zoom out to see the names of sectors you have entered](docs/sectors.png). Your current sector appears in mint. A quest can mention a distant place without revealing it on the map. The map records paths, water, biomes, houses, shrines and the current boss entrance as you discover them. Opening or panning the map never requests recipes.
 
@@ -94,7 +96,7 @@ Tap the picture or **Next**, click, or press **Enter**, **Space** or **→** to 
 
 The prologue plays on a new adventure, including when you switch to an empty slot from the bag. Continuing or respawning skips it. Select **How to play → Watch intro** on the title screen to replay it without changing a save or contacting the server.
 
-Look for a two-pixel white outline around the traveler, villagers and enemies. Objects and villagers within 4.2 metres get a four-pixel outline. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
+A thin dark outline separates the traveler, villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
 Open the gold chest to the right of the shrine for coins, healing herbs, two berries and a weapon. Press **Q** or tap **Switch** to equip it. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Fight the two Straw mantises near the stream and pond. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a shell and a mantis blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
@@ -377,13 +379,26 @@ The window starts at 1280×960. The 640×480 design area stays centered. A wides
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
-At 480 logical pixels high the view spans 40 metres vertically in the image plane (12 pixels per metre). The camera tracks in whole pixels and takes larger steps as the traveler moves farther from center. After a stall it closes the gap to within 12% of each viewport dimension on the next rendered frame. The traveler walks at 5.35 m/s and sprints at 15.5 m/s regardless of camera lag.
+At 480 logical pixels high the view spans about 22.9 metres vertically in the image plane (21 pixels per metre). The camera tracks in whole pixels and takes larger steps as the traveler moves farther from center. After a stall it closes the gap to within 12% of each viewport dimension on the next rendered frame. The traveler walks at 5.35 m/s and sprints at 15.5 m/s regardless of camera lag.
 
-The courtyard measures 64 metres between opposing wall centers. The traveler stands about 1.86 metres tall, the stone lanterns reach 3 metres and the maples inside the walls range from roughly 11 to 17 metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
+The courtyard measures 64 metres between opposing wall centers. The traveler stands about 2.3 metres tall including the hair. The layered maple crowns rise to about six metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 
-The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
+![The traveler and villagers around the lantern](docs/vale.png)
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, `-- --woods` to rebuild the six other woodland species, or `-- --people` to rebuild the villagers and counter. Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
+The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is about two heads tall. The large face, short boots, stepped lighting and simple poses keep expressions and actions readable at gameplay size. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
+
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Use these options for a smaller rebuild.
+
+| Blender arguments | Models |
+| --- | --- |
+| `-- --village` | Cottage, maple, cypress, lantern, rock, herb and chest |
+| `-- --glade` | Courtyard floor |
+| `-- --wildlife --fir` | Forest fir |
+| `-- --duo` | Wolf and beetle |
+| `-- --woods` | Six other woodland species |
+| `-- --people` | Villagers and counter |
+
+Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
@@ -393,7 +408,7 @@ Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to 
 
 ![Walking, sprinting, sliding, attacking, guarding, rolling and falling in Godot](docs/motion.gif)
 
-This close-up shows the in-game poses at 30 fps. The figures stay centered and the combat range effects are hidden so you can see the blade and feet. The walk and sprint use separate 15-key foot cycles with two steps per cycle. The first two combo strikes can ease back into stance for up to 0.16 seconds after their active animations. The next action can interrupt that recovery immediately.
+This close-up shows the in-game poses at 30 fps. The figures stay centered and the combat range effects are hidden so you can see the blade and feet. The walk and sprint use eight held 3D poses per two-step cycle. The first two combo strikes can ease back into stance for up to 0.075 seconds after their active animations. The next action can interrupt that recovery immediately.
 
 Compare the [plain-clothes traveler](docs/traveler.png) and the [fully equipped knight](docs/knight.png) in eight directions. These galleries use the same player rig at inspection scale. Each armor piece replaces the corresponding clothing. The shield appears when carried in the bag.
 

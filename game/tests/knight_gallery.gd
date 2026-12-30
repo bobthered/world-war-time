@@ -24,7 +24,7 @@ func render() -> void:
 	port.add_child(env)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var ppm := 160.0
+	var ppm := 140.0
 	camera.size = port.size.y/ppm
 	port.add_child(camera)
 	camera.look_at_from_position(Vector3.ONE*20,Vector3.ZERO)
@@ -47,7 +47,7 @@ func render() -> void:
 		if armored:
 			center.x += [0,54,40,0,0,-54,-40,0][i]
 		actor.position = camera.basis*Vector3((center.x-port.size.x*.5)/ppm,
-			(port.size.y*.5-center.y)/ppm,0)-Vector3.UP*.9
+			(port.size.y*.5-center.y)/ppm,0)-Vector3.UP*1.015
 		actor.model.add_ground_shadow(actor.position.y)
 		var label := Label.new()
 		label.text = HEADINGS[i]

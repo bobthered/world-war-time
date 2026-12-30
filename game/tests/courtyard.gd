@@ -38,13 +38,17 @@ func _run() -> void:
 		"Isometric projection must foreshorten all three axes equally")
 	check(root.get_visible_rect().size == Vector2(640, 480), "Wrong viewport size")
 	var pixels_per_metre := camera.unproject_position(camera.global_basis.x).distance_to(origin)
-	check(is_equal_approx(pixels_per_metre, 12.0), "Unexpected orthographic zoom")
+	check(is_equal_approx(pixels_per_metre, 21.0), "Unexpected orthographic zoom")
 	var head := player.get_node("Traveler/Head") as MeshInstance3D
-	var height := head.to_global(head.get_aabb().end).y - player.global_position.y
-	check(height > 1.8 and height < 1.9, "Traveler should be human scale")
+	# The head leans towards the camera. Measure actual geometry instead of
+	# the empty front corner of the rotated bounding box.
+	var height := 0.0
+	for vertex in head.mesh.get_faces():
+		height = maxf(height,(head.transform*vertex).y)
+	check(height > 2.0 and height < 2.55 and head.get_aabb().size.x>1.16, "Compact hero lost its silhouette")
 	var tree := current_scene.find_child("Maple", true, false) as MeshInstance3D
-	check(tree != null and tree.global_basis.y.length() * tree.get_aabb().size.y > 5.0 * height,
-			"Maples should tower above the traveler")
+	check(tree != null and tree.get_aabb().size.y > 2.3 * height and tree.get_aabb().size.y < 3.0 * height,
+			"Maple size should frame the road without covering the village")
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT
 		and root.content_scale_stretch == Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 		and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND,
@@ -164,7 +168,7 @@ func check_equipment(rig: Knight, data) -> void:
 		for mesh in slot:
 			check(mesh.visible, "Plain clothing missing")
 	for foot in rig.feet:
-		check(absf(foot.global_position.y-.086)<.005,"Standing foot is off the floor")
+		check(absf(foot.global_position.y-Knight.ANKLE)<.005,"Standing foot is off the floor")
 	rig.pose(.8,0,true,true,0,1,false)
 	check(rig.axe.visible and not rig.sword.visible, "Axe switch")
 	rig.pose(0,0,false,false,1,-1,true)
@@ -209,18 +213,18 @@ func check_equipment(rig: Knight, data) -> void:
 			rig.rotation = Vector3(0,PI*.7,0)
 			rig.pose(0,0,false,false,0,0,true)
 			rig.evade(frame/30.0,slide)
-			var head: Vector3 = rig.transform*(rig.get_node("Head").transform*Vector3(0,1.71,.038))
+			var head: Vector3 = rig.transform*(rig.get_node("Head").transform*Knight.FACE)
 			check(rig.grip.visible and rig.get_node("Shield").visible,"Lost equipment during dodge")
-			check(head.y>.16,"Helmet clipped through the ground")
+			check(head.y>.55,"Helmet clipped through the ground")
 			if frame==15:
 				if slide:
-					check(rig.base.origin.y<.2 and rig.feet[1].position.z>.9,"Missing feet-first slide")
+					check(rig.base.origin.y<.23 and rig.feet[1].position.z>.48,"Missing feet-first slide")
 				else:
 					check(rig.basis.y.y<-.99,"Roll never turned over")
 	rig.rotation = Vector3.ZERO
 	rig.pose(0,0,false,false,0,0,true)
 	rig.collapse(1.0)
-	check(rig.base.origin.y<.2 and rig.grip.position.y<.24,"Fall never settled")
+	check(rig.get_node("Head").basis.y.y<.1 and rig.grip.position.y<.32,"Fall never settled")
 	rig.pose(0,0,false,false,0,-1,false)
 	data.changes.clear()
 	data.armored = false

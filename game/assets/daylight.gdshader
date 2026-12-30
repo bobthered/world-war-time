@@ -16,13 +16,14 @@ float outline(vec2 uv) {
 	for (int i=0; i<4; i++) {
 		vec2 a = vec2(float(i==0)-float(i==2),float(i==1)-float(i==3));
 		vec2 b = vec2(-a.y,a.x);
-		near_ring = max(near_ring,texture(silhouettes,uv+px*a*2.0).rg);
+		near_ring = max(near_ring,texture(silhouettes,uv+px*a).rg);
+		far_ring = max(far_ring,texture(silhouettes,uv+px*a*2.).r);
 		near_ring = max(near_ring,texture(silhouettes,uv+px*(a+b)).rg);
 		far_ring = max(far_ring,texture(silhouettes,uv+px*a*4.0).r);
 		far_ring = max(far_ring,texture(silhouettes,uv+px*(a*3.0+b*2.0)).r);
 		far_ring = max(far_ring,texture(silhouettes,uv+px*(a*3.0-b*2.0)).r);
 	}
-	return step(0.5,max(max(near_ring.r,near_ring.g),far_ring));
+	return step(.5,max(near_ring.r,far_ring))-step(.5,near_ring.g)*(1.-step(.5,near_ring.r));
 }
 
 void fragment() {
@@ -44,5 +45,6 @@ void fragment() {
 	shade = mix(shade,max(shade,base),amber*0.88);
 	float rim = smoothstep(0.32,0.68,length(SCREEN_UV-0.5));
 	COLOR = vec4(shade*(1.0-rim*0.15)+vec3(0.55,0.025,0.08)*hurt*rim,1.0);
-	COLOR.rgb = mix(COLOR.rgb,vec3(1.0),outline(SCREEN_UV));
+	float stroke = outline(SCREEN_UV);
+	COLOR.rgb = mix(COLOR.rgb,stroke>0. ? vec3(1.) : vec3(.121,.078,.185),abs(stroke));
 }

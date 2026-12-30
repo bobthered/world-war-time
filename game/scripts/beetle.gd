@@ -170,7 +170,7 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 	bar.position.y = 3.1 if habitat else (2.32 if wolf else 2.0)
 	if behavior=="deer":
 		bar.position.y = 3.95
-	bar.pixel_size = 1.0 / 12.0
+	bar.pixel_size = 1.0 / preload("res://scripts/pixel_camera.gd").PIXELS_PER_METRE
 	bar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	bar.no_depth_test = true

@@ -1,4 +1,6 @@
 """Run via build_models.py -- --wildlife to share its low-poly mesh helpers."""
+import sys
+
 
 def jack(m):
     # A spring hare with swept black ear tips and bright hind paws.
@@ -61,12 +63,18 @@ def toad(m):
 
 
 def fir(m):
-    m.lathe(0,0,[(0,.58,.55),(12,.1,.1)],"673746",7)
-    for i in range(5):
-        w = 3.85-i*.56
-        z = 2.7+i*2.1
-        m.lathe(0,0,[(z,w*.55,w*.55),(z+.38,w,w),(z+5,.06,.06)],
-                ["123346","125353","157164","219568","69bf87"][i],9,i*.71,.17)
+    disk(m,0,0,.08,2.24,2.141,"264343",12,.052)
+    m.lathe(0,0,[(0,.663,.615),(5.4,.29,.28)],"964326",8)
+    for i in range(4):
+        w = 2.394-i*.42
+        z = 1.41+i*1.188
+        for k in range(9):
+            a = k*tau/9+i*.32
+            x, y = w*cos(a),w*sin(a)
+            m.lathe(0,0,[(z,.113,.125,x,y),(z+.62,.309*w,.31*w,x*.61,y*.61),
+                         (z+2.686,.061,.06)],["175440","188841","38af58","69d858"][i],6,a)
+        m.lathe(0,0,[(z+.29,w*.86,w*.86),(z+2.71,.061,.061)],
+                ["177545","38a549","59ce53","a6e454"][i],9,i*.32)
 
 
 def amethyst(m):
@@ -79,6 +87,8 @@ def amethyst(m):
 
 
 for seed, draw in enumerate([jack, hart, kite, toad, fir, amethyst], 101):
+    if "--fir" in sys.argv and draw!=fir:
+        continue
     rng.seed(seed)
     reset()
     mesh = Mesh()

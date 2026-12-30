@@ -39,6 +39,7 @@ INK, GOLD, BOOT = "251d36", "ffbe47", "502834"
 
 def villager(m, skin, hair, scarf, coat, width, style):
     w = width
+    disk(m,0,.014,.04,.645,.413,"433949",12,0)
     for s in (-1, 1):
         x = s*.18*w
         m.lathe(x, 0, [(.12,.13,.15),(.48,.14,.15),(.96,.18,.2)], INK, 6)
@@ -59,12 +60,15 @@ def villager(m, skin, hair, scarf, coat, width, style):
         for k in range(-3,4):
             m.gem(.14*k,.25,1.28+.04*abs(k),.14,.13,.22,"dfbc88",5)
     m.gem(-.26,.31,1.34,.085,.045,.15,GOLD,6,False)
+    head = len(m.vertices)
     m.lathe(0,.03,[(1.48,.18,.2),(1.73,.34*w,.33),(2.02,.34*w,.32),(2.17,.21,.23)],skin)
     m.gem(0,.354,1.69,.055,.064,.127,skin,5)
     for s in (-1,1):
         m.gem(s*.325*w,.03,1.67,.07,.065,.16,skin,5)
-        m.box(.134*s,.34,1.81,.054,.044,.075,INK,False)
-        m.box(.136*s,.339,1.91,.145,.043,.045,hair)
+        m.gem(.139*s,.356,1.721,.055,.033,.168,INK,8,False)
+        m.gem(.139*s-.009,.387,1.829,.023,.012,.036,"fff1c7",6,False)
+        m.gem(.21*s,.297,1.69,.048,.027,.042,"e67854",6,False)
+        m.box(.136*s,.339,1.932,.128,.043,.028,hair)
         if "glasses" in style or ("patch" in style and s<0):
             m.gem(.129*s,.36,1.744,.132,.046,.19,INK,8)
             if "glasses" in style:
@@ -107,6 +111,16 @@ def villager(m, skin, hair, scarf, coat, width, style):
     if "circlet" in style:
         m.lathe(0,0,[(1.988,.43,.41),(2.064,.42,.41)],GOLD)
         m.gem(0,.412,1.945,.09,.055,.145,"62dbff",6,False)
+
+    # Match the short legs and wide head of the traveler. Tilt each face
+    # up to the camera as a unit, including glasses, braids and hats.
+    for i,(x,y,z) in enumerate(m.vertices):
+        if i < head:
+            m.vertices[i] = (x*1.09,y*1.16,z*.78)
+        else:
+            depth, height = -y, z-1.847
+            m.vertices[i] = (x*1.424, -1.37*(.98*depth-.20*height),
+                             1.627+1.28*(.98*height+.20*depth))
 
 
 reset()

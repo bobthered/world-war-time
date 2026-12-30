@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Rebuilt the 3D traveler with a large expressive face, short limbs, a scarf and swappable armor and weapons. The walk and sprint now use eight poses at 3.6 and 5.6 steps per second. Kept movement speeds, hit timing and dodge mechanics intact.
+- Restyled 32 villager models, the wolf and beetle, cottages, trees, flowers, lamps, herbs, chests and courtyard. Added stepped shading, dark character edges, animated water and plank crossings. Kept white highlights for nearby targets.
+- Set the camera to 21 pixels per metre outdoors and 30 indoors. Increased follow speed and made labels hide over the traveler. Updated development previews, movement and camera checks, Blender export options and [gameplay screenshots](docs/vale.png).
 - Gave the traveler separate walk and sprint cycles at 2.2 and 4.0 steps per second, with heel lift, hip rotation and shoulder movement. Updated the Blender clothing, armor, shield and weapons. The playfield and Development previews now project the equipped silhouette onto the ground.
 - Reworked the slash, thrust, spin, chop, punches, guard, hit reaction and fall. Sprinting dodges slide feet first. Other dodges use a tucked roll. Kept travel speed, hit windows, dodge distance, stamina costs and immunity unchanged.
 - Added a [motion preview](docs/motion.gif), refreshed both eight-direction galleries and added checks for weapon alignment, ground clearance, dodging and falling.

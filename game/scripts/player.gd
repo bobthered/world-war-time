@@ -27,8 +27,8 @@ var element := ""
 var sockets := []
 var arced := false
 # Full-speed animation rates in footsteps per second. Kept out of the journey.
-const WALK_CADENCE := 2.2
-const SPRINT_CADENCE := 4.0
+const WALK_CADENCE := 3.6
+const SPRINT_CADENCE := 5.6
 var walk_cadence := WALK_CADENCE
 var sprint_cadence := SPRINT_CADENCE
 var sprinting := false
@@ -43,7 +43,7 @@ var roll_time := 0.0
 var swing_time := 0.0
 var swing_length := 0.0
 # This part of the animation can be interrupted immediately by another input.
-const FOLLOW_THROUGH := .16
+const FOLLOW_THROUGH := .075
 var follow_time := 0.0
 var invulnerable := 0.0
 var recovery := 0.0
@@ -494,7 +494,7 @@ func _physics_process(delta: float) -> void:
 
 	var distance := get_position_delta().length()
 	var walking := distance > .0001 and roll_time <= 0 and not input.is_zero_approx()
-	move_blend = move_toward(move_blend,1.0 if walking else 0.0,delta*10.0)
+	move_blend = move_toward(move_blend,1.0 if walking else 0.0,delta*20.0)
 	if walking:
 		# Partial stick or obstruction slows the cycle. Speed boosts never
 		# turn a walk into a sprint or push the rate past its setting.
@@ -567,22 +567,20 @@ func _sweep(t: float) -> void:
 		var f := i/16.0
 		var sample_time := t-(1.0-f)*.28
 		var a := yaw+blade_angle(combo,sample_time)
-		var cut := smoothstep(.13,.72,sample_time)
-		var height := 1.88-.88*sin(PI*cut)-.24*cut+cos(.49+1.39*sin(PI*cut)+.38*cut)
+		var height := .94+.24*(1.-sin(PI*sample_time))
 		var radius := attack_reach
 		var width := radius*.68*sin(f*2.38)
 		var intensity := sqrt(f)
 		if combo==3:
-			var drop := smoothstep(.32,.67,sample_time)
-			height = 1.384-.55*drop+cos(1.26+.48*drop)
+			height = .92
 		elif combo==2:
 			a = yaw+(f-.5)*.16
-			height = 1.16
+			height = .91
 			radius *= sin(PI*t)*(1.0-absf(f-.5)*.38)
 			width = radius*.72
 			intensity = sin(f*PI)
 		elif swing_weapon<0:
-			height = 1.25
+			height = .9
 		var radial := Vector3(sin(a),0,cos(a))
 		var tip := radial*radius+Vector3.UP*height
 		slash.surface_set_color(Color(tint,.04*opacity))

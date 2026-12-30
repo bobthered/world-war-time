@@ -41,7 +41,12 @@ void fragment() {
 	float lava = COLOR.a;
 	float ice = UV2.x;
 	float ruins = UV2.y;
-	tone *= 0.80 + bands * 0.42;
+	// Broad color fields, with a few stepped patches instead of fine grain.
+	float green = smoothstep(.0,.2,tone.g-max(tone.r,tone.b));
+	tone += green*vec3(.019,.119,.012);
+	tone *= .956+.045*step(.36,dapple)+.034*step(.61,dapple);
+	vec2 detail = floor(p*8.)/8.;
+	float speck = hash_cell(detail*8.,6400.);
 	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
@@ -75,17 +80,28 @@ void fragment() {
 			tone = mix(crust,vec3(1.0,0.85,0.29),max(seam,1.0-smoothstep(0.04,0.15,heat)));
 		}
 	}
-	// Dapple the shallows without moving the collision boundary.
-	bank += (dapple - 0.5) * min(1.8, abs(bank) * 1.6);
-	if (bank < 0.63) {
-		float ripple = noise(floor(p * vec2(3,10)) / vec2(3,10) + vec2(0.0, floor(TIME*4.0)*0.25), 1.0);
-		tone = mix(vec3(0.05,0.21,0.37),vec3(0.11,0.63,0.69),floor(5.0*ripple)/6.0);
-		if (ripple > 0.86) { tone = vec3(0.53,0.94,0.89); }
-		if (bank > -0.43) { tone = vec3(0.17,0.67,0.72); }
-		if (bank > -0.15) { tone = vec3(0.59,0.86,0.74); }
-		tone = mix(tone,vec3(0.48,0.81,0.95),ice*0.6);
-		tone = mix(tone,ember * (0.6+ripple*0.62),lava);
-		if (bank > 0.0) { tone = mix(vec3(0.31,0.29,0.37),vec3(0.71,0.61,0.45),bands); }
+	// Water colors use distance to the same physical bank as movement.
+	// Broken horizontal reflections drift in discrete steps.
+	if (bank < .55) {
+		float deep = -bank + (noise(p,2.)-.5)*.56;
+		float beat = floor(TIME*5.);
+		vec2 uv = vec2(p.x+p.y,p.y-p.x);
+		float foam = hash_cell(vec2(floor(uv.x+beat/8.),floor(uv.y*6.)),800.);
+		float ripple = fract(uv.x+beat/8.);
+		tone = mix(vec3(.085,.639,.83),vec3(.125,.443,.826),step(.73,deep));
+		tone = mix(tone,vec3(.156,.328,.71),step(1.82,deep));
+		if (foam>.946 && ripple<.82) { tone += vec3(.102,.161,.113); }
+		if (foam>.986 && ripple<.67) { tone = vec3(.685,.964,1.); }
+		if (bank>-.31) { tone = vec3(.291,.849,.929); }
+		if (bank>-.11+.055*sin(uv.x*5.+beat*.48)) { tone = vec3(.823,1.,.88); }
+		tone = mix(tone,vec3(.48,.81,.95),ice*.6);
+		tone = mix(tone,ember*(.73+dapple*.63),lava);
+		if (bank>0.) {
+			tone = vec3(.399,.214,.221);
+			if (bank>.107) { tone = vec3(.78,.438,.234); }
+			if (bank>.247) { tone = vec3(1.,.753,.403); }
+			if (bank>.419) { tone = COLOR.rgb*vec3(.59,.69,.73); }
+		}
 	}
 	// The settlement track connects the doors back to the main paths.
 	float extra = lots == 3 ? 0.0 : 4.0;
@@ -95,25 +111,43 @@ void fragment() {
 		lane = min(lane, max(abs(p.x+fork)-0.9,abs(p.y-11.0)-5.0));
 		lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+fork+1.5)-3.0));
 	}
-	if (lots > 0 && lane + dapple * 0.55 < 0.4) { tone = mix(vec3(0.22,0.21,0.30),vec3(0.59,0.46,0.37), bands); }
-	float edge = min(dist - 1.55, r - 5.6) + (dapple - 0.5) * 2.8;
-	if (bank < 0.63) { edge = dist <= 1.55 ? -1.0 : 1.0; }
-	if (edge < 0.25) {
-		vec2 tile = p * vec2(0.80, 1.0);
-		tile.x += 0.5 * mod(floor(tile.y), 2.0);
-		float variation = hash_cell(floor(tile), 32.0);
-		vec2 corner = abs(fract(tile) - 0.5);
-		bool crack = max(corner.x, corner.y) > 0.471 || corner.x + corner.y > 0.865;
-		vec3 stone = mix(vec3(0.25,0.29,0.43), vec3(0.44,0.55,0.65), variation);
-		if (edge < -0.25 || variation > 0.55) {
-			tone = crack ? vec3(0.12,0.16,0.26) : stone;
-			if (!crack && (abs(r - 4.28) < 0.10 || abs(r - 3.95) < 0.07)) {
-				tone = vec3(0.76,0.71,0.52);
+	float edge = min(dist - 1.47, r - 5.2);
+	if (lots>0) { edge = min(edge,lane-.12); }
+	edge += (noise(detail,1.)-.5)*.68+(speck-.5)*.095;
+	if (bank < .55) { edge = dist<=1.55 ? -.9 : 1.; }
+	if (edge<.18) {
+		vec3 sand = mix(vec3(.948,.725,.411),vec3(1.,.828,.503),step(.348,dapple));
+		if (speck>.982) { sand *= .804; }
+		if (edge>-.16) { sand = vec3(.851,.568,.332); }
+		if (edge>.012) { sand = mix(COLOR.rgb*.765,sand,.23); }
+		tone = sand;
+		// Staggered cut sandstone around the lantern and occasional
+		// stepping stones on the paths. Timber marks a ford.
+		vec2 tile = p*vec2(.84,1.12);
+		tile.x += .5*mod(floor(tile.y),2.);
+		float seed = hash_cell(floor(tile),32.);
+		vec2 c = fract(tile)-.5;
+		float bevel = max(max(abs(c.x),abs(c.y)),.563*(abs(c.x)+abs(c.y)));
+		if (r<4.29 || (edge<-.46 && seed>.862)) {
+			if (bevel<.465) {
+				tone = mix(vec3(.946,.7,.446),vec3(1.,.888,.598),step(.333,seed));
+				if (c.y>.316 || c.x<-.348) { tone += vec3(.052,.077,.118); }
+				if (c.y<-.338 || c.x>.39) { tone *= vec3(.892,.801,.735); }
 			}
-			float angle = abs(mod(atan(p.y, p.x) + PI / 8.0, PI / 4.0) - PI / 8.0);
-			if (!crack && r < 3.85 && r > 1.6 && angle * r < (3.85 - r) * 0.22) {
-				tone = vec3(0.79,0.73,0.59);
+		}
+		if (abs(r-4.33)<.14) { tone = vec3(.81,.435,.245); }
+		if (abs(r-4.55)<.06) { tone = vec3(1.,.88,.55); }
+		if (r<3.8 && r>1.2) {
+			float a = mod(atan(p.y,p.x)+PI/8.,PI/4.)-PI/8.;
+			if (abs(a)*r<(3.8-r)*.176) {
+				tone = a<0. ? vec3(.947,.557,.262) : vec3(1.,.947,.67);
 			}
+		}
+		if (bank<.55) {
+			float plank = fract(p.x*1.6);
+			tone = mix(vec3(.698,.316,.208),vec3(.964,.596,.282),step(.12,plank));
+			if (plank>.827) { tone = vec3(1.,.757,.382); }
+			if (dist>1.266) { tone *= vec3(.64,.52,.57); }
 		}
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? tone : pow(tone, vec3(2.2));

@@ -1,7 +1,7 @@
 extends Camera3D
 ## Fixed orthographic view. Track the target on a grid in the image plane.
 @export var target: Node3D
-const PIXELS_PER_METRE := 12.0
+const PIXELS_PER_METRE := 21.0
 
 # Session-only framing control. Preserve both the HUD scale and indoor ratio.
 const MIN_ZOOM := 65
@@ -11,7 +11,7 @@ var outdoor_density: float:
 	get: return PIXELS_PER_METRE * zoom_percent / 100.0
 var indoor := false
 var pixels_per_metre: float:
-	get: return 26.0 * zoom_percent / 100.0 if indoor else outdoor_density
+	get: return 30.0 * zoom_percent / 100.0 if indoor else outdoor_density
 
 var _pixel := Vector2i.ZERO
 var _phase := Vector2.ZERO
@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 	# never hide the traveler or feed back into collision / movement.
 	var gap := _target_pixel() - _pixel
 	var screen := get_viewport().get_visible_rect().size
-	var fraction := 1.0-exp(-8.0*delta)
+	var fraction := 1.0-exp(-10.0*delta)
 	var step := Vector2i(_advance(gap.x,screen.x,fraction),_advance(gap.y,screen.y,fraction))
 	if step != Vector2i.ZERO:
 		_pixel += step
@@ -70,12 +70,12 @@ func _process(delta: float) -> void:
 static func _advance(gap: int, extent: float, fraction: float) -> int:
 	var distance := absi(gap)
 	var follow := maxi(1,roundi(distance*fraction))
-	var catch_up := distance-floori(extent*0.12)
+	var catch_up := distance-floori(extent*0.095)
 	return signi(gap)*mini(distance,maxi(follow,catch_up))
 
 
 func _target_pixel() -> Vector2i:
-	var focus := target.global_position + Vector3.UP * 0.85
+	var focus := target.global_position + Vector3.UP * 1.03
 	var view := global_basis.inverse() * focus
 	return Vector2i((Vector2(view.x, view.y) * pixels_per_metre - _phase).round())
 

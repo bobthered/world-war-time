@@ -27,7 +27,7 @@ const HERB := preload("res://assets/herb.glb")
 const Beetle := preload("res://scripts/beetle.gd")
 const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
 const RUIN := Vector2(11, 9)
-const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("67ffdf"), Color("ebabe7")]
+const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("fff4c3"), Color("ebabe7")]
 
 const Passes := preload("res://scripts/passes.gd")
 var passes: Passes
@@ -148,6 +148,9 @@ func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
 			var color := field.regions.colors[code]
 			if tree:
 				color = Terrain.Regions.canopy(color,shade)
+				# Temper the yellow highlight on sunlit meadow crowns.
+				if code < 8 and shade == 0:
+					color = color.lerp(Terrain.Regions.canopy(field.regions.colors[code],1),0.54)
 				colored.set_shader_parameter("foliage",true)
 			else:
 				color = Terrain.Regions.canopy(color,1 if color.get_luminance()>0.45 else 0).lightened(0.22)
@@ -169,6 +172,7 @@ func _landmark(p: Vector2, id: String, texture: Texture2D) -> void:
 	_interactive(shrine, "Rest", id)
 	_glow(shrine, Vector3(0, 3, 0))
 	var symbol := Sprite3D.new()
+	symbol.add_to_group("world_labels")
 	symbol.texture = texture
 	symbol.position.y = 5.45
 	symbol.pixel_size = 0.032
@@ -338,6 +342,7 @@ func reveal_trial(stop: Dictionary) -> void:
 	_interactive(trial,"Inspect " + stop.label,stop.id)
 	_glow(trial,Vector3.UP*2.0)
 	var tag := Label3D.new()
+	tag.add_to_group("world_labels")
 	tag.text = stop.label
 	tag.position.y = 3.9
 	tag.pixel_size = 0.055
@@ -414,10 +419,11 @@ func _village() -> void:
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
 		_interactive(bank, "Open vault", settlement + "/bank")
 		var sign := Label3D.new()
+		sign.add_to_group("world_labels")
 		sign.text = "Bank"
 		sign.font_size = 16
-		sign.pixel_size = 0.059
-		sign.position.y = 3.85 if bank_mesh else 2.6
+		sign.pixel_size = 0.042
+		sign.position.y = 3.5 if bank_mesh else 2.6
 		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		sign.modulate = Color("74e5ca")
 		sign.outline_size = 5
@@ -426,6 +432,16 @@ func _village() -> void:
 		var point: Vector2 = houses[i]
 		if _owns(point):
 			var house := _prop(COTTAGE, point - base, 1, 0)
+			# Rotate the roof colors between neighbors without touching the recipe.
+			var variant := (i+posmod(area.x-area.y,3))%3
+			if variant:
+				var roof_key := -variant
+				if not palettes.has(roof_key):
+					var colored := paint.duplicate()
+					colored.set_shader_parameter("roof",variant)
+					palettes[roof_key] = colored
+				for part in house.find_children("*","MeshInstance3D",true,false):
+					part.material_override = palettes[roof_key]
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
 			var door := Node3D.new()
@@ -608,7 +624,7 @@ func footing(local: Vector2) -> Vector2:
 
 
 func water(p: Vector2) -> bool:
-	# Same shoreline and paved crossing as ground.gdshader. _wet uses
+	# Same shoreline and plank crossing as ground.gdshader. _wet uses
 	# wider margins for scenery so existing prop IDs do not change.
 	return _wet(p, 2.4, 1.0) and _path(p) > 1.55
 
@@ -729,9 +745,9 @@ func _scatter_props() -> void:
 func _scatter_grass(material: StandardMaterial3D) -> void:
 	var verts := PackedVector3Array()
 	var colors := PackedColorArray()
-	for i in 900:
+	for i in 450:
 		var p := Vector2(rng.randf(), rng.randf()) * Terrain.SIZE
-		if _path(base + p) < 1.9 or (base + p).length() < 5.7 or _wet(base + p):
+		if lane(base+p) or _path(base + p) < 1.9 or (base + p).length() < 5.7 or _wet(base + p):
 			continue
 		var s := field.at(p.x, p.y)
 		var code := field.regions.code_at(p)
@@ -739,18 +755,29 @@ func _scatter_grass(material: StandardMaterial3D) -> void:
 			continue
 		var tint := field.surface(p)
 		tint.a = 1.0
-		tint *= rng.randf_range(0.84, 1.12)
+		tint *= rng.randf_range(0.62,0.84)
 		var foot := Vector3(p.x, s.w - 0.025, -p.y)
 		for k in 3:
 			var a := foot + Vector3((k - 1) * 0.16, 0, rng.randf_range(-0.11, 0.11))
-			var tip := a + Vector3(rng.randf_range(-0.16, 0.21), rng.randf_range(0.16, 0.56), 0)
-			verts.append_array([a, a + Vector3(0.09, 0, -0.07), tip])
+			var tip := a + Vector3(rng.randf_range(-0.16, 0.21), rng.randf_range(0.12,0.32), 0)
+			verts.append_array([a, a + Vector3(0.127,0,-0.099), tip])
 			colors.append_array([tint, tint, tint])
-		if code/8 in [0,1,4] and rng.randf() < 0.12:
-			var flower: Color = FLOWERS[rng.randi_range(0, FLOWERS.size() - 1)]
-			var bud := foot + Vector3.UP * 0.37
-			var petal := Vector3(0.105, 0, -0.105)
-			verts.append_array([bud - petal, bud + petal, bud + Vector3.UP * 0.28])
-			colors.append_array([flower, flower, flower])
+		if code/8 in [0,1,4] and rng.randf()<.096:
+			var flower: Color = FLOWERS[rng.randi_range(0,FLOWERS.size()-1)]
+			for offset: Vector3 in [Vector3.ZERO,Vector3(.37,0,-.31),Vector3(.36,0,.23)]:
+				var bud := foot+offset+Vector3.UP*.26
+				for k in 5:
+					var a := Vector3(.109,0,-.109)
+					var b := Vector3.UP*.17
+					var middle := k==4
+					var center := bud if middle else bud+(a*cos(k*PI*.5)+b*sin(k*PI*.5))*.68
+					if middle:
+						center += Vector3(.024,0,.024)
+					var petal := Color("ff9933") if middle else flower
+					a *= .46
+					b *= .46
+					verts.append_array([center-a-b,center+a-b,center+a+b,center-a-b,center+a+b,center-a+b])
+					for j in 6:
+						colors.append(petal)
 	if not verts.is_empty():
 		_mesh(Terrain.build_mesh(verts, colors), material)

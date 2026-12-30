@@ -102,7 +102,7 @@ def disk(m, x, y, z, w, d, color, n=10, rough=.1):
 def paving(m, x, y, w, d):
     bevel = rand(.05, .24)
     top = rand(.025, .06)
-    color = pick(["55668b","586989","617598","687e98","596683","566988"])
+    color = pick(["fcce80","f8c478","ffce82","ffd995","f6bb75","eeb567"])
     base = [(x+dx*w, y+dy*d, top) for dx,dy in [
         (-.5+bevel,-.5),(.42,-.5),(.5,-.36),(.5,.36),(.37,.5),
         (-.38,.5),(-.5,.42),(-.5,-.5+bevel)]]
@@ -111,19 +111,19 @@ def paving(m, x, y, w, d):
         a,b = base[i-1], base[i]
         m.face([(*a[:2],-.01),(*b[:2],-.01),b,a], "343555")
     if rand(0,1) < .47:
-        disk(m,x-.24*w,y-.34*d,top+.003,.14*w,.04,"849bb0",5)
+        disk(m,x-.24*w,y-.34*d,top+.003,.14*w,.04,"ffe19d",5)
     if rand(0,1) < .35:
         m.face([(x+.5*w,y-.16,top+.002),(x+.5*w,y-.05,top+.002),
-                (x+.09*w,y+.13,top+.002)],"404867",False)
+                (x+.09*w,y+.13,top+.002)],"d89555",False)
 
 
 def terrain(m):
     # Include the visible ground beyond the walls at all four corners.
-    m.box(0,0,-1,164,164,.92,"203952")
+    m.box(0,0,-1,164,164,.92,"79bd55")
     for _ in range(4700):
         x,y = rand(-80,80),rand(-80,80)
         disk(m,x,y,rand(-.075,-.04),rand(.65,4.4),rand(.6,3.9),
-             pick(["1e344d","233c56","20505d","1c4559","273556","214452"]),8,.26)
+             pick(["81c35c","76be57","7bc652","78c153","7fc55c","85c75a"]),8,.26)
     for j in range(-60,61):
         for i in range(-55,56):
             x,y = (i + (j%2)*.5)*1.43, j*1.28
@@ -133,14 +133,14 @@ def terrain(m):
             if dist < rand(-.3,1.6):
                 paving(m,x,y,rand(1.23,1.4),rand(1.1,1.25))
             elif dist < 2.2:
-                disk(m,x,y,.008,.5,.34,"425b78",6)
+                disk(m,x,y,.008,.5,.34,"b4c764",6)
     for i in range(10500):
         # Concentrate finer detail in the playable area.
         reach = 37 if i < 6200 else 80
         x,y = rand(-reach,reach),rand(-reach,reach)
         if abs(x - 1.1*sin(y*.23)) < 2.8 or abs(y - 1.6*sin(x*.28)) < 2.25 or x*x+y*y < 27:
             continue
-        shade = pick(["116370","1b7073","227576","306684","237783","265370","318a80"])
+        shade = pick(["479849","579836","59ab48","60a544","428e48","489451","378644"])
         for k in range(4):
             px,py = x+rand(-.24,.24), y+rand(-.13,.13)
             h = rand(.05,.34)
@@ -151,7 +151,7 @@ def terrain(m):
     for i in range(48):
         a = i*tau/48
         r = 3.43
-        for radius, width, color in [(r, .18, "394768"),(r+.24,.065,"9ca7b1")]:
+        for radius, width, color in [(r, .18, "b15a39"),(r+.24,.065,"ffecae")]:
             pts = [(cos(t)*s,sin(t)*s,.064) for t,s in [
                 (a,radius),(a+.119,radius),(a+.119,radius+width),(a,radius+width)]]
             m.face(pts, color, False)
@@ -159,7 +159,7 @@ def terrain(m):
             reach = 4.18 if i%12==0 else 3.14
             origin = (cos(a)*1.64, sin(a)*1.64, .066)
             tip = (cos(a)*reach, sin(a)*reach, .066)
-            for sign, color in [(1,"95a6b0"),(-1,"3e4c6c")]:
+            for sign, color in [(1,"fff4ce"),(-1,"d4874d")]:
                 side = (cos(a+sign*.15)*2.65, sin(a+sign*.15)*2.65,.066)
                 m.face([origin,side,tip],color,False)
     for _ in range(2600):
@@ -170,42 +170,63 @@ def terrain(m):
 
 
 def tree(m,x,y,z=0):
-    disk(m,x+.6,y+.4,.11,3.95,2.9,"1a2a47")
+    # Scalloped, overlapping leaf clusters. The foliage shader preserves
+    # the steps of the green ramp when mapping to another habitat.
+    disk(m,x+.16,y+.16,z+.048,2.54,2.17,"264343",12,.055)
     for i in range(6):
         a = i*tau/6
-        m.lathe(x,y,[(z,.26,.24,cos(a)*1.28,sin(a)*1.28),(z+1.4,.29,.25)],"463050",5)
-    m.lathe(x,y,[(z,.86,.82),(z+1.6,.52,.46,.12,0),(z+4.6,.4,.38,-.25,0),
-                 (z+9,.2,.18,.42,0)],"513452",7,rough=.18)
-    for i in range(6):
-        a = tau*i/6
-        m.lathe(x,y,[(z+3.3+i*.32,.34,.3,-.15,0),
-                     (z+6.9+i*.38,.14,.14,cos(a)*2.6,sin(a)*2.6)],"523456",5)
-    for i in range(12):
-        a = i * 2.4
-        radius = 3.3*(1-i/13)
-        xx,yy = x+cos(a)*radius,y+sin(a)*radius
-        h = z+5.35+.42*i+rand(-.55,.55)
-        m.lathe(xx,yy,[(h,.84,.84),(h+1.03,2.54,2.28),(h+2.5,2.05,1.88),
-                       (h+3.6,.74,.63)],pick(["b92853","d53d44","e0503e","ee6937"]),7,a,.22)
-        for _ in range(18):
-            u = rand(0,tau)
-            disk(m,xx+1.94*cos(u),yy+1.93*sin(u),h+rand(1.86,3.4),.32,.29,
-                 pick(["ff9843","ef4b35","ffbd57","e34949"]),5,.35)
+        m.lathe(x,y,[(z,.272,.247,cos(a)*.894,sin(a)*.894),
+                     (z+.87,.22,.23,cos(a)*.417,sin(a)*.417)],"80402c",6)
+    m.lathe(x,y,[(z,.825,.758),(z+.92,.556,.499),(z+2.6,.618,.542),
+                 (z+3.4,.35,.325)],"b26132",9)
+    for i in range(9):
+        a = i*tau/9
+        m.lathe(x+.536*cos(a),y+.492*sin(a),[(z+.3,.082,.062),
+                (z+1.26,.071,.077),(z+2.35,.018,.026)],"653039",5)
+
+    def leaves(dx,dy,h,w):
+        # Curved lobes share a dark underside and sloping light caps.
+        for color,low,high,r,top in [
+                ("174044",0,.29,.56,.925),("127145",.29,.69,.925,1.),
+                ("32ad4a",.69,1.16,1.,.76),("8dd83f",1.16,1.38,.76,.31)]:
+            m.lathe(dx,dy,[(h+w*low,w*r,w*r),(h+w*high,w*top,w*top,-.059*w,0)],color,
+                    8,angle=.28,shade=False)
+        for k in range(7):
+            a = k*tau/7+.53
+            fx,fy = dx+.674*w*cos(a),dy+.674*w*sin(a)
+            # Pointed leaf fans wrap the entire crown, including its sides.
+            x0,y0 = cos(a),sin(a)
+            for side in [-1,1]:
+                def leaf(u,v,up):
+                    return (fx+w*(u*x0-v*y0*side),fy+w*(u*y0+v*x0*side),h+up*w)
+                m.face([leaf(-.15,0,1.34),leaf(.175,.232,1.165),
+                        leaf(.37,.193,.833),leaf(.117,.034,1.158)],
+                       "cfec61" if (k+side)%3==0 else "72d14a",False)
+                m.face([leaf(.289,0,.85),leaf(.39,.165,.726),
+                        leaf(.43,.076,.579),leaf(.361,0,.681)],"209455",False)
+    for j in range(2):
+        count = 8 if j==0 else 5
+        for k in range(count):
+            a = tau*k/count+j*.37
+            radius = (1.54-j*.56)*rand(.883,1.133)
+            leaves(x+radius*cos(a),y+radius*sin(a),z+1.714+j*1.165+rand(-.31,.44),rand(1.056,1.38))
+    leaves(x-.36,y-.13,z+3.629,1.61)
+    leaves(x+.45,y+.45,z+3.842,1.284)
 
 
 def rock(m,x,y):
-    disk(m,x+.36,y+.17,.084,1.46,1,"182945")
+    disk(m,x+.36,y+.17,.084,1.34,1,"284746")
     m.lathe(x,y,[(-.05,1.08,.95),(.51,1,.95),(1.19,.68,.63,-.15,0),
-                 (1.36,.39,.43,-.18,0)],"525481",7,rand(0,3),.18)
-    m.gem(x-.13,y,1.16,.65,.59,.25,"31877d")
+                 (1.36,.39,.43,-.18,0)],"8583a3",7,rand(0,3),.18)
+    m.gem(x-.13,y,1.16,.65,.59,.25,"54bb65")
     m.gem(x+.76,y+.48,-.01,.54,.47,.74,"545d81")
     m.gem(x-.6,y+.77,-.01,.36,.37,.38,"444373")
 
 
 def lantern(m, x, y):
     disk(m,x+.3,y+.14,.082,1.36,.89,"192844")
-    for z,w,h,color in [(0,1.62,.29,"43456e"),(.29,1.38,.13,"8395ab"),
-                        (.42,1.18,.36,"494870"),(.78,.94,1.21,"605582"),
+    for z,w,h,color in [(0,1.62,.29,"655583"),(.29,1.38,.13,"b6cad4"),
+                        (.42,1.18,.36,"494870"),(.78,.94,1.21,"81709a"),
                         (1.92,1.16,.17,"302747"),(2.09,1.48,.23,"8490a9"),
                         (2.32,1.07,.25,"3d3152"),(2.57,.92,.12,"e28740"),
                         (2.69,.74,.82,"ffcf53"),(3.51,1.25,.13,"422d53")]:
@@ -213,7 +234,7 @@ def lantern(m, x, y):
     for i in (-.39,.39):
         for j in (-.39,.39):
             m.box(x+i,y+j,2.66,.09,.09,.9,"492842")
-    m.lathe(x,y,[(3.64,1,1),(4.14,.26,.26)],"2c6681",4,tau/8)
+    m.lathe(x,y,[(3.64,1,1),(4.14,.26,.26)],"127989",4,tau/8)
     m.gem(x,y,4.12,.18,.18,.36,"ffb733")
     m.box(x,y+.48,.96,.39,.04,.83,"292647")
     m.gem(x,y+.52,1.12,.11,.07,.47,"74fdeb",4,False)
@@ -259,16 +280,10 @@ if "--wildlife" in sys.argv:
     runpy.run_path(str(Path(__file__).with_name("wildlife.py")), init_globals=globals())
     sys.exit(0)
 
-if "--duo" not in sys.argv:
+if not any(flag in sys.argv for flag in ("--duo","--village","--glade")):
     traveler()
     if "--traveler" in sys.argv:
         sys.exit(0)
-    for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall)]:
-        reset()
-        mesh = Mesh()
-        draw(mesh,0,0)
-        mesh.build(name.title())
-        export(name)
 
 
 def wolf(m):
@@ -291,11 +306,19 @@ def wolf(m):
     tail.build("Tail", (0,-1,.87))
     m.gem(0, -.15, .57, .65, 1.21, 1, "6c557f")
     m.gem(0, .55, .56, .75, .62, 1.18, "cf6657")
-    head.gem(0, .94, .93, .57, .63, .83, "494270")
+    head.gem(0, .94, .858, .723, .699, 1.095, "535193",9)
+    for s in (-1,1):
+        head.lathe(.32*s,.77,[(1.62,.296,.282),(1.914,.226,.203,.08*s,0),
+                   (2.221,.048,.048,.18*s,-.058)],"373064",6)
+        head.gem(.433*s,.944,1.822,.12,.089,.247,"fa6d52",5)
+        head.gem(.47*s,1.191,.985,.284,.287,.53,"ffe3ae",7)
+        head.gem(.316*s,1.49,1.285,.177,.115,.317,"2d1936",7,False)
+        head.gem(.319*s,1.571,1.32,.105,.083,.214,"ffb52c",7,False)
+        head.gem(.318*s,1.641,1.361,.052,.02,.147,"331938",6,False)
+        head.lathe(.31*s,1.575,[(1.535,.133,.078),(1.636,.244,.082,.115*s,-.072)],"201734",5)
     head.gem(0, 1.45, .85, .37, .52, .42, "ffd89d")
     head.box(0, 1.87, 1, .38, .2, .2, "211c36")
     for s in (-1, 1):
-        head.box(s*.27, 1.46, 1.33, .23, .12, .15, "ffea6a", False)
         head.lathe(s*.24, 1.61, [(.69,.02,.02), (1,.1,.1)], "fff1cf", 4)
     head.build("Head", (0,.61,1.16))
 
@@ -320,11 +343,11 @@ def merchant(m):
 
 def cypress(m):
     disk(m, 0, 0, .06, 1.56, 1.35, "18273c")
-    m.lathe(0, 0, [(0,.9,.86),(2,.35,.31),(8,.17,.13)], "503554", 7)
+    m.lathe(0, 0, [(0,.9,.86),(2,.35,.31),(5,.17,.13)], "503554", 7)
     for i in range(4):
-        w = 2.1 - i * .31
-        z = 2.5 + i * 1.65
-        m.lathe(0, 0, [(z,w,w), (z+1,w*.87,w*.87), (z+4,.08,.07)],
+        w = 1.94 - i * .31
+        z = 1.44 + i * .926
+        m.lathe(0, 0, [(z,w,w), (z+1,w*.87,w*.87), (z+2.35,.08,.07)],
                 ["164559","176060","288482","50ab8f"][i], 8, rough=.17)
 
 
@@ -336,26 +359,47 @@ def relic(m):
         m.gem(s*.84, 0, 1.92, .12, .12, .46, "ffdd64", 4, False)
 
 
-if "--duo" not in sys.argv:
+if "--duo" not in sys.argv and "--village" not in sys.argv:
+    rng.seed(17)
     reset()
     ground = Mesh()
     terrain(ground)
     ground.build("Glade")
     export("glade")
+    if "--glade" in sys.argv:
+        sys.exit(0)
 
 
 def cottage(m):
     # Timber frame, deep eaves, painted shingles and lit windows.
     disk(m,.45,.3,.06,4.6,3.9,"19263b")
-    m.box(0,0,-.18,6.2,5.2,.85,"4a4a6b")
-    m.box(0,0,.66,5.93,4.93,2.77,"d69b6a")
+    m.box(0,0,-.18,6.2,5.2,.85,"6d5d71")
+    for k in range(8):
+        for side in [-1,1]:
+            m.box(3.08*side,.628*(k-3.5),.04,.11,.596,.51,"bda89a")
+            m.box(.76*(k-3.5),2.596*side,.04,.721,.093,.51,"e0b693")
+    m.box(0,0,.66,5.93,4.93,2.77,"ffe4ac")
     for x in (-2.95,0,2.95):
         for y in (-2.48,2.48):
             m.box(x,y,.37,.26,.26,3.16,"573448")
     for side in (-1,1):
+        # Framed gables, round attic lights, terracotta planters and flowers.
+        for u in [-2.39,0,2.39]:
+            m.box(side*3.042,u,.49,.18,.19,2.84,"954232")
+        m.box(side*3.071,0,3.09,.18,5.153,.23,"753745")
+        m.box(side*3.013,0,3.16,.231,.215,2.577,"823731")
+        m.gem(side*3.153,0,3.734,.14,.604,1.071,"622c34",10,False)
+        m.gem(side*3.197,0,3.877,.161,.406,.764,"ffbd3a",10,False)
+        for j in [-1,1]:
+            m.box(side*3,j*1.2,1.179,.676,1.528,.285,"993831")
+            m.box(side*3,j*1.2,1.425,.732,1.641,.091,"ef7034")
+            for k in range(5):
+                y = j*1.2+.272*(k-2)
+                m.gem(side*3.288,y,1.484,.193,.215,.294,"27884a",6)
+                m.gem(side*3.38,y,1.673,.107,.118,.165,["fff2bb","ff5a71","ffb227"][k%3],6,False)
         m.box(side*3,0,.6,.15,4.94,.28,"633d50")
         for yy in (-1.22,1.22):
-            m.box(side*3,yy,1.36,.14,1.4,1.38,"472d47")
+            m.box(side*3,yy,1.36,.14,1.4,1.38,"522640")
             for a in (-.26,.26):
                 for b in (0,.48):
                     m.box(side*3.09,yy+a,1.51+b,.06,.4,.39,"ffca58",False)
@@ -364,18 +408,28 @@ def cottage(m):
         m.box(side*1.96,2.67,1.62,.86,.05,.94,"ffdf70",False)
         m.box(side*1.96,2.73,1.62,.12,.06,.94,"623449")
         m.box(side*1.96,2.77,2.01,.89,.06,.12,"623449")
-        m.face([(side*3,-2.5,3.2),(side*3,2.5,3.2),(side*3,0,5.85)],"864c4d",False)
+        m.face([(side*3,-2.5,3.2),(side*3,2.5,3.2),(side*3,0,5.85)],"f7af72",False)
         for row in range(6):
             y1,y2=side*row*.56,side*(row+1)*.56
             z1=6.1-row*.48
             for i in range(10):
                 x=i*.72-3.6
-                color=pick(["286282","287791","328ca0","386083","267888"])
+                color=pick(["ed5738","df4230","ed5738","f66a37","f05829"])
                 m.face([(x,y1,z1),(x+.72,y1,z1),(x+.72,y2,z1-.48),(x,y2,z1-.48)],color,False)
-                m.box(x+.36,y2,z1-.59,.72,.09,.12,"244460")
+                m.box(x+.36,y2,z1-.59,.72,.09,.12,"922b39")
+                m.face([(x+.054,y1,z1+.01),(x+.648,y1,z1+.01),
+                        (x+.648,y2,z1-.46),(x+.552,y2+side*.06,z1-.505),
+                        (x+.156,y2+side*.06,z1-.505),(x+.054,y2,z1-.46)],color,False)
+                m.box(x+.366,y2-side*.067,z1-.409,.502,.073,.049,"ff9941",False)
+                m.box(x+.03,(y1+y2)*.5,z1-.26,.044,.089,.074,"b0362c",False)
             for end in (-3.6,3.6):
                 m.face([(end,y1,z1),(end,y2,z1-.48),(end,y2,z1-.75),(end,y1,z1-.27)],"bf7540",False)
-    m.box(0,0,5.96,7.52,.38,.32,"d9834d")
+    for k in range(12):
+        m.box((k-5.5)*.616,0,6.026,.586,.445,.368,"ff933b")
+    m.box(0,0,5.96,7.52,.38,.32,"a03735")
+    for s in (-1,1):
+        m.box(s*1.084,2.573,.459,.182,.222,2.633,"77313a")
+    m.box(0,2.609,2.906,2.56,.389,.242,"96352b")
     m.box(0,2.65,.44,1.84,.21,2.6,"382643")
     for i in range(5):
         m.box((i-2)*.28,2.79,.51,.25,.13,2.2,"974936")
@@ -414,8 +468,10 @@ def beetle(m):
             leg.gem(s*1.2,.77*i,.025,.16,.21,.18,"ff9560",5,False)
             leg.build("Leg%d" % (2*(1-i)+(s+1)//2),(s*.42,.52*i,.42))
         shell = Mesh()
-        shell.gem(.39*s,-.14,.37,.59,1,.98,"b02458")
-        shell.gem(.45*s,-.2,1.05,.26,.55,.38,"f55a47")
+        shell.gem(.39*s,-.14,.37,.626,1,1.069,"b02458",9)
+        shell.gem(.46*s,-.2,1.059,.41,.664,.456,"ff4f31",8)
+        shell.gem(.501*s,-.19,1.437,.207,.26,.118,"ffc434",7,False)
+        shell.gem(.49*s,-.19,1.492,.148,.173,.09,"732136",7,False)
         shell.build("Plate%d" % ((s+1)//2),(s*.09,-.07,1.13))
         jaw = Mesh()
         jaw.lathe(.61*s,.6,[(.4,.16,.23),(.78,.18,.22,.22*s,.38),
@@ -424,14 +480,17 @@ def beetle(m):
     m.gem(0,-.24,.23,.76,1.01,.72,"43224a")
     m.gem(0,.67,.26,.76,.53,.83,"2c2444")
     for s in (-1,1):
-        m.box(.29*s,1.16,.62,.31,.09,.21,"ff6f36",False)
-        m.box(.29*s,1.22,.69,.13,.07,.11,"fff487",False)
+        m.gem(.293*s,1.093,.574,.209,.184,.486,"ffb41a",9,False)
+        m.gem(.286*s,1.209,.631,.125,.091,.336,"271b3f",8,False)
+        m.gem(.276*s,1.264,.873,.072,.049,.107,"fffdcb",6,False)
     m.gem(0,-.34,1.11,.16,.74,.39,"64315f")
 
 
 def chest(m):
     m.box(0,0,0,1.64,1.12,.79,"8d4635")
-    m.box(0,0,.82,1.7,1.17,.35,"bc683c")
+    m.box(0,0,.82,1.7,1.17,.35,"d64731")
+    m.box(0,0,1.14,1.62,1.08,.128,"ff8342")
+    m.box(0,0,.077,1.71,1.2,.091,"ffc342")
     for x in (-.6,.6):
         m.box(x,0,.04,.17,1.23,1.18,"40354e")
     m.box(0,0,.72,1.79,1.3,.14,"f7a843")
@@ -449,8 +508,28 @@ def herb(m):
         a=tau*i/6
         m.lathe(0,0,[(0,.08,.08),(.31,.21,.19,.29*cos(a),.29*sin(a)),
                      (.63,.02,.01,.43*cos(a),.43*sin(a))],"33c58b",5)
-    m.gem(0,0,.49,.25,.23,.54,"ff5461",6,False)
+    for k in range(5):
+        a = tau*k/5
+        m.gem(.21*cos(a),.21*sin(a),.506,.199,.192,.398,"ff3654",7,False)
+    m.gem(0,0,.65,.19,.193,.34,"ffdf65",7,False)
     m.gem(.16,.09,.67,.11,.12,.22,"ffcf68",5,False)
+
+
+# Keep the village identical in complete and scoped exports.
+if "--duo" not in sys.argv:
+    rng.seed(17)
+    for name,draw in [("maple",tree),("lantern",lantern),("rock",rock),
+                      ("cottage",cottage),("herb",herb),("chest",chest),("cypress",cypress)]:
+        reset()
+        mesh = Mesh()
+        if name in ["maple","lantern","rock"]:
+            draw(mesh,0,0)
+        else:
+            draw(mesh)
+        mesh.build(name.title())
+        export(name)
+    if "--village" in sys.argv:
+        sys.exit(0)
 
 
 # Build the same two articulated models in both export modes.
@@ -467,11 +546,13 @@ if "--duo" in sys.argv:
     sys.exit(0)
 
 
-for name, draw in [("cottage",cottage),("arch",arch),
-                   ("chest",chest),("stump",stump),("herb",herb)]:
+for name, draw in [("wall",wall),("arch",arch),("stump",stump)]:
     reset()
     mesh = Mesh()
-    draw(mesh)
+    if name == "wall":
+        draw(mesh,0,0)
+    else:
+        draw(mesh)
     mesh.build(name.title())
     export(name)
 
@@ -479,7 +560,7 @@ for name, draw in [("cottage",cottage),("arch",arch),
 # Give each new model its own random stream so later additions cannot change
 # previously shipped geometry or vertex colors.
 for seed, name, draw in [(62, "merchant", merchant),
-                         (63, "cypress", cypress), (64, "relic", relic)]:
+                         (64, "relic", relic)]:
     rng.seed(seed)
     reset()
     mesh = Mesh()

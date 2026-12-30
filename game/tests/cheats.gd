@@ -53,27 +53,39 @@ func run() -> void:
 	var camera = game.get_node("Camera")
 	var dev = game.hud.development
 	var where := game.player.position
+	# A foreground nameplate must yield to the player, then return.
+	var label := Label3D.new()
+	label.text = "Mira"
+	label.add_to_group("world_labels")
+	game.add_child(label)
+	label.global_position = where + Vector3.UP + camera.global_basis.z * 4
+	game._nearest()
+	assert(not label.visible)
+	label.global_position += camera.global_basis.x * 7
+	game._nearest()
+	assert(label.visible)
+	label.free()
 	game.tap_game(game.hud.MENU_BUTTON.get_center())
 	game.tap_game(game.hud._menu_rect(game.hud.MENU_ITEMS.find("Development")).get_center())
 	assert(game.paused and game.hud.pause_page=="development" and not p.controls_enabled)
-	assert(p.walk_cadence==2.2 and p.sprint_cadence==4.0)
+	assert(p.walk_cadence==3.6 and p.sprint_cadence==5.6)
 	assert(dev.models.size()==2 and dev.models[0]!=p.model and not dev.models[0].sword.visible)
 	var leg: Vector3 = dev.models[0].feet[0].position
 	dev.update(game.hud,.1)
-	assert(dev.models[0].feet[0].position!=leg and is_equal_approx(dev.phases[0],PI*.22))
-	assert(is_equal_approx(dev.phases[1],PI*.4))
+	assert(dev.models[0].feet[0].position!=leg and is_equal_approx(dev.phases[0],PI*.36))
+	assert(is_equal_approx(dev.phases[1],PI*.56))
 	game._command(KEY_ENTER)
-	assert(p.walk_cadence==2.1 and p.sprint_cadence==4.0)
+	assert(p.walk_cadence==3.5 and p.sprint_cadence==5.6)
 	game.tap_game(dev.rect(5).get_center())
-	assert(p.walk_cadence==2.1 and p.sprint_cadence==3.5)
+	assert(p.walk_cadence==3.5 and p.sprint_cadence==5.1)
 	for i in 20:
 		game.tap_game(dev.rect(0).get_center())
 		game.tap_game(dev.rect(9).get_center())
 	assert(p.walk_cadence==.5 and p.sprint_cadence==12.0)
 	game.tap_game(dev.rect(2).get_center())
-	assert(p.walk_cadence==2.2 and p.sprint_cadence==12)
+	assert(p.walk_cadence==3.6 and p.sprint_cadence==12)
 	game.tap_game(dev.rect(7).get_center())
-	assert(p.sprint_cadence==4.0)
+	assert(p.sprint_cadence==5.6)
 	game._command(KEY_Z)
 	assert(dev.zoom_open and game.paused)
 	game.tap_game(dev.BACK.get_center())
@@ -87,7 +99,7 @@ func run() -> void:
 	assert(dev.zoom_open and game.paused)
 	game.tap_game(dev.zoom_rect(4).get_center())
 	game._command(KEY_EQUAL)
-	assert(camera.zoom_percent==130 and is_equal_approx(camera.size,480.0/15.6))
+	assert(camera.zoom_percent==130 and is_equal_approx(camera.size,480.0/27.3))
 	game.tap_game(dev.zoom_rect(5).get_center())
 	assert(not test.active() and data.revision==rev and not game.paused)
 	game._command(KEY_MINUS)
@@ -97,20 +109,20 @@ func run() -> void:
 	assert(camera.zoom_percent==125)
 	game._command(KEY_M)
 	game.adjust_camera(-500)
-	assert(camera.zoom_percent==65 and game.render_radius>=3)
+	assert(camera.zoom_percent==65 and game.render_radius==2)
 	camera.set_indoor(true)
-	assert(is_equal_approx(camera.pixels_per_metre,16.9))
+	assert(is_equal_approx(camera.pixels_per_metre,19.5))
 	camera.set_indoor(false)
 	game.adjust_camera(500)
 	assert(camera.zoom_percent==400 and game.render_radius==2)
 	game._command(KEY_0)
-	assert(camera.zoom_percent==100 and is_equal_approx(camera.size,40))
+	assert(camera.zoom_percent==100 and is_equal_approx(camera.size,480.0/21.0))
 	assert(not test.active() and data.revision==rev and data.weapon==-1)
 	game._command(KEY_F4)
 	game.tap_game(dev.rect(0).get_center())
 	game.tap_game(dev.rect(8).get_center())
 	game.tap_game(dev.rect(11).get_center())
-	assert(not game.paused and p.walk_cadence==1.7 and p.sprint_cadence==4.1)
+	assert(not game.paused and p.walk_cadence==3.1 and p.sprint_cadence==5.7)
 	assert(not test.active() and data.revision==rev)
 	print("PASS development menu, live previews, rate limits, reset, camera zoom, map isolation and indoor scale")
 	data.inventory = World.Journey.Inventory.new(true)
@@ -167,14 +179,14 @@ func run() -> void:
 	assert(is_equal_approx(p.velocity.length(),2*p.SPEED) and not p.sprinting)
 	var phase: float = p.stride
 	await physics_frame
-	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,1.7))
+	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,3.1))
 	p.auto_run = true
 	for i in 3:
 		await physics_frame
 	assert(is_equal_approx(p.velocity.length(),2*p.SPRINT_SPEED) and p.sprinting and data.stamina==100)
 	phase = p.stride
 	await physics_frame
-	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,4.1))
+	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,5.7))
 	Input.action_press("roll")
 	await physics_frame
 	await physics_frame

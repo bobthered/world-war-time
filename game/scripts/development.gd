@@ -25,14 +25,14 @@ func open(hud) -> void:
 	hud.add_child(preview)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.35
+	camera.size = 2.94
 	preview.add_child(camera)
 	camera.look_at_from_position(Vector3.ONE*8,Vector3.ZERO)
 	var data = hud.world.journey
 	for i in 2:
 		var anchor := Node3D.new()
 		preview.add_child(anchor)
-		anchor.position = camera.basis.x * (i-.5) * VIEW.size.x * .5 * camera.size / VIEW.size.y - Vector3.UP*.87
+		anchor.position = camera.basis.x * (i-.5) * VIEW.size.x * .5 * camera.size / VIEW.size.y - Vector3.UP*1.04
 		anchor.rotation.y = PI*.5
 		var body := BODY.instantiate()
 		body.set_script(Knight)

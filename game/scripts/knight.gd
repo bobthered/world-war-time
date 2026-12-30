@@ -1,10 +1,10 @@
 extends Node3D
 ## Geometry is authored in metres. All pose targets are relative to the facing
 ## direction, so neither the physics capsule nor the hit sectors are rotated.
-const THIGH := 0.455
-const SHIN := 0.475
-const ARM := 0.32
-const FOREARM := 0.318
+const THIGH := 0.24
+const SHIN := 0.24
+const ARM := 0.235
+const FOREARM := 0.251
 const MATERIAL := preload("res://assets/knight.gdshader")
 
 class Limb:
@@ -99,82 +99,54 @@ func armor(data) -> void:
 	feet = gear[4] if data.wearing(4) else clothes[4]
 
 
-# Per-foot samples across one cycle. Each key holds forward travel, ankle
-# clearance and toe pitch. During stance the foot travels back at a steady
-# rate. The heel folds under the body before the next contact.
-const WALK := [
-	Vector3(.337,.011,-.17), Vector3(.255,0,0), Vector3(.174,0,0),
-	Vector3(.091,0,0), Vector3(.007,0,0), Vector3(-.079,0,0),
-	Vector3(-.162,0,0), Vector3(-.245,.015,.07), Vector3(-.32,.068,.34),
-	Vector3(-.374,.147,.73), Vector3(-.285,.205,.88), Vector3(-.089,.171,.65),
-	Vector3(.095,.096,.22), Vector3(.271,.063,-.11), Vector3(.349,.039,-.24)
-]
-const RUN := [
-	Vector3(.356,.018,-.11), Vector3(.19,0,0), Vector3(.002,0,0),
-	Vector3(-.197,.015,.08), Vector3(-.402,.103,.49), Vector3(-.583,.235,.97),
-	Vector3(-.703,.374,1.28), Vector3(-.711,.535,1.51), Vector3(-.54,.607,1.62),
-	Vector3(-.31,.566,1.41), Vector3(-.073,.421,1.0), Vector3(.182,.322,.56),
-	Vector3(.389,.261,.12), Vector3(.505,.192,-.13), Vector3(.474,.103,-.22)
-]
-const HIP := Vector3(0,.948,0)
-const NECK := Vector3(0,1.56,0)
+const HIP := Vector3(0,.58,0)
+const FACE := Vector3(0,1.677,0)
+const ANKLE := .15
+const SHOULDER := .367
+# Eight poses per stride cycle on the articulated model. The two feet
+# share the contact, passing, trailing and lifted poses with opposite phases.
+const STEPS := [1.0,.64,0.0,-.64,-1.0,-.64,0.0,.64]
+const LIFT := [0.,0.,0.,0.,0.,.55,1.,.58]
 var base := Transform3D.IDENTITY
-var lead := Vector3.ZERO
-var trailing := Vector3.ZERO
+var main_hand := Vector3.ZERO
+var off_hand := Vector3.ZERO
+var left := Vector3.ZERO
+var right := Vector3.ZERO
 var blade := Vector3.ZERO
 var guard_angle := Vector3.ZERO
-var left_step := Vector3.ZERO
-var right_step := Vector3.ZERO
-var left_pitch := 0.0
-var right_pitch := 0.0
-var stance := 0.0
 
 
-static func _foot(track: Array, cycle: float) -> Vector3:
-	var f := fposmod(cycle,1.0)*track.size()
-	var i := floori(f)
-	var a: Vector3 = track[i]
-	return a.cubic_interpolate(track[(i+1)%track.size()],track[i-1],track[(i+2)%track.size()],f-i)
-
-
-func _body(hip: Vector3, tilt: Vector3, head: float, hip_yaw := 0.0) -> void:
+func _body(hip: Vector3, tilt: Vector3, look_up := .24, flutter := 0.) -> void:
 	var turn := Basis.from_euler(tilt)
 	var torso := Transform3D(turn,hip-turn*HIP)
-	base = Transform3D(Basis(Vector3.UP,hip_yaw),hip)
+	base = Transform3D(Basis(Vector3.UP,-tilt.y*.24),hip)
 	$TravelerBody.transform = torso
 	$Vest.transform = torso
-	# Head counter-rotates to track the target while the shoulders wind up.
-	var look := Basis.from_euler(Vector3(head,-tilt.y*.55,-tilt.z*.58))
-	$Head.transform = torso*Transform3D(look,NECK-look*NECK)
+	$Belt.transform = Transform3D(base.basis,hip-base.basis*HIP)
+	$Faulds.transform = $Belt.transform
+	# Present the face to the high camera and keep it readable during a cut.
+	var look := Basis.from_euler(Vector3(-look_up,-tilt.y*.73,-tilt.z*.35))
+	$Head.transform = torso*Transform3D(look,FACE-look*FACE)
 	$Hat.transform = $Head.transform
-	var belt := Transform3D(base.basis,hip-base.basis*HIP)
-	$Belt.transform = belt
-	$Faulds.transform = belt
+	$Scarf.transform = torso*Transform3D(Basis(Vector3.RIGHT,flutter),Vector3(0,1.158,-.354))
 
 
-func _legs(left: Vector3, right: Vector3, pitch_l: float, pitch_r: float, spread: float) -> void:
+func _legs(a: Vector3, b: Vector3) -> void:
 	for i in 2:
 		var side := float(2*i-1)
-		var ankle := left if i==0 else right
-		var pitch := pitch_l if i==0 else pitch_r
-		# Keep the boot above ground when rolling from heel to toe.
-		var floor_y := .086*cos(pitch)+(.195 if pitch>0 else -.075)*sin(pitch)
-		ankle.y = maxf(floor_y,ankle.y)
-		feet[i].position = legs[i].place(base*Vector3(side*.105,0,0),ankle,
-			Vector3(side*spread,0,1),THIGH,SHIN)
-		feet[i].rotation = Vector3(pitch,side*spread*.54,0)
+		feet[i].position = legs[i].place(base*Vector3(side*.174,0,0),a if i==0 else b,
+			Vector3(.2*side,0,1),THIGH,SHIN)
+		feet[i].rotation = Vector3(0,.138*side,0)
 
 
-func _arms(main: Vector3, other: Vector3, weapon_angle: Vector3, shield_angle: Vector3) -> void:
+func _arms(main: Vector3, other: Vector3, angle: Vector3, block: Vector3) -> void:
 	var torso: Transform3D = $TravelerBody.transform
-	grip.position = sword_arm.place(torso*Vector3(-.231,1.448,0),main,
-		Vector3(-.68,-.64,-.82),ARM,FOREARM)
-	# The long axis runs up the mesh. Twist the edge around that axis so
-	# pronating the wrist never deflects a thrust away from its target.
-	grip.basis = Basis(Vector3.UP,weapon_angle.y)*Basis(Vector3.RIGHT,weapon_angle.x)*Basis(Vector3.UP,weapon_angle.z)
-	$Shield.position = guard_arm.place(torso*Vector3(.231,1.448,0),other,
-		Vector3(.68,-.64,-.82),ARM,FOREARM)
-	$Shield.rotation = shield_angle
+	grip.position = sword_arm.place(torso*Vector3(-SHOULDER,.961,0),main,
+		Vector3(-.73,-.58,-.67),ARM,FOREARM)
+	grip.basis = Basis(Vector3.UP,angle.y)*Basis(Vector3.RIGHT,angle.x)*Basis(Vector3.UP,angle.z)
+	$Shield.position = guard_arm.place(torso*Vector3(SHOULDER,.961,0),other,
+		Vector3(.73,-.58,-.67),ARM,FOREARM)
+	$Shield.rotation = block
 
 
 func pose(phase: float, breath: float, walking: bool, run: bool, guard: float,
@@ -184,206 +156,118 @@ func pose(phase: float, breath: float, walking: bool, run: bool, guard: float,
 	axe.visible = weapon==1
 	grip.visible = not fishing
 	$Shield.visible = shield and not fishing
-	var armed := weapon>=0 or shield
 	var move := weight if walking else 0.0
-	var spread := .389 if armed else lerpf(.261,.389,guard)
-	var depth := .234 if armed else lerpf(.188,.234,guard)
-	var hip := Vector3(-.023,.85 if armed else .906,0)
-	var tilt := Vector3(.2 if armed else .061,-.32 if armed else -.11,-.033)
-	tilt.x += .019*breath
-	hip.y += .006*breath
-	lead = Vector3(-.395,.978+.018*breath,.32) if weapon>=0 else Vector3(-.333,.962+.013*breath,.191)
-	trailing = Vector3(.358,1.169,.452) if shield else Vector3(.336,1.014,.254)
-	blade = Vector3(.97+.052*breath,.69,-.32)
-	guard_angle = Vector3(-.08,.68,-.16)
-	left_step = Vector3(-spread,.086,-depth)
-	right_step = Vector3(spread,.086,depth)
-	left_pitch = 0
-	right_pitch = 0
-	stance = .65
-	var hips := .17
-	if move>0.0:
-		var cycle := phase/TAU
-		var a := _foot(RUN if run else WALK,cycle)
-		var b := _foot(RUN if run else WALK,cycle+.5)
-		var drive := cos(phase-.38)
-		var passing := sin(phase*2-.18)
-		var sway := sin(phase+.24)
-		var lean := .46 if run else .164
-		var lift := .838-.083*passing if run else .898-.023*passing
-		hip = hip.lerp(Vector3(-.045*sway,lift,0),move)
-		hips = lerpf(hips,drive*(.286 if run else .185),move)
-		tilt = tilt.lerp(Vector3(lean+.048*passing,-drive*(.38 if run else .24),-.067*sway),move)
-		var track := .097 if run else .117
-		left_step = left_step.lerp(Vector3(-track,.086+a.y,a.x),move)
-		right_step = right_step.lerp(Vector3(track,.086+b.y,b.x),move)
-		left_pitch = a.z*move
-		right_pitch = b.z*move
-		stance = lerpf(stance,.13,move)
-		# The forward arm opposes the forward thigh. A shield is carried
-		# further out, and the sword point stays high during a dash.
-		var swing := .445 if run else .307
-		var hand_y := 1.104 if run else .932
-		var travel := .263 if run else .136
-		var left := Vector3(-.352,hand_y-.176*drive+.089*drive*drive,travel-swing*drive)
-		var right := Vector3(.352,hand_y+.176*drive+.089*drive*drive,travel+swing*drive)
-		if weapon>=0:
-			left += Vector3(-.062,.031 if run else .13,.115)
-		if shield:
-			right = Vector3(.446,1.154+.089*drive,.25+drive*.377)
-		lead = lead.lerp(left,move)
-		trailing = trailing.lerp(right,move)
-		blade = blade.lerp(Vector3(.49+.25*drive,.28,-.15-.23*drive),move)
-		guard_angle = guard_angle.lerp(Vector3(.19,.95-.54*drive,.48*drive),move)
-	if guard>0:
-		hip.y -= .068*guard
-		tilt = tilt.lerp(Vector3(.31,-.42,-.12),guard)
-		trailing = trailing.lerp(Vector3(.043,1.31,.58),guard)
-		lead = lead.lerp(Vector3(-.422,1.03,.31) if armed else Vector3(-.187,1.413,.403),guard)
-		guard_angle = guard_angle.lerp(Vector3(-.18,.084,-.08),guard)
-		blade = blade.lerp(Vector3(2.03,-.46,-.33),guard)
+	var key := posmod(roundi(phase*8.0/TAU),8)
+	var drive: float = STEPS[key]*move
+	var up: float = LIFT[key]*move
+	var down: float = LIFT[(key+4)%8]*move
+	var bounce := (1.-absf(STEPS[key]))*move
+	var lift := .24 if run else .143
+	var stride := .324 if run else .237
+	var height := .553+.018*breath*(1.-move)+bounce*(.087 if run else .05)-.044*move-.061*guard
+	var lean := (.312 if run else .115)*move+.067*guard
+	var sway := (.114 if run else .078)*drive
+	_body(Vector3(sway,height,0),Vector3(lean,-.153*drive-.24*guard,-sway),.285+lean*.4,
+		.11*breath+move*(.96 if run else .45)+bounce*.18)
+	left = Vector3(-.223,ANKLE+lift*up,stride*drive-.063*guard)
+	right = Vector3(.223,ANKLE+lift*down,-stride*drive+.105*guard)
+	_legs(left,right)
+	var swing := (.369 if run else .265)*drive
+	var hand := .638+.081*absf(drive)+.141*move*float(run)-.028*guard
+	main_hand = Vector3(-.489,hand,.134-swing)
+	off_hand = Vector3(.489,hand,.134+swing)
+	if weapon>=0:
+		main_hand += Vector3(-.042,.133,.081)
+	if shield:
+		off_hand = Vector3(.513,.864,.353+.44*swing)
+	main_hand = main_hand.lerp(Vector3(-.552,.827,.267) if weapon>=0 else Vector3(-.22,.961,.413),guard)
+	off_hand = off_hand.lerp(Vector3(.094,.992,.545),guard)
+	blade = Vector3(1.26+.22*drive,-.67+.18*drive,.13)
+	guard_angle = Vector3(-.12,.57-.14*drive,-.08).lerp(Vector3(-.16,.025,0),guard)
 	if fishing:
-		lead = Vector3(-.114,1.145,.404)
-		trailing = Vector3(.101,1.21,.45)
-		tilt.x = .17
-	_body(hip,tilt,-.112-tilt.x*.44,hips)
-	_legs(left_step,right_step,left_pitch,right_pitch,stance)
-	_arms(lead,trailing,blade,guard_angle)
+		main_hand = Vector3(-.11,.848,.39)
+		off_hand = Vector3(.13,.891,.393)
+	_arms(main_hand,off_hand,blade,guard_angle)
 
 
-# Commit the weight to the leading foot and key the wrist to the same
-# unwrapped arc used by Player.touches. The off hand balances the cut.
+# Hit windows remain continuous. The body holds its windup and follow-through
+# while the sword follows the exact angle passed by the hit test.
 func attack(combo: int, t: float, angle: float, chopping: bool, unarmed: bool) -> void:
-	var load_up := smoothstep(0,.16,t)
-	var release := smoothstep(.16,.72,t)
-	var recover := smoothstep(.73,1,t)
-	var mix_in := load_up*(1-recover)
-	var thrust := sin(PI*t)
-	var hip := Vector3(-.074,.842,-.102).lerp(Vector3(.084,.742,.189),release)
-	var turn := lerpf(-.89,1.08,release)
-	var tilt := Vector3(.13+.39*thrust,turn,.19-.36*release)
-	var main := Vector3.ZERO
-	var off := Vector3(.416,1.26,.28).lerp(Vector3(.55,1.26,-.157),release)
-	var grip_angle := Vector3.ZERO
-	var front := Vector3(.289,.086,.514)
-	var rear := Vector3(-.349,.103,-.364)
-	var shield_angle := Vector3(-.31,.61+release*1.57,.12+.57*release)
-	var spin := combo==3 and not chopping
+	var weight := smoothstep(0,.115,t)*(1-smoothstep(.76,1,t))
+	var cut := smoothstep(.13,.72,t)
+	var push := sin(t*PI)
+	var hip := Vector3(.085*push,.545-.111*push,.109*push)
+	var tilt := Vector3(.14*push,lerpf(-.79,.86,cut),.163-.26*cut)
+	var off := Vector3(.511,.881,.313-.58*cut)
+	var main := Vector3(sin(angle)*.65,.899+.199*(1-push),cos(angle)*.69)
+	var wrist := Vector3(1.48-.28*(1-push),angle,.17)
 	if chopping:
-		var chop := smoothstep(.26,.58,t)
-		main = Vector3(-.266,1.918,.108).lerp(Vector3(-.246,.796,.764),chop)
-		grip_angle = Vector3(lerpf(-.81,2.03,chop),-.12,0)
-		tilt = Vector3(lerpf(-.16,.596,chop),-.37+.7*chop,.08)
-		off = Vector3(.422,1.153,.135)
-	elif spin:
-		# The facing node supplies the full revolution. The shoulders drag
-		# behind on entry and the inside knee folds under the finishing cut.
-		var drop := smoothstep(.32,.67,t)
-		var lift := sin(PI*drop)
-		hip = Vector3(0,.88-.362*drop,.027)
-		tilt = Vector3(.15+.43*drop,-.41+.64*release,-.28+.39*release)
-		rear = Vector3(-.285,.095+.406*lift,-.456)
-		front = Vector3(.159,.086,.322)
-		main = Vector3(-.18,1.384-.55*drop,.75)
-		grip_angle = Vector3(1.26+.48*drop,.028,-.34)
-		off = Vector3(.376,1.118,-.272)
+		var chop := smoothstep(.22,.61,t)
+		main = Vector3(-.563,1.296,.126).lerp(Vector3(-.412,.574,.628),chop)
+		tilt = Vector3(lerpf(-.17,.42,chop),-.14+.56*chop,0)
+		wrist = Vector3(lerpf(-.33,1.918,chop),-.18,0)
+	elif combo==3:
+		hip = Vector3(0,.494+.112*push,0)
+		tilt = Vector3(.16,.26*push,-.17)
+		main = Vector3(-.291,.913,.654)
+		off = Vector3(.439,.786,-.355)
+		wrist = Vector3(1.57,.08,0)
+	elif unarmed and combo==1:
+		# Hook with the lead hand, then drive straight on the second strike.
+		tilt.y = -.84+1.64*cut
+		main = Vector3(-.578+.67*cut,.86+.11*push,.18+.58*push)
+		off = Vector3(.31,.91,.31)
 	elif combo==2:
-		# Draw the hand past the hip, drive forward, then pull the elbow back.
-		var drive := sin(PI*t)
-		hip = Vector3(-.014,.866-.156*drive,.237*drive)
-		tilt = Vector3(.096+.475*drive,-.54+1.18*drive,-.09)
-		main = Vector3(-.347,1.19,-.18).lerp(Vector3(-.091,1.21,1.247),drive)
-		grip_angle = Vector3(1.586,.025,-1.23)
-		off = Vector3(.496,1.18,-.33*drive)
-		front = Vector3(.234,.086,.65)
-	else:
-		# Raise behind the shoulder, sweep down across the lead knee,
-		# and finish high on the opposite side.
-		var cut := smoothstep(.13,.72,t)
-		var up := 1.88-.88*sin(PI*cut)-.24*cut
-		main = Vector3(sin(angle)*.692,up,cos(angle)*.734+.18)
-		grip_angle = Vector3(.49+1.39*sin(PI*cut)+.38*cut,angle,-.38+cut*.81)
-	if unarmed and not chopping:
-		if combo==1:
-			main = Vector3(-.27,1.249,.202).lerp(Vector3(-.058,1.321,1.113),thrust)
-			tilt.y = -.59+1.14*thrust
-		if not $Shield.visible:
-			off = Vector3(.232,1.32,.429)
-	var home := base.origin
-	var old_tilt: Vector3 = $TravelerBody.rotation
-	_body(home.lerp(hip,mix_in),old_tilt.lerp(tilt,mix_in),-.16,
-		lerpf(.14,tilt.y*.34,mix_in))
-	_legs(left_step.lerp(rear,mix_in),right_step.lerp(front,mix_in),
-		lerpf(left_pitch,.24*release,mix_in),right_pitch*(1-mix_in),lerpf(stance,.46,mix_in))
-	_arms(lead.lerp(main,mix_in),trailing.lerp(off,mix_in),blade.lerp(grip_angle,mix_in),
-		guard_angle.lerp(shield_angle,mix_in))
+		tilt.y = -.62+1.46*push
+		main = Vector3(-.417,.786,.048).lerp(Vector3(-.072,.91,.96),push)
+		wrist = Vector3(PI/2,0,.65)
+		off = Vector3(.507,.87,-.243*push)
+	_body(base.origin.lerp(hip,weight),$TravelerBody.rotation.lerp(tilt,weight),.245,.56*weight)
+	_legs(left.lerp(Vector3(-.301,ANKLE,-.14),weight),right.lerp(Vector3(.253,ANKLE,.259),weight))
+	_arms(main_hand.lerp(main,weight),off_hand.lerp(off,weight),blade.lerp(wrist,weight),
+		guard_angle.lerp(Vector3(-.22,1.18+cut,.07),weight))
 
 
 func evade(t: float, slide: bool) -> void:
+	var crouch := smoothstep(0,.26,t)*(1-smoothstep(.66,1,t))
 	if slide:
-		var drop := smoothstep(0,.284,t)*(1-smoothstep(.642,1.0,t))
-		var hip := base.origin.lerp(Vector3(.035,.173,.046),drop)
-		var twist := Vector3(-.73,-.64,.49)
-		_body(hip,$TravelerBody.rotation.lerp(twist,drop),.36*drop-.14)
-		_legs(left_step.lerp(Vector3(-.452,.121,.301),drop),
-			right_step.lerp(Vector3(.132,.1,.928),drop),left_pitch*(1-drop),right_pitch*(1-drop)-.5*drop,
-			lerpf(stance,1.34,drop))
-		_arms(lead.lerp(Vector3(-.515,.127,-.397),drop),
-			trailing.lerp(Vector3(.45,.577,.045),drop),
-			blade.lerp(Vector3(1.46,-2.24,-.18),drop),guard_angle.lerp(Vector3(-.58,1.39,1.11),drop))
+		_body(base.origin.lerp(Vector3(0,.202,.07),crouch),Vector3(-.68,-.36,.19)*crouch,.25-.54*crouch)
+		_legs(left.lerp(Vector3(-.433,.152,.234),crouch),right.lerp(Vector3(.163,.177,.532),crouch))
+		_arms(main_hand.lerp(Vector3(-.581,.258,-.397),crouch),off_hand.lerp(Vector3(.514,.584,.102),crouch),
+			blade.lerp(Vector3(1.525,-2.18,0),crouch),guard_angle.lerp(Vector3(-.36,1.14,.83),crouch))
 		return
-	# Rotate around a moving centre near the ribs. Pull the knees in before
-	# going inverted, then open up early to catch the landing.
-	var tuck := smoothstep(0,.32,t)*(1-smoothstep(.61,1,t))
-	var roll := smoothstep(.064,.934,t)
-	var pivot := Vector3(0,1.069,.137)
-	var turn := Basis(Vector3.RIGHT,TAU*roll)
-	var forward := rotation.y
-	var centre := pivot - Vector3.BACK*.1*sin(TAU*t)
-	var hip := base.origin.lerp(Vector3(0,.884,.016),tuck)
-	_body(hip,$TravelerBody.rotation.lerp(Vector3(.686,-.17,.14),tuck),.515*tuck-.14)
-	_legs(left_step.lerp(Vector3(-.24,.659,-.033),tuck),
-		right_step.lerp(Vector3(.214,.651,.149),tuck),.68*tuck,.41*tuck,.3)
-	_arms(lead.lerp(Vector3(-.417,1.121,.14),tuck),trailing.lerp(Vector3(.412,1.102,.149),tuck),
-		blade.lerp(Vector3(1.48,-.31,0),tuck),guard_angle.lerp(Vector3(0,PI/2,0),tuck))
-	# Keep the blade outside the shoulder and parallel to the floor.
+	var turn := Basis(Vector3.RIGHT,TAU*smoothstep(.078,.925,t))
+	var facing := Basis(Vector3.UP,rotation.y)
+	var pivot := Vector3(0,1.064,.21)
+	_body(base.origin.lerp(Vector3(0,.582,0),crouch),Vector3(.54,0,.08)*crouch,.26-.71*crouch)
+	_legs(left.lerp(Vector3(-.284,.432,.187),crouch),right.lerp(Vector3(.281,.45,.28),crouch))
+	_arms(main_hand.lerp(Vector3(-.529,.996,.363),crouch),off_hand.lerp(Vector3(.573,.91,.298),crouch),
+		blade.lerp(Vector3(1.543,-.47,0),crouch),guard_angle.lerp(Vector3(0,PI/2,0),crouch))
 	grip.basis = turn.inverse()*grip.basis
-	basis = Basis(Vector3.UP,forward)*turn
-	position = Basis(Vector3.UP,forward)*(centre-turn*pivot)
-	# A fixed pivot puts the helmet through the floor when inverted.
-	# Support the rotating pose on its lowest joint, never the capsule.
-	var low: float = (transform*($Head.transform*Vector3(0,1.71,.038))).y-.165
-	low = minf(low,(transform*base.origin).y-.165)
-	for arm in [sword_arm,guard_arm]:
-		low = minf(low,(transform*arm.upper.position).y-.142)
-		low = minf(low,(transform*arm.lower.position).y-.09)
+	basis = facing*turn
+	position = facing*(pivot-turn*pivot)
+	var low: float = (transform*($Head.transform*FACE)).y-(.678 if $Hat.visible else .594)
+	low = minf(low,(transform*base.origin).y-.33)
 	for i in 2:
-		low = minf(low,(transform*legs[i].lower.position).y-.09)
 		var boot: Transform3D = transform*feet[i].transform
-		for z in [-.075,.195]:
-			low = minf(low,(boot*Vector3(0,-.086,z)).y)
-			low = minf(low,(boot*Vector3(0,.044,z)).y)
+		low = minf(low,(transform*legs[i].lower.position).y-.17)
+		for z in [-.139,.311]:
+			low = minf(low,(boot*Vector3(0,-ANKLE,z)).y)
+			low = minf(low,(boot*Vector3(0,.076,z)).y)
 	position.y -= low
 
 
-# Start in the last equipped stance. Sink to one knee, fall back and settle.
 func collapse(t: float) -> void:
-	var sink := smoothstep(0,.62,t)
-	var fall := smoothstep(.28,.94,t)
-	var still := smoothstep(.65,1,t)
-	var height := lerpf(.86,.395,sink)-.223*fall
-	var hip := Vector3(-.045*sink,height,-.31*sink)
-	var tilt := Vector3(.16+.36*sink-2.045*fall,.19*fall-.31,-.09+.15*sink)
-	_body(hip,tilt,-.1+.32*sink-.22*still)
-	_legs(left_step.lerp(Vector3(-.29,.095,-.31),sink).lerp(Vector3(-.3,.092,.57),fall),
-		right_step.lerp(Vector3(.27,.105,.474),sink),-.99*fall,-1.01*fall,.48)
-	_arms(lead.lerp(Vector3(-.625,.128,-.645),fall),
-		trailing.lerp(Vector3(.582,.212,-.474),fall),
-		blade.lerp(Vector3(1.5,-1.09,0),fall),guard_angle.lerp(Vector3(-1.54,.36,0),fall))
+	var sink := smoothstep(0,.49,t)
+	var fall := smoothstep(.2,.93,t)
+	var height := .55-.254*sink+.215*fall
+	_body(Vector3(0,height,-.184*sink),Vector3(.269*sink-1.789*fall,0,.07*sink),.18)
+	_legs(left.lerp(Vector3(-.28,.247,.098),sink),right.lerp(Vector3(.263,.258,.145),sink))
+	_arms(main_hand.lerp(Vector3(-.628,.23,-.56),fall),off_hand.lerp(Vector3(.529,.342,-.561),fall),
+		blade.lerp(Vector3(1.54,-1.36,0),fall),guard_angle.lerp(Vector3(-1.54,.06,0),fall))
 
 
 func recoil(amount: float) -> void:
-	var hip := base.origin + Vector3(-.06,-.09,-.097)*amount
-	_body(hip,$TravelerBody.rotation+Vector3(-.425,-.38,.186)*amount,-.16)
-	_legs(left_step,right_step,left_pitch,right_pitch,stance)
-	_arms(lead+Vector3(-.139,.2,-.211)*amount,trailing+Vector3(.105,.136,-.159)*amount,blade,guard_angle)
+	_body(base.origin+Vector3(0,-.062,-.087)*amount,Vector3(-.365,-.24,.19)*amount)
+	_legs(left,right)
+	_arms(main_hand+Vector3(-.085,.249,-.135)*amount,off_hand+Vector3(.1,.172,-.125)*amount,blade,guard_angle)
