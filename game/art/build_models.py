@@ -87,37 +87,8 @@ class Mesh:
 
 
 def traveler():
-    reset()
-    m = Mesh()
-    ink, gold, cream, red = "231f43", "ffae32", "fff3be", "ed384c"
-    for sign, name in [(-1, "LeftBoot"), (1, "RightBoot")]:
-        x = sign * .215
-        leg = Mesh()
-        leg.box(x, 0, .21, .29, .31, .56, "403458")
-        leg.box(x, .07, .02, .33, .48, .31, ink)
-        leg.box(x, .02, .31, .34, .39, .1, "bf6040")
-        leg.build(name, (x, 0, .72))
-        m.gem(sign*.52, .04, .82, .2, .21, .53, "35557a")
-        m.gem(sign*.55, .13, .67, .17, .18, .29, ink)
-        m.box(sign*.55, .13, .91, .33, .35, .1, gold)
-    m.lathe(0, 0, [(.54,.57,.39),(.96,.39,.27),(1.34,.53,.32)], "276388")
-    m.lathe(0, 0, [(.86,.48,.34),(.99,.44,.32)], ink)
-    m.box(0,.35,.85,.22,.09,.16,gold)
-    m.gem(0,0,1.16,.66,.51,.44,red)
-    m.lathe(0,0,[(1.42,.58,.5),(1.74,.74,.63),(2.2,.65,.54),
-                 (2.44,.39,.32,0,-.09),(2.52,.08,.06,.08,-.21)],gold,9)
-    m.gem(0,.39,1.51,.58,.36,.8,cream,8)
-    m.gem(0,.48,1.54,.52,.37,.73,ink,8,False)
-    for sign in [-1,1]:
-        m.box(sign*.19,.84,1.88,.105,.055,.19,"7cffff",False)
-    m.gem(0,.44,1.31,.56,.39,.29,"ff4938")
-    m.box(-.33,.67,1.36,.15,.11,.17,cream,False)
-    m.build("TravelerBody")
-    cape = Mesh()
-    cape.lathe(0,-.31,[(.48,.7,.16,.16,-.42),(.95,.57,.19,.06,-.21),
-                       (1.4,.54,.14)], red, 7)
-    cape.build("Cloak", (0,-.31,1.4))
-    export("traveler")
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("traveler.py")), init_globals=globals())
 
 
 def disk(m, x, y, z, w, d, color, n=10, rough=.1):
@@ -290,6 +261,8 @@ if "--wildlife" in sys.argv:
 
 if "--duo" not in sys.argv:
     traveler()
+    if "--traveler" in sys.argv:
+        sys.exit(0)
     for name, draw in [("rock",rock),("maple",tree),("lantern",lantern),("wall",wall)]:
         reset()
         mesh = Mesh()
@@ -456,19 +429,6 @@ def beetle(m):
     m.gem(0,-.34,1.11,.16,.74,.39,"64315f")
 
 
-def blade(m, axe):
-    m.box(0,0,-.22,.14,.14,1.31 if axe else .56,"8f4d39")
-    m.gem(0,0,-.33,.16,.14,.22,"ffc54b")
-    if axe:
-        m.box(0,0,.87,.4,.31,.37,"59698a")
-        m.lathe(.19,0,[(.48,.04,.1,.35,0),(.82,.39,.16),(1.21,.4,.12)],"9eb9db",5)
-        m.box(.56,0,.54,.105,.16,.62,"ecffff",False)
-    else:
-        m.box(0,0,.18,.69,.21,.14,"ffb330")
-        m.lathe(0,0,[(.31,.17,.1),(1.41,.13,.08),(1.84,.01,.01)],"d0faff",4,shade=False)
-        m.box(.04,0,.4,.05,.21,.94,"5394b2",False)
-
-
 def chest(m):
     m.box(0,0,0,1.64,1.12,.79,"8d4635")
     m.box(0,0,.82,1.7,1.17,.35,"bc683c")
@@ -508,7 +468,6 @@ if "--duo" in sys.argv:
 
 
 for name, draw in [("cottage",cottage),("arch",arch),
-                   ("sword",lambda m: blade(m,False)),("axe",lambda m: blade(m,True)),
                    ("chest",chest),("stump",stump),("herb",herb)]:
     reset()
     mesh = Mesh()

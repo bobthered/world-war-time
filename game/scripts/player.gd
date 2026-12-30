@@ -8,6 +8,7 @@ signal fallen
 signal defense_feedback(text: String)
 signal parry_landed
 
+const Knight := preload("res://scripts/knight.gd")
 const SPEED := 5.35
 const SPRINT_SPEED := 15.5
 const SWING_SCALE := 0.60
@@ -47,8 +48,6 @@ var glide := Vector3.ZERO
 var heat_time := 0.0
 var burning := false
 var idle := 0.0
-var hand: Node3D
-var tools: Array[Node3D] = []
 var chopping := false
 var guarding := false
 var wait_for_release := false
@@ -61,27 +60,20 @@ var chain_length := 0.0
 var swing_power := 0
 var slash := ImmediateMesh.new()
 var edge := StandardMaterial3D.new()
+var trail: MeshInstance3D
 
-@onready var model: Node3D = $Traveler
-@onready var left_leg: Node3D = $Traveler/LeftBoot
-@onready var right_leg: Node3D = $Traveler/RightBoot
-@onready var cloak: Node3D = $Traveler/Cloak
-
-
-var armor_parts := []
+@onready var model: Knight = $Traveler
 var fishing := false
 
 
 func refresh_armor() -> void:
-	for i in armor_parts.size():
-		for part in armor_parts[i]:
-			part.visible = journey.wearing(i)
+	model.armor(journey)
 
 
-func equip(data: Journey, material: Material) -> void:
+func equip(data: Journey) -> void:
 	journey = data
-	if tools.is_empty():
-		var trail := MeshInstance3D.new()
+	if not trail:
+		trail = MeshInstance3D.new()
 		trail.mesh = slash
 		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		edge.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -89,30 +81,6 @@ func equip(data: Journey, material: Material) -> void:
 		edge.vertex_color_is_srgb = true
 		trail.material_override = edge
 		add_child(trail)
-		hand = Node3D.new()
-		model.add_child(hand)
-		for scene in [preload("res://assets/sword.glb"), preload("res://assets/axe.glb")]:
-			var tool := scene.instantiate() as Node3D
-			for mesh in tool.find_children("*", "MeshInstance3D", true, false):
-				mesh.material_override = material
-			hand.add_child(tool)
-			tools.append(tool)
-		var fist := MeshInstance3D.new()
-		var glove := BoxMesh.new()
-		glove.size = Vector3(0.33, 0.4, 0.4)
-		fist.mesh = glove
-		var leather := StandardMaterial3D.new()
-		leather.albedo_color = Color("d58753")
-		fist.material_override = leather
-		hand.add_child(fist)
-		tools.append(fist)
-		for piece in ["Hat","Vest","Gloves","Leg","Shoe"]:
-			var pieces := []
-			for joint in ([left_leg,right_leg] if piece in ["Leg","Shoe"] else [model]):
-				var part := preload("res://scripts/people.gd").part(piece,material)
-				joint.add_child(part)
-				pieces.append(part)
-			armor_parts.append(pieces)
 	refresh_armor()
 	model.rotation.y = journey.yaw
 	direction = Vector3(sin(journey.yaw), 0, cos(journey.yaw))
@@ -498,51 +466,29 @@ func _physics_process(delta: float) -> void:
 
 func _pose(delta: float, walking: bool) -> void:
 	idle += delta
-	left_leg.rotation.x = sin(stride) * 0.65
-	right_leg.rotation.x = -left_leg.rotation.x
-	model.position.y = absf(sin(stride)) * 0.07
-	cloak.rotation.x = absf(sin(stride)) * 0.18
+	var breath := sin(idle*3.6)
+	var run := velocity.length() > SPEED + 0.1
+	var weapon := journey.weapon if journey else 0
+	var shield := journey != null and journey.inventory.shield_defense() > 0
+	model.pose(stride,breath,walking,run,guarding,roll_time>0,weapon,shield,fishing)
 	if not journey:
 		return
-	var breath := sin(idle * 3.6)
-	var run := velocity.length() > SPEED + 0.1
 	var progress := 1.0 - roll_time / ROLL_DURATION
-	model.rotation.x = TAU * progress if roll_time > 0 else (0.21 if run else 0.0)
+	model.rotation.x = TAU * progress if roll_time > 0 else 0.0
 	model.position.y += (1.0 - cos(TAU * progress)) * 0.94 if roll_time > 0 else 0.0
-	model.scale.y = 0.74 + (0.0 if walking else breath * 0.018)
 	model.visible = invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
-	cloak.rotation.x += 0.45 if run else 0.08 + breath * 0.07
-	hand.visible = roll_time <= 0 and not fishing
-	tools[0].visible = journey.weapon == 0
-	tools[1].visible = journey.weapon == 1
-	tools[2].visible = journey.weapon < 0
 	if slash.get_surface_count() > 0:
 		slash.clear_surfaces()
-	hand.position = Vector3(-0.7, 0.92, 0.31 + sin(stride) * 0.27)
-	hand.rotation = Vector3(0.86 + breath * 0.06, -0.48, 0.28)
-	if guarding:
-		hand.position = Vector3(-0.45, 1.1, 0.72)
-		hand.rotation = Vector3(0.3, 0, -1.12)
 	if swing_time > 0:
 		var t := 1.0 - swing_time / swing_length
-		var arc := smoothstep(0.13, 0.72, t)
 		var angle := blade_angle(combo,t)
-		hand.position = Vector3(sin(angle) * 0.73, 1.17, cos(angle) * 0.82)
-		hand.rotation = Vector3(lerpf(-0.4, 2.0, arc) if chopping else 1.55, angle, 0)
+		model.attack(combo,t,angle,chopping,weapon<0)
 		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
 		if combo == 2:
-			var extend := sin(PI*t)
-			model.rotation.x = 0.38*extend
+			model.rotation.x = 0.24*sin(PI*t)
 			model.rotation.y = atan2(direction.x,direction.z)
-			hand.position = Vector3(-0.27,1.22,0.15+1.42*extend)
-			hand.rotation = Vector3(1.55,0.0,0.0)
 		elif combo == 3:
 			model.rotation.y = atan2(direction.x,direction.z)+angle
-			hand.position = Vector3(-0.32,1.33,1.0)
-			hand.rotation = Vector3(1.55,0.0,0.0)
-			cloak.rotation.x += sin(PI*t)*0.72
-		elif journey.weapon < 0:
-			hand.position = Vector3(-0.42,1.25,0.48+sin(PI*t)*0.92)
 		if not chopping and t > (0.04 if combo==3 else 0.10) and t < 0.95:
 			_sweep(angle, t)
 	else:

@@ -33,8 +33,8 @@ func _ready() -> void:
 	var shadow := MeshInstance3D.new()
 	shadow.mesh = CylinderMesh.new()
 	shadow.mesh.height = 0.01
-	shadow.position = Vector3(0.09, 0.1, 0.06)
-	shadow.scale = Vector3(1.21, 1, 0.9)
+	shadow.position = Vector3(0.035, 0.011, 0.02)
+	shadow.scale = Vector3(1.03, 1, 0.81)
 	var ink := StandardMaterial3D.new()
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.albedo_color = Color("242043")

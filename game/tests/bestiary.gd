@@ -52,14 +52,10 @@ func run() -> void:
 	root.add_child(arena)
 	arena.player.process_mode = Node.PROCESS_MODE_DISABLED
 	arena.player.journey = World.Journey.new()
-	for part in ["LeftBoot","RightBoot","Cloak"]:
-		if not arena.player.has_node("Traveler"):
-			var body := Node3D.new()
-			body.name = "Traveler"
-			arena.player.add_child(body)
-		var limb := Node3D.new()
-		limb.name = part
-		arena.player.get_node("Traveler").add_child(limb)
+	var knight := preload("res://assets/traveler.glb").instantiate()
+	knight.name = "Traveler"
+	knight.set_script(Player.Knight)
+	arena.player.add_child(knight)
 	arena.add_child(arena.player)
 	var book: Dictionary = asset("bestiary")
 	check(Content.valid_book(book),"Invalid catalog")

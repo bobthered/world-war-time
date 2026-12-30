@@ -4,6 +4,12 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Changed
+
+- Replaced the player with a human-proportioned 3D knight and added an eight-direction isometric gallery. Kept the existing camera, collision size and combat rules.
+
 ### 2026-12-29
 
 #### Removed

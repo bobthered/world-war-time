@@ -370,11 +370,17 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 The [Dead Cells art breakdown](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) inspired the small silhouettes and sharp edges. This project renders original 3D models in real time.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, `-- --woods` to rebuild the six other woodland species, or `-- --people` to rebuild the villagers, counter and fitted armor. Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
+Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Append `-- --duo` to rebuild just the wolf and beetle, `-- --woods` to rebuild the six other woodland species, or `-- --people` to rebuild the villagers and counter. Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the portrait comparison.
 
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe' --background --factory-startup --python-exit-code 1 --python game/art/build_models.py
 ```
+
+### Player model
+
+[Eight isometric views of the knight](docs/knight.png) show the player model rotated in 45-degree steps. The gallery uses a sword and a carried shield, a projected shadow and a closer view for inspection. A new character begins with a sword and an axe. The shield appears when the player carries one in the bag.
+
+Append `-- --traveler` to the Blender command above to rebuild just the knight and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the sheet and the individual frames in `game/.godot/`.
 
 ## Local backend
 

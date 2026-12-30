@@ -193,9 +193,7 @@ func _enter(next: Journey) -> void:
 	pending.clear()
 	player.visible = false
 	player.controls_enabled = false
-	var fabric := paint.duplicate()
-	fabric.set_shader_parameter("is_player", true)
-	player.equip(journey, fabric)
+	player.equip(journey)
 	player.collision_mask = 3
 	if journey.revision > 0 or journey.anchor != Vector2i.ZERO:
 		origin = journey.anchor

@@ -4,6 +4,12 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Changed
+
+- Rebuilt the knight, weapons and fitted gear in Blender. Added articulated arm and leg poses, shaded armor, a carried shield and an eight-view Godot gallery. Added checks for foot placement, equipment changes and grip alignment during combos.
+
 ### 2026-12-29
 
 #### Removed

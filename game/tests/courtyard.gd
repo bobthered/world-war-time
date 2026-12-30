@@ -1,6 +1,7 @@
 ## Run with --fixed-fps 60 or --fixed-fps 30 after importing the project.
 extends SceneTree
 
+const Knight := preload("res://scripts/knight.gd")
 const Discovery := preload("res://scripts/quadrant_discovery.gd")
 
 var failed := false
@@ -128,7 +129,10 @@ func _run() -> void:
 	# Simulate a long rendering stall on clear ground. The old screen-space
 	# movement cutoff stopped both sprint and roll at this distance.
 	player.position = Vector3.ZERO
-	player.equip(preload("res://scripts/journey.gd").new(),current_scene.paint)
+	var data := preload("res://scripts/journey.gd").new()
+	player.equip(data)
+	check_equipment(player.model,data)
+	player.stop_action()
 	camera.set_process(false)
 	camera.snap_to_target()
 	camera._pixel.x += 230
@@ -150,3 +154,34 @@ func _run() -> void:
 		await process_frame
 	check(absf(camera.unproject_position(player.position).x-320)<79,"Camera did not recover after a stall")
 	quit(1 if failed else 0)
+
+
+func check_equipment(rig: Knight, data) -> void:
+	check(rig.sword.visible and not rig.axe.visible and not rig.get_node("Shield").visible,
+			"Unexpected starter equipment")
+	for foot in rig.feet:
+		check(absf(foot.global_position.y-.086)<.005,"Standing foot is off the floor")
+	rig.pose(.8,0,true,true,false,false,1,false)
+	check(rig.axe.visible and not rig.sword.visible, "Axe switch")
+	rig.pose(0,0,false,false,true,false,-1,true)
+	check(not rig.axe.visible and not rig.sword.visible and rig.get_node("Shield").visible,
+			"Unarmed guard")
+	for slot in data.ARMOR:
+		data.changes["armor/"+slot[0]] = true
+	data.armored = true
+	rig.armor(data)
+	for slot in rig.gear:
+		for mesh in slot:
+			check(mesh.visible, "Missing fitted armor")
+	for step in [1,2,3]:
+		for frame in 21:
+			var t := frame/20.0
+			rig.attack(step,t,preload("res://scripts/player.gd").blade_angle(step,t),false,false)
+			var hand: Vector3 = rig.sword_arm.lower.transform * (Vector3.DOWN*Knight.FOREARM)
+			check(hand.distance_to(rig.grip.position)<.001,"Grip detached during combo")
+	data.changes.clear()
+	data.armored = false
+	rig.armor(data)
+	for slot in rig.gear:
+		for mesh in slot:
+			check(not mesh.visible, "Armor remained after reset")
