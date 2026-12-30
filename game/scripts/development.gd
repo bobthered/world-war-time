@@ -38,6 +38,8 @@ func open(hud) -> void:
 		body.set_script(Knight)
 		anchor.add_child(body)
 		body.armor(data)
+		if DisplayServer.get_name() != "headless":
+			body.add_ground_shadow(anchor.position.y)
 		models.append(body)
 		phases[i] = 0.0
 	update(hud,0.0)
@@ -56,7 +58,7 @@ func update(hud, delta: float) -> void:
 	var data = hud.world.journey
 	for i in 2:
 		phases[i] = hud.world.player.advance_stride(phases[i],delta,i==1)
-		models[i].pose(phases[i],0,true,i==1,false,false,data.weapon,data.inventory.shield_defense()>0)
+		models[i].pose(phases[i],0,true,i==1,0,data.weapon,data.inventory.shield_defense()>0)
 
 
 # The focus order follows the screen, with one five-button group per gait.
@@ -151,9 +153,6 @@ func draw(hud) -> void:
 		hud._text(x+14,107,"Walk" if i==0 else "Sprint",hud.PAPER,18)
 		var rate: float = player.walk_cadence if i==0 else player.sprint_cadence
 		hud._text(x+187,107,"%.1f steps/s" % rate,hud.MINT,16,true)
-		hud.draw_set_transform(Vector2(x+132,220),0,Vector2(1,.24))
-		hud.draw_circle(Vector2.ZERO,43,Color("101126"))
-		hud.draw_set_transform(Vector2.ZERO)
 		for c in 5:
 			var index := i*5+c
 			hud._button(rect(index),LABELS[c],focus==index)

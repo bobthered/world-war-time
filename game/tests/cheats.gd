@@ -56,24 +56,24 @@ func run() -> void:
 	game.tap_game(game.hud.MENU_BUTTON.get_center())
 	game.tap_game(game.hud._menu_rect(game.hud.MENU_ITEMS.find("Development")).get_center())
 	assert(game.paused and game.hud.pause_page=="development" and not p.controls_enabled)
-	assert(p.walk_cadence==3.0 and p.sprint_cadence==4.2)
+	assert(p.walk_cadence==2.2 and p.sprint_cadence==4.0)
 	assert(dev.models.size()==2 and dev.models[0]!=p.model and not dev.models[0].sword.visible)
 	var leg: Vector3 = dev.models[0].feet[0].position
 	dev.update(game.hud,.1)
-	assert(dev.models[0].feet[0].position!=leg and is_equal_approx(dev.phases[0],PI*.3))
-	assert(is_equal_approx(dev.phases[1],PI*.42))
+	assert(dev.models[0].feet[0].position!=leg and is_equal_approx(dev.phases[0],PI*.22))
+	assert(is_equal_approx(dev.phases[1],PI*.4))
 	game._command(KEY_ENTER)
-	assert(p.walk_cadence==2.9 and p.sprint_cadence==4.2)
+	assert(p.walk_cadence==2.1 and p.sprint_cadence==4.0)
 	game.tap_game(dev.rect(5).get_center())
-	assert(p.walk_cadence==2.9 and p.sprint_cadence==3.7)
+	assert(p.walk_cadence==2.1 and p.sprint_cadence==3.5)
 	for i in 20:
 		game.tap_game(dev.rect(0).get_center())
 		game.tap_game(dev.rect(9).get_center())
 	assert(p.walk_cadence==.5 and p.sprint_cadence==12.0)
 	game.tap_game(dev.rect(2).get_center())
-	assert(p.walk_cadence==3 and p.sprint_cadence==12)
+	assert(p.walk_cadence==2.2 and p.sprint_cadence==12)
 	game.tap_game(dev.rect(7).get_center())
-	assert(p.sprint_cadence==4.2)
+	assert(p.sprint_cadence==4.0)
 	game._command(KEY_Z)
 	assert(dev.zoom_open and game.paused)
 	game.tap_game(dev.BACK.get_center())
@@ -110,7 +110,7 @@ func run() -> void:
 	game.tap_game(dev.rect(0).get_center())
 	game.tap_game(dev.rect(8).get_center())
 	game.tap_game(dev.rect(11).get_center())
-	assert(not game.paused and p.walk_cadence==2.5 and p.sprint_cadence==4.3)
+	assert(not game.paused and p.walk_cadence==1.7 and p.sprint_cadence==4.1)
 	assert(not test.active() and data.revision==rev)
 	print("PASS development menu, live previews, rate limits, reset, camera zoom, map isolation and indoor scale")
 	data.inventory = World.Journey.Inventory.new(true)
@@ -167,20 +167,27 @@ func run() -> void:
 	assert(is_equal_approx(p.velocity.length(),2*p.SPEED) and not p.sprinting)
 	var phase: float = p.stride
 	await physics_frame
-	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,2.5))
+	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,1.7))
 	p.auto_run = true
 	for i in 3:
 		await physics_frame
 	assert(is_equal_approx(p.velocity.length(),2*p.SPRINT_SPEED) and p.sprinting and data.stamina==100)
 	phase = p.stride
 	await physics_frame
-	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,4.3))
+	assert(is_equal_approx(fposmod(p.stride-phase,TAU)*Engine.physics_ticks_per_second/PI,4.1))
 	Input.action_press("roll")
 	await physics_frame
 	await physics_frame
 	Input.action_release("roll")
 	Input.action_release("move_right")
-	assert(is_equal_approx(p.velocity.length(),p.ROLL_SPEED) and data.stamina==100)
+	assert(p.sliding and is_equal_approx(p.velocity.length(),p.ROLL_SPEED) and data.stamina==100)
+	p.stop_action()
+	await physics_frame
+	Input.action_press("roll")
+	await physics_frame
+	await physics_frame
+	Input.action_release("roll")
+	assert(not p.sliding and is_equal_approx(p.velocity.length(),p.ROLL_SPEED) and data.stamina==100)
 	p.stop_action()
 	print("PASS independently spendable stats and skills, direct hits, guard, burns, heat, siphon, walk, sprint and roll")
 	game._command(KEY_F4)

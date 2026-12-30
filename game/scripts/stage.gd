@@ -1,6 +1,7 @@
 extends Node3D
 
 var paint := ShaderMaterial.new()
+var shadow_ink: ShaderMaterial
 
 
 func _layout() -> void:
@@ -30,16 +31,8 @@ func _ready() -> void:
 			continue
 		mesh.material_override = fabric if $Player.is_ancestor_of(mesh) else paint
 
-	var shadow := MeshInstance3D.new()
-	shadow.mesh = CylinderMesh.new()
-	shadow.mesh.height = 0.01
-	shadow.position = Vector3(0.035, 0.011, 0.02)
-	shadow.scale = Vector3(1.03, 1, 0.81)
-	var ink := StandardMaterial3D.new()
-	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.albedo_color = Color("242043")
-	shadow.material_override = ink
-	$Player.add_child(shadow)
+	if DisplayServer.get_name() != "headless":
+		shadow_ink = $Player/Traveler.add_ground_shadow($Player.global_position.y)
 
 
 func _lamps() -> Array:
@@ -47,6 +40,8 @@ func _lamps() -> Array:
 
 
 func _process(_delta: float) -> void:
+	if shadow_ink:
+		shadow_ink.set_shader_parameter("floor_y",$Player.global_position.y)
 	paint.set_shader_parameter("traveler", $Player.global_position + Vector3.UP * 0.93)
 
 

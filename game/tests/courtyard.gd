@@ -165,16 +165,16 @@ func check_equipment(rig: Knight, data) -> void:
 			check(mesh.visible, "Plain clothing missing")
 	for foot in rig.feet:
 		check(absf(foot.global_position.y-.086)<.005,"Standing foot is off the floor")
-	rig.pose(.8,0,true,true,false,false,1,false)
+	rig.pose(.8,0,true,true,0,1,false)
 	check(rig.axe.visible and not rig.sword.visible, "Axe switch")
-	rig.pose(0,0,false,false,true,false,-1,true)
+	rig.pose(0,0,false,false,1,-1,true)
 	check(not rig.axe.visible and not rig.sword.visible and rig.get_node("Shield").visible,
 			"Unarmed guard")
 	for worn in data.ARMOR.size():
 		data.armored = worn == 1
 		data.changes["armor/"+data.ARMOR[worn][0]] = true
 		rig.armor(data)
-		rig.pose(.6,0,true,false,false,false,-1,false)
+		rig.pose(.6,0,true,false,0,-1,false)
 		for i in rig.gear.size():
 			for mesh in rig.gear[i]:
 				check(mesh.visible == (i==worn), "Unrelated gear changed")
@@ -193,14 +193,35 @@ func check_equipment(rig: Knight, data) -> void:
 	for slot in rig.clothes:
 		for mesh in slot:
 			check(not mesh.visible, "Duplicate body under armor")
-	rig.pose(0,0,false,false,false,false,0,true)
+	rig.pose(0,0,false,false,0,0,true)
 	check(rig.sword.visible, "Missing sword")
 	for step in [1,2,3]:
 		for frame in 21:
 			var t := frame/20.0
+			rig.pose(0,0,false,false,0,0,true)
 			rig.attack(step,t,preload("res://scripts/player.gd").blade_angle(step,t),false,false)
 			var hand: Vector3 = rig.sword_arm.lower.transform * (Vector3.DOWN*Knight.FOREARM)
 			check(hand.distance_to(rig.grip.position)<.001,"Grip detached during combo")
+			if step==2 and frame==10:
+				check(rig.grip.basis.y.dot(Vector3.BACK)>.99,"Thrust pointed away from target")
+	for slide in [true,false]:
+		for frame in 31:
+			rig.rotation = Vector3(0,PI*.7,0)
+			rig.pose(0,0,false,false,0,0,true)
+			rig.evade(frame/30.0,slide)
+			var head: Vector3 = rig.transform*(rig.get_node("Head").transform*Vector3(0,1.71,.038))
+			check(rig.grip.visible and rig.get_node("Shield").visible,"Lost equipment during dodge")
+			check(head.y>.16,"Helmet clipped through the ground")
+			if frame==15:
+				if slide:
+					check(rig.base.origin.y<.2 and rig.feet[1].position.z>.9,"Missing feet-first slide")
+				else:
+					check(rig.basis.y.y<-.99,"Roll never turned over")
+	rig.rotation = Vector3.ZERO
+	rig.pose(0,0,false,false,0,0,true)
+	rig.collapse(1.0)
+	check(rig.base.origin.y<.2 and rig.grip.position.y<.24,"Fall never settled")
+	rig.pose(0,0,false,false,0,-1,false)
 	data.changes.clear()
 	data.armored = false
 	rig.armor(data)

@@ -28,19 +28,6 @@ func render() -> void:
 	camera.size = port.size.y/ppm
 	port.add_child(camera)
 	camera.look_at_from_position(Vector3.ONE*20,Vector3.ZERO)
-	var ink := ShaderMaterial.new()
-	ink.shader = Shader.new()
-	ink.shader.code = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, world_vertex_coords;
-uniform float ground;
-void vertex(){
-	float h = VERTEX.y-ground;
-	VERTEX.xz+=vec2(-0.16,-0.31)*h;
-	VERTEX.y=ground-0.003;
-}
-void fragment(){ ALBEDO = vec3(0.035,0.083,0.117); }
-"""
 	var stage = load("res://scenes/stage.tscn").instantiate()
 	for i in 8:
 		var actor = stage.get_node("Player").duplicate()
@@ -61,16 +48,7 @@ void fragment(){ ALBEDO = vec3(0.035,0.083,0.117); }
 			center.x += [0,54,40,0,0,-54,-40,0][i]
 		actor.position = camera.basis*Vector3((center.x-port.size.x*.5)/ppm,
 			(port.size.y*.5-center.y)/ppm,0)-Vector3.UP*.9
-		# Project the actual equipped silhouette on the presentation floor.
-		var shadow := ink.duplicate()
-		shadow.set_shader_parameter("ground",actor.position.y)
-		for part in actor.model.find_children("*","MeshInstance3D",true,false):
-			if part.is_visible_in_tree():
-				var copy := MeshInstance3D.new()
-				copy.mesh = part.mesh
-				copy.material_override = shadow
-				port.add_child(copy)
-				copy.global_transform = part.global_transform
+		actor.model.add_ground_shadow(actor.position.y)
 		var label := Label.new()
 		label.text = HEADINGS[i]
 		label.add_theme_color_override("font_color",Color("e4ece6"))

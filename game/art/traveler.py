@@ -7,15 +7,15 @@ from math import cos, sin, tau, pi
 from mathutils import Vector
 import bpy
 
-steel = "aec3d8"
-silver = "e2eff6"
-iron = "566781"
+steel = "d7d2c8"
+silver = "fbf1d9"
+iron = "867e80"
 ink = "182034"
-mail = "30394b"
+mail = "382f37"
 leather = "633c32"
-gold = "e7aa4d"
+gold = "b38a59"
 light = "ffdf89"
-blue = "19436a"
+blue = "373038"
 crimson = "d7223c"
 wine = "801930"
 
@@ -122,31 +122,39 @@ skin = "e99867"
 sunkissed = "f2a46c"
 hair = "432329"
 chestnut = "71362a"
-linen = "ffebbf"
+linen = "fffae0"
 seam = "b58454"
-shirt = "2f9794"
-fold = "145364"
-pants = "453749"
+shirt = "ede1c6"
+fold = "977359"
+pants = "574456"
 boot = "854730"
 
 
 def civilian():
     m = Part()
-    # The belt, loose tunic and back yoke share the cuirass pivot.
+    # A separate belt and hem turn with the leading leg.
     m.profile(pants,[(.806,.166,.116),(.917,.193,.127),(1.04,.159,.114)])
-    m.profile(shirt,[(.842,.234,.161),(.931,.213,.153),(1.051,.16,.121),
-                     (1.122,.18,.138),(1.266,.185,.129),(1.4,.224,.142),
-                     (1.469,.219,.127),(1.519,.117,.098),(1.531,.079,.071)],
-              16,warp=lambda x,y,z,a: (x*(1+.034*cos(7*a)),y+.012*sin(4*a),z*(1+.041*cos(7*a))))
-    m.profile(fold,[(.835,.238,.166),(.857,.235,.165)],16,
+    m.profile(shirt,[(.821,.211,.151),(.931,.193,.145),(1.041,.163,.129)],
+              14,warp=lambda x,y,z,a:(x, y+.021*sin(4*a), z*(1+.04*cos(6*a))))
+    m.profile(fold,[(.815,.215,.157),(.833,.213,.152)],16,
               warp=lambda x,y,z,a:(x,y+.012*sin(4*a),z))
-    m.profile(fold,[(1.409,.224,.151),(1.475,.22,.132),(1.521,.11,.101)],14,
-              (1.38,4.9),lambda x,y,z,a:(x,y-.056*max(0,-cos(a))**3,z))
     band(m,leather,.977,.194,.146,.069)
     band(m,boot,1.029,.195,.147,.011)
     m.stroke(seam,[(-.037,1.032,.15),(.036,1.032,.15),(.036,.99,.15),
                    (-.037,.99,.15),(-.037,1.032,.15)],.008)
     m.stroke(boot,[(.07,1.018,.142),(.104,.949,.142),(.164,.903,.12)],.019)
+    m.profile("2a6269",[(.954,.2,.15),(.985,.2,.152)],14,warp=lambda x,y,z,a:(x,y+.018*sin(a),z))
+    m.profile(boot,[(.797,.054,.023,.038,.195),(.833,.074,.052,.037,.191),
+                    (.93,.073,.047,.034,.187),(.994,.055,.03,.034,.182)],8)
+    m.oval(seam,.191,.912,.085,.013,.013,.008,6)
+    m.finish("Belt")
+    m = Part()
+    m.profile(shirt,[(.956,.157,.126),(1.051,.16,.121),
+                     (1.122,.18,.138),(1.266,.185,.129),(1.4,.224,.142),
+                     (1.469,.219,.127),(1.519,.117,.098),(1.531,.079,.071)],
+              16,warp=lambda x,y,z,a: (x*(1+.034*cos(7*a)),y+.012*sin(4*a),z*(1+.041*cos(7*a))))
+    m.profile(fold,[(1.409,.224,.151),(1.475,.22,.132),(1.521,.11,.101)],14,
+              (1.38,4.9),lambda x,y,z,a:(x,y-.056*max(0,-cos(a))**3,z))
     m.profile(skin,[(1.465,.087,.073),(1.514,.072,.077),(1.624,.068,.072,.02)])
     # Open neck and a folded cream collar.
     m.panel(skin,[(-.055,1.512),(.055,1.512),(0,1.392)],lambda x,y:.159-(y-1.39)*.29)
@@ -159,6 +167,14 @@ def civilian():
         m.stroke(fold,[(s*.012,1.389,.151),(s*.012,1.308,.144)],.005)
     for y in [1.368,1.34]:
         m.stroke(linen,[(-.02,y,.151),(.02,y+.006,.151)],.004)
+    # Broad cloth seams and diagonal folds read at a distance.
+    for sign in (-1,1):
+        m.surface([[(sign*.15,1.071,.058),(sign*.151,1.1,.061)],
+                   [(sign*.04,1.137,.137),(sign*.065,1.145,.137)]],"ba9e7e",False)
+        m.surface([[(sign*.172,1.224,.05),(sign*.163,1.258,.071)],
+                   [(sign*.081,1.179,.122),(sign*.104,1.177,.121)]],"c9b497",False)
+        m.stroke(fold,[(sign*.077,1.513,-.089),(sign*.154,1.464,-.092),
+                       (sign*.21,1.404,-.062)],.006)
     m.finish("TravelerBody")
 
     # Head and helmet swap at the neck. The angular fringe and offset part
@@ -224,8 +240,8 @@ def everyday_limbs(sign, side):
     m.profile(skin,[(-.346,.058,.063),(-.203,.074,.076),(-.05,.078,.078)])
     m.profile(shirt,[(-.244,.079,.086),(-.21,.093,.096),(-.158,.085,.088),
                      (-.117,.089,.095),(-.045,.094,.101),(.029,.088,.09),
-                     (.073,.069,.075),(.084,.031,.039)])
-    m.profile(linen,[(-.268,.077,.087),(-.232,.097,.1),(-.22,.091,.093)],
+                     (.062,.059,.065),(.077,.031,.039)])
+    m.profile(fold,[(-.268,.077,.087),(-.232,.097,.1),(-.22,.091,.093)],
               warp=lambda x,y,z,a:(x,y+sign*.016*sin(a),z))
     m.finish(side+"Arm")
     m = Part()
@@ -240,7 +256,7 @@ def everyday_limbs(sign, side):
 
 def armor():
     m = Part()
-    m.profile(mail, [(.82,.158,.102),(.97,.17,.12),(1.14,.144,.112),
+    m.profile(mail, [(.955,.149,.103),(1.14,.144,.112),
                      (1.41,.217,.124),(1.49,.222,.112),(1.563,.095,.087)])
     band(m, skin, 1.52,.075,.077,.103)
     # Ridged cuirass, articulated waist plates and buckled leather belt.
@@ -255,21 +271,15 @@ def armor():
         m.stroke(silver, [(0,1.235,.166),(s*.107,1.335,.166),(s*.164,1.44,.13),
                           (s*.172,1.485,.095)], .008)
         m.stroke(iron, [(0,1.22,.165),(s*.107,1.32,.164),(s*.175,1.441,.12)],.005)
-        m.stroke(gold, [(s*.177,1.49,.061),(s*.154,1.435,.137),(0,1.37,.184)],.009)
-    m.oval(ink,0,1.392,.185,.047,.05,.013)
-    m.oval(gold,0,1.392,.198,.038,.041,.009)
-    m.oval(crimson,0,1.392,.207,.023,.027,.01)
-    # Split faulds over a long blue cloth.
-    m.profile(blue, [(.676,.118,.024,.204),(.773,.113,.032,.174),
-                     (.982,.097,.029,.139),(1.065,.095,.025,.126)], 16,
-              warp=lambda x,y,z,a: (x, y+max(0,.8-y)*abs(sin(a))*.66, z))
+    m.profile(iron,[(1.474,.138,.105),(1.523,.139,.113),(1.576,.102,.104)])
+    m.finish("Vest")
+    m = Part()
+    m.profile(mail,[(.783,.2,.127),(.946,.182,.137),(1.041,.166,.129)])
     for s in (-1,1):
-        m.stroke(gold, [(s*.101,1,.145),(s*.112,.767,.186),(0,.682,.219)],.007)
         for i in range(3):
             y, x = .833+.063*i, s*(.176-.015*i)
-            m.profile(steel if i==2 else iron, [(y,.1,.139,0,x),(y+.083,.079,.128,0,x-s*.02)],14)
+            m.profile(iron if i==2 else mail, [(y,.1,.139,0,x),(y+.083,.079,.128,0,x-s*.02)],14)
             band(m, silver,y,.101,.14,.011,0,x,n=14)
-    hourglass(m,0,.832,.205,.066)
     band(m, ink, .984,.202,.153,.099)
     band(m, leather, .994,.204,.155,.074)
     band(m, gold, 1.055,.205,.156,.009)
@@ -279,11 +289,7 @@ def armor():
     for i in range(8):
         a = tau*(i+.5)/8
         m.oval(gold,.204*sin(a),1.026,.156*cos(a),.009,.01,.009,8)
-    # Scarf, gorget and closed fluted sallet.
-    m.profile(wine, [(1.467,.15,.127),(1.52,.201,.145),(1.583,.122,.137)])
-    m.profile(crimson, [(1.505,.176,.148),(1.554,.184,.156),(1.605,.121,.128)],
-              warp=lambda x,y,z,a: (x, y-.033*cos(a)+.016*sin(2*a),z))
-    m.finish("Vest")
+    m.finish("Faulds")
     m = Part()
     m.profile(ink, [(1.58,.086,.1,.037),(1.694,.116,.132,.046),
                     (1.767,.101,.121,.034)])
@@ -306,23 +312,9 @@ def armor():
         for j in range(3):
             x = .031+.019*j
             m.stroke(ink,[(s*x,1.652,.195-j*.011),(s*(x+.006),1.684,.224-j*.011)],.005,5)
-    m.stroke(gold,[(0,1.751,.204),(0,1.812,.168),(0,1.86,.101),
+    m.stroke(silver,[(0,1.751,.204),(0,1.812,.168),(0,1.86,.101),
                    (0,1.873,.041),(0,1.852,-.045),(0,1.79,-.1),(0,1.67,-.113)],.012)
     m.finish("Hat")
-
-    cape = Part()
-    # A shoulder mantle with stitched hems and long angular folds.
-    def fold(u,t):
-        return (.174*u*(1+.29*t)-.11*t, 1.553-t*(.66-.076*u+.049*sin(5*u)),
-                -.122-.237*t-.033*sin(pi*t)+(.013+.021*t)*cos(u*9))
-    for i in range(20):
-        a,b = i/10-1,(i+1)/10-1
-        rows = [[fold(a,t),fold(b,t)] for t in (0,.2,.52,.79,.93,.96,1)]
-        cape.surface(rows, [wine,"ac1532","dd253c","ee3742","d42036","b51735"][(i+1)%6],False)
-    for u in (-1,1):
-        cape.stroke(gold,[fold(u,t) for t in (0,.25,.5,.75,1)],.006)
-    cape.stroke(gold,[fold(i/10-1,.94) for i in range(21)],.008)
-    cape.finish("Cloak",(0,1.553,-.122))
 
 
 def armor_limbs(sign, side):
@@ -366,7 +358,7 @@ def armor_limbs(sign, side):
         band(m,silver,y,w+.002,w+.002,.012,0,x)
     m.profile(steel,[(-.043,.145,.145,0,.025*sign),(.036,.133,.133,0,.02*sign),
                      (.087,.098,.101,0,.017*sign),(.111,.045,.061),(.114,.023,.035)])
-    band(m,gold,-.043,.146,.146,.016,0,.025*sign)
+    band(m,iron,-.043,.146,.146,.016,0,.025*sign)
     for i in [-1,0,1]:
         m.oval(gold,sign*(.025+.143*cos(i*.87)),-.002,.139*sin(i*.87),.012,.012,.012,8)
     m.finish(side+"PlatedArm")
@@ -392,8 +384,8 @@ def shield():
     def ring(scale, z):
         return [(x*scale,y*scale,z-.094*(x*scale/.273)**2) for x,y in outline]
     for color, a,b in [(ink,(1,.121),(1,.165)),(silver,(1,.165),(.97,.176)),
-                       (iron,(.97,.176),(.88,.18)),(gold,(.88,.18),(.848,.181)),
-                       (blue,(.848,.181),(.51,.186)),("235781",(.51,.186),(.1,.19))]:
+                       (iron,(.97,.176),(.88,.18)),(ink,(.88,.18),(.848,.181)),
+                       ("aa9790",(.848,.181),(.51,.186)),("aa9790",(.51,.186),(.1,.19))]:
         m.surface([ring(*a),ring(*b)],color)
     p = ring(1,.121)
     for i in range(len(outline)):
@@ -403,7 +395,7 @@ def shield():
             m.stroke(ink,[(s*.09,y,z),(s*.094,0,.02),(s*.094,-.04,.024)],.022)
     for x,y,z in ring(.924,.187):
         m.oval(light,x,y,z,.009,.009,.009,8)
-    hourglass(m,0,-.041,.193,.141)
+    hourglass(m,0,-.041,.193,.101)
     for s in (-1,1):
         m.panel(silver,[(s*.127,-.078),(s*.191,.094),(s*.12,.04),(s*.068,-.032)],
                 lambda x,y:.2-.094*(x/.273)**2)
@@ -433,7 +425,7 @@ def weapon(axe):
         for s in (-1,1):
             m.stroke(gold,[(0,.135,0),(.081*s,.146,0),(.162*s,.116,0)],.023)
             m.oval(light,.161*s,.116,0,.022,.032,.025)
-        m.profile(silver,[(.148,.063,.026),(.269,.049,.019),(.884,.034,.012),
+        m.profile(silver,[(.148,.048,.024),(.269,.038,.019),(.884,.028,.012),
                           (1.079,.001,.001)],4)
         for s in (-1,1):
             m.panel(iron,[(-.016,.176),(-.012,.32),(0,.885),(.012,.32),(.016,.176)],

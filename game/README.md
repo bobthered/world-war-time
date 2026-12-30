@@ -8,7 +8,7 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 Open **Menu → Development** or press **F4** during play. The game pauses while two live previews show your current outfit and equipment. Use the arrows and Enter, click a button or tap it. **Resume** applies the current settings in play. Adjustments last until you return to the title or close the game. They leave the save and any active cheat test alone.
 
-- **Walk** starts at 3.0 steps per second and **Sprint** at 4.2. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
+- **Walk** starts at 2.2 steps per second and **Sprint** at 4.0. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
 - Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (12 pixels per metre outdoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
 
 ![Walk and sprint previews with touch controls](docs/development.png)
@@ -103,7 +103,7 @@ Open the gold chest to the right of the shrine for coins, healing herbs, two ber
 | F11 or Alt+Enter | Toggle fullscreen from any screen. The desktop game remembers the setting |
 | WASD or arrows | Move |
 | Shift | Toggle sprint. The HUD shows **RUN** while enabled |
-| Space | Roll about 8 metres on open ground with brief damage immunity |
+| Space | Dodge about 8 metres with brief immunity. Slide when sprinting or roll otherwise |
 | J or left click | Attack or perform the indicated action. Time follow-ups to the mint band |
 | K or right click | Hold to guard against frontal attacks. Press just before contact to parry |
 | Q | Cycle through weapons in the bag |
@@ -135,7 +135,7 @@ Open the gold chest to the right of the shrine for coins, healing herbs, two ber
 | 1, 2 or 3 in inventory | Save and switch playthroughs |
 | F5 while playing | Save immediately |
 
-A base sprint covers 15.5 metres per second for 10 stamina. Running eight metres costs about 5.2 stamina on open ground. A roll costs 23 stamina and grants brief immunity.
+A base sprint covers 15.5 metres per second for 10 stamina. Running eight metres costs about 5.2 stamina on open ground. Press **Space** or tap **Roll** while sprinting to slide feet first. Otherwise the traveler tucks into a roll. Both dodges cost 23 stamina before upgrades and grant the same brief immunity.
 
 ### Fishing and visiting houses
 
@@ -377,7 +377,7 @@ The window starts at 1280×960. The 640×480 design area stays centered. A wides
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
-At 480 logical pixels high the view spans 40 metres vertically in the image plane (12 pixels per metre). The camera tracks in whole pixels and takes larger steps as the traveler moves farther from center. After a stall it closes the gap to within 12% of each viewport dimension on the next rendered frame. The traveler walks at 5.35 m/s and sprints at 8.6 m/s regardless of camera lag.
+At 480 logical pixels high the view spans 40 metres vertically in the image plane (12 pixels per metre). The camera tracks in whole pixels and takes larger steps as the traveler moves farther from center. After a stall it closes the gap to within 12% of each viewport dimension on the next rendered frame. The traveler walks at 5.35 m/s and sprints at 15.5 m/s regardless of camera lag.
 
 The courtyard measures 64 metres between opposing wall centers. The traveler stands about 1.86 metres tall, the stone lanterns reach 3 metres and the maples inside the walls range from roughly 11 to 17 metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 
@@ -391,9 +391,13 @@ Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to 
 
 ### Player model
 
+![Walking, sprinting, sliding, attacking, guarding, rolling and falling in Godot](docs/motion.gif)
+
+This close-up shows the in-game poses at 30 fps. The figures stay centered and the combat range effects are hidden so you can see the blade and feet. The walk and sprint use separate 15-key foot cycles with two steps per cycle. The first two combo strikes can ease back into stance for up to 0.16 seconds after their active animations. The next action can interrupt that recovery immediately.
+
 Compare the [plain-clothes traveler](docs/traveler.png) and the [fully equipped knight](docs/knight.png) in eight directions. These galleries use the same player rig at inspection scale. Each armor piece replaces the corresponding clothing. The shield appears when carried in the bag.
 
-Append `-- --traveler` to the Blender command above to rebuild just the player and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the plain-clothes gallery. Append `-- --armored` for the knight. Individual frames go to `game/.godot/`.
+Append `-- --traveler` to the Blender command above to rebuild just the player and weapons from `art/traveler.py`. The meshes use metres. The elbow and knee targets, foot placement, and attachment points are in `scripts/knight.gd`. After Godot reimports the models, run `godot --path game --script res://tests/knight_gallery.gd` with a graphical renderer to refresh the plain-clothes gallery. Append `-- --armored` for the knight. Individual frames go to `game/.godot/`. Run `godot --path game --script res://tests/motion_gallery.gd` to render the 90 animation frames as `action-000.png` through `action-089.png` in the same directory.
 
 Use the [World War Time character skill](../.agents/skills/wwt-characters/SKILL.md) when adding humanoids or equipment in the same style.
 

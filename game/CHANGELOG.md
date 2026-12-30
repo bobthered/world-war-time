@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Gave the traveler separate walk and sprint cycles at 2.2 and 4.0 steps per second, with heel lift, hip rotation and shoulder movement. Updated the Blender clothing, armor, shield and weapons. The playfield and Development previews now project the equipped silhouette onto the ground.
+- Reworked the slash, thrust, spin, chop, punches, guard, hit reaction and fall. Sprinting dodges slide feet first. Other dodges use a tucked roll. Kept travel speed, hit windows, dodge distance, stamina costs and immunity unchanged.
+- Added a [motion preview](docs/motion.gif), refreshed both eight-direction galleries and added checks for weapon alignment, ground clearance, dodging and falling.
 - Added a Development menu (F4) with camera zoom and live, equipped walk and sprint previews. Reduced default cadence to 3.0 and 4.2 steps per second. Keyboard and touch adjustments leave movement speed, combat, cheats and saves unchanged.
 - Added 65% to 400% camera zoom with a live preview in Cheats, keyboard shortcuts and touch buttons. Preserved pixel snapping, map zoom and saving.
 - Gave new travelers a plain shirt, trousers, boots and empty hands. Kept existing inventory migrations and swapped clothing per equipped armor slot.

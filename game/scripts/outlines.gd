@@ -36,7 +36,7 @@ func refresh(targets: Dictionary) -> void:
 				parts.append(target)
 			copies[target] = {}
 			for part in parts:
-				if not part.mesh or part.mesh is ImmediateMesh:
+				if not part.mesh or part.mesh is ImmediateMesh or part.name=="GroundShadow":
 					continue
 				var copy := MeshInstance3D.new()
 				copy.mesh = part.mesh

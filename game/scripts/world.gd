@@ -1464,6 +1464,7 @@ func _fallen() -> void:
 	curtain.death()
 	sound.score("vale")
 	player.stop_action()
+	player.create_tween().tween_method(player.model.collapse,0.0,1.0,.53)
 	chop_target = null
 	_status()
 	hud.remaining = 0

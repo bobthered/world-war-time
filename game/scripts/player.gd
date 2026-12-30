@@ -27,11 +27,14 @@ var element := ""
 var sockets := []
 var arced := false
 # Full-speed animation rates in footsteps per second. Kept out of the journey.
-const WALK_CADENCE := 3.0
-const SPRINT_CADENCE := 4.2
+const WALK_CADENCE := 2.2
+const SPRINT_CADENCE := 4.0
 var walk_cadence := WALK_CADENCE
 var sprint_cadence := SPRINT_CADENCE
 var sprinting := false
+var sliding := false
+var reaction := 0.0
+var move_blend := 0.0
 var stride := 0.0
 var controls_enabled := true
 var journey: Journey
@@ -39,6 +42,9 @@ var direction := Vector3(1, 0, 1).normalized()
 var roll_time := 0.0
 var swing_time := 0.0
 var swing_length := 0.0
+# This part of the animation can be interrupted immediately by another input.
+const FOLLOW_THROUGH := .16
+var follow_time := 0.0
 var invulnerable := 0.0
 var recovery := 0.0
 var impulse := Vector3.ZERO
@@ -56,6 +62,7 @@ var burning := false
 var idle := 0.0
 var chopping := false
 var guarding := false
+var guard_blend := 0.0
 var wait_for_release := false
 var parry_time := 0.0
 var guard_delay := 0.0
@@ -85,6 +92,7 @@ func equip(data: Journey) -> void:
 		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		edge.cull_mode = BaseMaterial3D.CULL_DISABLED
 		edge.vertex_color_use_as_albedo = true
+		edge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		edge.vertex_color_is_srgb = true
 		trail.material_override = edge
 		add_child(trail)
@@ -105,6 +113,7 @@ func stop_action() -> void:
 	counter_time = 0
 	wait_for_release = false
 	guarding = false
+	guard_blend = 0
 	parry_time = 0
 	guard_delay = 0
 	combo = 0
@@ -112,6 +121,7 @@ func stop_action() -> void:
 	chain_time = 0
 	roll_time = 0
 	swing_time = 0
+	follow_time = 0
 	chopping = false
 	impulse = Vector3.ZERO
 	invulnerable = 0
@@ -119,6 +129,10 @@ func stop_action() -> void:
 	exhausted = false
 	auto_run = false
 	sprinting = false
+	sliding = false
+	reaction = 0
+	move_blend = 0
+	stride = 0
 	snared = 0
 	frost = 0
 	scorched = 0
@@ -220,6 +234,7 @@ func swing(chop := false) -> bool:
 	sockets = weapon.get("sockets",[]).duplicate()
 	arced = false
 	swing_time = swing_length
+	follow_time = 0
 	# A quick second beat, then a deliberate pause before committing to the spin.
 	chain_length = swing_length + (0.055 if combo == 1 else 0.145) + link_window()
 	chain_time = chain_length if combo in [1,2] else 0.0
@@ -273,6 +288,8 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		reduction += training.effect(Training.SHELTER)
 	var damage := roundi((amount-journey.defense())*(1.0-reduction/100.0))
 	journey.health = maxi(0, journey.health - maxi(1,damage))
+	follow_time = 0
+	reaction = .24
 	invulnerable = 0.95+training.effect(Training.REBOUND)/1000.0
 	impulse = push.normalized() * 7.5*(1.0-training.effect(Training.GRIT)/100.0)
 	if journey.health == 0:
@@ -297,7 +314,10 @@ func affliction(effect: String, push: Vector3) -> void:
 
 
 func _actions(delta: float, walking: bool) -> float:
+	var was_running := sprinting
 	sprinting = false
+	reaction = maxf(reaction-delta,0.0)
+	follow_time = maxf(follow_time-delta,0.0)
 	snared = maxf(0,snared-delta)
 	frost = maxf(0,frost-delta)
 	if scorched > 0:
@@ -346,12 +366,16 @@ func _actions(delta: float, walking: bool) -> float:
 				chain_time = 0
 		swing_time = maxf(0, swing_time - delta)
 		if swing_time == 0:
+			if combo in [1,2] and not chopping:
+				follow_time = maxf(0,FOLLOW_THROUGH+swing_length*(1.0-start)-delta)
 			chopping = false
 	# A dodge can cancel only the recovery after contact. It cannot skip a hit.
 	var training := journey.training
 	var roll_cost := training.effect(Training.ROLL,23)
 	if buffered == "roll" and roll_time == 0 and swing_time <= swing_length*0.45 and _spend(roll_cost):
 		chain_time = 0
+		# Sprint dodges slide feet first. Both use the same collision and cost.
+		sliding = walking and (was_running or ((auto_run or Input.is_action_pressed("stick_sprint")) and not exhausted))
 		roll_time = ROLL_DURATION
 		snared = 0
 		scorched = 0
@@ -360,6 +384,8 @@ func _actions(delta: float, walking: bool) -> float:
 		invulnerable = maxf(invulnerable,0.33)
 		clear_buffer()
 	guarding = roll_time == 0 and swing_time == 0 and Input.is_action_pressed("guard") and _spend((5-training.effect(Training.STEADY))*delta)
+	if guarding or roll_time>0:
+		follow_time = 0
 	if guarding:
 		chain_time = 0
 		clear_buffer()
@@ -467,17 +493,16 @@ func _physics_process(delta: float) -> void:
 		moved.emit(previous)
 
 	var distance := get_position_delta().length()
-	if distance > 0.0001:
-		# Slow the cycle for partial stick input or obstruction. Speed boosts
-		# cannot turn a walk into a sprint or push the rate past its setting.
-		if roll_time > 0:
-			stride = fmod(stride + distance * 5.0, TAU)
-		else:
-			var elapsed := minf(delta, distance / (SPRINT_SPEED if sprinting else SPEED))
-			stride = advance_stride(stride, elapsed, sprinting)
-	elif not input or is_on_wall():
+	var walking := distance > .0001 and roll_time <= 0 and not input.is_zero_approx()
+	move_blend = move_toward(move_blend,1.0 if walking else 0.0,delta*10.0)
+	if walking:
+		# Partial stick or obstruction slows the cycle. Speed boosts never
+		# turn a walk into a sprint or push the rate past its setting.
+		var elapsed := minf(delta, distance / (SPRINT_SPEED if sprinting else SPEED))
+		stride = advance_stride(stride,elapsed,sprinting)
+	elif move_blend==0:
 		stride = 0.0
-	_pose(delta, distance > 0.0001)
+	_pose(delta,move_blend>0)
 
 
 func advance_stride(phase: float, elapsed: float, run: bool) -> float:
@@ -490,42 +515,44 @@ func _pose(delta: float, walking: bool) -> void:
 	var breath := sin(idle*3.6)
 	var weapon := journey.weapon if journey else -1
 	var shield := journey != null and journey.inventory.shield_defense() > 0
-	model.pose(stride,breath,walking,sprinting,guarding,roll_time>0,weapon,shield,fishing)
+	model.rotation = Vector3(0,atan2(direction.x,direction.z),0)
+	guard_blend = move_toward(guard_blend,1.0 if guarding else 0.0,delta*11)
+	model.pose(stride,breath,walking,sprinting,smoothstep(0,1,guard_blend),weapon,shield,fishing,move_blend)
 	if not journey:
 		return
-	var progress := 1.0 - roll_time / ROLL_DURATION
-	model.rotation.x = TAU * progress if roll_time > 0 else 0.0
-	model.position.y += (1.0 - cos(TAU * progress)) * 0.94 if roll_time > 0 else 0.0
-	model.visible = invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
+	model.visible = reaction>0 or invulnerable < 0.3 or roll_time > 0 or int(invulnerable * 16) % 3 != 0
 	if slash.get_surface_count() > 0:
 		slash.clear_surfaces()
-	if swing_time > 0:
+	if roll_time > 0:
+		model.evade(1.0-roll_time/ROLL_DURATION,sliding)
+	elif swing_time > 0 or (follow_time>0 and weapon==swing_weapon):
 		var t := 1.0 - swing_time / swing_length
 		var angle := blade_angle(combo,t)
-		model.attack(combo,t,angle,chopping,weapon<0)
-		model.rotation.y = atan2(direction.x, direction.z) + sin(angle) * 0.26
-		if combo == 2:
-			model.rotation.x = 0.24*sin(PI*t)
-			model.rotation.y = atan2(direction.x,direction.z)
-		elif combo == 3:
-			model.rotation.y = atan2(direction.x,direction.z)+angle
+		var pose_time := t
+		if combo in [1,2] and not chopping:
+			# Keep the strike frame intact. Let the shoulder and elbow settle
+			# after the active hit instead of snapping back to idle.
+			var contact := .72 if combo==1 else .56
+			if t>contact:
+				var elapsed := swing_length*(t-contact)
+				if swing_time==0:
+					elapsed += FOLLOW_THROUGH-follow_time
+				pose_time = lerpf(contact,1,elapsed/(swing_length*(1-contact)+FOLLOW_THROUGH))
+		model.attack(combo,pose_time,angle,chopping,swing_weapon<0)
+		if combo == 3:
+			model.rotation.y += angle
 		if not chopping and t > (0.04 if combo==3 else 0.10) and t < 0.95:
-			_sweep(angle, t)
-	else:
-		model.rotation.y = atan2(direction.x, direction.z)
+			_sweep(t)
+	elif reaction>0:
+		model.recoil(sin(PI*pow(clampf(1.0-reaction/.24,0,1),.6)))
 
 
 # Trace the leading edge of the weapon in the same plane as the melee hit.
-func _sweep(angle: float, t: float) -> void:
-	var end := atan2(direction.x, direction.z) + angle
-	var previous := blade_angle(combo,t-0.22)
-	var span := angle - previous
-	if combo == 2:
-		end = atan2(direction.x,direction.z)+0.09
-		span = 0.18
-	elif combo == 3:
-		span = angle-blade_angle(combo,t-0.28)
-	var tint := Color("5ee3dc") if swing_weapon == 0 else Color("ffad54")
+func _sweep(t: float) -> void:
+	var yaw := atan2(direction.x,direction.z)
+	var tint := Color("b2c5e4") if swing_weapon==0 else Color("ffd5a3")
+	if swing_weapon<0:
+		tint = Color("f1dabf")
 	if sockets:
 		var crystal := Journey.Inventory.Crystals.TYPES.find(sockets[(combo-1)%sockets.size()])
 		tint = Color(Journey.Inventory.Crystals.COLORS[crystal])
@@ -534,15 +561,32 @@ func _sweep(angle: float, t: float) -> void:
 	elif combo == 3:
 		tint = Color("ff5381")
 	slash.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var fade := smoothstep(.08,.24,t)*(1-smoothstep(.64,.94,t))
+	var opacity := (.38 if swing_weapon<0 else .81)*fade
 	for i in 17:
-		var f := i / 16.0
-		var a := end - span * (1.0 - f)
-		var radial := Vector3(sin(a), 0, cos(a))
-		var tip := radial * attack_reach + Vector3.UP * (1.3 - t * 0.95)
-		if combo == 2:
-			tip = radial * (attack_reach*sin(PI*t)-absf(f-0.5)*1.3) + Vector3.UP*0.96
-		slash.surface_set_color(tint)
-		slash.surface_add_vertex(tip - radial * (1.7 if combo == 2 else 0.55*f))
-		slash.surface_set_color(Color("fffbd6"))
+		var f := i/16.0
+		var sample_time := t-(1.0-f)*.28
+		var a := yaw+blade_angle(combo,sample_time)
+		var cut := smoothstep(.13,.72,sample_time)
+		var height := 1.88-.88*sin(PI*cut)-.24*cut+cos(.49+1.39*sin(PI*cut)+.38*cut)
+		var radius := attack_reach
+		var width := radius*.68*sin(f*2.38)
+		var intensity := sqrt(f)
+		if combo==3:
+			var drop := smoothstep(.32,.67,sample_time)
+			height = 1.384-.55*drop+cos(1.26+.48*drop)
+		elif combo==2:
+			a = yaw+(f-.5)*.16
+			height = 1.16
+			radius *= sin(PI*t)*(1.0-absf(f-.5)*.38)
+			width = radius*.72
+			intensity = sin(f*PI)
+		elif swing_weapon<0:
+			height = 1.25
+		var radial := Vector3(sin(a),0,cos(a))
+		var tip := radial*radius+Vector3.UP*height
+		slash.surface_set_color(Color(tint,.04*opacity))
+		slash.surface_add_vertex(tip-radial*width)
+		slash.surface_set_color(Color(tint.lerp(Color.WHITE,.62),opacity*intensity))
 		slash.surface_add_vertex(tip)
 	slash.surface_end()
