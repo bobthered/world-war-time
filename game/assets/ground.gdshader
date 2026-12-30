@@ -57,6 +57,12 @@ float shade_at(vec2 p) {
 	return shadow;
 }
 
+// Hue in degrees, dune, marsh and slate weights, blended with the ground.
+varying vec4 climate;
+void vertex() {
+	climate = CUSTOM0;
+}
+
 void fragment() {
 	vec2 p = UV;
 	// Align the brush grid to the orthographic view, anchored in metres.
@@ -85,8 +91,25 @@ void fragment() {
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
 	tone = mix(tone, vec3(0.65,0.23,0.17), lava * seam * 0.58);
 	tone = mix(tone, vec3(0.84,0.97,1.0), ice * (0.12 + seam*0.8));
+	// Long broken sand ripples, duckweed pools and splintered slate.
+	if (climate.y>.0) {
+		float crest = fract(detail.y*.58+.21*detail.x+patchwork*1.45);
+		if (crest<.17 && dapple>.37) { tone *= 1.-.19*climate.y; }
+		if (crest>.84 && dapple>.39) { tone += vec3(.108,.119,.068)*climate.y; }
+	}
+	if (climate.z>.0) {
+		if (dapple<.41) { tone *= 1.-climate.z*vec3(.49,.34,.09); }
+		if (seam>.43 && dapple<.49) { tone += vec3(.18,.22,.028)*climate.z; }
+		if (speck>.86 && dapple>.57) { tone += vec3(.26,.16,.01)*climate.z; }
+	}
+	if (climate.w>.0) {
+		float fault = fract(.39*detail.x-.24*detail.y+floor(dapple*6.)*.2);
+		if (fault<.13 && dapple<.52) { tone *= 1.-.31*climate.w; }
+		if (fault>.87 && dapple<.53) { tone += vec3(.114,.09,.165)*climate.w; }
+	}
+	if (ice>.0 && dapple>.51 && fract((detail.x+detail.y)*.29)<.23) { tone += vec3(.141,.091,.07)*ice; }
 	vec2 joint = abs(fract(detail*0.53 + vec2(0.5*floor(detail.y*0.53),0.0))-0.5);
-	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*ruins; }
+	if (max(joint.x,joint.y)>0.446 && dapple>0.29) { tone *= 1.0 - 0.5*ruins; }
 
 	// Winding footpaths widen into a stone compass around each landmark.
 	vec2 turn = bend * sin(p.yx * (TAU / 200.0)) * smoothstep(vec2(40.0),vec2(120.0),abs(p.yx));
@@ -149,11 +172,13 @@ void fragment() {
 		if (bank<-.38 && bank>-.67 && speck>.864) { water = vec3(.39,.896,.921); }
 		tone = mix(water,vec3(.5,.84,.97),ice*.58);
 		tone = mix(tone,ember*(.66+depth*.04+dapple*.58),lava);
+		tone = shift_ink(tone,climate.x);
 		if (bank>0.) {
 			float rim = bank + .25*fleck;
 			tone = vec3(.116,.097,.258);
 			if (rim>.163) { tone = vec3(.25,.185,.408); }
 			if (rim>.281) { tone = vec3(.344,.272,.52)+.085*step(.52,speck); }
+			if (rim<=.44) { tone = shift_ink(tone,climate.x); }
 			if (rim>.44) { tone = COLOR.rgb*vec3(.76,.89,.91); }
 			if (rim>.551) { tone = COLOR.rgb*vec3(1.08,1.16,1.11); }
 			if (rim>.65) { tone = COLOR.rgb; }
@@ -221,6 +246,7 @@ void fragment() {
 			if (dist>1.18) { tone *= vec3(.63,.51,.64); }
 			if (dist>1.04 && dist<1.23 && abs(plank-.48)<.13) { tone = vec3(1.,.817,.58); }
 		}
+		if (edge<=.138 || waterside) { tone = shift_ink(tone,climate.x); }
 	}
 	// Project hard-edged indigo shadows, quantized in the world plane.
 	float shadow = shade_at(detail);

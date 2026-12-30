@@ -84,7 +84,7 @@
 					<A href={'/world/' + tile.point.x + '/' + tile.point.y + '?radius=' + radius + '&layer=' + layer}
 						class="absolute inset-0 block p-0 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white"
 						aria-label={'Inspect quadrant ' + tile.point.x + ', ' + tile.point.y}
-						title={tile.key + ' · ' + sectorLabel(tile.recipe) + ' · Level ' + tile.recipe.difficulty.level + ' · ' + tile.recipe.createdAt.slice(0, 10)}
+						title={tile.key + ' · ' + sectorLabel(tile.recipe) + ' · Hue ' + (tile.recipe.terrain.hueShift ?? 0) + '° · Level ' + tile.recipe.difficulty.level + ' · ' + tile.recipe.createdAt.slice(0, 10)}
 						onclick={(event) => { if (dragged && event.detail) event.preventDefault(); }}>
 						{#if overlay}
 							{#each tile.recipe.placements as item}

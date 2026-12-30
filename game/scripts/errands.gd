@@ -3,9 +3,10 @@ extends RefCounted
 const Progression := preload("res://scripts/progression.gd")
 const Contracts := preload("res://scripts/contracts.gd")
 const People := preload("res://scripts/people.gd")
-const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit"]
+const ANGLING := 3
+const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit", "A line for tomorrow"]
 const STARTERS := ["Nell","Orrin","Vale"]
-const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"],["Vale"]]
+const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"],["Vale"],["runner","home0"]]
 const TRACK := "errands/tracked"
 
 
@@ -30,6 +31,8 @@ static func step(data, site: String, job: int) -> int:
 
 
 static func reward(job: int, danger: int) -> Dictionary:
+	if job == ANGLING:
+		return {"Coins":0,"XP":Progression.quest(danger,2)}
 	var scale := clampi(danger,1,100)
 	# Satchel has three stops, patrol adds a miniboss, wick is one craft and delivery.
 	var coins := [15+5*scale,45+10*scale,25+6*scale]
@@ -46,6 +49,11 @@ static func task(data, site: String, job: int) -> Dictionary:
 	if stage < 0 or stage >= ROUTES[job].size():
 		return {}
 	var role: String = ROUTES[job][stage]
+	if job == ANGLING:
+		var runner := role == "runner"
+		return {"label":"Find Jory" if runner else "Return to Robin","role":role,"site":site,"step":stage+1,"job":job,
+			"point":People.post(site,"runner" if runner else "mira"),
+			"detail":"Ask Jory on the east road for Robin's hook." if runner else "Take the hook, 2 wood and 2 flax to Robin inside Mira's shop in Lantern Vale."}
 	var name := "the Ashwing" if role == "nest" else str(People.profile(site,role).first)
 	var point := People.LAIR if role == "nest" else People.post(site,role)
 	var target := "Find " + name
@@ -67,7 +75,7 @@ static func task(data, site: String, job: int) -> Dictionary:
 static func active(data) -> Array:
 	var jobs := []
 	for change: String in data.changes:
-		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2"):
+		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2") or change.ends_with("/errand-3"):
 			var current := task(data,change.get_base_dir(),int(change.right(1)))
 			if current:
 				jobs.append(current)
@@ -92,7 +100,26 @@ static func _priority(data, site: String) -> Array:
 	return order
 
 
+static func _angling(data, site: String, role: String) -> Dictionary:
+	if not site.ends_with(":0,0") or data.story.tier < 2 or data.has_pole():
+		return {}
+	var stage := step(data,site,ANGLING)
+	if role=="home0":
+		if stage == -1:
+			return {"job":ANGLING,"label":"Accept A line for tomorrow   •   Fishing pole"}
+		if stage == 1:
+			return {"job":ANGLING,"label":"Give Robin the hook, 2 wood and 2 flax."}
+	if role=="runner" and stage == 0:
+		# Let the player choose which delivery to do first through the journal.
+		if step(data,site,0)!=0 or data.changes.get(TRACK)==key(site,ANGLING):
+			return {"job":ANGLING,"label":"Robin sent me for a fishing hook."}
+	return {}
+
+
 static func option(data, site: String, role: String, danger: int) -> Dictionary:
+	var fishing := _angling(data,site,role)
+	if fishing:
+		return fishing
 	for job: int in _priority(data,site):
 		var current := task(data,site,job)
 		if current and current.role == role:
@@ -124,6 +151,21 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 	var index := Contracts.index_of(data,id)
 	if index>=0:
 		return Contracts.advance(data,site,id,job,index,danger,TRACK)
+	if job == ANGLING:
+		if stage == 1:
+			if not data.pay({"Wood":2,"Flax":2}):
+				return "Keep the hook safe. I need 2 wood for the pole and 2 flax for the line. Mira sells flax."
+			data.changes[id+"/paid"] = true
+			data.changes["fishing/pole"] = true
+			if data.changes.get(TRACK) == id:
+				data.changes.erase(TRACK)
+			return "Here's your fishing pole. Cast from the bank and reel when the float dips. " + data.experience({},reward(job,int(data.changes[id])).XP)
+		if stage == -1:
+			data.changes[id] = danger
+		else:
+			data.changes[id+"/runner"] = true
+		data.changes[TRACK] = id
+		return ("He borrowed my last hook. " if stage == -1 else "Caught a boot with it. Here, take it back. ") + task(data,site,job).detail
 	if stage == ROUTES[job].size()-1:
 		var pay := reward(job,int(data.changes[id]))
 		var items := {"Coins":pay.Coins}
@@ -160,6 +202,16 @@ static func advance(data, site: String, role: String, danger: int) -> String:
 
 
 static func greeting(data, site: String, role: String) -> String:
+	if site.ends_with(":0,0") and role=="home0":
+		if data.story.tier < 2:
+			return "The Bell Hound has scared the fish into the reeds. When you've slain it, come back. I'll make you a pole."
+		if data.has_pole():
+			return "Any luck with that pole? Cast from the bank, wait for the float to dip, then reel. A perch will put you back on your feet."
+		else:
+			var current := task(data,site,ANGLING)
+			return current.detail if current else "Hear them jumping? The Hound's gone quiet and the fish are back. Want a pole of your own?"
+	if role=="runner" and _angling(data,site,role):
+		return "If it's my boots you're after, the river has one and I have the other."
 	for job: int in _priority(data,site):
 		var stage := step(data,site,job)
 		var index := Contracts.index_of(data,key(site,job))

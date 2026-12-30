@@ -105,6 +105,8 @@ func _tile(key: Vector2i) -> Texture2D:
 	var image := Image.create(pixels, pixels, false, Image.FORMAT_RGBA8)
 	image.fill(Color.TRANSPARENT)
 	var cells: PackedByteArray = journal.tiles[key]
+	var owner := Chart.Discovery.region(Vector3.ZERO,key*Chart.SIZE)
+	var single := [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.ONE].all(func(d):return Chart.Discovery.region(Vector3.ZERO,(key+d)*Chart.SIZE)==owner)
 	var icons := []
 	for i in cells.size():
 		var kind := cells[i]
@@ -120,6 +122,11 @@ func _tile(key: Vector2i) -> Texture2D:
 		var py := (Chart.SIDE - 1 - y) * RES
 		var seed_value := absi(hash(Vector2i(x, y) + key * Chart.SIDE))
 		var tone: Color = Color("373348") if kind==Chart.RIDGE else (regions.colors[kind-Chart.LAND] if kind >= Chart.LAND else COLORS[kind])
+		if not single:
+			owner = Chart.Discovery.region(Vector3.ZERO,key*Chart.SIZE+Vector2i(x,y)*Chart.STEP+Vector2i.ONE)
+		var hue: int = journal.hues.get(owner,0)
+		if kind>=Chart.LAND or kind==Chart.TRAIL:
+			tone = Chart.Chunk.Terrain.Regions.shifted(tone,hue)
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:
 			var spot := Vector2(x * Chart.STEP, -y * Chart.STEP)
@@ -136,15 +143,16 @@ func _tile(key: Vector2i) -> Texture2D:
 				image.fill_rect(Rect2i(px, py + 1, 4, 3), Color("673c42"))
 				image.fill_rect(Rect2i(px + 1, py + 2, 2, 1), Color("ffd485"))
 		elif kind == Chart.RIDGE:
-			image.fill_rect(Rect2i(px,py,3,1),Color("a3a1ab"))
+			image.fill_rect(Rect2i(px,py,3,1),Chart.Chunk.Terrain.Regions.shifted(Color("a3a1ab"),hue))
 		elif kind == Chart.WATER:
 			# Keep the saved cell boundary. Group the ink and vary glint length
 			# in absolute map coordinates so a chunk seam cannot restart a wave.
 			var cluster := (Vector2i(x,y)+key*Chart.SIDE)
 			var wash := posmod(hash((Vector2(cluster)*.5).floor()),4)
-			image.fill_rect(Rect2i(px,py,RES,RES),[Color("114394"),Color("145ab7"),tone,tone][wash])
+			var water: Color = [Color("114394"),Color("145ab7"),tone,tone][wash]
+			image.fill_rect(Rect2i(px,py,RES,RES),Chart.Chunk.Terrain.Regions.shifted(water,hue))
 			if seed_value%5<3:
-				image.fill_rect(Rect2i(px,py+seed_value%4,2+seed_value%3,1),Color("42d6e5"))
+				image.fill_rect(Rect2i(px,py+seed_value%4,2+seed_value%3,1),Chart.Chunk.Terrain.Regions.shifted(Color("42d6e5"),hue))
 		elif kind == Chart.TRAIL:
 			image.fill_rect(Rect2i(px, py + 3, 3, 1), tone.darkened(0.13))
 	textures[key] = ImageTexture.create_from_image(image)

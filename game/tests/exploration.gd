@@ -472,7 +472,7 @@ func _regions(recipes: Dictionary) -> bool:
 			var code := field.codes[-1]
 			if code not in [cell.low,cell.high]:
 				return false
-			if field.tones[-1].to_html(false)!=field.colors[code].to_html(false):
+			if field.tones[-1].to_html(false)!=Terrain.Regions.shifted(field.colors[code],simulated[point].terrain.get("hueShift",0)).to_html(false):
 				if absi(step)>17:
 					return false
 				blended += 1

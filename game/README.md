@@ -98,7 +98,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 The traveler uses flat colors and larger pixels. A thin dark outline separates villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Open the gold chest to the right of the shrine for coins, healing herbs, two berries, and a weapon. Press **Q** or tap **Switch** to equip the weapon. Buy the shell vest pattern for 3 coins from Mira in the shop northwest of the shrine. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Follow the south and east roads about 42 metres from the shrine to find two Straw mantises outside town. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a mantis blade. Select a blade in the bag and use it to salvage one shell. Repeat for the second blade. Press **I** and then **C** to turn the wood and both shells into a vest.
+Open the red chest with gold trim just right of the shrine. Each town has one per life with coins, healing herbs, two berries and a guaranteed sword or axe. Its stats and type are rolled once. Press **Q** or tap **Switch** to equip it, or select it with **I** and **Enter**. Enemies drop trophies. For another weapon, explore until you find another town. Buy the shell vest pattern for 3 coins from Mira in the shop northwest of the shrine. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Follow the south and east roads about 42 metres from the shrine to find two Straw mantises outside town. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a mantis blade. Select a blade in the bag and use it to salvage one shell. Repeat for the second blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -144,7 +144,9 @@ A base sprint covers 15.5 metres per second for 10 stamina. Running eight metres
 
 ### Fishing and visiting houses
 
-Stand on dry ground within 3.4 metres of open water. When **Cast** appears, use the primary action. No rod purchase is required. Wait for the float to dip, then press again during the 1.15-second **Reel** window. Moving away, guarding, rolling or engaging an enemy ends the cast. Try the river southeast of the shrine, beyond the mantis. [See the bite indicator](docs/fishing.png).
+Defeat the Bell Hound, then speak to **Robin** inside Mira's shop in Lantern Vale. Accept **A line for tomorrow**. Ask **Jory** on the east road for the missing hook. Return to Robin with **2 wood and 2 flax** for the pole and quest XP. The hook and pole are quest tools tracked for this life without using bag space. Death resets the quest. Use the journal to switch between the hook and the satchel if both need Jory.
+
+Once you have the pole, stand on dry ground within 3.4 metres of open water. When **Cast** appears, use the primary action. Wait for the float to dip, then press again during the 1.15-second **Reel** window. Moving away, guarding, rolling or engaging an enemy ends the cast. Try the river southeast of the shrine, beyond the mantis. [See the bite indicator](docs/fishing.png).
 
 Eight fish use the shared rarity curve, from river perch (50%) to crown koi (0.01%). Eat one in the bag to restore health and stamina, store it or sell it to an outfitter. If your bag is full, you release the catch.
 
@@ -177,7 +179,18 @@ Each swing that hits an enemy costs one durability, even if it hits multiple ene
 | Axe | 100 | 6 | 1 |
 | Sword | 80 | 18 | 3 |
 
-Partial cuts survive saving and reloading. Fists cannot harvest wood.
+Partial hits survive saving and reloading. Equip a sword or axe to harvest. An axe does three times the work per swing and wears at one third the rate. Free bag space if the finishing blow cannot grant the whole yield. Clearing a site removes its collision for this life. Only trees count for woodcutting contracts.
+
+| Habitat | Target | Axe hits | Yield |
+| --- | --- | ---: | --- |
+| Meadow | Pink tree | 6 | 3 wood |
+| Forest | Cedar | 6 | 3 wood, 1 resin |
+| Desert | Cactus | 3 | 2 berries, 1 flax |
+| Ice | Ice formation | 5 | 2 salt |
+| Marsh | Willow | 5 | 2 wood, 2 flax |
+| Lava | Vent | 7 | 1 quartz |
+| Ruins | Pillar | 6 | 1 iron, 1 quartz |
+| Rocky | Ore crag | 6 | 2 iron |
 
 ### Selling, repairs and crafting
 
@@ -327,7 +340,7 @@ Open **M** and check **Passes** under the current sector name. Some sectors have
 
 ### Biomes and wildlife
 
-Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. The meadow, forest and marsh palettes use jewel greens and teal. Trees have three variations of the magenta crown, with indigo bark and shadows. The map shows the 64 distinct habitat and palette combinations.
+Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. [Compare the eight habitats and two shifts of the same meadow](docs/biomes.png). Look for pink crowns, stepped conifers, drooping gold willows, rippled sand, ice shelves, ember cracks, broken masonry and slate. New sectors rotate their palette by up to 32° in either direction, including trees, stones, ground, rivers, ponds and the explored map. The shift stays fixed across reloads. The starter meadow and older sectors without a stored angle use 0°. Bright warning colors still mark burning ground.
 
 ![Forest fading into desert in a test sector](docs/biome-fade.png)
 

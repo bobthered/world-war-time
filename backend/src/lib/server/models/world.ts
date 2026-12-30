@@ -30,7 +30,7 @@ const recipe = new Schema<Recipe>({
 	seed: text, generator: text, contentVersion: text, createdAt: text,
 	difficulty: { level: number, policy: text },
 	terrain: { algorithm: text, radius: number, sites: { ...list, type: [site] },
-		biome: { type: Number, cast: false },
+		biome: { type: Number, cast: false }, hueShift: { type: Number, cast: false },
 		regions: { type: new Schema({ meadow: number, forest: number, desert: number, ice: number, marsh: number, lava: number, ruins: number, rocky: number }, nested), default: undefined },
 		mix: { type: new Schema({ meadow: number, forest: number, heath: number, fen: number }, nested), default: undefined } },
 	placements: { ...list, type: [placement] },

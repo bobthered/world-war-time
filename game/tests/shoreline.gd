@@ -71,7 +71,18 @@ func chart_colors() -> bool:
 	var frame: Image = map._tile(key).get_image()
 	map.textures.clear()
 	var repeat: Image = map._tile(key).get_image()
+	map.textures.clear()
+	var owner := Chart.Discovery.region(Vector3.ZERO,key*Chart.SIZE+Vector2i.ONE)
+	chart.hues[owner] = 30
+	var tinted: Image = map._tile(key).get_image()
 	map.free()
+	var pixel_pos := Vector2i(0,frame.get_height()-1)
+	var reference := Chunk.Terrain.Regions.shifted(frame.get_pixelv(pixel_pos),30)
+	var actual := tinted.get_pixelv(pixel_pos)
+	if maxf(absf(actual.r-reference.r),maxf(absf(actual.g-reference.g),absf(actual.b-reference.b)))>1.1/255.:
+		print(owner," original ",frame.get_pixelv(pixel_pos)," expected ",reference," actual ",actual)
+		push_error("Map water did not follow sector hue")
+		return false
 	if frame.get_data()!=repeat.get_data():
 		return false
 	var colors := {}

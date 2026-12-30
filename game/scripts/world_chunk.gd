@@ -12,6 +12,17 @@ const MAPLE := "oak"
 const FIR := "cedar"
 const CYPRESS := "willow"
 const TREES := [MAPLE,FIR,CYPRESS]
+# Leave the original interaction ids and partial tree cuts intact on older saves.
+const HARVEST := {
+	"oak":{"action":"Chop tree","strength":18,"yield_items":{"Wood":3}},
+	"cedar":{"action":"Chop cedar","strength":18,"yield_items":{"Wood":3,"Resin":1}},
+	"willow":{"action":"Cut willow","strength":15,"yield_items":{"Wood":2,"Flax":2}},
+	"cactus":{"action":"Slice cactus","strength":9,"yield_items":{"Berries":2,"Flax":1}},
+	"glacier":{"action":"Chip ice","strength":15,"yield_items":{"Salt":2}},
+	"chimney":{"action":"Break vent","strength":21,"yield_items":{"Quartz":1}},
+	"stele":{"action":"Break pillar","strength":18,"yield_items":{"Iron":1,"Quartz":1}},
+	"crag":{"action":"Mine crag","strength":18,"yield_items":{"Iron":2}}
+}
 const CRYSTAL := "spire"
 const RELIC := "relic"
 const ROCK := "rock"
@@ -158,13 +169,15 @@ func _mesh(data: ArrayMesh, material: Material) -> void:
 
 
 # The landscape palette stores display-ready inks instead of glTF linear colors.
-func _ink(moving := false, cliff := false) -> ShaderMaterial:
+func _ink(moving := false, cliff := false, hue := 0) -> ShaderMaterial:
 	var style := "cliff" if cliff else ("breeze" if moving else "stone")
+	style += str(hue)
 	if not palettes.has(style):
 		var pigment := paint.duplicate()
 		pigment.set_shader_parameter("pigment",true)
 		pigment.set_shader_parameter("foliage",moving)
 		pigment.set_shader_parameter("cliff",cliff)
+		pigment.set_shader_parameter("hue_degrees",float(hue))
 		palettes[style] = pigment
 	return palettes[style]
 
@@ -176,7 +189,8 @@ func _prop(kind: String, p: Vector2, size: float, variant := -1) -> Node3D:
 	model.name = kind.capitalize()
 	var part := MeshInstance3D.new()
 	part.mesh = Scenery.prop(kind,variant)
-	part.material_override = _ink(kind in TREES)
+	var natural := HARVEST.has(kind) or kind in [CRYSTAL,ROCK,STUMP,HERB,"flax",BERRIES]
+	part.material_override = _ink(kind in TREES,false,field.regions.hue_at(p) if natural else 0)
 	model.add_child(part)
 	model.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
 	model.rotation.y = 0. if kind in ["home","shop","door"] else PI/4
@@ -247,9 +261,10 @@ func _gatherable(scene: String, p: Vector2, size: float, key: String) -> void:
 			_prop(STUMP, p, size)
 		return
 	var model := _prop(scene, p, size)
-	if scene in TREES:
-		_solid(model, Vector2(0.62 * size, 0))
-		_interactive(model, "Chop tree", id)
+	if HARVEST.has(scene):
+		_solid(model, Vector2(0.62 * size if scene in TREES else 0.64, 0))
+		model.set_meta("harvest",scene)
+		_interactive(model, HARVEST[scene].action, id)
 	elif scene == CHEST:
 		_solid(model, Vector2(1.6, 1.1))
 		_interactive(model, "Open chest", id)
@@ -294,13 +309,17 @@ func collect(model: Node3D) -> void:
 	model.remove_from_group("interactions")
 	if model.has_meta("obstacle"):
 		model.get_meta("obstacle").queue_free()
-	if model.get_meta("action") == "Chop tree":
+	if model.get_meta("harvest","") in TREES:
 		_prop(STUMP, Vector2(model.position.x, -model.position.z), model.scale.x)
 		var tween := model.create_tween()
 		tween.set_parallel()
 		tween.tween_property(model, "rotation:z", 1.45, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_property(model, "scale", Vector3.ZERO, 0.29).set_delay(0.32)
 		tween.chain().tween_callback(model.queue_free)
+	elif model.has_meta("harvest"):
+		var collapse := model.create_tween()
+		collapse.tween_property(model,"scale",model.scale*Vector3(1.16,.05,1.16),.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		collapse.tween_callback(model.queue_free)
 	else:
 		model.queue_free()
 	if refresh:
@@ -693,7 +712,7 @@ func _outcrops() -> void:
 			var summit := MeshInstance3D.new()
 			summit.mesh = Landscape.shape(family,int(variation*4))
 			_cast(summit,p,radius*1.06,radius*.48)
-			summit.material_override = _ink(false,true)
+			summit.material_override = _ink(false,true,field.regions.hue_at(p))
 			summit.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
 			summit.scale = Vector3.ONE*radius
 			summit.rotation.y = PI/4
@@ -781,9 +800,7 @@ func _scatter_props() -> void:
 				if roll < chance + 0.14:
 					rng.randf()
 					rng.randf()
-				if not changes.has(prefix+key):
-					var model := _prop(FEATURES[habitat],p,0.67+roll*1.7)
-					_solid(model,Vector2(0.64,0))
+				_gatherable(FEATURES[habitat],p,0.67+roll*1.7,key)
 			elif roll < chance and not in_front:
 				var size := rng.randf_range(0.7, 1.16)
 				rng.randf() # Preserve the original placement stream (formerly yaw).
@@ -796,8 +813,6 @@ func _scatter_props() -> void:
 				if not reserved:
 					var style := posmod(hash(field.start+Vector2i(p*100)),9)
 					var stone := CRYSTAL if habitat in ["ruins","rocky"] or style==0 else ROCK
-					if style in [1,2] and habitat in ["forest","meadow","marsh"]:
-						stone = FEATURES.ruins
 					var rock := _prop(stone, p, size)
 					_solid(rock, Vector2(size, 0))
 			elif west_woods and not reserved and roll<0.92:
@@ -818,14 +833,15 @@ func understory(material: ShaderMaterial) -> void:
 			continue
 		if lane(q) or _path(q)<2.23 or q.length()<5.7 or _wet(q,2.82,1.09):
 			continue
-		var fertile := field.regions.code_at(p)/8 in [0,1,4]
+		var family := field.regions.code_at(p)/8
+		var fertile := family in [0,1,4]
 		if not fertile and i%4: continue
 		var foot := Vector3(p.x,field.at(p.x,p.y).w-.024,-p.y)
 		var tone := field.surface(p)
 		tone.a = 1.
 		var accent := dice.randf()
-		if fertile and accent<.32:
-			painter.blooms(foot,accent<.104)
+		if fertile and accent<(.54 if family==4 else .32):
+			painter.blooms(foot,accent<(.45 if family==4 else .104),field.regions.hue_at(p))
 		else:
 			painter.sprig(foot,tone.lightened(.19) if i%3 else tone.darkened(.22))
 	if not painter.vertices.is_empty():

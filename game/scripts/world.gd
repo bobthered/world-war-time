@@ -11,7 +11,6 @@ const Beetle := preload("res://scripts/beetle.gd")
 const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
 const MIN_RADIUS := 2
-const TREE_STRENGTH := 18
 const INTERACTION_RANGE := 4.2
 const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
 	"Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave", "Leave house":"Leave"}
@@ -474,6 +473,8 @@ func _moved(previous: Vector3) -> void:
 
 
 func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
+	if role=="home0":
+		role = "mira"
 	if role not in People.INDOORS:
 		return fallback
 	var recipe: Dictionary = cache.recipes.get(area,{})
@@ -836,6 +837,7 @@ func _command(key: Key) -> void:
 		if arena or room:
 			hud.notify("Step outside to open the map." if room else "The arena lies outside the world map.")
 			return
+		journey.chart.load_hues(cache)
 		atlas.passes = Chunk.Passes.exits(sector,cache.recipes)
 		atlas.open(journey,sector,origin,player.position,player.direction,objective(),
 			cache.bosses.get(journey.story.tier,{}).get("entrance",{}))
@@ -1150,7 +1152,10 @@ func _nearest() -> void:
 		var distance := obj.global_position.distance_to(player.position)
 		var action: String = obj.get_meta("action")
 		var npc := action.begins_with("Speak to ")
-		if npc and distance < 50 and obj.has_meta("job"):
+		if npc and obj.has_meta("angler"):
+			var robin: People.WorldLabel = obj.get_meta("nameplate")
+			robin.text = "Robin  !" if journey.story.tier>=2 and not journey.has_pole() else "Robin"
+		elif npc and distance < 50 and obj.has_meta("job"):
 			var id := Errands.key(obj.get_parent().settlement,obj.get_meta("job"))
 			var tag: People.WorldLabel = obj.get_meta("nameplate")
 			var exhausted: bool = not journey.changes.has(id+"/index") and journey.changes.get(Errands.Contracts.USED,{}).size()>=Errands.Contracts.Catalog.LIST.size() and not id.begins_with(cache.world_id+":0,0/")
@@ -1173,6 +1178,9 @@ func _nearest() -> void:
 		hud.prompt = "" if fishing.hooked() else "Watch the float   •   Move to cancel"
 		return
 	elif not interaction and not arena and not room and fishing.find_water(self):
+		if not journey.has_pole():
+			hud.prompt = "Fishing pole · Defeat the Bell Hound" if journey.story.tier==1 else "Fishing pole · Ask Robin in Lantern Vale's shop"
+			return
 		primary_label = "Cast"
 		hud.prompt = "Cast a line   •   Reel at the bite"
 		return
@@ -1192,9 +1200,12 @@ func _nearest() -> void:
 	if hud.prompt == "Rest" and journey.story.prize:
 		hud.prompt = "Collect shield"
 		primary_label = "Claim"
-	if hud.prompt == "Chop tree":
-		var cuts := int(journey.changes.get(interaction.get_meta("id") + "/cuts", 0))
-		hud.prompt = "Tree · Equip a blade or axe" if journey.weapon < 0 else "Chop tree · %d/%d" % [cuts, TREE_STRENGTH]
+	if hud.prompt and interaction.has_meta("harvest"):
+		var kind: String = interaction.get_meta("harvest")
+		var info: Dictionary = Chunk.HARVEST[kind]
+		var cuts := int(journey.changes.get(interaction.get_meta("id") + _progress_key(kind), 0))
+		primary_label = hud.prompt.get_slice(" ",0)
+		hud.prompt += " · Equip a blade or axe" if journey.weapon < 0 else " · %d/%d" % [cuts, info.strength]
 		if journey.weapon < 0:
 			primary_label = "Punch"
 
@@ -1288,16 +1299,18 @@ func _use_target() -> void:
 	if journey.changes.has(id):
 		return
 	var text := ""
-	if interaction.has_meta("resource"):
+	if interaction.has_meta("harvest"):
+		action = "Chop tree"
+	elif interaction.has_meta("resource"):
 		action = "Gather herb"
 	match action:
 		"Chop tree":
 			if journey.weapon < 0:
-				hud.notify("You need a sword or axe to cut wood")
+				hud.notify("Equip a sword or axe to harvest")
 			elif player.swing(true):
 				chop_target = interaction
 			else:
-				hud.notify("Recover stamina to chop")
+				hud.notify("Recover stamina to harvest")
 			return
 		"Gather herb":
 			var resource: String = interaction.get_meta("resource","Herbs")
@@ -1341,26 +1354,34 @@ func _claim(id: String, trophy := "") -> String:
 	return text
 
 
+func _progress_key(kind: String) -> String:
+	# Legacy /cuts identifies trees even in a biome reinterpreted as desert.
+	return "/cuts" if kind in Chunk.TREES else "/hits"
+
+
 func _cut(tree: Node3D) -> void:
 	if journey.weapon < 0 or not is_instance_valid(tree) or not tree.is_in_group("interactions") \
 			or player.position.distance_to(tree.global_position) > INTERACTION_RANGE + 0.3:
 		return
 	var id: String = tree.get_meta("id")
-	var key := id + "/cuts"
+	var kind: String = tree.get_meta("harvest","oak")
+	var info: Dictionary = Chunk.HARVEST[kind]
+	var key := id + _progress_key(kind)
 	var axe: bool = journey.inventory.held().kind == "Axe"
 	var cuts := int(journey.changes.get(key, 0)) + (3 if axe else 1)
 	var text := ""
-	if cuts >= TREE_STRENGTH:
-		text = journey.collect(id, {"Wood": 3})
+	if cuts >= info.strength:
+		text = journey.collect(id, info.yield_items.duplicate())
 		if not journey.changes.has(id):
 			hud.notify(text)
 			return
 		journey.changes.erase(key)
 		tree.get_parent().collect(tree)
-		Errands.Contracts.record(journey,Errands.TRACK,["T"])
+		if kind in Chunk.TREES:
+			Errands.Contracts.record(journey,Errands.TRACK,["T"])
 	else:
 		journey.changes[key] = cuts
-	sound.effect("chop", 0.75 if cuts >= TREE_STRENGTH else 1.0)
+	sound.effect("chop", 0.75 if cuts >= info.strength else 1.0)
 	var broken := journey.inventory.wear(1 if axe else 3)
 	_nearest()
 	if not broken.is_empty() or not text.is_empty():

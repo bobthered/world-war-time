@@ -11,6 +11,8 @@ const FOLIAGE := [
 	["271542","5c1c5e","931c64","bc2169","e72970","ff4676"],
 	["39193e","751a4a","af1e51","df265c","fb4567","ff7275"]
 ]
+const NEEDLES := ["102043","113354","095356","087661","12aa76","63db86"]
+const WILLOW := ["20304b","306351","628741","9cae39","d5cb47","ffe980"]
 const BARK := ["171535","23173c","36204b","4e2951","663852","ab5466"]
 static var library := {}
 var vertices := PackedVector3Array()
@@ -78,14 +80,32 @@ func tree(kind: String, variant: int) -> void:
 		return
 	column(-UP*.14,Vector2(.45,.39),trunk,.56,BARK)
 	column(trunk,Vector2(.27,.25),trunk+UP*1.91,.49,BARK)
+	if kind=="cedar":
+		# Three ragged skirts taper to a single sunlit tip.
+		for layer in 3:
+			var foot := trunk + UP*(layer*1.55-.22)
+			var spread := 2.67-layer*.58+variant*.07
+			var tip := foot+UP*(2.63+variant*.18)
+			var lit := NEEDLES.slice(1)
+			for tier in 5:
+				var radius := spread*(1.-tier*.172)
+				var bottom := foot.lerp(tip,tier*.20)
+				var top := foot.lerp(tip,tier*.20+.20)
+				column(bottom,Vector2.ONE*radius,top,.91,lit if tier>=3 else NEEDLES,4)
+				for i in 9-tier:
+					var ray := RIGHT.rotated(UP,(i+layer*.36+tier*.61)*TAU/(9.-tier))
+					var edge := bottom+ray*radius*.99
+					var bough := radius*rng.randf_range(.15,.32)
+					var tint := lit if ray.x-ray.z>.04 else NEEDLES
+					column(edge-UP*rng.randf_range(.04,.48),Vector2.ONE*bough,top+ray*radius*.79,.79,tint)
+		return
 	for i in 5:
 		var branch := RIGHT.rotated(UP,i*TAU/5.)*rng.randf_range(1.11,1.63)
 		var fork := trunk+branch+UP*rng.randf_range(.32,.86)
 		column(trunk-UP*.55,Vector2(.226,.214),fork,.67,BARK)
 		column(fork,Vector2(.161,.153),fork+branch*.23+UP*1.15,.46,BARK)
-	var shade: Array = FOLIAGE[variant]
-	var tall := kind=="cedar"
-	var step := .36 if tall else .425
+	var shade: Array = WILLOW if kind=="willow" else FOLIAGE[variant]
+	var step := .425
 	var levels := {}
 	# A sculpted main crown flanked by smaller, lower boughs.
 	for x in range(-8,9):
@@ -96,7 +116,7 @@ func tree(kind: String, variant: int) -> void:
 			fall += rng.randf_range(-.09,.09)
 			if fall>1.04: continue
 			var rise := clampf(1.3-fall*fall*1.35,0.,1.)
-			var h := 3.79+(.23*variant)+rise*(2.81 if tall else 1.94)
+			var h := 3.79+(.23*variant)+rise*(1.29 if kind=="willow" else 1.94)
 			var roof := snappedf(h,.31)
 			var skirt := 3.10+snappedf(rng.randf_range(-.4,.41),.21)
 			levels[Vector2i(x,z)] = Vector2(roof,skirt)
@@ -126,8 +146,8 @@ func tree(kind: String, variant: int) -> void:
 			if tier.x>mid:
 				quad(a+UP*mid,b+UP*mid,b+UP*tier.x,a+UP*tier.x,Color(shade[dark+1+int(direction.x>0 or lit>1)]))
 			if rng.randf()<(.72 if kind=="willow" else .33):
-				var drop := rng.randf_range(.38,1.71 if kind=="willow" else .99)
-				panel(position+edge+UP*(tier.y-drop),.13,drop+.12,Color(shade[dark]))
+				var drop := rng.randf_range(.38,2.62 if kind=="willow" else .99)
+				panel(position+edge+UP*(tier.y-drop),.24 if kind=="willow" else .13,drop+.12,Color(shade[dark+2 if kind=="willow" else dark]))
 		quad(position-dx-dz+UP*tier.y,position+dx-dz+UP*tier.y,
 			position+dx+dz+UP*tier.y,position-dx+dz+UP*tier.y,Color(shade[0]))
 
@@ -240,17 +260,18 @@ func sprig(p: Vector3,tint: Color) -> void:
 		quad(a,a+w,tip+w,tip,tint)
 
 
-func blooms(p: Vector3,reeds: bool) -> void:
+func blooms(p: Vector3,reeds: bool,hue := 0) -> void:
+	var stalk := Terrain.Regions.shifted(Color("be3265" if reeds else "40c79c"),hue)
+	var plume := Terrain.Regions.shifted(Color("ff497a"),hue)
 	for i in rng.randi_range(3,6):
 		var a := p+ACROSS*rng.randf_range(-.62,.62)+NEAR*rng.randf_range(-.47,.47)
 		var w := ACROSS*(.142 if reeds else .067)
 		var height := rng.randf_range(.72,1.43) if reeds else rng.randf_range(.18,.36)
 		var tip := a+UP*height+ACROSS*rng.randf_range(-.2,.17)
-		var stalk := Color("be3265" if reeds else "40c79c")
 		quad(a,a+w,tip+w,tip,stalk)
 		if reeds:
 			var mid := tip.lerp(a,.43)
-			quad(mid,mid+w,tip+w,tip,Color("ff497a"))
+			quad(mid,mid+w,tip+w,tip,plume)
 		else:
 			tip += NEAR*.034
 			var petal := Color("fff5cb")

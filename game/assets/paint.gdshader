@@ -13,6 +13,7 @@ uniform int lamp_count;
 uniform bool is_player = false;
 uniform vec4 cloth = vec4(0.0);
 uniform vec4 resource_tint = vec4(0.0);
+uniform float hue_degrees = 0.;
 uniform bool pigment = false;
 uniform bool foliage = false;
 uniform vec4 impact = vec4(0.0);
@@ -28,7 +29,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 paint = pigment ? pow((COLOR.rgb+.055)/1.055,vec3(2.4)) : COLOR.rgb;
+	vec3 paint = pigment ? pow((shift_ink(COLOR.rgb,hue_degrees)+.055)/1.055,vec3(2.4)) : COLOR.rgb;
 	if (cloth.a > 0.5 && paint.b > paint.r * 0.55) { paint = cloth.rgb * max(0.12, length(paint)); }
 	if (resource_tint.a > 0.5) { paint = resource_tint.rgb * (0.41 + length(paint)); }
 	if (frost) { paint = vec3(0.04, 0.39, 0.85) * (0.15 + 1.6 * max(paint.r, paint.b)); }

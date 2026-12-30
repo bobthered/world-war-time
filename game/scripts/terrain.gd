@@ -179,6 +179,7 @@ func mesh(road: Callable, passes, lots: int) -> ArrayMesh:
 	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
 	var effects := PackedVector2Array()
+	var climate := PackedFloat32Array()
 	var base := Vector2(posmod(start.x,800),posmod(start.y,800)) - Vector2(400,400)
 	var east := PackedVector2Array()
 	var north := PackedVector2Array()
@@ -204,6 +205,7 @@ func mesh(road: Callable, passes, lots: int) -> ArrayMesh:
 				weights.append(Vector3(1-f.x-f.y,f.x,f.y))
 	var tones := regions.tones
 	var flags := regions.effects
+	var styles := regions.climate
 	heights.clear()
 	for j in SIDE:
 		for i in SIDE:
@@ -219,11 +221,14 @@ func mesh(road: Callable, passes, lots: int) -> ArrayMesh:
 			uv.append(p)
 			colors.append(tones[tri.x]*w.x+tones[tri.y]*w.y+tones[tri.z]*w.z)
 			effects.append(flags[tri.x]*w.x+flags[tri.y]*w.y+flags[tri.z]*w.z)
-	return build_mesh(vertices, colors, triangles, uv, effects)
+			for k in 4:
+				climate.append(styles[tri.x*4+k]*w.x+styles[tri.y*4+k]*w.y+styles[tri.z*4+k]*w.z)
+	return build_mesh(vertices, colors, triangles, uv, effects, climate)
 
 
 static func build_mesh(vertices: PackedVector3Array, colors: PackedColorArray,
-		indices := PackedInt32Array(), uv := PackedVector2Array(), effects := PackedVector2Array()) -> ArrayMesh:
+		indices := PackedInt32Array(), uv := PackedVector2Array(), effects := PackedVector2Array(),
+		climate := PackedFloat32Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -234,6 +239,10 @@ static func build_mesh(vertices: PackedVector3Array, colors: PackedColorArray,
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 	if not effects.is_empty():
 		arrays[Mesh.ARRAY_TEX_UV2] = effects
+	var flags := 0
+	if not climate.is_empty():
+		arrays[Mesh.ARRAY_CUSTOM0] = climate
+		flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 	return result

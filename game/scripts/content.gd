@@ -75,6 +75,12 @@ static func valid_recipe(recipe: Dictionary) -> bool:
 		ids.append("regions")
 	elif recipe.terrain.has("regions"):
 		return false
+	if recipe.terrain.has("hueShift"):
+		var hue: Variant = recipe.terrain.hueShift
+		if recipe.contentVersion!="frontier-v6" or not hue is float or not is_finite(hue) or hue!=floorf(hue) or absf(hue)>32:
+			return false
+		if recipe.coordinate.x==0 and recipe.coordinate.y==0 and hue!=0:
+			return false
 	if recipe.contentVersion == "frontier-v6":
 		var value: Variant = recipe.terrain.get("biome")
 		if not value is float or not is_finite(value) or value < 0 or value > 7 or recipe.terrain.has("mix"):

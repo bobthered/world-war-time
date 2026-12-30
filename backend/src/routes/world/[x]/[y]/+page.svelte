@@ -24,7 +24,7 @@
 			<P>{data.sample.elevation.toFixed(2)} m elevation · {recipe.terrain.sites.length} support sites</P>
 			<H2 class="text-lg font-semibold">Sector habitat</H2>
 			<P class="capitalize">{sectorLabel(recipe)}</P>
-			<P>Biome value {sectorValue(recipe)} · {recipe.contentVersion}</P>
+			<P>Biome value {sectorValue(recipe)} · Hue {recipe.terrain.hueShift ?? 0}° · {recipe.contentVersion}</P>
 		</Card>
 		<Card class="min-w-0 space-y-3 bg-white p-6">
 			<H2 class="text-lg font-semibold">Placements and assets</H2>

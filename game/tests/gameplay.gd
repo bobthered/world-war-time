@@ -85,6 +85,7 @@ func run(scene: World) -> bool:
 		return false
 	if not await _fieldcraft(start):
 		return false
+	_harvest_sites()
 	if not await _errands():
 		return false
 	_place(start)
@@ -582,6 +583,54 @@ func _crystals() -> bool:
 	return not failed
 
 
+# Exercise the same target resolution, wear and reward path as a swing.
+func _harvest_sites() -> void:
+	var original := game.journey
+	var folder := original.folder.path_join("harvest")
+	var tile := World.Chunk.new()
+	game.add_child(tile)
+	var point := Vector2(8,8)
+	var site := game.cache.recipes[Vector2i.ZERO] as Dictionary
+	tile.field = World.Chunk.Terrain.new(Vector2i(12,12),site)
+	tile.paint = game.paint
+	tile.position = game.player.position - Vector3(point.x,0,-point.y)
+	tile.position.y -= tile.field.at(point.x,point.y).w
+	var data := Journey.new()
+	check(data.open(folder,1,true),"Open harvest playthrough")
+	data.inventory = Journey.Inventory.new(true)
+	data.inventory.cycle()
+	game.journey = data
+	tile.changes = data.changes
+	for kind: String in World.Chunk.HARVEST:
+		var spec: Dictionary = World.Chunk.HARVEST[kind]
+		var id := "harvest/"+kind
+		var key: String = id+game._progress_key(kind)
+		tile._gatherable(kind,point,.93,id)
+		var target := _find("interactions",id)
+		if not target:
+			check(false,"Missing site "+kind)
+			continue
+		var obstacle: Node3D = target.get_meta("obstacle")
+		game._nearest()
+		check(game.primary_label==spec.action.get_slice(" ",0),"Wrong contextual action "+kind)
+		var before := data.bag
+		game._cut(target)
+		var loaded := Journey.new()
+		check(loaded.open(folder,1) and loaded.changes.get(key)==3,"Lost partial harvest "+kind)
+		for hit in range(1,spec.strength/3):
+			game._cut(target)
+		check(obstacle.is_queued_for_deletion() and not _find("interactions",id),"Harvest obstacle remains "+kind)
+		for item in spec.yield_items:
+			check(data.bag.get(item,0)==before.get(item,0)+spec.yield_items[item],"Missing yield "+kind)
+		check(data.changes.has(id) and not data.changes.has(key) and data.xp==0,"Duplicate or XP "+kind)
+		tile._gatherable(kind,point,.93,id)
+		check(not _find("interactions",id),"Harvested site regrew "+kind)
+	game.journey = original
+	tile.free()
+	if not failed:
+		print("PASS: eight harvest actions, materials, save progress, collision removal and depleted sites")
+
+
 func _fieldcraft(start: Vector3) -> bool:
 	var data := Journey.new()
 	data.inventory = Journey.Inventory.new(true)
@@ -670,8 +719,29 @@ func _fieldcraft(start: Vector3) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _frames(4)
 		game._nearest()
-		if game.primary_label=="Cast":
+		if game.hud.prompt.begins_with("Fishing pole"):
 			break
+	check(game.primary_label!="Cast" and not game.journey.has_pole(),"Free fishing pole")
+	game.fishing.action(game)
+	check(not game.fishing.active(),"Unlicensed cast")
+	const Jobs := World.Errands
+	check(not Jobs.option(loaded,site,"home0",1),"Pole before first boss")
+	loaded.story.tier = 2
+	check(not Jobs.option(loaded,site.trim_suffix("0,0")+"1,0","home0",1),"Wrong fishing village")
+	Jobs.advance(loaded,site,"home0",1)
+	check(Jobs.tracked(loaded).role=="runner" and Jobs.active(loaded).size()==1,"Hook not tracked")
+	Jobs.advance(loaded,site,"runner",1)
+	check(Jobs.tracked(loaded).role=="home0","Wrong fishing handoff")
+	Jobs.advance(loaded,site,"home0",1)
+	check(not loaded.has_pole(),"Free materials")
+	loaded.inventory.exchange({},{"Wood":2,"Flax":2})
+	Jobs.advance(loaded,site,"home0",1)
+	check(loaded.has_pole() and not Jobs.active(loaded) and not Jobs.option(loaded,site,"home0",1) and loaded.save(),"Fishing pole payout")
+	var original := game.journey
+	var angler := Journey.new()
+	check(angler.open(loaded.folder,1) and angler.has_pole(),"Pole not saved")
+	game.journey = angler
+	game._nearest()
 	if game.primary_label!="Cast":
 		push_error("No cast at river. Got "+game.hud.prompt)
 		return false
@@ -696,6 +766,9 @@ func _fieldcraft(start: Vector3) -> bool:
 	game.player.position += Vector3.LEFT
 	await _frames(2)
 	check(not game.fishing.active() and not game.player.fishing,"Movement should withdraw the line")
+	angler.restart_life()
+	check(not angler.has_pole(),"Kept fishing pole after death")
+	game.journey = original
 	_place(start)
 	game._save()
 	if not failed:

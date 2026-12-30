@@ -68,7 +68,10 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")
 	var tag := WorldLabel.new(person.first,3.0,Color("ffe49d"),0.56 if role.begins_with("home") else 0.67)
-	if role in ["Nell","Orrin","Vale"]:
+	if role=="home0" and site.ends_with(":0,0"):
+		npc.set_meta("angler",true)
+		npc.set_meta("nameplate",tag)
+	elif role in ["Nell","Orrin","Vale"]:
 		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
 		npc.set_meta("nameplate",tag)
 		npc.set_meta("first",person.first)
@@ -133,7 +136,7 @@ static func post(site: String, role: String) -> Vector2:
 static func introduction(data, site: String, role: String) -> String:
 	if role.begins_with("home"):
 		return [
-			"I fish before the guns start. Stand near the water, cast and wait. Reel when the float dips. A perch will put you back on your feet.",
+			"With a pole, cast from the bank and reel when the float dips. Robin in Lantern Vale can teach you once the Bell Hound falls.",
 			"I stitched my first hat out of wolf pelt and flax. Look under Armor in your bag. The new lining might save your life.",
 			"A mantis blade cuts through most gloves. Sew two into the backs of your own with flax and you'll turn the next one aside.",
 			"I found a hawk feather on the road. The outfitter pays good coin for hunting trophies. Put the ones you want to keep in the vault."

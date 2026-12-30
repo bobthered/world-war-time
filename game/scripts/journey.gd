@@ -423,6 +423,10 @@ func gear() -> String:
 	return (RANKS[item.rank] if item.rank else Inventory.rarity(item)) + " " + item.kind
 
 
+func has_pole() -> bool:
+	return story.tier >= 2 and changes.has("fishing/pole")
+
+
 func pay(cost: Dictionary) -> bool:
 	return inventory.exchange(cost)
 

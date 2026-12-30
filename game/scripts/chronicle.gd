@@ -197,7 +197,8 @@ func _journal() -> void:
 				var danger_level := int(data.changes[id])
 				var pay := Errands.Contracts.reward(entry.index,danger_level) if entry.has("index") else Errands.reward(entry.job,danger_level)
 				var stone: bool = "K" in Errands.Contracts.Catalog.LIST[entry.index][3] if entry.has("index") else entry.job==1
-				_line(280,"Reward    %d coins    •    %d XP" % [pay.Coins,pay.XP] + ("    •    Sunstone" if stone else ""),SOFT)
+				var prize := "Fishing pole" if entry.job==Errands.ANGLING else "%d coins" % pay.Coins
+				_line(280,"Reward    %s    •    %d XP" % [prize,pay.XP] + ("    •    Sunstone" if stone else ""),SOFT)
 			else:
 				var chapter: String = ["Three bells mean ceasefire. The Hound stole the third. At dawn the dead march back to the guns.",
 					"The bell rang. The white flags burned before either army saw them. Follow the ash to the Regent.",

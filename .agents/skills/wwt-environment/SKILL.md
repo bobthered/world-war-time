@@ -1,6 +1,6 @@
 ---
 name: wwt-environment
-description: Build and review World War Time isometric pixel-art environments in Godot, including water, ground, buildings, bank, props, interiors, vegetation, biome landmarks and arena entrances. Use for visual audits, asset replacements and scenery shader work. For the traveler, NPC meshes or wearable equipment, use wwt-characters.
+description: Build and review World War Time isometric pixel-art environments in Godot, including water, ground, buildings, bank, props, interiors, vegetation, sector hue shifts, biome variety, destructible terrain props, biome landmarks and arena entrances. Use for visual audits, asset replacements and scenery shader work. For the traveler, NPC meshes or wearable equipment, use wwt-characters.
 ---
 
 # World War Time environment
@@ -27,11 +27,21 @@ Use `game/assets/brush.gdshaderinc` for grouped 1×1, 2×1 and 2×2 strokes. In 
 
 Match physical water in `WorldChunk._wet`, `water` and `_path`. Keep foam and rock chips within the shore margin. Preserve the exact plank crossing, safe lava margin, fishing checks and ice behavior. Animate only grouped glints in whole time steps. Check both pond formulas, the river, crossings and negative coordinates. Style explored map cells in `world_map.gd` without revealing new cells.
 
+## Sector art and harvesting
+
+Compare the eight panels and paired meadow views in `game/docs/biomes.png`. On a fixed camera and light, each family should read from its ground marks and silhouette. Use raspberry crowns on teal meadow, stepped jade cedars on deep forest, dune ribbons with cacti, ice shelves with blue shards, reed beds with trailing yellow willows, dark lava crust with glowing vents, chipped masonry with marked pillars and slate faults with ore crags. Keep hot ground and attack warnings unmistakable.
+
+- Keep one float per Voronoi sector. An integer is pure, a fraction splits the cell into two contiguous areas by area share. The origin keeps the tutorial woods to the west. Keep each habitat's base color stable inside a sector. Use the owner's stored hueShift in whole degrees, zero if absent. Never draw fresh colors per chunk or frame.
+- Read `game/CONTENT.md` and `backend/docs/api.md` before editing generation. Preserve the signed variation around the neighbor mean, including diagonals, and old records. Only the surface fades at a boundary. Use the same site weights for terrain color and CUSTOM0. Check the map, vegetation, banks, rivers, ponds and ridges. Apply the shift just once per color. Keep downloaded palettes intact.
+- For resource sites, connect WorldChunk.HARVEST, the scatter rule, interaction label, reward, durability and collision. Preserve IDs and random draw order. Use /cuts for trees and /hits for formations. Check partial progress, bag space, depletion after reload and death. Keep pass barriers, town entrances and decorative ridge caps intact.
+- Compare two angles of the same scene with the same seed. Inspect the full gallery and an explored seam for hue jumps or changed reachability. Update the sheet, harvest tests, guide and skill together when expanding the catalog.
+
 ## Verify
 
 Run these from the repository root with the installed Godot executable and a graphical Compatibility renderer. The gallery rewrites its checked-in preview. Inspect the result before staging.
 
 ```powershell
+godot --path game --rendering-driver opengl3 --script res://tests/biome_gallery.gd
 godot --path game --rendering-driver opengl3 --script res://tests/scenery_gallery.gd
 godot --path game --rendering-driver opengl3 --script res://tests/shoreline.gd
 godot --path game --rendering-driver opengl3 --script res://tests/character_pixels.gd

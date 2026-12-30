@@ -8,6 +8,9 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Varied new sectors around the neighboring biome average and saved a hue shift per sector. Gave all eight habitats distinct scenery and harvesting rewards. Added a [Godot comparison sheet](game/docs/biomes.png) and expanded the environment skill.
+- Moved fishing behind Robin's quest after the Bell Hound. Documented the guaranteed weapon in each town chest.
+- Archived the former world identity, 33 sector recipes and 336 boundary sites in Atlas. Seeded a new level-one starting neighborhood with nine sectors and 144 sites. Kept all 17 published assets and local saves. Verified desktop and phone terrain, seeds and all 212 boundary samples.
 - Matched river and pond edges, reflections, crossings and explored map water to the irregular pixel art of the landscape.
 - Restyled the bank, settlement buildings, interiors, crates, gatherables, biome landmarks, boss entrances and arena. Added a shared environment art skill, a 36-family preview and graphical shoreline checks.
 - Added seven equipment slots. Worn gear frees bag space. Spare armor occupies multiple cells in the bag and vault, and replacing armor keeps the old piece. Older saves retain equipped gear and its upgrades.

@@ -361,7 +361,7 @@ func _draw() -> void:
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Strike, then tap on each NOW for thrust and spin.",
-					"Use Travel at shrines. Cast and reel by water.",
+					"Travel at shrines. Earn a pole from Robin.",
 					"Bag → Stats, Skills, Armor or Enhance.",
 					"Guard bites. Roll clear of red circles. Strike on mint.",
 					"Death resets you to level 1. Banked items survive.",

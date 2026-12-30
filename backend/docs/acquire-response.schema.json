@@ -173,7 +173,7 @@
           "assets": { "type": "array", "minItems": 7 },
           "enemies": { "type": "array", "minItems": 39 }
         } },
-        "else": { "properties": { "terrain": { "type": "object", "properties": { "biome": false } } } }
+        "else": { "properties": { "terrain": { "type": "object", "properties": { "biome": false, "hueShift": false } } } }
       }, {
         "if": { "properties": { "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v2" } } } } },
         "then": { "properties": {
@@ -321,6 +321,7 @@
               "const": 1000
             },
             "biome": { "type": "number", "minimum": 0, "maximum": 7 },
+            "hueShift": { "type": "integer", "minimum": -32, "maximum": 32 },
             "regions": {
               "type": "object", "additionalProperties": false,
               "required": ["meadow","forest","desert","ice","marsh","lava","ruins","rocky"],

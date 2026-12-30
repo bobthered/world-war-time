@@ -20,3 +20,14 @@ vec2 stroke_center(vec2 brush) {
 	vec2 span = 1.+step(vec2(.32,.6),vec2(split));
 	return (floor(brush/span)+.5)*span;
 }
+
+// Match Regions.shifted for display-space inks. Keep lightness and contrast.
+vec3 shift_ink(vec3 c, float degrees) {
+	float lo = min(min(c.r,c.g),c.b);
+	float hi = max(max(c.r,c.g),c.b);
+	float d = hi - lo;
+	if (abs(degrees)<.01 || d<.001) { return c; }
+	float h = c.r==hi ? (c.g-c.b)/d : (c.g==hi ? 2.+(c.b-c.r)/d : 4.+(c.r-c.g)/d);
+	vec3 rgb = clamp(abs(mod(h+degrees/60.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);
+	return vec3(lo) + rgb*d;
+}

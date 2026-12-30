@@ -13,6 +13,7 @@ const LAND := 10 # 10–73 encode the eight families and their eight palettes.
 const RIDGE := LAND + 64
 var tiles := {}
 var sectors := {}
+var hues := {}
 var last_cell: Vector2i
 var last_region: Vector2i
 var has_position := false
@@ -48,6 +49,7 @@ static func valid(data: Variant) -> bool:
 func restore(data: Dictionary) -> void:
 	tiles.clear()
 	sectors.clear()
+	hues.clear()
 	has_position = false
 	encoded = data.duplicate()
 	for name in data:
@@ -64,6 +66,20 @@ func restore(data: Dictionary) -> void:
 			if cells[i] != UNKNOWN:
 				var p := Vector2i(i % SIDE, i / SIDE) * STEP + Vector2i.ONE
 				sectors[Discovery.region(Vector3.ZERO,key*SIZE+p)] = true
+
+
+# Recover tints from the local immutable recipes, including distant regions.
+# No network calls or new chart samples are needed to reopen an old map.
+func load_hues(cache) -> void:
+	for owner in sectors:
+		if hues.has(owner): continue
+		var recipe: Variant = cache.recipes.get(owner)
+		if not recipe:
+			var path: String = cache.recipe_path(owner)
+			if not FileAccess.file_exists(path): continue
+			recipe = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if not cache._valid(recipe,owner): continue
+		hues[owner] = int(recipe.terrain.get("hueShift",0))
 
 
 # Repaint only explored land from older saves. Do not reveal cells, move

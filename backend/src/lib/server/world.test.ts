@@ -9,7 +9,7 @@ import { inspect } from './diagnostics.js';
 import { IntegrityError } from './integrity.js';
 import { checkRecipe } from './contract.js';
 import { assets, catalog, assetReference, markerAsset, markerBytes, frontierAssets } from './assets.js';
-import { closedSides, createSite, frontierFeatures, frontierLayout, hasTown, sectorBiome, sectorMix } from './generator.js';
+import { closedSides, createSite, frontierFeatures, frontierLayout, hasTown, sectorBiome, sectorHue, sectorMix } from './generator.js';
 
 export function memoryStore(): WorldStore & { recipes: Map<string, Recipe>; sites: Map<string, Site> } {
 	const recipes = new Map<string, Recipe>();
@@ -107,6 +107,7 @@ describe('missing-coordinate acquisition', () => {
 		old.features = frontierFeatures(0, true, false);
 		delete old.terrain.mix;
 		delete old.terrain.biome;
+		delete old.terrain.hueShift;
 		delete old.terrain.regions;
 		store.recipes.set('-1,-1', structuredClone(old));
 		expect(sectorMix([old], () => 0.5).meadow).toBeCloseTo(sampleTerrain(old, -400, -400).weights.meadow);
@@ -118,7 +119,7 @@ describe('missing-coordinate acquisition', () => {
 		far.terrain.biome = 7;
 		store.recipes.set('2,2', far);
 		const [adjacent] = await acquire(store, [{ x: 3, y: 3 }]);
-		expect(adjacent.terrain.biome).toBeGreaterThan(5.34);
+		expect(adjacent.terrain.biome).toBeGreaterThanOrEqual(2.75);
 	});
 	it('locks first discovery including neighbors and retains legacy recipes', async () => {
 		const store = memoryStore();
@@ -128,6 +129,7 @@ describe('missing-coordinate acquisition', () => {
 		delete legacy.features;
 		delete legacy.terrain.mix;
 		delete legacy.terrain.biome;
+		delete legacy.terrain.hueShift;
 		delete legacy.terrain.regions;
 		legacy.assets = [assetReference];
 		for (const site of legacy.terrain.sites) {
@@ -167,6 +169,19 @@ describe('missing-coordinate acquisition', () => {
 	it('averages scalar neighbors with signed variation, keeps origin pure and selects just their packs', async () => {
 		const [a,b] = await acquire(memoryStore(), [{x: 0,y: 0},{x: 1,y: 1}]);
 		expect(a.terrain.biome).toBe(0);
+		expect(a.terrain.hueShift).toBe(0);
+		expect(Number.isInteger(b.terrain.hueShift)).toBe(true);
+		const draws = [0, .51, .9];
+		expect(sectorBiome({ x: 1, y: 1 },[a],() => draws.shift()!)).toBe(3.4);
+		expect(sectorHue({ x: 1, y: 1 },[a],() => 0)).toBe(-32);
+		expect(sectorHue({ x: 1, y: 1 },[a],() => .999)).toBe(32);
+		const copy = structuredClone(b);
+		delete copy.terrain.hueShift;
+		checkRecipe(copy, copy.worldId, copy.coordinate);
+		for (const hue of [-33, 1.5, 33]) {
+			copy.terrain.hueShift = hue;
+			expect(() => checkRecipe(copy, copy.worldId, copy.coordinate)).toThrow(IntegrityError);
+		}
 		const p = {x: 3, y: 1};
 		b.terrain.biome = 5;
 		expect(sectorBiome(p,[a,b],() => .5)).toBe(2.5);
@@ -194,6 +209,7 @@ describe('missing-coordinate acquisition', () => {
 		a.difficulty.policy = 'discoverer-v1';
 		a.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		delete a.terrain.biome;
+		delete a.terrain.hueShift;
 		a.terrain.mix = {meadow:1, forest:0, heath:0, fen:0};
 		a.terrain.regions = {meadow:.1,forest:.2,marsh:0,lava:.7,ice:0,desert:0,rocky:0,ruins:0};
 		checkRecipe(a,a.worldId,a.coordinate);
@@ -211,6 +227,7 @@ describe('missing-coordinate acquisition', () => {
 		old.difficulty.policy = 'discoverer-v1';
 		old.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		delete old.terrain.biome;
+		delete old.terrain.hueShift;
 		delete old.terrain.regions;
 		old.enemies = old.enemies.slice(0,7);
 		old.terrain.mix = {meadow:1,forest:0,heath:0,fen:0};

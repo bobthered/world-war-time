@@ -67,9 +67,40 @@ export function sectorBiome(point: Coordinate, known: Recipe[], rng = random): n
 	if (!point.x && !point.y) return 0;
 	const mean = known.length ? known.reduce((total, recipe) => total + sectorValue(recipe), 0) / known.length
 		: Math.max(Math.abs(point.x), Math.abs(point.y)) === 1 ? 0 : rng() * 7;
-	const value = Math.max(0, Math.min(7, mean + (rng() * 2 - 1) * 1.65));
-	// Avoid narrow slivers of secondary habitat. Keep four decimal places for stable readers.
-	return Math.abs(Math.round(value) - value) < 0.20 ? Math.round(value) : Math.round(value * 10000) / 10000;
+	// Near zero, half the original rolls clamped straight back to meadow.
+	// Prefer a new dominant family, but allow repeats if all six draws overlap.
+	const neighbors = known.map(sectorValue);
+	let best = 0;
+	let score = -1;
+	for (let attempt = 0; attempt < 6; attempt++) {
+		const value = Math.max(0, Math.min(7, mean + (rng() * 2 - 1) * 4.25));
+		const candidate = Math.abs(Math.round(value) - value) < 0.20 ? Math.round(value) : Math.round(value * 10000) / 10000;
+		const distance = Math.min(...neighbors.map(n => Math.abs(candidate - n)));
+		if (distance >= 0.85 && neighbors.every(n => Math.round(n) !== Math.round(candidate))) return candidate;
+		if (distance > score) {
+			best = candidate;
+			score = distance;
+		}
+	}
+	return best;
+}
+
+export function sectorHue(point: Coordinate, known: Recipe[], rng = random): number {
+	if (!point.x && !point.y) return 0;
+	// Give adjacent cells visibly different casts even when both have the same palette.
+	const shifts = known.map(r => r.terrain.hueShift ?? 0);
+	let best = 0;
+	let score = -1;
+	for (let i = 0; i < 6; i++) {
+		const degrees = Math.floor(rng() * 65) - 32;
+		const gap = Math.min(...shifts.map(n => Math.abs(degrees - n)));
+		if (gap >= 15) return degrees;
+		if (gap > score) {
+			best = degrees;
+			score = gap;
+		}
+	}
+	return best;
 }
 
 export function hasTown(point: Coordinate, rng = random) {
@@ -146,7 +177,7 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 		createdAt: new Date().toISOString(), difficulty: {
 			level: point.x || point.y ? Math.ceil(Math.max(1, level) * 1.5) : 1, policy: 'discoverer-v2'
 		},
-		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome,
+		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome, hueShift: sectorHue(point, known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
 		traversal: { policy: 'mountain-passes-v1', obstacles: closedSides(worldId, point) },

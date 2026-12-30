@@ -35,6 +35,7 @@ const BORDER := 16.0
 const WOODS_EDGE := 310.0
 var sites: Array[Vector2i] = []
 var effects := PackedVector2Array()
+var climate := PackedFloat32Array()
 var colors := PackedColorArray()
 
 
@@ -42,8 +43,13 @@ var colors := PackedColorArray()
 # intact. The map and terrain both read this projection, never edit a recipe.
 const GLADE := {
 	"meadow": ["1ca798","258898","54be9e","3aaf89","22b6aa","4baa79","609bb0","258d7b"],
-	"forest": ["137574","245978","328474","25666e","118489","27735b","4a6384","195463"],
-	"marsh": ["378f88","577963","5d9587","627787","30859a","757b63","5e648a","304e69"]
+	"forest": ["135655","214563","315a41","293e58","0c535e","1d5d41","374463","183e43"],
+	"desert": ["f5b45c","df7447","fcd589","ed9967","dfb469","ed8738","ea996f","e4ab77"],
+	"ice": ["94dcfb","86b9ff","b3eeff","c1c9ff","6ed8ed","acd9ff","a5b2f3","99d7e6"],
+	"marsh": ["709150","828b38","889944","5b804b","45905e","959747","567440","49683c"],
+	"lava": ["632643","782448","721f3b","882b40","592348","822333","592055","502037"],
+	"ruins": ["9986bb","796bb2","a290c7","a47199","767dbf","9469a1","936bb7","755685"],
+	"rocky": ["52637d","565476","647585","715877","426279","836064","66577f","423f63"]
 }
 
 
@@ -170,17 +176,37 @@ static func _nearby_sites(middle: Vector2i, margin: float) -> Array[Vector2i]:
 	return found
 
 
+static func shifted(tone: Color, degrees: float) -> Color:
+	if degrees==0: return tone
+	return Color.from_hsv(fposmod(tone.h+degrees/360.,1.),tone.s,tone.v,tone.a)
+
+
+func owner_at(p: Vector2) -> Vector2i:
+	if interior and p.x>=0 and p.y>=0 and p.x<=32 and p.y<=32:
+		return cell_owner
+	return Discovery.region(Vector3(p.x,0,-p.y),start)
+
+
+func hue_at(p: Vector2) -> int:
+	return _at(owner_at(p)).hue
+
+
 func _at(owner: Vector2i) -> Dictionary:
 	if not layouts.has(owner):
-		if neighbors.has(owner):
-			layouts[owner] = layout(owner,value(neighbors[owner]))
-		elif source.coordinate.x == owner.x and source.coordinate.y == owner.y:
-			layouts[owner] = layout(owner,value(source))
+		var recipe: Dictionary = neighbors.get(owner,{})
+		if source.coordinate.x == owner.x and source.coordinate.y == owner.y:
+			recipe = source
+		if recipe:
+			layouts[owner] = layout(owner,value(recipe))
 		else:
 			# Unavailable land at the outer rim may appear in the mist. Never
 			# borrow different habitats from the two adjoining storage tiles.
 			missing[owner] = true
 			layouts[owner] = layout(owner,0.0)
+		var cell: Dictionary = layouts[owner]
+		cell.hue = int(recipe.get("terrain",{}).get("hueShift",0))
+		cell.first = shifted(colors[cell.low],cell.hue)
+		cell.second = shifted(colors[cell.high],cell.hue)
 	return layouts[owner]
 
 
@@ -196,6 +222,7 @@ func append(x: int, y: int) -> void:
 	var tint := Color(0,0,0,0)
 	var total := 0.0
 	var flags := Vector3.ZERO
+	var style := Vector4.ZERO
 	var local := point-start
 	var candidates := sites if local.x>=0 and local.y>=0 and local.x<=32 and local.y<=32 else _nearby_sites(point,0)
 	for site in candidates:
@@ -208,14 +235,22 @@ func append(x: int, y: int) -> void:
 		var mix := 0.0
 		if patch.low!=patch.high:
 			mix = smoothstep(-BORDER,BORDER,Vector2(offset).dot(patch.normal)-patch.cut)
-		tint += colors[patch.low].lerp(colors[patch.high],mix)*weight
+		var first: Color = patch.first
+		tint += first.lerp(patch.second,mix)*weight
+		style += _style(patch.low/8,patch.hue).lerp(_style(patch.high/8,patch.hue),mix)*weight
 		flags += _materials(patch.low/8).lerp(_materials(patch.high/8),mix)*weight
 		total += weight
 	tint /= total
 	flags /= total
+	style /= total
+	climate.append_array([style.x,style.y,style.z,style.w])
 	tint.a = flags.z
 	tones.append(tint)
 	effects.append(Vector2(flags.x,flags.y))
+
+
+static func _style(family: int,hue: int) -> Vector4:
+	return Vector4(hue,float(family==2),float(family==4),float(family==7))
 
 
 static func _materials(family: int) -> Vector3:
@@ -232,7 +267,7 @@ static func canopy(ground: Color, variant: int) -> Color:
 
 
 func code_at(p: Vector2) -> int:
-	var owner := cell_owner if interior and p.x>=0 and p.y>=0 and p.x<=32 and p.y<=32 else Discovery.region(Vector3(p.x,0,-p.y),start)
+	var owner := owner_at(p)
 	return classify(_at(owner),Vector2(start-owner*800)+p)
 
 

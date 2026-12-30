@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Applied stored sector hues to blended terrain, water, paths, natural props and the explored map. Added cedar and willow silhouettes, habitat-specific surface patterns and a [comparison sheet](docs/biomes.png). Updated the scenery gallery and the environment skill.
+- Made cacti, ice formations, vents, pillars and ore crags harvestable. Added distinct wood, resin and fiber yields for trees. Preserved tool wear, partial hits, depleted sites and per-life saves. Documented where to get weapons.
+- Added A line for tomorrow after the first boss. Robin sends the player to Jory for a hook and accepts wood and flax in exchange for a fishing pole and XP. The journal tracks each step. Death removes the pole. Added gameplay, reload and map color checks.
 - Grouped river and pond strokes with the grass and paths. Added stepped water colors, animated glints, broken stone banks, plank crossings and matching explored map colors. Kept existing water, fishing and crossing rules.
 - Rebuilt settlement and wilderness props with cached meshes, including the vault surround, cottages, stall, chests, supplies, pickups and biome formations. Added interior details and solid stacked crates. Kept verified bank and sun dais assets and existing placement identities.
 - Updated six boss entrances, the arena and courtyard. Aligned scenery, creatures and effects to the world pixel grid, matched interaction outlines to cutaways and refreshed shadows when gates, trial items and loot appear.

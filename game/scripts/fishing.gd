@@ -45,6 +45,9 @@ func find_water(world) -> bool:
 
 
 func action(world) -> void:
+	if not world.journey.has_pole():
+		cancel()
+		return
 	if not active():
 		if spot == Vector3.INF:
 			return

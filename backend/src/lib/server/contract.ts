@@ -32,6 +32,10 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
 	const biome = recipe.terrain.biome;
 	const scalar = recipe.contentVersion === 'frontier-v6';
+	const hue = recipe.terrain.hueShift;
+	if (hue !== undefined) {
+		ensure(scalar && (!!point.x || !!point.y || hue === 0), 'Unexpected sector hue.');
+	}
 	if (recipe.difficulty.policy === 'discoverer-v2') {
 		const level = recipe.difficulty.level;
 		ensure(point.x || point.y ? level >= 2 && level % 3 !== 1 : level === 1, 'Invalid discovery danger.');
