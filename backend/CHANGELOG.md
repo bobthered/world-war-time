@@ -4,6 +4,12 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Changed
+
+- Archived the previous world identity, 53 sector recipes and 464 boundary sites together in Atlas for the XP rebalance. Activated a new world identity and verified zero active recipes and sites through the read-only API. No content collections or client saves were cleared.
+
 ### 2026-12-29
 
 #### Removed

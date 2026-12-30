@@ -110,8 +110,8 @@ static func travel(world, area: Vector2i) -> String:
 	# Stage the destination without evicting the current sector on failure.
 	var cache = world.cache
 	var preview := preload("res://scripts/world_cache.gd").new(cache.api,cache.root.get_base_dir())
-	if preview.world_id!=cache.world_id:
-		return "The local world is unavailable."
+	# An archived save may still travel between its own cached shrines.
+	preview.world_id = cache.world_id
 	preview.content = cache.content.duplicate()
 	preview.load_local(area)
 	for point in Discovery.missing(area,{}):

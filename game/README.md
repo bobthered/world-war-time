@@ -207,7 +207,7 @@ Each window lasts 0.20 seconds. With a 360 ms sword, aim for about 0.37 seconds 
 
 Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from enemies and errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
-Return to Mira for 20 coins, a sunstone and 30 XP. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Forest wolves and meadow rams provide additional fangs.
+Return to Mira for 20 coins, a sunstone and 250 XP at Danger 1. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Forest wolves and meadow rams provide additional fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 
@@ -224,6 +224,23 @@ Open **Bag → Armor** (**I**, then **G**) and choose **Craft & equip**. One fit
 | Hands | Claw gloves | 2 mantis blades, 2 flax | 2 |
 | Legs | Horn leggings | 2 beetle horns, 1 resin | 4 |
 | Feet | Trail shoes | 1 wolf pelt, 1 iron | 2 |
+
+### Earning XP
+
+Only kills and completed quests earn XP. Gathering materials, cutting trees, fishing, opening chests, taking sunstones, crafting and claiming stored loot give zero XP. Gathering can still advance an objective. The quest pays on completion.
+
+| Danger 1 activity | XP |
+| --- | ---: |
+| Basic enemy | 5 |
+| Fanged enemy, including the road wolf | 8 |
+| Ashwing or trial guard | 15 |
+| Mira's bounty or Keep the lamps lit | 250 |
+| The torn satchel | 350 |
+| The missing patrol | 550 |
+
+A basic kill earns 5 XP plus 1 per danger level above 1. Fanged kills start at 8. Elite kills start at 15 and add 2 per danger level. A simple quest pays 50 basic kills at the issuing sector's danger. Each additional step adds 10 kills. A miniboss objective adds another 30 and a timed vigil adds 10. A warden victory pays once for the whole chapter, starting at 80 basic kills at the boss tier and adding 10 per trial.
+
+The first level takes 250 XP. Each following level costs 150 more than the previous one. Surplus XP carries forward. Existing characters keep their level, XP and points. See [the progression rules](scripts/progression.gd) for the formulas.
 
 ### Stats, skills and recipes
 
@@ -347,9 +364,9 @@ Wardens stay engaged across the arena. Their guard breaks after a sequence or a 
 
 Look for **!** above the nurse, veteran and lamplighter. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
 
-- **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 45 XP.
-- **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 100 XP and a sunstone in addition to the kill XP.
-- **Keep the lamps lit** starts with Vale. Gather two flax and one resin, make a lamp wick in Recipes and deliver it for coins and XP.
+- **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 350 XP.
+- **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 550 XP and a sunstone in addition to the kill XP.
+- **Keep the lamps lit** starts with Vale. Gather two flax and one resin, make a lamp wick in Recipes and deliver it for 31 coins and 250 XP at Danger 1.
 
 Other towns draw up to three jobs from a book of **248 commissions**. Meeting a client reserves that job for the rest of the life, even if you defer it. When all 248 have been offered, new clients have no further orders until the next life. Accepted jobs from older saves retain their original tasks.
 
@@ -362,6 +379,8 @@ Rewards increase with sector danger. A full bag leaves the payment available. Qu
 ### Local saves
 
 From the bag, use **Title** or **T** to save and return to the title screen.
+
+After a server reset, select **New game** while connected. The three slots belong to the new world. **Continue** and **Delete save** can switch between current and previous worlds when you have older saves. Previous adventures retain their local gear, vaults, maps and downloaded sectors. They cannot discover new sectors in the replacement world. Starting offline uses the last known world.
 
 - **Delete save** lets you choose a slot, check its details and confirm deletion. Continue highlights a remaining readable slot.
 - **New game** highlights an empty slot when one is available. Select an occupied slot and [confirm Overwrite](docs/overwrite.png) to start fresh. The old save stays on disk through the prologue and initial loading. The first successful save writes the new adventure to both recovery copies.

@@ -14,6 +14,9 @@ var selected_slot := 0
 var screen := "splash"
 var cursor := 0
 var cache: Cache
+var saved_worlds: Array[String] = []
+var world_index := 0
+var checking_world := false
 var slots := []
 var last_slot := 0
 var folder := ""
@@ -46,16 +49,33 @@ func _ready() -> void:
 		_display(config.get_value("display","fullscreen",false))
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
-	_scan_slots()
+	_find_worlds()
 	cursor = 1 if last_slot else 0
+
+
+func _find_worlds() -> void:
+	saved_worlds.assign([cache.world_id])
+	if DirAccess.dir_exists_absolute(cache.root):
+		for id in DirAccess.get_directories_at(cache.root):
+			if id == cache.world_id or not Cache._valid_id(id):
+				continue
+			var reader := Journey.new()
+			reader.folder = cache.root.path_join(id).path_join("journeys")
+			for slot in range(1,Journey.SLOTS+1):
+				if reader.summary(slot) != "New adventure":
+					saved_worlds.append(id)
+					break
+	world_index = 0
+	_scan_slots()
 
 
 func _scan_slots() -> void:
 	slots.clear()
 	last_slot = 0
 	var reader := Journey.new()
-	if Cache._valid_id(cache.world_id):
-		folder = cache.root.path_join(cache.world_id).path_join("journeys")
+	folder = ""
+	if Cache._valid_id(saved_worlds[world_index]):
+		folder = cache.root.path_join(saved_worlds[world_index]).path_join("journeys")
 		reader.folder = folder
 	var active := 1
 	if folder and FileAccess.file_exists(folder + "/active"):
@@ -94,6 +114,9 @@ func _rows() -> Array:
 				if screen == "new" and detail != "New adventure":
 					detail = "Overwrite     •     " + detail.get_slice("    •",0)
 				rows.append("Slot %d     %s" % [i+1,detail])
+			if screen != "new" and saved_worlds.size() > 1:
+				var target := (world_index + 1) % saved_worlds.size()
+				rows.append("Current world" if target == 0 else "Previous world   %s   (cached)" % saved_worlds[target].left(8))
 			return rows + ["Back"]
 		"overwrite","erase":
 			return ["Cancel",("Overwrite" if screen == "overwrite" else "Delete") + " slot %d" % selected_slot]
@@ -122,6 +145,8 @@ func _back() -> void:
 		message = ""
 		queue_redraw()
 		return
+	if world_index != 0:
+		_find_worlds()
 	screen = "title"
 	cursor = 1 if last_slot else 0
 	message = ""
@@ -132,7 +157,7 @@ func tap(point: Vector2) -> void:
 	if prologue:
 		prologue.tap(point)
 		return
-	if screen == "starting":
+	if checking_world or screen == "starting":
 		return
 	if screen == "splash":
 		_back()
@@ -148,7 +173,7 @@ func tap(point: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if PlaytestControls.display_shortcut(event):
 		return
-	if prologue or screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
+	if checking_world or prologue or screen == "starting" or (PlaytestControls.touch and event is InputEventMouse):
 		return
 	var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 	var press: bool = event is InputEventKey and event.pressed and not event.echo
@@ -175,12 +200,31 @@ func _input(event: InputEvent) -> void:
 
 
 func _choose() -> void:
+	if checking_world:
+		return
 	message = ""
 	if screen == "title":
 		match cursor:
-			0: screen = "new"
+			0:
+				checking_world = true
+				message = "Checking the server world..."
+				queue_redraw()
+				var selected := await cache.select_server_world()
+				checking_world = false
+				if not is_inside_tree():
+					return
+				queue_redraw()
+				if not selected:
+					message = "Cannot open the server world. Check your connection and storage."
+					return
+				_find_worlds()
+				message = ""
+				screen = "new"
 			1:
-				if not last_slot:
+				if not last_slot and saved_worlds.size() > 1:
+					world_index = 1
+					_scan_slots()
+				if not last_slot and saved_worlds.size() == 1:
 					message = "No saved adventures yet."
 					return
 				screen = "load"
@@ -190,7 +234,7 @@ func _choose() -> void:
 			5:
 				get_tree().quit()
 				return
-		cursor = last_slot - 1 if screen == "load" else 0
+		cursor = maxi(0,last_slot - 1) if screen == "load" else 0
 		if screen == "new":
 			cursor = maxi(0,slots.find("New adventure"))
 	elif screen in CONFIRM:
@@ -210,6 +254,10 @@ func _choose() -> void:
 			message = ("Slot %d deleted." if deleted else "Could not delete slot %d. Check local storage.") % selected_slot
 	elif cursor == _rows().size()-1:
 		_back()
+	elif screen in ["load","delete"] and cursor == Journey.SLOTS:
+		world_index = (world_index+1) % saved_worlds.size()
+		_scan_slots()
+		cursor = maxi(0,last_slot-1)
 	elif screen == "guide":
 		prologue = Prologue.new()
 		prologue.replay = true
@@ -253,6 +301,11 @@ func _launch(number: int, overwrite := false) -> void:
 	world.requested_slot = number
 	world.overwrite_slot = overwrite
 	world.cache = cache
+	if world_index != 0:
+		world.cache = Cache.new(cache.api,cache.root.get_base_dir())
+		world.cache.world_id = saved_worlds[world_index]
+		world.cache.error = ""
+		world.cache.archived = true
 	world.menu_motion = motion
 	screen = "starting"
 	get_tree().change_scene_to_node(world)
@@ -292,9 +345,11 @@ func _draw() -> void:
 		if screen in SLOT_MENUS:
 			var info := {"new":"Choose a slot to begin or replace an adventure.",
 				"load":"Choose an adventure to resume.","delete":"Choose a slot to review before deleting it."}
+			if world_index != 0:
+				info[screen] = "Previous world %s. Only cached sectors are available." % saved_worlds[world_index].left(8)
 			label(88,136,info[screen],MUTED,14)
 		if message:
-			label(88,385,message,GOLD,13)
+			label(88,413 if _rows().size() > 4 else 385,message,GOLD,13)
 		if screen == "guide":
 			var lines := ["WASD    Move    Shift    Toggle run    Space    Roll    F11    Fullscreen",
 				"J / click    Attack or interact    K / right click    Guard",
@@ -317,7 +372,7 @@ func _draw() -> void:
 	for i in rows.size():
 		var box := _rect(i)
 		var selected := cursor == i
-		var enabled := not (screen == "title" and i == 1 and last_slot == 0)
+		var enabled := not (screen == "title" and i == 1 and last_slot == 0 and saved_worlds.size() == 1)
 		if screen in ["delete","load"] and i < slots.size():
 			enabled = slots[i] != "New adventure" if screen == "delete" else slots[i].begins_with("Lv ")
 		var danger := (screen in CONFIRM and i == 1) or (screen == "title" and i == 4)

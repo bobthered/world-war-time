@@ -734,7 +734,7 @@ func _command(key: Key) -> void:
 			player.wait_for_release = key == KEY_E
 			_status()
 		elif key in [KEY_1, KEY_2, KEY_3, KEY_4]:
-			hud.info = journey.trade(hud.shop, key - KEY_1 + 1)
+			hud.info = journey.trade(hud.shop, key - KEY_1 + 1, shop_danger(hud.shop))
 			if not _save():
 				hud.info = journey.fault
 		return
@@ -808,6 +808,8 @@ func _command(key: Key) -> void:
 		var number: int = key - KEY_1 + 1
 		if busy:
 			hud.info = "Finish discovery before switching."
+		elif cache.archived and journey.summary(number) == "New adventure":
+			hud.info = "Choose New game at the title to start in the current world."
 		elif not started or _save():
 			_start(number,true)
 		return
@@ -834,6 +836,11 @@ func _command(key: Key) -> void:
 				hud.notify("Test active   •   Saving is paused")
 			else:
 				_feedback("Saved to slot %d" % journey.slot)
+
+
+func shop_danger(site: String) -> int:
+	var recipe: Dictionary = cache.recipes.get(People.area(site),{})
+	return int(recipe.get("difficulty",{}).get("level",1))
 
 
 func _use_cell() -> void:
@@ -1177,15 +1184,15 @@ func _use_target() -> void:
 			return
 		"Gather herb":
 			var resource: String = interaction.get_meta("resource","Herbs")
-			text = journey.reward(id, {resource:1}, 3+Journey.Inventory.FORAGE.find(resource))
+			text = journey.collect(id, {resource:1})
 		"Open chest":
 			var drop := Journey.Inventory.roll(chunk.sector_seed + id, chunk.danger, true)
-			text = journey.reward(id, {"Coins":Journey.Inventory.Market.chest_coins(chunk.sector_seed+id), "Herbs": 2, "Berries":2}, 10, drop)
+			text = journey.collect(id, {"Coins":Journey.Inventory.Market.chest_coins(chunk.sector_seed+id), "Herbs": 2, "Berries":2}, drop)
 		"Collect loot":
 			var source := id.trim_suffix("/loot")
 			text = _claim(chunk, source, interaction.get_meta("wolf"))
 		"Take sunstone":
-			text = journey.reward(id, {"Sunstones": 1}, 40)
+			text = journey.collect(id, {"Sunstones": 1})
 		_:
 			return
 	if not journey.changes.has(id):
@@ -1211,7 +1218,7 @@ func _claim(chunk: Chunk, id: String, wolf: bool, level := -1, trophy := "") -> 
 		loot.Sunstones = 1
 	var drop := Journey.Inventory.roll(chunk.sector_seed + id,level)
 	var key := id + "/loot"
-	var text := journey.reward(key, loot, 0, drop)
+	var text := journey.collect(key, loot, drop)
 	if journey.changes.has(key):
 		journey.changes.erase(id + "/unclaimed")
 		journey.changes.erase(id + "/fangs")
@@ -1235,7 +1242,7 @@ func _cut(tree: Node3D) -> void:
 	var cuts := int(journey.changes.get(key, 0)) + (3 if axe else 1)
 	var text := ""
 	if cuts >= TREE_STRENGTH:
-		text = journey.reward(id, {"Wood": 3}, 5)
+		text = journey.collect(id, {"Wood": 3})
 		if not journey.changes.has(id):
 			hud.notify(text)
 			return
@@ -1337,8 +1344,9 @@ func _defeat(enemy: Beetle, events := []) -> void:
 		journey.story.prize = rank
 		journey.story.tier += 1
 		journey.changes.erase(Errands.TRACK)
-		journey.reward(enemy.id, {}, 60 + 20 * rank)
-		_feedback("Warden slain    •    " + _shield())
+		var trials: Array = arena.definition.get("trials",[])
+		var chapter := journey.reward(enemy.id, {}, Journey.Progression.warden(rank,trials.size()))
+		_feedback("Warden slain    •    " + chapter + "   " + _shield())
 		cache.fetch_boss(journey.story.tier)
 		return
 	var chunk := enemy.get_parent() as Chunk
@@ -1349,7 +1357,7 @@ func _defeat(enemy: Beetle, events := []) -> void:
 		var report := _elite_reward(enemy,"Ashwing")
 		_feedback("Ashwing defeated    " + report)
 		return
-	var xp := (38 if enemy.fanged else 25) + (enemy.level - 1) * 6
+	var xp := Journey.Progression.kill(enemy.level,enemy.fanged)
 	var earned := journey.reward(enemy.id, {}, xp)
 	var loot := _claim(chunk,enemy.id,enemy.fanged,enemy.level,Journey.Inventory.Goods.trophy(enemy.species))
 	if journey.changes.has(enemy.id + "/unclaimed"):
@@ -1404,7 +1412,7 @@ func _bolt(source: Beetle, target: Beetle) -> void:
 
 func _elite_reward(enemy: Beetle, kind: String) -> String:
 	# Kill credit is independent of bag space. Keep overflow at the shrine.
-	var result := journey.reward(enemy.id,{},45 + 8*enemy.level)
+	var result := journey.reward(enemy.id,{},Journey.Progression.elite(enemy.level))
 	var trophy := Journey.Inventory.Goods.trophy(kind)
 	if journey.inventory.exchange({},{trophy:1}):
 		return result+"  +"+trophy

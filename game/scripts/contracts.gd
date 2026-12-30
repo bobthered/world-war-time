@@ -1,6 +1,7 @@
 extends RefCounted
 ## Each commission is reserved once per life, on meeting the client. Save the
 ## chosen record, so returning to town never rerolls the job or its progress.
+const Progression := preload("res://scripts/progression.gd")
 const Catalog := preload("res://scripts/commissions.gd")
 const People := preload("res://scripts/people.gd")
 const POSTS := {"R":"runner","S":"scout","W":"miner","M":"medic","K":"nest","D":"day","N":"night"}
@@ -50,7 +51,7 @@ static func reward(index: int, danger: int) -> Dictionary:
 	var route: String = Catalog.LIST[index][Catalog.ROUTE]
 	var difficulty := route.length()+int("K" in route)*3+int("N" in route or "D" in route)
 	return {"Coins":Catalog.cost(index)+18+6*difficulty+clampi(danger,1,100)*4,
-		"XP":25+difficulty*(12+maxi(1,danger)*3)}
+		"XP":Progression.quest(danger,difficulty)}
 
 
 static func next(data, site: String, id: String, job: int, index: int) -> Dictionary:

@@ -8,6 +8,7 @@ const SOFT := Color("bbc3d9")
 const BACK := Rect2(80,382,108,36)
 const Names := preload("res://scripts/sector_names.gd")
 const People := preload("res://scripts/people.gd")
+const Progression := preload("res://scripts/progression.gd")
 const Errands := preload("res://scripts/errands.gd")
 var role := ""
 var person := {}
@@ -280,8 +281,9 @@ func _conversation() -> void:
 		var y := 252+i*46
 		draw_rect(Rect2(62,y,516,41),Color("443452") if selected == i else INK)
 		draw_rect(Rect2(62,y,4,41),GOLD if selected == i else Color("544866"))
-		draw_string(ThemeDB.fallback_font,Vector2(78,y+26),"%d    %s" % [i+1,choices[i]],
-			HORIZONTAL_ALIGNMENT_LEFT,-1,16,GOLD if selected == i else PAPER)
+		var text := "%d    %s" % [i+1,choices[i]]
+		draw_string(ThemeDB.fallback_font,Vector2(78,y+26),text,
+			HORIZONTAL_ALIGNMENT_LEFT,-1,world.hud.fitted_size(text,490,16),GOLD if selected == i else PAPER)
 
 
 func _line(y: int, text: String, color := PAPER, size := 15) -> void:
@@ -311,7 +313,8 @@ func _draw() -> void:
 		_line(260,requirement(boss),PAPER)
 		_line(325,"Open the journal and select The stolen hours to track it.",SOFT,14)
 	else:
-		_line(156,"Tier %d    /    %s" % [tier,boss.name],PAPER,19)
+		var trials: Array = boss.get("trials",[])
+		_line(156,"Tier %d    /    %s    +%d XP" % [tier,boss.name,Progression.warden(tier,trials.size())],PAPER,18)
 		_line(188,"%s    •    %s    •    Lv %d" % [boss.gate.capitalize(),boss.arena,boss.level],MINT)
 		var locked: bool = story.blocked(boss,world.journey,site)
 		var stop: Dictionary = story.objective(boss,world.journey)

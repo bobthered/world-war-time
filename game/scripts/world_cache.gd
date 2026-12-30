@@ -8,6 +8,7 @@ signal downloading(id: String)
 
 var root: String
 var world_id := ""
+var archived := false
 var recipes := {}
 var content := {}
 var required := {}
@@ -27,8 +28,36 @@ func _init(transport: Node, directory := "user://worlds") -> void:
 
 
 static func _valid_id(value: String) -> bool:
-	return value.length() == 36 and value.replace("-", "").length() == 32 \
+	return value.length() == 36 and value[8] == "-" and value[13] == "-" and value[18] == "-" \
+		and value[23] == "-" and value.replace("-", "").length() == 32 \
 		and value.replace("-", "").is_valid_hex_number(false)
+
+
+# Only an explicit New game may select a replacement server world. Existing
+# slots keep their original world ID and can still load cached terrain offline.
+func select_server_world() -> bool:
+	if world_id.is_empty() or not api.has_method("get_world"):
+		return true
+	var response: Dictionary = await api.get_world()
+	if not response.ok:
+		return true # Offline play uses the last known world.
+	var data: Dictionary = response.data
+	var id: Variant = data.get("worldId")
+	if data.get("schemaVersion") != 1 or data.get("boundaryVersion") != "discovery-sites-v1" \
+			or not id is String or not _valid_id(id):
+		return false
+	if id == world_id:
+		return true
+	if not _write(root + "/identity",id.to_utf8_buffer()):
+		return false
+	world_id = id
+	error = ""
+	recipes.clear()
+	content.clear()
+	required.clear()
+	bosses.clear()
+	fetching.clear()
+	return true
 
 
 func _folder() -> String:
@@ -57,7 +86,7 @@ func boss(rank: int) -> Dictionary:
 
 func fetch_boss(rank: int) -> void:
 	var previous := boss(rank)
-	if previous.get("version",0)>=3 or fetching.has(rank) or not api.has_method("get_boss"):
+	if archived or previous.get("version",0)>=3 or fetching.has(rank) or not api.has_method("get_boss"):
 		return
 	fetching[rank] = true
 	var result: Dictionary = await api.get_boss(rank)
@@ -287,12 +316,14 @@ func acquire(center: Vector2i, level := 1) -> String:
 		return error
 	var points := Discovery.missing(center, recipes)
 	if not points.is_empty():
+		if archived:
+			return "Previous world. Only cached sectors are available."
 		if not world_id.is_empty():
 			var identity: Dictionary = await api.get_world()
 			if not identity.ok:
 				return identity.error.message
 			if identity.data.get("worldId") != world_id:
-				return "Server world changed. Keeping cached sectors."
+				return "Server world changed. Choose New game at the title for new sectors."
 		requesting.emit(points)
 		var result: Dictionary = await api.acquire_quadrants(points, level)
 		if not result.ok:
@@ -307,7 +338,7 @@ func acquire(center: Vector2i, level := 1) -> String:
 				return "Cannot save world identity."
 			world_id = data.worldId
 		if data.worldId != world_id:
-			return "Server world changed. Keeping cached sectors."
+			return "Server world changed. Choose New game at the title for new sectors."
 		for i in points.size():
 			var point := points[i]
 			var recipe: Variant = data.recipes[i]

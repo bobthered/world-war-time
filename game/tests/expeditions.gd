@@ -24,6 +24,7 @@ func _run() -> void:
 	_sector_names()
 	_market()
 	_rolls()
+	_progression()
 	_return_visit()
 	_contracts()
 	_paths()
@@ -121,6 +122,53 @@ func _rolls() -> void:
 	check(not old.barters("old:2,3"),"Removed an accepted bounty")
 
 
+func _progression() -> void:
+	var xp := Journey.Progression
+	var data := Journey.new()
+	check(xp.kill(1)==5 and xp.kill(1,true)==8 and xp.elite(1)==15,"Base encounter XP")
+	check(xp.kill(0)==5 and xp.kill(10)>xp.kill(1),"Danger scaling")
+	for i in 49:
+		data.reward("foe"+str(i),{},xp.kill(1))
+	check(data.level==1 and data.xp==245 and data.target_xp()==250,"Leveled too early")
+	for item in Inventory.FORAGE + ["Sunstones","Wood"]:
+		var pickup := Journey.new()
+		pickup.xp = 249
+		var text := pickup.collect("pickup",{item:1})
+		check(pickup.changes.has("pickup") and pickup.level==1 and pickup.xp==249 and not text.contains("XP"),"Resource XP "+item)
+	data.reward("last",{},xp.kill(1))
+	check(data.level==2 and data.xp==0 and data.target_xp()==400,"50 kills must reach level 2")
+	var site := "test:0,0"
+	data = Journey.new()
+	data.trade(site,1)
+	data.changes[site+"/fang"] = true
+	check(data.inventory.exchange({},{"Wood":1280}),"Full bag fixture")
+	data.trade(site,1)
+	check(data.xp==0 and data.bounty(site)==2,"Premature bounty XP")
+	data.pay({"Wood":40})
+	var receipt := data.trade(site,1)
+	data.trade(site,1)
+	check(data.level==2 and data.xp==0 and receipt.contains("+250 XP"),"Bounty should pay once")
+	data = Journey.new()
+	Errands.advance(data,site,"Vale",1)
+	Errands.advance(data,site,"Vale",1)
+	check(data.xp==0 and Errands.reward(2,1).XP==50*xp.kill(1),"Wick order prepayment or price")
+	data.inventory.exchange({},{"Lamp wick":1})
+	Errands.advance(data,site,"Vale",9)
+	Errands.advance(data,site,"Vale",9)
+	check(data.level==2 and data.xp==0,"Wick must pay the original offer once")
+	check(Errands.reward(0,1).XP==350 and Errands.reward(1,1).XP==550,"Starter quest complexity")
+	check(xp.quest(30)==50*xp.kill(30) and xp.warden(2,4)>xp.warden(2,3),"Quest scaling")
+	data.level = data.MAX_LEVEL-1
+	var large_reward := xp.quest(data.MAX_LEVEL,15)
+	var remaining := large_reward-data.target_xp()
+	data.experience({},large_reward)
+	check(data.level==data.MAX_LEVEL and data.xp==remaining,"Overflow into last level")
+	data.experience({},xp.quest(data.MAX_LEVEL,15))
+	check(data.level==data.MAX_LEVEL and data.xp==data.target_xp()-1,"Max level overflow")
+	if not failed:
+		print("PASS: 50 kills, zero pickup XP, full-bag retry, quest complexity and cap")
+
+
 func _return_visit() -> void:
 	var data := Journey.new()
 	var site := "test:-3,4"
@@ -194,9 +242,14 @@ func _contracts() -> void:
 					data.inventory.transfer(0,true)
 				Errands.advance(data,site,person,2)
 		var payment := Book.reward(n,2)
+		var points := int(payment.XP)
+		var route: String = row[Catalog.ROUTE]
+		var complexity := route.length()+3*int("K" in route)+int("N" in route or "D" in route)
+		check(points==6*(40+10*complexity),"Wrong XP for "+route)
 		check(data.changes.has(id+"/paid") and data.bag.Coins==payment.Coins and not data.bag.has(row[1]),"Payment failed "+str(n))
 		Errands.advance(data,site,role,2)
 		check(data.bag.Coins==payment.Coins and Errands.active(data).is_empty(),"Double payment")
+		check(Journey.Progression.cost(1,data.level-1)+data.xp==points,"Commission XP paid incorrectly")
 	check(Book.assign(sample,"test:100,-2",1)==-2,"Recycled the deck")
 
 

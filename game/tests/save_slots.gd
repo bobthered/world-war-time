@@ -9,6 +9,13 @@ var folder: String
 
 
 class Local extends Node:
+	var server := ""
+
+	func get_world() -> Dictionary:
+		if server.is_empty():
+			return {"ok":false}
+		return {"ok":true,"data":{"schemaVersion":1,"boundaryVersion":"discovery-sites-v1","worldId":server}}
+
 	func get_base_url() -> String:
 		return "test://slots"
 
@@ -152,7 +159,36 @@ func run() -> void:
 	check(title.last_slot == 0 and title.slots.count("New adventure") == 3,"Delete last save")
 	for name in [recipe,asset]:
 		check(FileAccess.get_file_as_string(name) == "fixture","Shared file changed")
+	# Rotate only the server world. The same numbered slots in the two worlds
+	# must remain independent, even after a restart and a menu cancellation.
+	press(KEY_ESCAPE)
+	var previous := cache.world_id
+	check(old.save() and cache._write(cache.root+"/identity",previous.to_utf8_buffer()),"Archived save fixture")
+	cache.recipes[Vector2i.ZERO] = {"worldId":previous}
+	cache.bosses[1] = {"worldId":previous}
+	local.server = "invalid"
+	title.tap(Vector2(120,220))
+	check(title.screen=="title" and cache.world_id==previous and cache.recipes.size()==1,"Accepted invalid world")
+	local.server = "1c12eac5-fc14-4fca-96dc-f9a487848880"
+	title.tap(Vector2(120,220))
+	check(title.screen=="new" and title.slots.count("New adventure")==3 and cache.world_id==local.server,"New game ignored reset")
+	check(cache.recipes.is_empty() and cache.bosses.is_empty() and Cache.new(local,cache.root.get_base_dir()).world_id==local.server,"Stale cache after reset")
+	check(title.folder!=folder and old._read(1).history.tier==3 and FileAccess.get_file_as_string(recipe)=="fixture","Reset touched old data")
+	press(KEY_ESCAPE)
+	title.tap(Vector2(120,260))
+	check(title.screen=="load" and title.world_index==1 and title.folder==folder and title.last_slot==1,"Continue lost archived world")
+	press(KEY_ESCAPE)
+	var current := Journey.new()
+	check(current.open(title.folder,1) and current.save(),"Same slot in new world")
+	title._find_worlds()
+	title.tap(Vector2(120,260))
+	check(title.world_index==0 and title.last_slot==1,"Current save not visible")
+	title.tap(Vector2(210,322))
+	check(title.world_index==1 and title.folder==folder,"Previous world unavailable")
+	title.tap(Vector2(210,322))
+	check(title.world_index==0 and current._read(1).history.tier==1,"Current world changed")
 	if not failed:
+		print("PASS: world rotation, new and archived saves and invalid identity protection")
 		print("PASS: intro replay, slot isolation, damaged saves, cancel, dual-copy replacement, recovery, active fallback and last deletion")
 	title.queue_free()
 	for voice in root.get_node("GameSound").music:

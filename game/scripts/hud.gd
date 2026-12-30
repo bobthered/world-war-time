@@ -579,7 +579,8 @@ func _inventory(data) -> void:
 	_text(60,58,"Lantern Bank" if banking else "Traveler   /   Slot %d" % data.slot,PAPER,22)
 	_button(_back_rect(),"‹   Back")
 	_button(SORT,("" if PlaytestControls.touch else "O   ")+("Sort vault" if withdraw else "Sort bag"))
-	_text(60,81,"Lv %d   •   %d / %d XP" % [data.level,data.xp,data.target_xp()],GOLD,12)
+	var progress := "Lv %d   •   %d / %d XP" % [data.level,data.xp,data.target_xp()]
+	_text(60,81,progress,GOLD,fitted_size(progress,236,12))
 	_text(302,81,"ATK %d   DEF %d   HP %d" % [data.power(),data.defense(),data.max_health()],PAPER,12)
 	_text(60,106,"BAG     %d / %d" % [inv.pack.size()-inv.pack.count(null),inv.pack.size()],GOLD if not withdraw else SOFT,12)
 	_grid(inv.pack,60,Inventory.PACK_COLS,not withdraw,inv.equipped)
@@ -709,9 +710,10 @@ func _bounty(data, outfitter: String) -> void:
 			"That's the keeper's key. Claim it with your pay.",
 			"Enter the cave northeast of the shrine. Bring back the third bell."]
 	_text(88,176,bounty[stage],PAPER)
-	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and 30 XP",
+	var xp: int = data.bounty_xp(shop,world.shop_danger(shop))
+	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and %d XP" % xp,
 		"Bounty active     •     Defeat the beast and return to "+outfitter,
-		"1    Claim bounty     •     20 coins, 1 sunstone and 30 XP",
+		"1    Claim bounty     •     20 coins, 1 sunstone and %d XP" % xp,
 		"Bounty complete"][stage],MINT)
 
 

@@ -126,7 +126,7 @@ func run() -> void:
 	assert(not test.active() and data.revision==rev)
 	print("PASS development menu, live previews, rate limits, reset, camera zoom, map isolation and indoor scale")
 	data.inventory = World.Journey.Inventory.new(true)
-	data.experience({},30)
+	data.experience({},data.target_xp())
 	assert(data.level==2)
 	data.inventory.transfer(1,false)
 	data.stamina = 2

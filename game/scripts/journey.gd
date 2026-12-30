@@ -6,7 +6,8 @@ const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
 const VERSION := 8
-const MAX_LEVEL := preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL
+const Progression := preload("res://scripts/progression.gd")
+const MAX_LEVEL := Progression.MAX_LEVEL
 var old_chart := false
 var replacing := false
 const Training := preload("res://scripts/training.gd")
@@ -269,7 +270,11 @@ func barters(site: String) -> bool:
 	return not site.ends_with(":0,0") and (not changes.has(site+"/hunt") or bounty(site)==3)
 
 
-func trade(site: String, choice: int) -> String:
+func bounty_xp(site: String, danger := 1) -> int:
+	return Progression.quest(int(changes.get(site + "/hunt_danger",danger)))
+
+
+func trade(site: String, choice: int, danger := 1) -> String:
 	match choice:
 		1:
 			if barters(site):
@@ -279,12 +284,13 @@ func trade(site: String, choice: int) -> String:
 			match bounty(site):
 				0:
 					changes[site + "/hunt"] = true
+					changes[site + "/hunt_danger"] = danger
 					return "Follow the west road past the ridge into the woods."
 				1: return "Hunt the wolf in the woods 132 m west of the shrine."
 				2:
-					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, 30)
+					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, bounty_xp(site,danger))
 					if bounty(site) == 3 and story.tier == 1 and site.ends_with(":0,0"):
-						return "Key recovered. Enter the cave northeast of the shrine."
+						return "Key recovered. Enter the cave northeast of the shrine. " + result
 					return result
 				3: return "This bounty has been paid."
 		2:
@@ -333,7 +339,12 @@ func restart_life() -> void:
 
 
 func target_xp() -> int:
-	return 30 + (level - 1) * 20
+	return Progression.cost(level)
+
+
+# Pickups and deferred loot can never grant XP.
+func collect(id: String, items: Dictionary, drop := {}) -> String:
+	return reward(id,items,0,drop)
 
 
 func reward(id: String, items: Dictionary, amount: int, drop := {}) -> String:
@@ -351,21 +362,21 @@ func experience(items: Dictionary, amount: int, drop := {}) -> String:
 		parts.append("+%d %s" % [items[item], item])
 	if not drop.is_empty():
 		parts.append("+" + Inventory.rarity(drop) + " " + drop.kind)
+	if amount <= 0:
+		return "   ".join(parts)
 	xp += amount
-	if amount > 0:
-		parts.append("+%d XP" % amount)
-	# The XP required for n levels is 10*n*(2*level+n).
+	parts.append("+%d XP" % amount)
 	# Binary search keeps large rewards bounded and the calculation exact.
 	if xp >= target_xp():
 		var low := 0
 		var high := MAX_LEVEL-level
 		while low < high:
 			var n := (low+high+1)/2
-			if 10*n*(2*level+n) <= xp:
+			if Progression.cost(level,n) <= xp:
 				low = n
 			else:
 				high = n-1
-		xp -= 10*low*(2*level+low)
+		xp -= Progression.cost(level,low)
 		level += low
 		if level == MAX_LEVEL:
 			xp = mini(xp,target_xp()-1)

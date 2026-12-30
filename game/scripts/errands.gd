@@ -1,5 +1,6 @@
 extends RefCounted
 ## Optional contracts use existing per-life change flags. No task mutates the shared recipe.
+const Progression := preload("res://scripts/progression.gd")
 const Contracts := preload("res://scripts/contracts.gd")
 const People := preload("res://scripts/people.gd")
 const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit"]
@@ -30,9 +31,10 @@ static func step(data, site: String, job: int) -> int:
 
 static func reward(job: int, danger: int) -> Dictionary:
 	var scale := clampi(danger,1,100)
-	if job == 2:
-		return {"Coins":25+6*scale,"XP":50+7*maxi(1,danger)}
-	return {"Coins":15+5*scale, "XP":40+5*maxi(1,danger)} if job == 0 else {"Coins":45+10*scale, "XP":90+10*maxi(1,danger)}
+	# Satchel has three stops, patrol adds a miniboss, wick is one craft and delivery.
+	var coins := [15+5*scale,45+10*scale,25+6*scale]
+	var difficulty: int = ROUTES[job].size() + (3 if job == 1 else 0)
+	return {"Coins":coins[job],"XP":Progression.quest(danger,difficulty)}
 
 
 static func task(data, site: String, job: int) -> Dictionary:

@@ -177,7 +177,7 @@ func run(scene: World) -> bool:
 	check(game.journey.inventory.held().durability == 94 and not game.journey.changes.has(cuts), "Axe wear or cut cleanup")
 	_key(KEY_Q)
 	check(game.journey.bag.Wood == 3 and not _find("interactions", prefix + "grove"), "Chop tree")
-	check(game.journey.reward(prefix + "grove", {"Wood": 3}, 5).is_empty(), "Duplicate reward")
+	check(game.journey.xp == 0 and game.journey.collect(prefix + "grove", {"Wood": 3}).is_empty(), "Tree XP or duplicate reward")
 	var saved := game.player.position
 	var walked_map := game.journey.chart.snapshot().duplicate()
 	check(walked_map != initial_map, "Walking should reveal new ground")
@@ -210,7 +210,7 @@ func run(scene: World) -> bool:
 	var chest := _find("interactions", prefix + "cache")
 	_place(chest.global_position + Vector3.BACK * 1.5)
 	await _action("attack")
-	check(game.journey.bag.Coins >= 12 and game.journey.bag.Herbs == 2 and game.journey.bag.Berries == 2, "Chest loot")
+	check(game.journey.xp == 0 and game.journey.bag.Coins >= 12 and game.journey.bag.Herbs == 2 and game.journey.bag.Berries == 2, "Chest loot")
 	game.journey.stamina = 1
 	_key(KEY_V)
 	check(game.journey.stamina == 56 and game.journey.bag.Berries == 1,"Quick stamina control")
@@ -274,7 +274,7 @@ func run(scene: World) -> bool:
 		await _frames(34)
 	check(not _find("enemies", prefix + "ember") and game.journey.bag.Shells == 1,
 		"Melee combat and enemy reward")
-	check(game.journey.level == 2 and game.journey.max_health() == 100, "Level up")
+	check(game.journey.level == 1 and game.journey.xp == 5 and game.journey.max_health() == 100, "First defeat XP")
 	var pond := _find("enemies", "12,11/ember")
 	if not pond:
 		push_error("Missing pond mantis")
@@ -526,13 +526,13 @@ func _crystals() -> bool:
 	targets[1].health = 8
 	game._strike()
 	check(targets[0].health==19 and targets[0].chilled==2.0 and targets[0].stagger==0.6,"Blaze or Rime")
-	check(targets[1].health==0 and targets[2].health==39 and data.xp==25,"Arc hops, damage or kill rewards")
+	check(targets[1].health==0 and targets[2].health==39 and data.xp==5,"Arc hops, damage or kill rewards")
 	check(inv.held().durability==79,"Arc caused extra wear")
 	targets[0].health = 2
 	game._physics_process(1.01)
-	check(targets[0].health==0 and data.level==2 and data.xp==20 and data.bag.get("Beetle horn")==2,"Poison kill or loot")
+	check(targets[0].health==0 and data.level==1 and data.xp==10 and data.bag.get("Beetle horn")==2,"Poison kill or loot")
 	game._defeat(targets[0])
-	check(data.xp==20 and data.bag.get("Beetle horn")==2,"Rewarded kill twice")
+	check(data.xp==10 and data.bag.get("Beetle horn")==2,"Rewarded kill twice")
 	var guard: World.Beetle = targets[2]
 	guard.tough = true
 	guard.stagger = 0
@@ -695,7 +695,7 @@ func _errands() -> bool:
 	jobs.advance(loaded,site,"medic",1)
 	jobs.advance(loaded,site,"Nell",1)
 	jobs.advance(loaded,site,"Nell",1)
-	check(loaded.bag.Coins == 20 and jobs.tracked(loaded).is_empty(), "Delivery reward paid incorrectly")
+	check(loaded.level == 2 and loaded.xp == 100 and loaded.bag.Coins == 20 and jobs.tracked(loaded).is_empty(), "Delivery reward paid incorrectly")
 	jobs.advance(loaded,site,"Orrin",1)
 	jobs.advance(loaded,site,"miner",1)
 	jobs.advance(loaded,site,"scout",1)
@@ -703,7 +703,7 @@ func _errands() -> bool:
 	loaded.changes[site+"/errand-1/nest"] = true
 	jobs.advance(loaded,site,"scout",1)
 	jobs.advance(loaded,site,"Orrin",1)
-	check(loaded.bag.Coins == 75 and loaded.bag.Sunstones == 1 and jobs.active(loaded).is_empty(), "Hunt reward incorrect")
+	check(loaded.level == 3 and loaded.xp == 250 and loaded.bag.Coins == 75 and loaded.bag.Sunstones == 1 and jobs.active(loaded).is_empty(), "Hunt reward incorrect")
 	loaded.restart_life()
 	check(jobs.step(loaded,site,1) == -1, "Quest survived death")
 	# Stream all four road contacts and the miniboss using actual recipe coordinates.
@@ -776,6 +776,10 @@ func _encounters(start: Vector3) -> bool:
 	check(not World.Cache.Content.valid_roster(bad), "Unrecognized attack accepted")
 	game._nearest()
 	check(game.primary_label == "Gather", "Herb should be usable at three metres")
+	var gathered: int = game.journey.bag.Herbs
+	game._use_target()
+	check(game.journey.bag.Herbs==gathered+1 and game.journey.xp==0 and game.journey.level==1,"Gathering XP")
+	game.journey.pay({"Herbs":1})
 	var foe := World.Beetle.new()
 	foe.setup("volley-test",start + Vector3.RIGHT * 5.0,game.paint.duplicate(),1,false,roster.rime)
 	game.add_child(foe)
@@ -914,7 +918,7 @@ func _hunt() -> bool:
 		else:
 			await _frames(28)
 			check(not game.player.link_ready(), "Finisher should end the chain")
-	check(game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1 and game.journey.bag.get("Wolf pelt")==1
+	check(game.journey.xp == 18 and game.journey.bounty(site) == 2 and game.journey.bag.Fangs == 1 and game.journey.bag.get("Wolf pelt")==1
 		and game.objective().label == "Return to Mira", "Wolf kill, fang or return marker missing")
 	prior = game.player.position
 	game.player.position = game._local(stall_origin)+stall
@@ -927,7 +931,7 @@ func _hunt() -> bool:
 	_key(KEY_1)
 	var coins: int = game.journey.bag.Coins
 	_key(KEY_1)
-	check(game.journey.bounty(site) == 3 and game.journey.bag.Coins == coins and
+	check(game.journey.level == 2 and game.journey.xp == 18 and game.journey.bounty(site) == 3 and game.journey.bag.Coins == coins and
 		game.journey.bag.Sunstones == 1, "Bounty should pay once")
 	var herbs: int = game.journey.bag.Herbs
 	_key(KEY_2)
@@ -1064,7 +1068,7 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 	var fresh := game.journey
 	check(game.sector == Vector2i.ZERO and game.player.position.is_equal_approx(start)
 		and fresh.health == fresh.max_health() and fresh.stamina == fresh.max_stamina()
-		and fresh.level == 1 and fresh.xp == 0 and fresh.target_xp() == 30
+		and fresh.level == 1 and fresh.xp == 0 and fresh.target_xp() == 250
 		and fresh.inventory.pack.count(null) == 64 and fresh.weapon == -1 and not fresh.armored
 		and not fresh.reinforced and fresh.style == 0 and fresh.changes.is_empty()
 		and fresh.chart.snapshot() == initial_map and _find("interactions", "12,12/cache") != null
@@ -1107,7 +1111,7 @@ func _growth() -> void:
 	data.inventory = Journey.Inventory.new(true)
 	data.open(game.journey.folder.path_join("training-test"),1)
 	var inv := data.inventory
-	data.experience({},80)
+	data.experience({},650)
 	check(data.level == 3 and data.training.available(3,false)==2 and data.training.available(3,true)==2,"Two level gains")
 	data.learn(0,3)
 	check(data.training.spent==0,"Skill skipped prerequisites")
@@ -1170,8 +1174,8 @@ func _long_progression() -> void:
 	data.health = 42
 	data.stamina = 31
 	for target in [1000,10000,100000]:
-		data.experience({},10*(target*target-data.level*data.level))
-		check(data.level==target and data.xp==0 and data.target_xp()==20*target+10,"Incorrect XP threshold")
+		data.experience({},(target-data.level)*(75*(data.level+target)+25))
+		check(data.level==target and data.xp==0 and data.target_xp()==150*target+100,"Incorrect XP threshold")
 		check(data.max_health()==100 and data.max_stamina()==100 and data.defense()==0 and data.power()==8
 			and data.health==42 and data.stamina==31,"Level gain changed stats or refilled resources")
 		check(data.training.available(target,false)==target-1 and data.training.available(target,true)==target-1,
@@ -1284,7 +1288,7 @@ func _full_bag() -> void:
 	check(variants.size() == 2, "Weapon types never varied")
 	check(inv.pack.count(null) == 58 and inv.anchor(inv.pack, 10) == 1, "Weapon coverage")
 	check(inv.exchange({}, {"Wood": 58 * 20}), "Fill remaining cells")
-	check(test.reward("chest", {"Wood": 2}, 10).contains("full") and not test.changes.has("chest")
+	check(test.collect("chest", {"Wood": 2}).contains("full") and not test.changes.has("chest")
 		and test.xp == 0, "Full bag consumed a chest")
 	inv.transfer(8, false)
 	check(inv.equipped == -1 and inv.vault.count(null) == 94, "Transfer from covered cell")
@@ -1323,7 +1327,7 @@ func _recover_loot() -> bool:
 	game.player.direction = Vector3.RIGHT
 	game.player.swing_power = 999
 	game._strike()
-	check(game.journey.changes.has(id + "/unclaimed") and game.journey.xp == 25,
+	check(game.journey.changes.has(id + "/unclaimed") and game.journey.xp == 5,
 		"Defeat must grant XP and leave loot when full")
 	if not await _restart():
 		return false
@@ -1337,7 +1341,7 @@ func _recover_loot() -> bool:
 	for index in range(16):
 		game.journey.inventory.transfer(index, false)
 	await _action("interact")
-	check(game.journey.bag.get("Mantis blade")==1 and game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 25
+	check(game.journey.bag.get("Mantis blade")==1 and game.journey.bag.Shells == 1 and game.journey.bag.Coins == 4 and game.journey.xp == 5
 		and not game.journey.changes.has(id + "/unclaimed") and not _find("interactions", id + "/loot"),
 		"Overflow loot duplicated XP or lost drops")
 	if not failed:
@@ -1403,6 +1407,7 @@ func wardens() -> bool:
 	check(game.journey.chart.snapshot() == chart and game._save(), "Arena revealed terrain")
 	check(game.journey.offset.is_equal_approx(Vector2(outside.x,outside.z)), "Arena coordinates leaked into save")
 	var foe := game.arena.guardian
+	var before_victory := Journey.Progression.cost(1,game.journey.level-1)+game.journey.xp
 	await _patterns(foe)
 	game.player.position = foe.position + Vector3.LEFT * 1.6
 	game.player.direction = Vector3.RIGHT
@@ -1420,6 +1425,7 @@ func wardens() -> bool:
 		"Defeated warden must leave combat immediately and finish its death animation")
 	await _frames(2)
 	check(game.journey.story.tier == 2 and game.journey.inventory.shield_defense() == 6, "Victory reward missing")
+	check(Journey.Progression.cost(1,game.journey.level-1)+game.journey.xp == before_victory+400, "Warden quest XP")
 	await _frames(56)
 	check(not is_instance_valid(foe), "Death animation leaked the guardian")
 	game.player.position = game.arena.ring.position + Vector3.LEFT
