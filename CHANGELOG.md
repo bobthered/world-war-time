@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Rebuilt the Godot overworld presentation with shallow walkable tracks, stepped cliffs, layered magenta foliage, animated water, shifting daylight and crystal light. The new native-resolution HUD groups vitals, equipment, directions and location at the edges and opens Stats and Skills directly.
+- Spread scenery streaming across frames while retaining existing sector recipes, object identities, combat rules and save data. Added regression checks for ground contact, shared edges and HUD input.
 - Set new sectors to 150% of the discovering player's level rounded up, with danger 1 at the origin. Preserved older sectors and added connected mountain passes, winding roads, variable outcrops and current-sector exits on the map.
 - Added 320 armor patterns across five slots, material colors, rolled stat combinations and recipe discovery from chests, kills and quests. Learned recipes persist per save and worn gear is lost on death.
 - The [game interface](game/docs/hud-1080p.png) now renders at display resolution over the pixel-art world, including menus, the map, signs, NPC names and health bars. Updated the browser playtest and its touch checks for high-density displays.

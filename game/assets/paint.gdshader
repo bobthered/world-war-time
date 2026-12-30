@@ -12,17 +12,22 @@ uniform vec4 cloth = vec4(0.0);
 uniform vec4 land_tint = vec4(0.0);
 uniform vec4 resource_tint = vec4(0.0);
 uniform int roof = 0;
+uniform bool pigment = false;
 uniform bool foliage = false;
 uniform vec4 impact = vec4(0.0);
 uniform bool frost = false;
 
 void vertex() {
 	local_height = VERTEX.y;
+	if (foliage) {
+		float phase = floor(TIME*6.)*.34+MODEL_MATRIX[3].x*.37;
+		VERTEX.x += sin(phase)*.097*smoothstep(2.4,5.5,VERTEX.y);
+	}
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec3 paint = COLOR.rgb;
+	vec3 paint = pigment ? pow((COLOR.rgb+.055)/1.055,vec3(2.4)) : COLOR.rgb;
 	if (roof>0 && local_height>3.14 && paint.r>.56 && paint.g<.368 && paint.b<.067) {
 		vec3 base = roof==1 ? vec3(.026,.394,.48) : vec3(.323,.11,.48);
 		paint = base*paint.r+vec3(.098,.194,.206)*paint.g;
@@ -30,19 +35,9 @@ void fragment() {
 	if (cloth.a > 0.5 && paint.b > paint.r * 0.55) { paint = cloth.rgb * max(0.12, length(paint)); }
 	if (resource_tint.a > 0.5) { paint = resource_tint.rgb * (0.41 + length(paint)); }
 	if (frost) { paint = vec3(0.04, 0.39, 0.85) * (0.15 + 1.6 * max(paint.r, paint.b)); }
-	// Keep the models' dark roots, bark and ground shadows. Tree foliage
-	// uses three related hues with the original facet lighting.
 	if (land_tint.a > 0.5) {
 		float lightness = max(paint.r,max(paint.g,paint.b));
-		if (!foliage) {
-			paint = land_tint.rgb * (0.32 + 1.25*lightness);
-		} else if (paint.g > paint.r * 1.18 && paint.g > paint.b*.89) {
-			vec3 leaf = land_tint.rgb;
-			vec3 shade = vec3(.013,.072,.088);
-			paint = mix(shade,leaf,.041+lightness*1.33);
-			paint += vec3(.18,.151,.002)*step(.57,lightness);
-			paint += vec3(.232,.161,.014)*step(.79,lightness);
-		}
+		paint = land_tint.rgb * (0.32 + 1.25*lightness);
 	}
 	vec3 relative = world_position - traveler;
 	vec3 view_offset = mat3(VIEW_MATRIX) * relative;
@@ -50,8 +45,8 @@ void fragment() {
 	float height = relative.y + 0.93;
 	if (!is_player && height > 0.2 && view_offset.z > 0.0) {
 		// Open a wider window beneath the canopy so the path ahead stays visible.
-		float opening = mix(1.5, 4.0, smoothstep(2.0, 5.0, height));
-		if (radius < opening || (radius < opening * 1.2 &&
+		float opening = mix(1.30, 1.92, smoothstep(2.0, 5.0, height));
+		if (radius < opening || (radius < opening * 1.12 &&
 				mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) < 1.0)) {
 			discard;
 		}

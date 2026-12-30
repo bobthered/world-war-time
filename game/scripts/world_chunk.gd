@@ -27,7 +27,10 @@ const HERB := preload("res://assets/herb.glb")
 const Beetle := preload("res://scripts/beetle.gd")
 const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
 const RUIN := Vector2(11, 9)
-const FLOWERS := [Color("ffc766"), Color("fe7b66"), Color("fff4c3"), Color("ebabe7")]
+const Landscape := preload("res://scripts/landscape.gd")
+var earth: ShaderMaterial
+var shadows := {}
+signal casts_changed
 
 const Passes := preload("res://scripts/passes.gd")
 var passes: Passes
@@ -67,8 +70,17 @@ var dais: Mesh
 
 
 func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
-		ground: ShaderMaterial, grass: StandardMaterial3D, content: Dictionary,
+		ground: ShaderMaterial, grass: ShaderMaterial, content: Dictionary,
 		history: Dictionary, neighborhood := {}, materials := {}) -> void:
+	prepare(key,recipe,material,ground,content,history,neighborhood,materials)
+	sculpt()
+	understory(grass)
+	populate(recipe)
+
+
+func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
+		ground: ShaderMaterial, content: Dictionary, history: Dictionary,
+		neighborhood: Dictionary, materials: Dictionary) -> void:
 	fauna = content
 	palettes = materials
 	nearby = neighborhood
@@ -87,6 +99,7 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	modern = recipe.contentVersion in ["frontier-v4","frontier-v5","frontier-v6"]
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
+	earth = ground
 	passes = Passes.new(sector_seed,base,Passes.modern(recipe),area)
 	if passes.curves.is_empty():
 		ground.set_shader_parameter("detours",passes.shifts)
@@ -122,16 +135,22 @@ func build(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		wolf = DEN
 	fallback_ruin = ruin
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
-	_mesh(field.mesh(), ground)
+
+
+func sculpt() -> void:
+	_mesh(field.mesh(road,passes,houses.size()),earth)
 	_outcrops()
 	_scatter_props()
-	_scatter_grass(grass)
+
+
+func populate(recipe: Dictionary) -> void:
 	_village()
 	_wildlife()
+	var local := base+Vector2(400,400)
 	for item in recipe.placements:
 		var place := Vector2(item.x - local.x, item.y - local.y)
 		if Rect2(0, 0, Terrain.SIZE, Terrain.SIZE).has_point(place):
-			_landmark(place, item.id, content["prototype-landmark"])
+			_landmark(place, item.id, fauna["prototype-landmark"])
 
 
 func _mesh(data: ArrayMesh, material: Material) -> void:
@@ -141,28 +160,53 @@ func _mesh(data: ArrayMesh, material: Material) -> void:
 	add_child(mesh)
 
 
+# The landscape palette stores display-ready inks instead of glTF linear colors.
+func _ink(moving := false) -> ShaderMaterial:
+	var style := "breeze" if moving else "stone"
+	if not palettes.has(style):
+		var pigment := paint.duplicate()
+		pigment.set_shader_parameter("pigment",true)
+		pigment.set_shader_parameter("foliage",moving)
+		palettes[style] = pigment
+	return palettes[style]
+
+
 func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
-	var model := scene.instantiate() as Node3D
+	var model: Node3D
 	var tint := paint
-	if scene in TREES or (scene in FEATURES.values() and scene!=FEATURES.lava):
-		var code := field.regions.code_at(p)
-		var tree := scene in TREES
-		var shade := posmod(hash(Vector2i(p*100)+field.start),3) if tree else 3
-		var variant := code*4+shade
-		if not palettes.has(variant):
-			var colored := paint.duplicate()
-			var color := field.regions.colors[code]
-			if tree:
-				color = Terrain.Regions.canopy(color,shade)
-				# Temper the yellow highlight on sunlit meadow crowns.
-				if code < 8 and shade == 0:
-					color = color.lerp(Terrain.Regions.canopy(field.regions.colors[code],1),0.54)
-				colored.set_shader_parameter("foliage",true)
-			else:
+	var kind: String = {MAPLE:"oak",FIR:"cedar",CYPRESS:"willow",STUMP:"stump",ROCK:"rock",
+		FEATURES.ruins:"stele",CRYSTAL:"spire",LANTERN:"beacon"}.get(scene,"")
+	if kind:
+		var variant := posmod(hash(field.start*100+Vector2i(p*100)),3)
+		var part := MeshInstance3D.new()
+		part.mesh = Landscape.shape(kind,variant)
+		model = Node3D.new()
+		model.add_child(part)
+		# Keep the key light and inscriptions facing the same way on every placement.
+		yaw = PI/4
+		tint = _ink(scene in TREES)
+		if scene in TREES:
+			_cast(model,p,2.58*size,1.66*size)
+		elif kind=="spire":
+			_cast(model,p,.88*size,.52*size)
+			_glow(model,Vector3.UP*1.13,true)
+		else:
+			_cast(model,p,(.63 if kind=="stump" else 1.08)*size,(1.13 if kind in ["beacon","stele"] else .29)*size)
+	else:
+		model = scene.instantiate()
+		if scene == COTTAGE:
+			_cast(model,p,3.87,1.35)
+		elif scene in [CHEST,HERB,BERRIES,RELIC]:
+			_cast(model,p,(.78 if scene==CHEST else .43)*size,.22*size)
+		if scene in FEATURES.values() and scene!=FEATURES.lava:
+			var code := field.regions.code_at(p)
+			if not palettes.has(code):
+				var colored := paint.duplicate()
+				var color := field.regions.colors[code]
 				color = Terrain.Regions.canopy(color,1 if color.get_luminance()>0.45 else 0).lightened(0.22)
-			colored.set_shader_parameter("land_tint",color.srgb_to_linear())
-			palettes[variant] = colored
-		tint = palettes[variant]
+				colored.set_shader_parameter("land_tint",color.srgb_to_linear())
+				palettes[code] = colored
+			tint = palettes[code]
 	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
 	model.rotation.y = yaw
 	model.scale *= size
@@ -176,14 +220,14 @@ func _landmark(p: Vector2, id: String, texture: Texture2D) -> void:
 	var shrine := _prop(LANTERN, p, 0.82, PI / 4)
 	shrine.set_meta("placement_id", id)
 	_interactive(shrine, "Rest", id)
-	_glow(shrine, Vector3(0, 3, 0))
+	_glow(shrine, Vector3(0, 4.4, 0))
 	var symbol := People.WorldLabel.new("",5.45,Color.WHITE)
 	symbol.icon = texture
 	shrine.add_child(symbol)
 	for side in [-1, 1]:
 		var lamp := _prop(LANTERN, p + Vector2(side * 4.9, 3.5), 0.56, PI / 4)
 		_solid(lamp, Vector2(0.85, 0.85))
-		_glow(lamp, Vector3(0, 3, 0))
+		_glow(lamp, Vector3(0, 4.4, 0))
 
 
 func _solid(model: Node3D, footprint: Vector2, offset := Vector3.ZERO) -> void:
@@ -219,6 +263,11 @@ func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: S
 		return
 	var model := _prop(scene, p, size, yaw)
 	if scene in TREES:
+		# The town's orchard shares a sightline with Vale. Prune only the
+		# visible branches, keeping the trunk collider and interaction fixed.
+		if key=="grove":
+			model.get_child(0).scale = Vector3(.77,.56,.7)
+			_cast(model,p,2.01*size,.93*size)
 		_solid(model, Vector2(0.62 * size, 0))
 		_interactive(model, "Chop tree", id)
 	elif scene == CHEST:
@@ -231,7 +280,37 @@ func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: S
 		_interactive(model, "Gather herb", id)
 
 
+func _cast(node: Node3D,p: Vector2,radius: float,length: float) -> void:
+	shadows[node.get_instance_id()] = Vector4(p.x,p.y,radius,length)
+
+
+func shade(neighbors: Dictionary,key: Vector2i) -> void:
+	# Include silhouettes cast across a tile seam, even at a sector boundary.
+	var marks := PackedVector4Array()
+	for y in range(-1,2):
+		for x in range(-1,2):
+			var offset := Vector2i(x,y)
+			var tile = neighbors.get(key+offset)
+			if not tile: continue
+			for mark: Vector4 in tile.shadows.values():
+				var p := Vector2(mark.x,mark.y)+Vector2(offset)*Terrain.SIZE
+				var reach := mark.z*1.2+mark.w+.3
+				if p.distance_squared_to(p.clamp(Vector2.ZERO,Vector2.ONE*Terrain.SIZE))>reach*reach:
+					continue
+				marks.append(Vector4(p.x+base.x,p.y+base.y,mark.z,mark.w))
+	# Prefer the largest casts in exceptionally dense groves.
+	if marks.size()>32:
+		var by_size := Array(marks)
+		by_size.sort_custom(func(a,b):return a.z>b.z)
+		marks = PackedVector4Array(by_size.slice(0,32))
+	earth.set_shader_parameter("cast_count",marks.size())
+	if marks.size():
+		marks.resize(32)
+		earth.set_shader_parameter("casts",marks)
+
+
 func collect(model: Node3D) -> void:
+	var refresh := shadows.erase(model.get_instance_id())
 	model.remove_from_group("interactions")
 	if model.has_meta("obstacle"):
 		model.get_meta("obstacle").queue_free()
@@ -244,6 +323,8 @@ func collect(model: Node3D) -> void:
 		tween.chain().tween_callback(model.queue_free)
 	else:
 		model.queue_free()
+	if refresh:
+		casts_changed.emit()
 
 
 func _owns(p: Vector2) -> bool:
@@ -289,22 +370,22 @@ func reveal_gate(boss: Dictionary) -> void:
 			"cave","grove":
 				for i in 3:
 					var tree: bool = boss.gate == "grove"
-					var stone := (FIR if tree else ROCK).instantiate() as Node3D
+					var stone := MeshInstance3D.new()
+					stone.mesh = Landscape.shape("cedar" if tree else "rock",i)
+					stone.material_override = _ink(tree)
 					stone.position = Vector3(side*(2.68+i*0.45),0,-i*1.35-0.22)
 					stone.scale *= Vector3.ONE*(0.62+i*0.12) if tree else Vector3(1.48,2.62+i*0.7,1.6)
-					for part in stone.find_children("*","MeshInstance3D",true,false):
-						part.material_override = paint
 					gate.add_child(stone)
 			"lift":
 				var rail := BoxMesh.new()
 				rail.size = Vector3(0.45,5,0.55)
 				_gate_piece(gate,rail,Vector3(1.75*side,2.5,0),Color("79666b"))
 	if boss.gate == "cave":
-		var cap := ROCK.instantiate() as Node3D
+		var cap := MeshInstance3D.new()
+		cap.mesh = Landscape.shape("rock",1)
+		cap.material_override = _ink()
 		cap.position = Vector3(0,3.05,-0.75)
 		cap.scale *= Vector3(2.9,1.45,2.1)
-		for part in cap.find_children("*","MeshInstance3D",true,false):
-			part.material_override = paint
 		gate.add_child(cap)
 	if boss.gate == "lift":
 		var lintel := BoxMesh.new()
@@ -409,6 +490,7 @@ func _village() -> void:
 		return
 	if _owns(counter):
 		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
+		_cast(bank,counter-base,1.34,.68)
 		_interactive(bank, "Open vault", settlement + "/bank")
 		bank.add_child(People.WorldLabel.new("Bank",3.5 if bank_mesh else 2.6,Color("74e5ca")))
 	for i in houses.size():
@@ -461,14 +543,17 @@ func _resident(role: String, point: Vector2) -> void:
 	var p := point-base
 	var npc := People.resident(settlement,role,paint)
 	npc.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+	_cast(npc,p,.72,.37)
 	add_child(npc)
 	if role=="mira":
 		_glow(npc,Vector3.UP*1.7)
 
 
-func _glow(node: Node3D, offset: Vector3) -> void:
+func _glow(node: Node3D, offset: Vector3, crystal := false) -> void:
 	var light := Node3D.new()
 	light.position = offset
+	if crystal:
+		light.set_meta("crystal",true)
 	light.add_to_group("lights")
 	node.add_child(light)
 
@@ -619,54 +704,6 @@ static func _wet(p: Vector2, half_width := 3.2, radius := 1.12) -> bool:
 	return absf(p.x - brook) < half_width or pool.length() < radius or pools.length() < radius
 
 
-# A dark scree skirt, broken faces and offset summit. Reuse a handful of
-# silhouettes per habitat so a full ridgeline needs no per-frame mesh work.
-static var peaks := {}
-
-
-static func peak(family: String, variant: int) -> ArrayMesh:
-	var key := family+str(variant)
-	if peaks.has(key):
-		return peaks[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = key.hash()
-	var stone := Color({"desert":"bb8562","ice":"70a9c5","lava":"66465e","marsh":"587578",
-		"forest":"5c7281","ruins":"8a7785"}.get(family,"777395"))
-	var cap := Color("e0f4ff") if family=="ice" else stone.lightened(0.24)
-	var summit := Vector3(rng.randf_range(-0.25,0.25),1.3+0.16*variant,rng.randf_range(-0.18,0.18))
-	var rings: Array[PackedVector3Array] = []
-	var sides := 12
-	for layer in 5:
-		var ring := PackedVector3Array()
-		for j in sides:
-			var h: float = [-0.18,0.12,0.43,0.79,1.0][layer]
-			if layer in [1,2,3]:
-				h += rng.randf_range(-0.095,0.095)
-			var r: float = [1.04,0.96,0.66,0.3,0][layer]
-			var axis := Vector3.RIGHT.rotated(Vector3.UP,TAU*j/sides+0.06*layer)
-			ring.append(summit*h+axis*r*rng.randf_range(0.79 if j%2 else 0.95,1.04))
-		rings.append(ring)
-	var points := PackedVector3Array()
-	var colors := PackedColorArray()
-	for layer in 4:
-		for j in sides:
-			var next := (j+1)%sides
-			var a := rings[layer][j]
-			var b := rings[layer][next]
-			var c := rings[layer+1][j]
-			var d := rings[layer+1][next]
-			var light := 0.70+0.23*cos(TAU*j/sides+0.5)+0.055*layer
-			if layer==0:
-				light *= 0.64
-			var tint := cap if layer==3 else stone
-			for k in (1 if layer==3 else 2):
-				points.append_array(PackedVector3Array([a,b,c] if k==0 else [c,b,d]))
-				var shade := (tint*(light+rng.randf_range(-0.12,0.12))).srgb_to_linear()
-				colors.append_array(PackedColorArray([shade,shade,shade]))
-	peaks[key] = Terrain.build_mesh(points,colors)
-	return peaks[key]
-
-
 func _outcrops() -> void:
 	for i in passes.ridges.size():
 		var center := passes.ridges[i]
@@ -678,15 +715,16 @@ func _outcrops() -> void:
 		var variation := posmod(hash(Vector2i(center*100)),100)*0.01
 		if radius>=5.0:
 			var summit := MeshInstance3D.new()
-			summit.mesh = peak(family,int(variation*4))
-			summit.material_override = paint
+			summit.mesh = Landscape.shape(family,int(variation*4))
+			_cast(summit,p,radius*1.06,radius*.48)
+			summit.material_override = _ink()
 			summit.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
 			summit.scale = Vector3.ONE*radius
-			summit.rotation.y = variation*TAU
+			summit.rotation.y = PI/4
 			add_child(summit)
 			_solid(summit,Vector2(radius,0))
 			continue
-		var rock := _prop(ROCK,p,(2.24+variation*0.4)*radius/Passes.STONE,TAU*variation)
+		var rock := _prop(ROCK,p,radius,TAU*variation)
 		rock.scale.y *= 0.75+variation*0.8
 		_solid(rock,Vector2(radius,0))
 		if variation<0.55 and radius<3:
@@ -780,49 +818,36 @@ func _scatter_props() -> void:
 				var size := rng.randf_range(0.55, 1.3)
 				var yaw := rng.randf() * TAU
 				if not reserved:
-					var rock := _prop(CRYSTAL if habitat in ["ruins","rocky"] else ROCK, p, size, yaw)
+					var style := posmod(hash(field.start+Vector2i(p*100)),9)
+					var stone := CRYSTAL if habitat in ["ruins","rocky"] or style==0 else ROCK
+					if style in [1,2] and habitat in ["forest","meadow","marsh"]:
+						stone = FEATURES.ruins
+					var rock := _prop(stone, p, size, yaw)
 					_solid(rock, Vector2(size, 0))
 			elif west_woods and not reserved and roll<0.92:
 				# Fill previously empty points without advancing the saved prop RNG stream.
 				_gatherable(FIR,p,0.75+roll*0.4,roll*19.0,key)
 
 
-func _scatter_grass(material: StandardMaterial3D) -> void:
-	var verts := PackedVector3Array()
-	var colors := PackedColorArray()
-	for i in 450:
-		var p := Vector2(rng.randf(), rng.randf()) * Terrain.SIZE
-		if lane(base+p) or _path(base + p) < 1.9 or (base + p).length() < 5.7 or _wet(base + p):
+func understory(material: ShaderMaterial) -> void:
+	# Its own stream keeps all interactive and saved placements unchanged.
+	var painter := Landscape.new()
+	var dice := painter.rng
+	dice.seed = (prefix+sector_seed+"/understory").hash()
+	for i in 126:
+		var p := Vector2(dice.randf(),dice.randf())*Terrain.SIZE
+		var q := base+p
+		if lane(q) or _path(q)<2.23 or q.length()<5.7 or _wet(q,2.82,1.09):
 			continue
-		var s := field.at(p.x, p.y)
-		var code := field.regions.code_at(p)
-		if code/8 in [2,3,5,6,7] and i%6:
-			continue
-		var tint := field.surface(p)
-		tint.a = 1.0
-		tint *= rng.randf_range(0.62,0.84)
-		var foot := Vector3(p.x, s.w - 0.025, -p.y)
-		for k in 3:
-			var a := foot + Vector3((k - 1) * 0.16, 0, rng.randf_range(-0.11, 0.11))
-			var tip := a + Vector3(rng.randf_range(-0.16, 0.21), rng.randf_range(0.12,0.32), 0)
-			verts.append_array([a, a + Vector3(0.127,0,-0.099), tip])
-			colors.append_array([tint, tint, tint])
-		if code/8 in [0,1,4] and rng.randf()<.096:
-			var flower: Color = FLOWERS[rng.randi_range(0,FLOWERS.size()-1)]
-			for offset: Vector3 in [Vector3.ZERO,Vector3(.37,0,-.31),Vector3(.36,0,.23)]:
-				var bud := foot+offset+Vector3.UP*.26
-				for k in 5:
-					var a := Vector3(.109,0,-.109)
-					var b := Vector3.UP*.17
-					var middle := k==4
-					var center := bud if middle else bud+(a*cos(k*PI*.5)+b*sin(k*PI*.5))*.68
-					if middle:
-						center += Vector3(.024,0,.024)
-					var petal := Color("ff9933") if middle else flower
-					a *= .46
-					b *= .46
-					verts.append_array([center-a-b,center+a-b,center+a+b,center-a-b,center+a+b,center-a+b])
-					for j in 6:
-						colors.append(petal)
-	if not verts.is_empty():
-		_mesh(Terrain.build_mesh(verts, colors), material)
+		var fertile := field.regions.code_at(p)/8 in [0,1,4]
+		if not fertile and i%4: continue
+		var foot := Vector3(p.x,field.at(p.x,p.y).w-.024,-p.y)
+		var tone := field.surface(p)
+		tone.a = 1.
+		var accent := dice.randf()
+		if fertile and accent<.32:
+			painter.blooms(foot,accent<.104)
+		else:
+			painter.sprig(foot,tone.lightened(.19) if i%3 else tone.darkened(.22))
+	if not painter.vertices.is_empty():
+		_mesh(painter.finish(),material)

@@ -31,6 +31,7 @@ func _run() -> void:
 	_new_paths()
 	_patterns()
 	_surfaces()
+	_relief()
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
@@ -396,6 +397,42 @@ func _patterns() -> void:
 	check(restored.book.fitted.is_empty() and restored.max_health()==100 and restored.defense()==0 and restored.book.learned==data.book.learned,"Death changed knowledge or kept armor")
 	if not failed:
 		print("PASS: 320 distinct armor crafts, recipe locks, five bonuses, save, death and invalid quality")
+
+
+func _relief() -> void:
+	var tile := Chunk.new()
+	var recipe := {"coordinate":{"x":0,"y":0},"terrain":{"biome":0.0,"radius":1600,
+		"sites":[{"x":400,"y":400,"elevation":2.0,"biome":"meadow"}]}}
+	var fields := []
+	for key in [Vector2i(12,12),Vector2i(13,12),Vector2i(24,12),Vector2i(25,12)]:
+		var field := Chunk.Terrain.new(key,recipe)
+		var base := Vector2(posmod(key.x*32,800)-400,-16)
+		tile.passes = Chunk.Passes.new(str(key.x/25),base,true)
+		var surface := field.mesh(tile.road,tile.passes,3)
+		fields.append(field)
+		var arrays := surface.surface_get_arrays(0)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0,indices.size(),51):
+			var q := (v[indices[i]]+v[indices[i+1]]+v[indices[i+2]])/3.
+			check(absf(q.y-field.at(q.x,-q.z).w)<.0001,"Feet miss a rendered triangle")
+		if key.x==12:
+			var road := tile.road(-10.,true)
+			var center := field.at(16+road,6).w
+			var shoulder := field.at(20+road,6).w
+			check(is_equal_approx(shoulder-center,.16),"Wrong road depth")
+			check(is_equal_approx(field.at(10,22.4).w,center),"Town lane is floating")
+			var last := center
+			for j in 40:
+				var h := field.at(16+road+j*.1,6).w
+				check(h>=last-.0001 and h-last<.017,"Cliff on path")
+				last = h
+	for i in [0,2]:
+		for j in 129:
+			var y := j*.25
+			check(is_equal_approx(fields[i].at(32,y).w,fields[i+1].at(0,y).w),"Split seam at "+str(y))
+	tile.free()
+	if not failed: print("PASS: 16 cm road, town lane, triangle grounding, chunk and sector height seams")
 
 
 func _surfaces() -> void:

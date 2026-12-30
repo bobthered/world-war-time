@@ -1,6 +1,6 @@
 # World War Time — Godot client
 
-[Lantern Vale](docs/vale.png) · [River crossing](docs/ford.png) · [West road](docs/west-road.png) · [Movement and combat](docs/motion.gif)
+[Dawn Meadow](docs/dawn-meadow.png) · [Lantern Vale](docs/lantern-vale.png) · [Night in the woods](docs/dusk-forest.png) · [Movement and combat](docs/motion.gif)
 
 [Title screen](docs/title.png) · [Prologue](docs/intro.png) · [Talking to Mira](docs/talk.png) · [Journal](docs/journal.png) · [Bag and vault](docs/bank.png) · [The Sunken Belfry](docs/boss.png)
 
@@ -314,7 +314,7 @@ Open **M** and check **Passes** under the current sector name. Some sectors have
 
 ### Biomes and wildlife
 
-Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. Each tree picks one of three related hues. Bark and deep shadows keep their original colors. The map shows the 64 distinct habitat and palette combinations.
+Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. The meadow, forest and marsh palettes use jewel greens and teal. Trees have three variations of the magenta crown, with indigo bark and shadows. The map shows the 64 distinct habitat and palette combinations.
 
 ![Forest fading into desert in a test sector](docs/biome-fade.png)
 
@@ -402,9 +402,13 @@ On Windows, install the standard editor with `winget install --id GodotEngine.Go
 
 ## Rendering and models
 
-The [HUD](docs/hud-1080p.png), [inventory](docs/inventory-1080p.png), map, menus and floating labels render at the window's full resolution. Their layout stays centered on a 640×480 design area. At the default 1280×960 window size the world renders at 640×480. At 1920×1080 the world expands to 853×480, revealing more on each side.
+The [HUD](docs/dawn-meadow.png), [inventory](docs/inventory-1080p.png), map, menus and floating labels render at the window's full resolution. The status panels follow the edges of the window on desktop and stay inside the touch controls on phones. Menus stay centered on a 640×480 design area. At the default 1280×960 window size the world renders at 640×480. At 1920×1080 the world expands to 853×480, revealing more on each side.
 
-The camera, lighting and outlines render in the `Pixels` SubViewport. `WorldImage` scales that texture with nearest filtering below the interface. The Compatibility renderer uses flat vertex colors and stepped lantern light. Scene and font antialiasing are disabled. The browser sizes its drawing buffer in device pixels and reserves room for thumb controls in the logical layout.
+Select **Stats** or **Skills** to open the corresponding page directly. Amber edges mark unspent points. The thin amber line below stamina tracks XP. The line below the weapon shows durability and turns pink at ten durability remaining.
+
+[Terrain](scripts/terrain.gd) subdivides the original four-metre field into a shared one-metre triangle grid. The traveler, creatures and scenery sample those triangles. The road drops 16 cm through a graded shoulder. A player can step off anywhere the underlying ground permits. [Landscape](scripts/landscape.gd) builds shared tree, cliff, stone, crystal and ruin meshes. [Chunks](scripts/world_chunk.gd) place them using the saved layout and use a separate deterministic stream for flowers and reeds. A distant chunk joins the world after its ground, props, ground cover and encounters are ready.
+
+The camera, lighting and outlines render in the `Pixels` SubViewport. `WorldImage` scales that texture with nearest filtering below the interface. The Compatibility renderer combines flat vertex colors, projected indigo shadows, warm lanterns and cool crystal light. The outdoor pass adds drifting leaves and shafts of light in whole pixel steps. Scene and font antialiasing are disabled. The browser sizes its drawing buffer in device pixels and reserves room for thumb controls in the logical layout.
 
 The orthographic camera looks across the world at 45° yaw and 35.264° downward tilt. This gives all three axes equal scale in the isometric view. WASD and the arrow keys follow the screen.
 
@@ -412,7 +416,7 @@ At 480 logical pixels high the view spans about 22.9 metres vertically in the im
 
 The courtyard measures 64 metres between opposing wall centers. The traveler stands about 2.3 metres tall including the hair. The layered maple crowns rise to about six metres. Foreground branches cut away around the traveler to reveal the path. The forest beyond the walls is scenery.
 
-![The traveler and villagers around the lantern](docs/vale.png)
+![The traveler at the shrine in Lantern Vale](docs/lantern-vale.png)
 
 The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is about two heads tall. The large face, short boots, stepped lighting and simple poses keep expressions and actions readable at gameplay size. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
 

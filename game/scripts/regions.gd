@@ -38,10 +38,22 @@ var effects := PackedVector2Array()
 var colors := PackedColorArray()
 
 
+# Art direction for the original eight palettes. Leave custom catalog colors
+# intact. The map and terrain both read this projection, never edit a recipe.
+const GLADE := {
+	"meadow": ["1ca798","258898","54be9e","3aaf89","22b6aa","4baa79","609bb0","258d7b"],
+	"forest": ["137574","245978","328474","25666e","118489","27735b","4a6384","195463"],
+	"marsh": ["378f88","577963","5d9587","627787","30859a","757b63","5e648a","304e69"]
+}
+
+
 func _init(definitions := STARTER) -> void:
 	catalog = definitions
 	for key in TYPES:
-		for rgb in catalog.colors[key]:
+		var palette: Array = catalog.colors[key]
+		if GLADE.has(key) and palette == STARTER.colors[key]:
+			palette = GLADE[key]
+		for rgb in palette:
 			colors.append(Color(rgb))
 
 

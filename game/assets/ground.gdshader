@@ -51,20 +51,43 @@ float noise(vec2 p, float scale) {
 		mix(hash_cell(cell + vec2(0,1), n), hash_cell(cell + vec2(1,1), n), f.x), f.y);
 }
 
+// In metres so cast silhouettes drape across relief and chunk boundaries.
+// xy = root, z = radius, w = projected length away from the light.
+uniform int cast_count;
+uniform vec4 casts[32];
+
+float shade_at(vec2 p) {
+	float shadow = 0.;
+	for (int i=0; i<cast_count; i++) {
+		vec4 c = casts[i];
+		vec2 d = p-c.xy;
+		float foot = dot(d,d);
+		d += vec2(.94,.28)*c.w;
+		d.x *= .86;
+		float ratio = dot(d,d)/(c.z*c.z);
+		if (ratio < 1.) { shadow = max(shadow,.66+.085*step(ratio,.65)); }
+		if (foot < c.z*c.z*.21) { shadow = .88; }
+	}
+	return shadow;
+}
+
 void fragment() {
 	vec2 p = UV;
-	float dapple = noise(p, 4.0) * 0.56 + noise(p, 1.0) * 0.31 + noise(p, 0.25) * 0.13;
+	vec2 detail = floor(p*8.)/8.;
+	float speck = hash_cell(detail*8.,6400.);
+	float patchwork = noise(floor(p*4.)*.25, 8.)*.71 + noise(detail,2.)*.29;
+	float dapple = patchwork + .044*(speck-.5);
 	float bands = floor(6.0 * dapple) / 6.0;
 	vec3 tone = COLOR.rgb;
 	float lava = COLOR.a;
 	float ice = UV2.x;
 	float ruins = UV2.y;
-	// Broad color fields, with a few stepped patches instead of fine grain.
-	float green = smoothstep(.0,.2,tone.g-max(tone.r,tone.b));
-	tone += green*vec3(.019,.119,.012);
-	tone *= .956+.045*step(.36,dapple)+.034*step(.61,dapple);
-	vec2 detail = floor(p*8.)/8.;
-	float speck = hash_cell(detail*8.,6400.);
+	// Cool washes break into flat masses, with very sparse single-pixel accents.
+	float sun = smoothstep(.24,.72,patchwork);
+	tone *= vec3(.81,.87,.94) + sun*vec3(.22,.14,.09);
+	if (dapple<.29) { tone = mix(tone,vec3(.033,.161,.34),.22); }
+	if (dapple>.69) { tone += vec3(.045,.058,.022); }
+	if (speck>.985) { tone += vec3(.052,.078,.037); }
 	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
@@ -101,24 +124,27 @@ void fragment() {
 	// Water colors use distance to the same physical bank as movement.
 	// Broken horizontal reflections drift in discrete steps.
 	if (bank < .55) {
-		float deep = -bank + (noise(p,2.)-.5)*.56;
-		float beat = floor(TIME*5.);
+		float beat = floor(TIME*6.);
 		vec2 uv = vec2(p.x+p.y,p.y-p.x);
-		float foam = hash_cell(vec2(floor(uv.x+beat/8.),floor(uv.y*6.)),800.);
-		float ripple = fract(uv.x+beat/8.);
-		tone = mix(vec3(.085,.639,.83),vec3(.125,.443,.826),step(.73,deep));
-		tone = mix(tone,vec3(.156,.328,.71),step(1.82,deep));
-		if (foam>.946 && ripple<.82) { tone += vec3(.102,.161,.113); }
-		if (foam>.986 && ripple<.67) { tone = vec3(.685,.964,1.); }
-		if (bank>-.31) { tone = vec3(.291,.849,.929); }
-		if (bank>-.11+.055*sin(uv.x*5.+beat*.48)) { tone = vec3(.823,1.,.88); }
+		float deep = -bank + (noise(detail,2.)-.5)*.48;
+		vec2 wave = vec2(uv.x*.7+beat/14.,uv.y*5.);
+		float foam = hash_cell(floor(wave),800.);
+		tone = mix(vec3(.032,.41,.69),vec3(.019,.312,.626),step(.53,deep));
+		tone = mix(tone,vec3(.032,.218,.516),step(1.63,deep));
+		tone += vec3(0.,.063,.085)*step(.57,dapple);
+		if (foam>.934 && fract(wave.x)<.76) { tone += vec3(.02,.118,.147); }
+		if (foam>.985 && fract(wave.x)<.67) { tone = vec3(.082,.73,.87); }
+		float crest = .068*sin(uv.x*3.+beat*.32)+.032*sin(uv.y*4.+beat*.53);
+		if (bank>-.32+crest) { tone = vec3(.089,.678,.80); }
+		if (bank>-.094+crest*.52) { tone = vec3(.76,.976,.95); }
 		tone = mix(tone,vec3(.48,.81,.95),ice*.6);
 		tone = mix(tone,ember*(.73+dapple*.63),lava);
 		if (bank>0.) {
-			tone = vec3(.399,.214,.221);
-			if (bank>.107) { tone = vec3(.78,.438,.234); }
-			if (bank>.247) { tone = vec3(1.,.753,.403); }
-			if (bank>.419) { tone = COLOR.rgb*vec3(.59,.69,.73); }
+			tone = vec3(.145,.106,.283);
+			if (bank>.09) { tone = vec3(.286,.233,.459); }
+			if (bank>.24) { tone = vec3(.42,.348,.54); }
+			if (bank>.36) { tone = COLOR.rgb*vec3(.72,.93,.86); }
+			if (bank>.48) { tone = COLOR.rgb*1.13; }
 		}
 	}
 	// The settlement track connects the doors back to the main paths.
@@ -129,44 +155,51 @@ void fragment() {
 		lane = min(lane, max(abs(p.x+fork)-0.9,abs(p.y-11.0)-5.0));
 		lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+fork+1.5)-3.0));
 	}
-	float edge = min(dist - 1.47, r - 5.2);
+	float edge = min(dist - 1.85, r - 5.2);
 	if (lots>0) { edge = min(edge,lane-.12); }
-	edge += (noise(detail,1.)-.5)*.68+(speck-.5)*.095;
+	edge += (noise(detail,1.)-.5)*.36+(speck-.5)*.10;
 	if (bank < .55) { edge = dist<=1.55 ? -.9 : 1.; }
 	if (edge<.18) {
-		vec3 sand = mix(vec3(.948,.725,.411),vec3(1.,.828,.503),step(.348,dapple));
-		if (speck>.982) { sand *= .804; }
-		if (edge>-.16) { sand = vec3(.851,.568,.332); }
-		if (edge>.012) { sand = mix(COLOR.rgb*.765,sand,.23); }
-		tone = sand;
-		// Staggered cut sandstone around the lantern and occasional
-		// stepping stones on the paths. Timber marks a ford.
-		vec2 tile = p*vec2(.84,1.12);
+		// A slim soil lip beneath the turf. Darkest on the lee side.
+		float lip = step(.0, path.x<path.y ? p.x-pass_offset(p.y,turn.x,true) : p.y-pass_offset(p.x,turn.y,false));
+		tone = mix(vec3(.688,.395,.496),vec3(.904,.636,.615),sun);
+		tone += vec3(.046,.042,.032)*step(.54,dapple);
+		if (speck>.977) { tone *= .886; }
+		if (edge>-.23) { tone *= 1.-.145*lip; }
+		if (edge>-.055-lip*.074) { tone = mix(vec3(.523,.294,.43),vec3(.307,.18,.347),lip); }
+		if (edge>.018) { tone = COLOR.rgb*vec3(.65,.78,.84); }
+		if (edge>.102) { tone = COLOR.rgb*1.107; }
+		// Offset blocks and chipped paired pavers. The compass is inlaid
+		// only at the shrine, leaving quiet negative space along the trail.
+		vec2 tile = p*vec2(1.,1.25);
 		tile.x += .5*mod(floor(tile.y),2.);
-		float seed = hash_cell(floor(tile),32.);
+		float seed = hash_cell(floor(tile),800.);
 		vec2 c = fract(tile)-.5;
-		float bevel = max(max(abs(c.x),abs(c.y)),.563*(abs(c.x)+abs(c.y)));
-		if (r<4.29 || (edge<-.46 && seed>.862)) {
-			if (bevel<.465) {
-				tone = mix(vec3(.946,.7,.446),vec3(1.,.888,.598),step(.333,seed));
-				if (c.y>.316 || c.x<-.348) { tone += vec3(.052,.077,.118); }
-				if (c.y<-.338 || c.x>.39) { tone *= vec3(.892,.801,.735); }
-			}
+		float bevel = max(max(abs(c.x),abs(c.y)),.595*(abs(c.x)+abs(c.y)));
+		bool pair = hash_cell(floor(p*.5),400.)>.777;
+		if ((r<4.29 || (edge<-.35 && pair && seed>.44)) && bevel<.464) {
+			tone = mix(vec3(.83,.563,.582),vec3(.943,.739,.685),step(.46,seed));
+			if (c.y>.366 || c.x>.392) { tone += vec3(.072,.087,.075); }
+			if (c.y<-.351 || c.x<-.422) { tone *= vec3(.781,.683,.80); }
+			if (seed>.78 && abs(c.x)<.03 && c.y>.02) { tone *= .82; }
 		}
-		if (abs(r-4.33)<.14) { tone = vec3(.81,.435,.245); }
-		if (abs(r-4.55)<.06) { tone = vec3(1.,.88,.55); }
+		if (abs(r-4.33)<.12) { tone = vec3(.53,.32,.441); }
+		if (abs(r-4.54)<.055) { tone = vec3(1.,.821,.691); }
 		if (r<3.8 && r>1.2) {
 			float a = mod(atan(p.y,p.x)+PI/8.,PI/4.)-PI/8.;
 			if (abs(a)*r<(3.8-r)*.176) {
-				tone = a<0. ? vec3(.947,.557,.262) : vec3(1.,.947,.67);
+				tone = a<0. ? vec3(.739,.357,.485) : vec3(1.,.884,.705);
 			}
 		}
 		if (bank<.55) {
 			float plank = fract(p.x*1.6);
-			tone = mix(vec3(.698,.316,.208),vec3(.964,.596,.282),step(.12,plank));
-			if (plank>.827) { tone = vec3(1.,.757,.382); }
+			tone = mix(vec3(.26,.16,.29),vec3(.655,.355,.363),step(.12,plank));
+			if (plank>.827) { tone = vec3(.863,.541,.465); }
 			if (dist>1.266) { tone *= vec3(.64,.52,.57); }
 		}
 	}
+	// Project hard-edged indigo shadows, quantized in the world plane.
+	float shadow = shade_at(floor(p*6.)/6.);
+	tone = mix(tone, tone*vec3(.14,.17,.38)+vec3(.028,.04,.147),shadow*(1.-.54*lava));
 	ALBEDO = OUTPUT_IS_SRGB ? tone : pow(tone, vec3(2.2));
 }

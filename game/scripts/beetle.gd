@@ -50,6 +50,8 @@ var push := Vector3.ZERO
 var aim := Vector3.ZERO
 var bar_height: float
 var signal_ring: MeshInstance3D
+var contact: MeshInstance3D
+static var contact_mesh: CylinderMesh
 var ring_paint: StandardMaterial3D
 var chilled := 0.0
 var venom := 0
@@ -166,6 +168,18 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 	signal_ring.position.y = 0.16
 	signal_ring.hide()
 	add_child(signal_ring)
+	# Keep the contact patch on the ground as the body leaps or dives.
+	if not contact_mesh:
+		contact_mesh = CylinderMesh.new()
+		contact_mesh.radial_segments = 12
+		contact_mesh.height = .012
+		contact_mesh.material = _glow(Color("151939"))
+	contact = MeshInstance3D.new()
+	contact.name = "GroundShadow"
+	contact.mesh = contact_mesh
+	contact.position = Vector3(-.22,.047,.08)
+	contact.scale = Vector3(1.68,1.,1.36)
+	add_child(contact)
 	bar_height = 3.1 if habitat else (2.32 if wolf else 2.0)
 	if behavior == "deer":
 		bar_height = 3.95
@@ -377,6 +391,7 @@ func _die(away: Vector3) -> void:
 	body_paint.set_shader_parameter("impact",Color.TRANSPARENT)
 	signature.clear()
 	remove_from_group("enemies")
+	contact.hide()
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	signal_ring.hide()
@@ -702,6 +717,9 @@ func tick(delta: float, world: Node3D) -> void:
 	if move in ["jump","burrow","dive","stoop","crush"] and windup == 0 and charge == 0:
 		_land(world)
 	_signal()
+	contact.visible = body.position.y>-.6
+	var size := 1.-.38*smoothstep(.35,4.,body.position.y)
+	contact.scale = Vector3(1.68*size,1.,1.36*size)
 	if woods:
 		woods.animate(self,delta,travel)
 	else:

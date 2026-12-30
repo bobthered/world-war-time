@@ -32,8 +32,10 @@ var render_radius := MIN_RADIUS
 # One shared scenery material per palette keeps the cutaway in sync on WebGL.
 var palettes := {}
 var pending: Array[Vector2i] = []
+var staging: Chunk
+var stream_step := 0
 var ground := ShaderMaterial.new()
-var grass := StandardMaterial3D.new()
+var grass := ShaderMaterial.new()
 var busy := false
 var problem := ""
 var blocked := false
@@ -91,10 +93,7 @@ func _ready() -> void:
 	visible = false
 	$Mist.visible = false
 	ground.shader = preload("res://assets/ground.gdshader")
-	grass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	grass.cull_mode = BaseMaterial3D.CULL_DISABLED
-	grass.vertex_color_use_as_albedo = true
-	grass.vertex_color_is_srgb = true
+	grass.shader = preload("res://assets/understory.gdshader")
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
 	player.moved.connect(_moved)
@@ -137,7 +136,7 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 		player.controls_enabled = false
 		player.clear_buffer()
 		hud.menu = false
-		pending.clear()
+		_cancel_stream()
 		prologue = Prologue.new()
 		prologue.motion = menu_motion
 		$Interface.add_child(prologue)
@@ -190,7 +189,7 @@ func _enter(next: Journey) -> void:
 	for chunk in chunks.values():
 		chunk.queue_free()
 	chunks.clear()
-	pending.clear()
+	_cancel_stream()
 	player.visible = false
 	player.controls_enabled = false
 	player.equip(journey)
@@ -240,7 +239,7 @@ func _plan() -> void:
 	if room or arena:
 		return
 	var center := _key(player.position, origin)
-	pending.clear()
+	_cancel_stream()
 	$Mist.visible = false
 	for key in chunks.keys():
 		var d: Vector2i = (key - center).abs()
@@ -264,16 +263,62 @@ func _plan() -> void:
 	pending.sort_custom(func(a, b): return a.distance_squared_to(center) < b.distance_squared_to(center))
 
 
+# Construct a distant tile off-tree. Only publish it when terrain, bodies,
+# foliage, lights and encounters are ready together. Direct entry stays atomic.
+func _cancel_stream() -> void:
+	pending.clear()
+	if staging:
+		staging.free()
+		staging = null
+	stream_step = 0
+
+
+func _stream() -> void:
+	if not started:
+		_build(pending.pop_front())
+		return
+	var key := pending.front() as Vector2i
+	var point := Discovery.coordinate(Vector3.ZERO,key*SIZE)
+	match stream_step:
+		0:
+			staging = Chunk.new()
+			staging.prepare(key,cache.recipes[point],paint,ground,cache.content,journey.changes,cache.recipes,palettes)
+		1:
+			staging.sculpt()
+		2:
+			staging.understory(grass)
+		3:
+			staging.populate(cache.recipes[point])
+			pending.pop_front()
+			_attach(key,staging)
+			staging = null
+	stream_step = (stream_step+1)%4
+
+
 func _build(key: Vector2i) -> void:
 	if chunks.has(key):
 		return
 	var point := Discovery.coordinate(Vector3.ZERO, key * SIZE)
 	var chunk := Chunk.new()
-	chunk.position = _local(key * SIZE)
 	chunk.build(key, cache.recipes[point], paint, ground, grass, cache.content, journey.changes, cache.recipes, palettes)
+	_attach(key,chunk)
+
+
+func _attach(key: Vector2i,chunk: Chunk) -> void:
+	chunk.position = _local(key*SIZE)
 	chunk.reveal_gate(cache.bosses.get(journey.story.tier,{}))
 	chunks[key] = chunk
 	add_child(chunk)
+	chunk.casts_changed.connect(_shade_around.bind(key))
+	_shade_around(key)
+
+
+func _shade_around(key: Vector2i) -> void:
+	for y in range(-1,2):
+		for x in range(-1,2):
+			var neighbor := key+Vector2i(x,y)
+			if chunks.has(neighbor):
+				chunks[neighbor].shade(chunks,neighbor)
 
 
 func _process(delta: float) -> void:
@@ -281,7 +326,7 @@ func _process(delta: float) -> void:
 		return
 	# Stream the fringe over successive frames. Never hold up walking for HTTP.
 	if not pending.is_empty():
-		_build(pending.pop_front())
+		_stream()
 		if not started and pending.is_empty() and cache.ready_at(sector) and chunks.has(_key(player.position,origin)):
 			started = true
 			curtain.arrive()
@@ -327,6 +372,10 @@ func _process(delta: float) -> void:
 func _follow_ground() -> void:
 	var key := _key(player.position, origin)
 	if not chunks.has(key):
+		if staging and pending.front()==key:
+			staging.free()
+			staging = null
+			stream_step = 0
 		pending.erase(key)
 		_build(key)
 	var chunk: Chunk = chunks[key]
@@ -591,6 +640,9 @@ func tap_game(point: Vector2) -> bool:
 		hud.tap_menu(point)
 	elif Waypoints.nearby(self) and hud.TRAVEL.has_point(point):
 		_command(KEY_F)
+	elif started and not paused and (hud.stat_button.has_point(point) or hud.skill_button.has_point(point)):
+		_command(KEY_I)
+		_command(KEY_U if hud.stat_button.has_point(point) else KEY_P)
 	elif started and hud.MENU_BUTTON.has_point(point):
 		_command(KEY_F1)
 	else:
@@ -893,6 +945,7 @@ func _save() -> bool:
 
 
 func _exit_tree() -> void:
+	_cancel_stream()
 	_save()
 
 
@@ -1454,7 +1507,7 @@ func _leave_overworld() -> void:
 	for chunk in chunks.values():
 		chunk.queue_free()
 	chunks.clear()
-	pending.clear()
+	_cancel_stream()
 	$Mist.hide()
 
 

@@ -86,7 +86,30 @@ func _init(key: Vector2i, recipe: Dictionary, catalog := Regions.STARTER, nearby
 			samples.append(raw if recipe.terrain.has("biome") else local_cover(raw,x,y))
 
 
+# One fine height grid drives drawing, placement and every moving actor.
+# The original four-metre grid still owns habitat, ice and heat interpolation.
+const SPACING := 1.0
+const SIDE := 1 + int(SIZE/SPACING)
+const CUT := 0.16
+var heights := PackedFloat32Array()
+
+
 func at(x: float, y: float, legacy := false) -> Vector4:
+	var sample := _raw(x,y,legacy)
+	if not heights.is_empty():
+		var i := clampi(floori(x/SPACING),0,SIDE-2)
+		var j := clampi(floori(y/SPACING),0,SIDE-2)
+		var a := i+j*SIDE
+		var u := x/SPACING-i
+		var v := y/SPACING-j
+		if u+v <= 1:
+			sample.w = heights[a]*(1-u-v) + heights[a+1]*u + heights[a+SIDE]*v
+		else:
+			sample.w = heights[a+SIDE+1]*(u+v-1) + heights[a+1]*(1-v) + heights[a+SIDE]*(1-u)
+	return sample
+
+
+func _raw(x: float, y: float, legacy := false) -> Vector4:
 	# Interpolate on the same triangles used by the visible surface.
 	var i := clampi(floori(x / STEP), 0, ROW - 2)
 	var j := clampi(floori(y / STEP), 0, ROW - 2)
@@ -128,25 +151,75 @@ func footing(p: Vector2) -> Vector2:
 	return Vector2(ice,lava)
 
 
-func mesh() -> ArrayMesh:
+# Reuse topology. The diagonals coincide exactly with the coarse triangles.
+static var triangles := PackedInt32Array()
+static var sources := PackedVector3Array()
+static var weights := PackedVector3Array()
+
+
+static func relief(p: Vector2, distance: float, lots: int) -> float:
+	# Periodic swells meet on opposite sector edges. Ease off close to doors.
+	var r := p.length()
+	var hill := 0.24*sin((p.x+p.y)*TAU/32.0) + 0.17*sin((p.y-2*p.x)*TAU/50.0)
+	hill += 0.075*cos(p.y*TAU/16.0)*sin(p.x*TAU/16.0)
+	var edge := minf(distance-1.85,r-5.2)
+	if lots and r<36:
+		var extra := 0.0 if lots==3 else 4.0
+		var lane := maxf(absf(p.y-6.4)-1.0,absf(p.x+6.0+extra)-10.0-extra)
+		if lots!=2:
+			var fork := 18.8 if lots==4 else 10.5
+			lane = minf(lane,maxf(absf(p.x+fork)-0.9,absf(p.y-11.0)-5.0))
+			lane = minf(lane,maxf(absf(p.y-15.3)-0.85,absf(p.x+fork+1.5)-3.0))
+		edge = minf(edge,lane-0.12)
+	return hill*smoothstep(15,42,r) - CUT*(1.0-smoothstep(-0.49,0.49,edge))
+
+
+func mesh(road: Callable, passes, lots: int) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
-	var indices := PackedInt32Array()
-	# Each sector is centered on its landmark. The path formulas are periodic
-	# over a full sector so these UVs meet on both sides of every seam.
-	var base := Vector2i(posmod(start.x, 800), posmod(start.y, 800)) - Vector2i(400, 400)
-	for j in ROW:
-		for i in ROW:
-			var index := j * ROW + i
-			var s := samples[index]
-			vertices.append(Vector3(i * STEP, s.w, -j * STEP))
-			colors.append(regions.tones[index])
-			uv.append(Vector2(base.x + i * STEP, base.y + j * STEP))
-			if i < ROW - 1 and j < ROW - 1:
-				indices.append_array([index, index + ROW, index + 1,
-					index + ROW, index + ROW + 1, index + 1])
-	return build_mesh(vertices, colors, indices, uv, regions.effects)
+	var effects := PackedVector2Array()
+	var base := Vector2(posmod(start.x,800),posmod(start.y,800)) - Vector2(400,400)
+	var east := PackedVector2Array()
+	var north := PackedVector2Array()
+	for n in SIDE:
+		var y := base.y+n*SPACING
+		var x := base.x+n*SPACING
+		# A slope sample half a metre inside belongs to the local seed. The
+		# common landing itself must also fit neighbors from older generators.
+		east.append(Vector2(road.call(x,false),1.0 if absf(x)==400 else passes.scale_at(x,false)))
+		north.append(Vector2(road.call(y,true),1.0 if absf(y)==400 else passes.scale_at(y,true)))
+	if triangles.is_empty():
+		for j in SIDE-1:
+			for i in SIDE-1:
+				var a := i+j*SIDE
+				triangles.append_array([a,a+SIDE,a+1,a+SIDE,a+SIDE+1,a+1])
+		# Map the shared topology to the original four-metre samples only once.
+		for j in SIDE:
+			for i in SIDE:
+				var q := Vector2(i,j)*SPACING
+				var tri := _triangle(q)
+				var f := (q/STEP-Vector2(tri.x%ROW,tri.x/ROW)).abs()
+				sources.append(Vector3(tri))
+				weights.append(Vector3(1-f.x-f.y,f.x,f.y))
+	var tones := regions.tones
+	var flags := regions.effects
+	heights.clear()
+	for j in SIDE:
+		for i in SIDE:
+			var q := Vector2(i,j)*SPACING
+			var p := base+q
+			var dist := minf(absf(p.x-north[j].x)/north[j].y,absf(p.y-east[i].x)/east[i].y)
+			var tri := Vector3i(sources[i+j*SIDE])
+			var w := weights[i+j*SIDE]
+			var raw := samples[tri.x].w*w.x+samples[tri.y].w*w.y+samples[tri.z].w*w.z
+			var h := raw+relief(p,dist,lots)
+			heights.append(h)
+			vertices.append(Vector3(q.x,h,-q.y))
+			uv.append(p)
+			colors.append(tones[tri.x]*w.x+tones[tri.y]*w.y+tones[tri.z]*w.z)
+			effects.append(flags[tri.x]*w.x+flags[tri.y]*w.y+flags[tri.z]*w.z)
+	return build_mesh(vertices, colors, triangles, uv, effects)
 
 
 static func build_mesh(vertices: PackedVector3Array, colors: PackedColorArray,

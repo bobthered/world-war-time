@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added a shared terrain surface for movement, scenery and rendering with a 16 cm road cut, rolling ground, exposed turf edges, broken paving, animated water and banks. Kept collision, heat and ice rules intact.
+- Added cached landscape meshes for stepped crags, pink tree crowns, roots, stumps, faceted stone, crystal clusters and inscribed standards. Batched flowers, reeds and grass per chunk and spread distant scenery creation over four frames.
+- Matched the map to new meadow, woodland and marsh colors. Added directional indigo shadows across chunk edges, grounded shadows for villagers and leaping enemies, crystal glows, stepped sunlight, drifting leaves, sparks and foliage motion.
+- Replaced the gameplay HUD with a native pixel typeface, equipment-aware portrait, segmented vitals, XP and durability strips, compass, objective, clock, danger and direct Stats and Skills buttons. Added grounding, seam and widescreen input tests.
 - Read new danger levels up to 1,500,000 and retain legacy terrain. Added winding roads, sparse and dense outcrops, faceted mountains, collision at closed Voronoi borders and open directions on the map.
 - Added an initially empty recipe book for field crafts, crystals and armor. Chests, enemies and quests teach recipes. Required jobs teach their own patterns. Saved knowledge survives death alongside the bank.
 - Added 320 craftable armor patterns, eight material palettes and rolled attack, defense, HP, stamina and speed bonuses. Added keyboard and touch comparisons, replacement confirmation, save migration and checks for every pattern.

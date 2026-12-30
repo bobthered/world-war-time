@@ -46,7 +46,9 @@ func check_overlay() -> void:
 		# Push a display-space event through the window's real coordinate mapping.
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
-		click.position = Vector2(display)*0.5 + Vector2(258,-147)*(display.y/480.0)
+		var layout: Vector2 = game.get_node("Interface").offset
+		assert(absf(game.hud.MENU_BUTTON.end.x+layout.x-extent.x)<12)
+		click.position = (game.hud.MENU_BUTTON.get_center()+layout)*(display.y/480.0)
 		click.pressed = true
 		root.push_input(click)
 		assert(game.hud.pause_page == "pause")
@@ -54,6 +56,17 @@ func check_overlay() -> void:
 		root.push_input(click)
 		game._command(KEY_BACKSPACE)
 		assert(not game.paused)
+		for page in ["stats","skills"]:
+			var button: Rect2 = game.hud.stat_button if page=="stats" else game.hud.skill_button
+			click.position = (button.get_center()+layout)*(display.y/480.0)
+			click.pressed = true
+			root.push_input(click)
+			assert(game.hud.menu and game.hud.page==page)
+			click.pressed = false
+			root.push_input(click)
+			game._command(KEY_BACKSPACE)
+			game._command(KEY_BACKSPACE)
+			assert(not game.paused)
 	root.size = original
 	await process_frame
 	print("PASS native HUD, pixel world and menu clicks at 4:3 and 16:9")

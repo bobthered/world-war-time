@@ -6,7 +6,7 @@ uniform float gloss = 1.0;
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	if (n.z < 0.) { n = -n; }
-	float key = dot(n,normalize(vec3(-.46,.68,.59)));
+	float key = dot(n,normalize(vec3(.49,.71,.49)));
 	vec3 base = max(1.055*pow(COLOR.rgb,vec3(1./2.4))-.055,vec3(0.));
 	// Recolor the blue steel only. Keep skin, scarf, gold and silver trim.
 	if (armor_dye.r>0.0 && distance(base,vec3(.427,.624,.80))<.055) {

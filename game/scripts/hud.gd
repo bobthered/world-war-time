@@ -20,7 +20,20 @@ const ENHANCE := Rect2(407,94,171,45)
 const ROUTE_ROWS := 5
 var routes := []
 const SORT := Rect2(316,32,142,34)
-const MENU_BUTTON := Rect2(533,75,98,36)
+var display := preload("res://scripts/field_hud.gd").new()
+# The mobile shell owns the side gutters. Desktop HUD follows the screen edges.
+var margin: int:
+	get: return 0 if PlaytestControls.touch else int(get_parent().offset.x)
+var left: int:
+	get: return 10-margin
+var right: int:
+	get: return 630+margin
+var MENU_BUTTON: Rect2:
+	get: return Rect2(right-68,76,70,30)
+var stat_button: Rect2:
+	get: return Rect2(left+194,55,62,30)
+var skill_button: Rect2:
+	get: return Rect2(left+256,55,62,30)
 const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats","Development"]
 var return_to_cheats := false
 const HELP_BACK := Rect2(449,56,116,36)
@@ -90,15 +103,26 @@ func show_slots() -> void:
 
 
 func update_light() -> void:
-	var lights := PackedVector2Array()
+	var lights := PackedVector3Array()
+	var size_px := Vector2(world.pixels.size)
+	var outdoors: bool = not world.room and not world.arena
+	daylight.set_shader_parameter("outdoors",outdoors)
 	var camera: Camera3D = world.camera
 	for source in get_tree().get_nodes_in_group("lights"):
 		var p := camera.unproject_position(source.global_position)
-		if get_viewport_rect().grow(74).has_point(p) and lights.size() < 8:
-			lights.append(p)
+		if Rect2(Vector2.ZERO,size_px).grow(90).has_point(p) and lights.size() < 8 and source.is_visible_in_tree():
+			lights.append(Vector3(p.x,p.y,1.0 if source.has_meta("crystal") else 0.0))
 	daylight.set_shader_parameter("count", lights.size())
 	if not lights.is_empty():
+		lights.resize(8)
 		daylight.set_shader_parameter("lights", lights)
+	var anchor := camera.unproject_position(Vector3.ZERO)
+	var axes := camera.global_basis.inverse()
+	var stride: float = world.camera.pixels_per_metre
+	# Project the integer origin in doubles, wrap before passing it to the GPU.
+	var u: float = (axes.x.x*world.origin.x - axes.z.x*world.origin.y)*stride
+	var v: float = (axes.x.y*world.origin.x - axes.z.y*world.origin.y)*stride
+	daylight.set_shader_parameter("pan",Vector2(fposmod(u-anchor.x,2048.),fposmod(-v-anchor.y,2048.)))
 	daylight.set_shader_parameter("hour", world.journey.hour)
 	daylight.set_shader_parameter("hurt", clampf((world.player.invulnerable - 0.5) * 2.3, 0, 1))
 
@@ -167,37 +191,6 @@ func _combo_meter() -> void:
 	_box(242,397,156,5,LINE)
 	_box(398-zone,397,zone,5,MINT)
 	_box(241+cursor,394,3,11,PAPER)
-
-
-func _compass(goal: Dictionary) -> void:
-	var camera: Camera3D = world.camera
-	var pos: Vector3 = world.player.global_position
-	var center := Vector2(239, 39)
-	_box(198,9,257,60,INK)
-	_box(279,16,1,46,LINE)
-	var labels := ["N", "E", "S", "W"]
-	var axes := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
-	for i in 4:
-		var axis := (camera.unproject_position(pos + axes[i]) - camera.unproject_position(pos)).normalized()
-		var letter := center + (axis * 30).round()
-		_text(int(letter.x),int(letter.y)+5,labels[i],MINT if i == 0 else PAPER,13,true)
-		draw_line(center, (center + axis * 18).round(), LINE, 2)
-	if not goal.has("target"):
-		_text(292,34,goal.get("label",""),GOLD,15)
-		return
-	var delta: Vector3 = goal.target - pos
-	delta.y = 0
-	var bearing := (camera.unproject_position(pos + delta) - camera.unproject_position(pos)).normalized()
-	var side := bearing.orthogonal()
-	if delta.length() < 1:
-		draw_circle(center, 5, GOLD)
-	else:
-		draw_colored_polygon(PackedVector2Array([(center + bearing * 17).round(),
-			(center - bearing * 6 + side * 6).round(), center - bearing * 2,
-			(center - bearing * 6 - side * 6).round()]), GOLD)
-	_text(292,34,goal.label,GOLD,15)
-	var destination := "%d m" % roundi(delta.length()) if goal.local else Names.at(goal.area)
-	_text(292,54,destination,SOFT,fitted_size(destination,155,13))
 
 
 func _shade(color: Color) -> void:
@@ -363,11 +356,11 @@ func tap_panel(point: Vector2) -> void:
 func _world_markers() -> void:
 	var camera: Camera3D = world.camera
 	var offset: Vector2 = get_parent().offset
-	var panels: Array[Rect2] = [Rect2(9,9,622,60),MENU_BUTTON]
+	var panels: Array[Rect2] = [Rect2(left,9,348,48),Rect2(left,56,318,42),Rect2(right-198,12,198,62),MENU_BUTTON]
 	if remaining > 0:
-		panels.append(_tag_rect(103,message))
+		panels.append(_tag_rect(205 if world.arena else 123,message))
 	if discovery_time>0:
-		panels.append(_tag_rect(131,discovery))
+		panels.append(_tag_rect(178 if world.arena else 151,discovery))
 	if prompt and not world.fishing.hooked():
 		panels.append(_tag_rect(420,prompt))
 	if Waypoints.nearby(world):
@@ -403,49 +396,20 @@ func _draw() -> void:
 		return
 	if not world.paused:
 		_world_markers()
-	var minutes := int(data.hour * 60.0)
-	_box(9,9,179,42,INK)
-	_box(12,12,49,36,PANEL)
-	_text(36,25,"LV",GOLD,10,true)
-	_text(36,42,str(data.level),PAPER,11 if data.level>=10000 else 14,true)
-	_bar(66,15,72,data.health,data.max_health(),RED)
-	_bar(66,28,72,data.stamina,data.max_stamina(),MINT)
-	_box(66,41,72,3,LINE)
-	_box(66,41,roundi(72.0*data.xp/data.target_xp()),3,GOLD)
-	_text(163,23,str(data.health),PAPER,10,true)
-	_text(163,36,str(int(data.stamina)),MINT,10,true)
-	_box(9,51,179,18,INK)
-	var item: Dictionary = data.inventory.held()
-	if item.kind in Inventory.WEAPONS:
-		_text(17,64,"%s    %d / %d" % [item.kind,item.durability,Inventory.DURABILITY[item.kind]],RED if item.durability <= 10 else PAPER,12)
-	else:
-		_text(17,64,"Fists    •    Punch",PAPER,12)
-	_box(466,9,165,60,INK)
-	var off_map: bool = world.arena != null or world.room != null
-	var place := biome if off_map else Names.at(world.sector)
-	_text(476,26,place,MINT,fitted_size(place,148,13))
-	_text(476,43,"Off map" if off_map else biome,PAPER,11)
-	if not world.arena:
-		_text(599,43,"%02d:%02d" % [minutes/60,minutes%60],GOLD,12,true)
-	_text(602,43 if world.arena else 60,"Slot %d" % data.slot,SOFT,11,true)
-	if not world.paused:
-		_box(564,448,67,23,INK)
-		_text(597,464,"%d FPS" % Engine.get_frames_per_second(),MINT,12,true)
+	display.draw(self)
 	if world.arena:
 		var arena = world.arena
-		var tier := "Tier %d   •   Lv %d" % [arena.definition.tier,arena.definition.level]
-		_text(476,60,tier,GOLD,fitted_size(tier,150,12))
-		_box(193,9,265,42,INK)
+		_box(193,89,265,42,INK)
 		if is_instance_valid(arena.guardian) and arena.guardian.health > 0:
-			_text(325,27,arena.definition.name,GOLD,14,true)
-			_bar(205,35,240,arena.guardian.health,arena.guardian.max_hp,RED)
+			_text(325,107,arena.definition.name,GOLD,14,true)
+			_bar(205,115,240,arena.guardian.health,arena.guardian.max_hp,RED)
 		else:
-			_text(325,34,"Victory    •    Leave through the arch",GOLD,13,true)
+			_text(325,114,"Victory    •    Leave through the arch",GOLD,13,true)
 			var next: Dictionary = world.cache.bosses.get(data.story.tier,{})
 			if next.get("trials",[]):
-				_tag(77,"%s    •    First lead    /    %s" % [next.name,next.trials[0].label],MINT)
+				_tag(152,"%s    •    First lead    /    %s" % [next.name,next.trials[0].label],MINT)
 			elif next:
-				_tag(77,"Next   •   %s   /   %s in %s" % [next.name,next.gate,Names.from_site(next.entrance)],MINT)
+				_tag(152,"Next   •   %s   /   %s in %s" % [next.name,next.gate,Names.from_site(next.entrance)],MINT)
 			var ending: String = [
 				"The third bell rings. The guns stop. Then the orchard catches fire.",
 				"The fire dies. A child's hand grips a veteran's medal by the lift.",
@@ -453,26 +417,16 @@ func _draw() -> void:
 				"Noon returns. A courier brings yesterday's plea from another front."
 			][(data.story.tier-2)%4]
 			_tag(364,ending,PAPER)
-	elif world.room:
-		_text(476,60,"Indoors",MINT,12)
-	elif world.cache.recipes.has(world.sector):
-		var recipe: Dictionary = world.cache.recipes[world.sector]
-		var level := int(recipe.difficulty.level)
-		_text(476,60,"Danger  Lv %d" % level,RED if level > data.level else GOLD,11)
-		_compass(world.objective())
-		if world.opponent:
-			_tag(82,world.opponent,PAPER)
-	if data.training.available(data.level,false) or data.training.available(data.level,true):
-		_box(9,72,146,20,INK)
-		_text(16,86,"+  Stats  /  Skills",GOLD,13)
+	elif world.opponent and remaining<=0:
+		_tag(120,world.opponent,PAPER)
 	var actor = world.player
 	if actor.heat_time>0 or actor.burning:
-		_box(9,96,148,29,INK)
-		_text(17,110,"Burning!  Move off" if actor.burning else "Hot ground",RED if actor.burning else GOLD,12)
-		_bar(17,114,132,actor.heat_time,actor.HEAT_PERIOD if actor.burning else actor.HEAT_GRACE,RED if actor.burning else GOLD)
+		_box(left,104,148,29,INK)
+		_text(left+8,118,"Burning!  Move off" if actor.burning else "Hot ground",RED if actor.burning else GOLD,12)
+		_bar(left+8,122,132,actor.heat_time,actor.HEAT_PERIOD if actor.burning else actor.HEAT_GRACE,RED if actor.burning else GOLD)
 	elif actor.traction_loss>0.5:
-		_box(9,96,98,20,INK)
-		_text(16,110,"Slippery ice",MINT,12)
+		_box(left,104,98,20,INK)
+		_text(left+8,118,"Slippery ice",MINT,12)
 	if world.player.scorched > 0:
 		_tag(372,"Burning   •   Roll to extinguish",GOLD)
 	elif world.player.snared > 0:
@@ -489,12 +443,14 @@ func _draw() -> void:
 		_tag(394,"Spin   3 / 3",GOLD)
 	if world.fishing.active():
 		world.fishing.draw(self)
-	if remaining > 0:
-		_tag(103,message,GOLD)
+	if remaining > 0 and not world.arena:
+		_tag(123,message,GOLD)
+	elif remaining > 0:
+		_tag(205,message,GOLD)
 	if not prompt.is_empty() and not world.fishing.hooked():
 		_tag(420,prompt,MINT)
 	if discovery_time>0 and not data.fault:
-		_tag(131,discovery,MINT)
+		_tag(178 if world.arena else 151,discovery,MINT)
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
@@ -503,12 +459,6 @@ func _draw() -> void:
 		if data.cheats.active():
 			_box(420,448,139,23,INK)
 			_text(489,464,"TEST   •   NO SAVES",GOLD,12,true)
-		_button(MENU_BUTTON,"    Menu")
-		for y in [88,92,96]:
-			_box(548,y,12,2,MINT)
-		if world.player.auto_run:
-			_box(131,51,53,17,INK)
-			_text(157,64,"RUN",MINT,12,true)
 	if menu:
 		if page:
 			_training_page(data)
