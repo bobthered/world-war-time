@@ -35,21 +35,7 @@ float pass_width(float axis, bool vertical) {
 	return 1.0+1.9*smoothstep(4.,11.,d)*(1.0-smoothstep(14.,22.,d));
 }
 uniform int lots = 3;
-// Periodic cell noise keeps the dapple and paving continuous at sector edges.
-float hash_cell(vec2 p, float period) {
-	vec3 v = fract(mod(p, period).xyx * vec3(0.1031, 0.11369, 0.13787));
-	v += dot(v, v.yzx + 19.19);
-	return fract((v.x + v.y) * v.z);
-}
-
-float noise(vec2 p, float scale) {
-	vec2 cell = floor(p / scale);
-	vec2 f = fract(p / scale);
-	f = f * f * (3.0 - 2.0 * f);
-	float n = 800.0 / scale;
-	return mix(mix(hash_cell(cell, n), hash_cell(cell + vec2(1,0), n), f.x),
-		mix(hash_cell(cell + vec2(0,1), n), hash_cell(cell + vec2(1,1), n), f.x), f.y);
-}
+#include "res://assets/brush.gdshaderinc"
 
 // In metres so cast silhouettes drape across relief and chunk boundaries.
 // xy = root, z = radius, w = projected length away from the light.
@@ -76,10 +62,7 @@ void fragment() {
 	// Align the brush grid to the orthographic view, anchored in metres.
 	// Group adjacent cells into irregular 1x1, 2x1 and 2x2 strokes.
 	vec2 brush = vec2(p.x+p.y,p.y-p.x)*vec2(4.,2.5);
-	vec2 cluster = floor(brush*.5);
-	float split = hash_cell(cluster,200.);
-	vec2 span = 1.+step(vec2(.32,.6),vec2(split));
-	vec2 cell = (floor(brush/span)+.5)*span;
+	vec2 cell = stroke_center(brush);
 	vec2 sample_uv = cell/vec2(4.,2.5);
 	vec2 detail = vec2(sample_uv.x-sample_uv.y,sample_uv.x+sample_uv.y)*.5;
 	float speck = hash_cell(cell,200.);
@@ -97,12 +80,12 @@ void fragment() {
 	if (dapple>.69) { tone += vec3(.045,.058,.022); }
 	if (speck>.977) { tone += vec3(.046,.068,.029); }
 	if (dapple>.629 && dapple<.687) { tone += vec3(.013,.061,.047); }
-	float fissure = abs(noise(p,4.0) + 0.12*noise(p,1.0) - 0.56);
+	float fissure = abs(noise(detail,4.0) + 0.12*noise(detail,1.0) - 0.56);
 	float seam = 1.0 - smoothstep(0.014,0.043,fissure);
 	vec3 ember = mix(vec3(1.0,0.27,0.06),vec3(1.0,0.83,0.26),step(0.48,dapple));
 	tone = mix(tone, vec3(0.65,0.23,0.17), lava * seam * 0.58);
 	tone = mix(tone, vec3(0.84,0.97,1.0), ice * (0.12 + seam*0.8));
-	vec2 joint = abs(fract(p*0.53 + vec2(0.5*floor(p.y*0.53),0.0))-0.5);
+	vec2 joint = abs(fract(detail*0.53 + vec2(0.5*floor(detail.y*0.53),0.0))-0.5);
 	if (max(joint.x,joint.y)>0.46 && dapple>0.34) { tone *= 1.0 - 0.5*ruins; }
 
 	// Winding footpaths widen into a stone compass around each landmark.
@@ -117,13 +100,17 @@ void fragment() {
 	float river = abs(p.x - 19.0 - 4.0*sin(p.y*TAU/100.0) - 1.8*sin(p.y*TAU/40.0)) - 2.4;
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
 	pond = min(pond, length((mod(p,100.0) - vec2(55,56)) / vec2(8,6)));
-	// Narrower cells at the shoreline keep the pale lip close to the
-	// physical bank. Use the same distance for every layer of the ledge.
-	vec2 shore_uv = (floor(brush*2.)+.5)/vec2(8.,5.);
-	vec2 shore = vec2(shore_uv.x-shore_uv.y,shore_uv.x+shore_uv.y)*.5;
+	// Keep the same grouped brush as the grass. Bound its offset so the
+	// last wet stroke stays close to the exact collision and fishing line.
+	vec2 shore = p + clamp(detail-p,vec2(-.18),vec2(.18));
 	float stream = abs(shore.x - 19. - 4.*sin(shore.y*TAU/100.) - 1.8*sin(shore.y*TAU/40.)) - 2.4;
 	float pool = min(length((shore+vec2(15,10))/vec2(6.6,4.8)),length((mod(shore,100.)-vec2(55,56))/vec2(8,6)));
 	float bank = min(stream,(pool-1.)*5.);
+	float lip_noise = noise(detail,1.)-.5;
+	bank += .26*lip_noise + .13*(speck-.5);
+	float boundary = min(river,(pond-1.)*5.);
+	bank = clamp(bank,boundary-.24,boundary+.24);
+	bool waterside = bank<.72 && (lava<=.5 || river<=.70 || pond<=1.15);
 	// Match WorldChunk.heat in sector metres. Only glowing ground burns.
 	if (lava>0.50 && river>0.70 && pond>1.15) {
 		float waves = sin((p.x+p.y)*TAU/25.0)+cos((p.x-2.0*p.y)*TAU/40.0);
@@ -136,30 +123,40 @@ void fragment() {
 			tone = mix(crust,vec3(1.0,0.85,0.29),max(seam,1.0-smoothstep(0.04,0.15,heat)));
 		}
 	}
-	// Water colors use distance to the same physical bank as movement.
-	// Broken horizontal reflections drift in discrete steps.
-	if (bank < .55) {
-		float beat = floor(TIME*6.);
-		vec2 uv = vec2(p.x+p.y,p.y-p.x);
-		float deep = -bank + (noise(detail,2.)-.5)*.48;
-		vec2 wave = vec2(uv.x*.7+beat/14.,uv.y*5.);
-		float foam = hash_cell(floor(wave),800.);
-		tone = mix(vec3(.032,.41,.69),vec3(.019,.312,.626),step(.53,deep));
-		tone = mix(tone,vec3(.032,.218,.516),step(1.63,deep));
-		tone += vec3(0.,.063,.085)*step(.57,dapple);
-		if (foam>.934 && fract(wave.x)<.76) { tone += vec3(.02,.118,.147); }
-		if (foam>.985 && fract(wave.x)<.67) { tone = vec3(.082,.73,.87); }
-		float crest = .044*sin(shore_uv.x*3.+beat*.32)+.023*sin(shore_uv.y*4.+beat*.53);
-		if (bank>-.32+crest) { tone = vec3(.089,.678,.80); }
-		if (bank>-.094+crest*.52) { tone = vec3(.76,.976,.95); }
-		tone = mix(tone,vec3(.48,.81,.95),ice*.6);
-		tone = mix(tone,ember*(.73+dapple*.63),lava);
+	// Pools of ink interrupt the depth bands. Glints use whole brush cells,
+	// never the unsnapped screen position or a continuously sliding wave.
+	if (waterside) {
+		float beat = floor(TIME*5.);
+		float fleck = noise(detail,2.)-.5;
+		float depth = -bank + fleck*.96 + lip_noise*.37;
+		vec3 water = vec3(.035,.44,.72);
+		if (depth>.54) { water = vec3(.035,.329,.666); }
+		if (depth>1.31) { water = vec3(.061,.237,.578); }
+		if (depth>2.08) { water = vec3(.083,.19,.479); }
+		water += vec3(.0,.049,.075)*step(.52,dapple);
+		vec2 ripple = vec2(cell.x/8.,cell.y);
+		float seed = hash_cell(floor(ripple),200.);
+		float tick = floor(mod(beat+seed*40.,18.));
+		float glint = abs(fract(ripple.x)-(.29+tick*.023));
+		if (seed>.841 && glint<.31) {
+			water += vec3(.0,.10,.135);
+			if (seed>.953 && glint<.22 && tick<13.) { water = vec3(.16,.77,.92); }
+		}
+		// A split cyan shelf, scattered white foam and a bank of cut stone.
+		if (bank>-.49+fleck*.55) { water = vec3(.046,.573,.781); }
+		if (bank>-.285+lip_noise*.30) { water = vec3(.084,.749,.823); }
+		if (bank>-.122 && (speck>.19 || bank>-.049)) { water = vec3(.772,.974,.942); }
+		if (bank<-.38 && bank>-.67 && speck>.864) { water = vec3(.39,.896,.921); }
+		tone = mix(water,vec3(.5,.84,.97),ice*.58);
+		tone = mix(tone,ember*(.66+depth*.04+dapple*.58),lava);
 		if (bank>0.) {
-			tone = vec3(.145,.106,.283);
-			if (bank>.09) { tone = vec3(.286,.233,.459); }
-			if (bank>.24) { tone = vec3(.42,.348,.54); }
-			if (bank>.36) { tone = COLOR.rgb*vec3(.72,.93,.86); }
-			if (bank>.48) { tone = COLOR.rgb*1.13; }
+			float rim = bank + .25*fleck;
+			tone = vec3(.116,.097,.258);
+			if (rim>.163) { tone = vec3(.25,.185,.408); }
+			if (rim>.281) { tone = vec3(.344,.272,.52)+.085*step(.52,speck); }
+			if (rim>.44) { tone = COLOR.rgb*vec3(.76,.89,.91); }
+			if (rim>.551) { tone = COLOR.rgb*vec3(1.08,1.16,1.11); }
+			if (rim>.65) { tone = COLOR.rgb; }
 		}
 	}
 	// The settlement track connects the doors back to the main paths.
@@ -180,7 +177,7 @@ void fragment() {
 		edge = min(stroke.x,stroke.y)-1.85;
 	}
 	edge += (noise(detail,1.)-.5)*.51+(speck-.5)*.16;
-	if (bank < .55) { edge = dist<=1.55 ? -.9 : 1.; }
+	if (waterside) { edge = dist<=1.55 ? -.9 : 1.; }
 	if (edge<.32) {
 		// A slim soil lip beneath the turf. Darkest on the lee side.
 		float lip = step(.0, path.x<path.y ? p.x-pass_offset(p.y,turn.x,true) : p.y-pass_offset(p.x,turn.y,false));
@@ -214,11 +211,15 @@ void fragment() {
 				tone = a<0. ? vec3(.739,.357,.485) : vec3(1.,.884,.705);
 			}
 		}
-		if (bank<.55) {
-			float plank = fract(p.x*1.6);
-			tone = mix(vec3(.26,.16,.29),vec3(.655,.355,.363),step(.12,plank));
-			if (plank>.827) { tone = vec3(.863,.541,.465); }
-			if (dist>1.266) { tone *= vec3(.64,.52,.57); }
+		if (waterside) {
+			float run = (path.y<path.x ? p.x : p.y)*1.26;
+			float plank = fract(run);
+			float grade = hash_cell(vec2(floor(run),0.),200.);
+			tone = mix(vec3(.67,.324,.351),vec3(.88,.513,.415),step(.37,grade));
+			if (plank<.15) { tone = vec3(.277,.152,.31); }
+			if (plank>.80) { tone = vec3(.978,.677,.489); }
+			if (dist>1.18) { tone *= vec3(.63,.51,.64); }
+			if (dist>1.04 && dist<1.23 && abs(plank-.48)<.13) { tone = vec3(1.,.817,.58); }
 		}
 	}
 	// Project hard-edged indigo shadows, quantized in the world plane.

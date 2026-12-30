@@ -3,12 +3,12 @@ extends Node3D
 const People := preload("res://scripts/people.gd")
 const Knight := preload("res://scripts/knight.gd")
 const START := Vector3(0,0,3.4)
-const WOOD := Color("633b41")
-const OAK := Color("a36241")
+const WOOD := Color("512448")
+const OAK := Color("ab5361")
 const BRASS := Color("f7b556")
-const LINEN := Color("f8deb1")
+const LINEN := Color("ffdcab")
 const INK := Color("271e36")
-const RUGS := [Color("227b78"),Color("973b50"),Color("425293"),Color("427849")]
+const RUGS := [Color("107a80"),Color("b82257"),Color("235399"),Color("6b3998")]
 var settlement := ""
 
 
@@ -49,7 +49,7 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 		var edge := -6.0-i
 		var span := 14.0-2*i
 		var blocks := [
-			[0,1.9,edge,span,3.8,0.3,Color("d19060")],
+			[0,1.9,edge,span,3.8,0.3,Color("d17883")],
 			[0,0.43,edge+0.16,span,0.86,0.23,WOOD],
 			[0,3.74,edge,span+0.4,0.35,0.55,WOOD],
 			[0,2.25,edge+0.2,2.65,2.25,0.2,WOOD],
@@ -67,7 +67,7 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 		_block(Vector3(0,0.01+i*0.01,0),Vector3(7-i*0.37,0.015,6-i*0.37),[WOOD,rug,BRASS,rug][i])
 	for side in [-1,1]:
 		for j in range(-3,4):
-			_block(Vector3(j*0.75,0.056,side*2.0),Vector3(0.28,0.015,0.28),LINEN).rotation.y = PI/4
+			_block(Vector3(j*0.75,0.056,side*2.0),Vector3(0.23,0.015,0.23),LINEN).rotation.y = PI/4
 	_block(Vector3(4.8,0.41,-3.1),Vector3(2.6,0.82,4.2),WOOD,true)
 	_block(Vector3(4.8,0.89,-3.1),Vector3(2.43,0.18,4.08),LINEN)
 	_block(Vector3(4.8,1.03,-2.46),Vector3(2.48,0.17,2.88),rug)
@@ -83,6 +83,21 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 	_block(Vector3(-6.15,0.59,3.74),Vector3(1.16,1.18,2.96),WOOD,true)
 	for i in 8:
 		_block(Vector3(-6.05,1.55,2.75+i*0.264),Vector3(0.71,0.83+0.19*(i%3),0.22),[rug,BRASS,INK,LINEN][i%4])
+	var details := MeshInstance3D.new()
+	details.mesh = People.Scenery.prop("room",index%4)
+	var pigment := paint.duplicate()
+	pigment.set_shader_parameter("pigment",true)
+	pigment.set_shader_parameter("is_player",true)
+	details.material_override = pigment
+	add_child(details)
+	var crates := StaticBody3D.new()
+	var bounds := CollisionShape3D.new()
+	var solid := BoxShape3D.new()
+	solid.size = Vector3(2.39,1.9,1.15)
+	bounds.shape = solid
+	crates.position = Vector3(-3.56,.95,4.35)
+	crates.add_child(bounds)
+	add_child(crates)
 	var residents := People.tenants(index,count)
 	residents.append(role)
 	var places := [Vector3(-2.4,0,-1.5),Vector3(2.1,0,-2.7),Vector3(3.9,0,1.35)]

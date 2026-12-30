@@ -2,6 +2,7 @@ extends RefCounted
 ## Placement keys survive old saves. A key describes a job in a settlement, not a traveling clone.
 const WorldLabel := preload("res://scripts/world_label.gd")
 const ROLES := ["mira","Nell","Orrin","Vale","runner","medic","miner","scout"]
+const Scenery := preload("res://scripts/scenery.gd")
 const MODELS := preload("res://assets/villagers.glb")
 static var meshes := {}
 const FOUNDERS := ["Mira","Nell","Orrin","Vale","Jory","Sada","Flint","Wren"]
@@ -57,7 +58,12 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	if role == "mira":
 		var desk := paint.duplicate()
 		desk.set_shader_parameter("is_player",true)
-		npc.add_child(part("Counter",desk))
+		desk.set_shader_parameter("pigment",true)
+		var table := MeshInstance3D.new()
+		table.name = "Counter"
+		table.mesh = Scenery.prop("counter")
+		table.material_override = desk
+		npc.add_child(table)
 	npc.set_meta("action","Speak to "+person.name)
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")

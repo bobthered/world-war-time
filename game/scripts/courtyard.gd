@@ -1,14 +1,25 @@
 extends "res://scripts/stage.gd"
 
-const MAPLE := preload("res://assets/maple.glb")
-const ROCK := preload("res://assets/rock.glb")
-const LANTERN := preload("res://assets/lantern.glb")
-const WALL := preload("res://assets/wall.glb")
+const Scenery := preload("res://scripts/scenery.gd")
+const MAPLE := "oak"
+const ROCK := "rock"
+const LANTERN := "beacon"
+const WALL := "wall"
 const WALL_DISTANCE := 32
 const LAMPS := [Vector2(-4, -9), Vector2(4, -9), Vector2(8, 4), Vector2(-5, 9)]
 
 
 func _ready() -> void:
+	var floor_art := ShaderMaterial.new()
+	floor_art.shader = preload("res://assets/court.gdshader")
+	floor_art.set_shader_parameter("stone",Vector3(.07,.84,.66))
+	floor_art.set_shader_parameter("arena",false)
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2.ONE*192
+	$Ground.mesh = floor_mesh
+	$Ground.material_override = floor_art
+	paint.shader = preload("res://assets/paint.gdshader")
+	paint.set_shader_parameter("pigment",true)
 	# Keep the crossing and its sightline through the foreground canopy open.
 	for point in [Vector2(-15, 7), Vector2(-19, -16), Vector2(7, -19), Vector2(18, -6),
 			Vector2(-7, -25), Vector2(-10, 19), Vector2(8, 28), Vector2(25, 8),
@@ -45,14 +56,15 @@ func _add_distant_trees() -> void:
 		for z in range(-78, 79, 13):
 			if x == 0 or z == 0 or maxi(absi(x), absi(z)) < WALL_DISTANCE:
 				continue
-			var tree := MAPLE.instantiate() as Node3D
+			var tree := MeshInstance3D.new()
+			tree.mesh = Scenery.prop(MAPLE,posmod(x+z,3))
 			tree.position = Vector3(x + rng.randf_range(-3, 3), 0, z + rng.randf_range(-3, 3))
-			tree.rotation.y = rng.randf_range(0, TAU)
+			tree.rotation.y = PI/4
 			tree.scale *= rng.randf_range(0.7, 1.08)
 			add_child(tree)
 
 
-func _prop(scene: PackedScene, point: Vector2, footprint: Vector2, yaw := 0.0, model_scale := 1.0) -> void:
+func _prop(scene: String, point: Vector2, footprint: Vector2, yaw := 0.0, model_scale := 1.0) -> void:
 	if scene == MAPLE:
 		model_scale *= 1.0 + 0.19 * sin(point.x + point.y)
 	footprint *= model_scale
@@ -64,9 +76,11 @@ func _prop(scene: PackedScene, point: Vector2, footprint: Vector2, yaw := 0.0, m
 	collider.shape.size = Vector3(footprint.x, 2, footprint.y)
 	collider.position.y = 1
 	body.add_child(collider)
-	var model := scene.instantiate() as Node3D
+	var model := MeshInstance3D.new()
+	model.name = "Maple" if scene == MAPLE else scene.capitalize()
+	model.mesh = Scenery.prop(scene,posmod(hash(point),3))
 	model.scale *= model_scale
-	if scene == MAPLE:
-		model.rotation.y = point.x * 1.75
+	if scene != WALL:
+		model.rotation.y = PI/4
 	body.add_child(model)
 	add_child(body)

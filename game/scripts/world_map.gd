@@ -11,7 +11,7 @@ const CENTER := Vector2(320, 227)
 const SCALES := [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0]
 const COLORS := [
 	Color.TRANSPARENT, Color("81ac68"), Color("397660"), Color("986083"),
-	Color("227b9a"), Color("d8b67a"), Color("ab5740"), Color("f9d375"), Color("b3a9a2"), Color("589f96")
+	Color("1055ab"), Color("df928d"), Color("d52c62"), Color("f9d375"), Color("b3a9a2"), Color("589f96")
 ]
 const FOG := Color("171d32")
 const AXES := Vector2(1, -1)
@@ -138,7 +138,13 @@ func _tile(key: Vector2i) -> Texture2D:
 		elif kind == Chart.RIDGE:
 			image.fill_rect(Rect2i(px,py,3,1),Color("a3a1ab"))
 		elif kind == Chart.WATER:
-			image.fill_rect(Rect2i(px, py + seed_value % 4, 3, 1), Color("54b6bb"))
+			# Keep the saved cell boundary. Group the ink and vary glint length
+			# in absolute map coordinates so a chunk seam cannot restart a wave.
+			var cluster := (Vector2i(x,y)+key*Chart.SIDE)
+			var wash := posmod(hash((Vector2(cluster)*.5).floor()),4)
+			image.fill_rect(Rect2i(px,py,RES,RES),[Color("114394"),Color("145ab7"),tone,tone][wash])
+			if seed_value%5<3:
+				image.fill_rect(Rect2i(px,py+seed_value%4,2+seed_value%3,1),Color("42d6e5"))
 		elif kind == Chart.TRAIL:
 			image.fill_rect(Rect2i(px, py + 3, 3, 1), tone.darkened(0.13))
 	textures[key] = ImageTexture.create_from_image(image)

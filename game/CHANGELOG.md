@@ -8,6 +8,10 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Grouped river and pond strokes with the grass and paths. Added stepped water colors, animated glints, broken stone banks, plank crossings and matching explored map colors. Kept existing water, fishing and crossing rules.
+- Rebuilt settlement and wilderness props with cached meshes, including the vault surround, cottages, stall, chests, supplies, pickups and biome formations. Added interior details and solid stacked crates. Kept verified bank and sun dais assets and existing placement identities.
+- Updated six boss entrances, the arena and courtyard. Aligned scenery, creatures and effects to the world pixel grid, matched interaction outlines to cutaways and refreshed shadows when gates, trial items and loot appear.
+- Added the environment skill, an asset audit, gameplay screenshots, a 36-family gallery and a graphical test comparing water, cartography and crossings for both road layouts.
 - Added seven equipment slots. Worn gear frees bag space. Spare armor occupies multiple cells in the bag and vault, and replacing armor keeps the old piece. Older saves retain equipped gear and its upgrades.
 - Added direct deposits of worn gear, repairs for the weapon in hand and keyboard and touch controls for managing equipment. Swaps that would overflow storage leave the original gear in place.
 - Rebuilt all 32 resident models with the traveler's proportions, eye geometry, pixel shading and indoor ground shadows. Refreshed the portrait comparison, player galleries and inventory screenshots.

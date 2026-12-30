@@ -148,7 +148,7 @@ func crystals(variant: int) -> void:
 		var b := a*1.48+UP*h
 		column(a,Vector2(.26,.21),b,.87,ice)
 		column(b,Vector2(.227,.183),b+UP*.49+a*.21,0.,["3298ca","54efd9","bafffa","eefff3","ffffff"])
-		panel(b+FRONT*.19-UP*.46,.055,.42,Color("e0fff8"))
+		panel(b+FRONT*.24-UP*.46,.118,.42,Color("e0fff8"))
 
 
 func pillar(beacon: bool,variant: int) -> void:
@@ -171,9 +171,9 @@ func pillar(beacon: bool,variant: int) -> void:
 	for i in 4:
 		var a := RIGHT.rotated(FRONT,i*PI*.5)
 		var b := RIGHT.rotated(FRONT,(i+1)*PI*.5)
-		quad(center+a*.26,center+b*.26,center+b*.18,center+a*.18,sun)
-	panel(center+UP*.23,.053,.37,sun)
-	panel(center-UP*.65,.053,.42,sun)
+		quad(center+a*.32,center+b*.32,center+b*.14,center+a*.14,sun)
+	panel(center+UP*.23,.122,.37,sun)
+	panel(center-UP*.65,.122,.42,sun)
 	for i in 4:
 		panel(Vector3(-.42,.83+i*.27,.536),.075,.16,Color(STONE[1]))
 	if beacon:

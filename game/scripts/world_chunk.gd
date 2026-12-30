@@ -6,26 +6,21 @@ const DOOR := Vector2(0,-2.9)
 const DEN := Vector2(-132,0)
 const People := preload("res://scripts/people.gd")
 const Terrain := preload("res://scripts/terrain.gd")
-const FEATURES := {
-	"desert":preload("res://assets/cactus.glb"), "ice":preload("res://assets/glacier.glb"),
-	"lava":preload("res://assets/chimney.glb"), "ruins":preload("res://assets/column.glb"),
-	"rocky":preload("res://assets/crag.glb")
-}
-const MAPLE := preload("res://assets/maple.glb")
-const FIR := preload("res://assets/fir.glb")
-const CRYSTAL := preload("res://assets/amethyst.glb")
-const TREES := [MAPLE, FIR, preload("res://assets/cypress.glb")]
-const CYPRESS := preload("res://assets/cypress.glb")
-const RELIC := preload("res://assets/relic.glb")
-const ROCK := preload("res://assets/rock.glb")
-const LANTERN := preload("res://assets/lantern.glb")
-const COTTAGE := preload("res://assets/cottage.glb")
-const ARCH := preload("res://assets/arch.glb")
-const STUMP := preload("res://assets/stump.glb")
-const CHEST := preload("res://assets/chest.glb")
+const Scenery := preload("res://scripts/scenery.gd")
+const FEATURES := {"desert":"cactus","ice":"glacier","lava":"chimney","ruins":"stele","rocky":"crag"}
+const MAPLE := "oak"
+const FIR := "cedar"
+const CYPRESS := "willow"
+const TREES := [MAPLE,FIR,CYPRESS]
+const CRYSTAL := "spire"
+const RELIC := "relic"
+const ROCK := "rock"
+const LANTERN := "beacon"
+const STUMP := "stump"
+const CHEST := "chest"
+const BERRIES := "berries"
+const HERB := "herb"
 const Inventory := preload("res://scripts/inventory.gd")
-const BERRIES := preload("res://assets/berries.glb")
-const HERB := preload("res://assets/herb.glb")
 const Beetle := preload("res://scripts/beetle.gd")
 const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
 const RUIN := Vector2(11, 9)
@@ -163,66 +158,51 @@ func _mesh(data: ArrayMesh, material: Material) -> void:
 
 
 # The landscape palette stores display-ready inks instead of glTF linear colors.
-func _ink(moving := false) -> ShaderMaterial:
-	var style := "breeze" if moving else "stone"
+func _ink(moving := false, cliff := false) -> ShaderMaterial:
+	var style := "cliff" if cliff else ("breeze" if moving else "stone")
 	if not palettes.has(style):
 		var pigment := paint.duplicate()
 		pigment.set_shader_parameter("pigment",true)
 		pigment.set_shader_parameter("foliage",moving)
+		pigment.set_shader_parameter("cliff",cliff)
 		palettes[style] = pigment
 	return palettes[style]
 
 
-func _prop(scene: PackedScene, p: Vector2, size: float, yaw: float) -> Node3D:
-	var model: Node3D
-	var tint := paint
-	var kind: String = {MAPLE:"oak",FIR:"cedar",CYPRESS:"willow",STUMP:"stump",ROCK:"rock",
-		FEATURES.ruins:"stele",CRYSTAL:"spire",LANTERN:"beacon"}.get(scene,"")
-	if kind:
-		var variant := posmod(hash(field.start*100+Vector2i(p*100)),3)
-		var part := MeshInstance3D.new()
-		part.mesh = Landscape.shape(kind,variant)
-		model = Node3D.new()
-		model.add_child(part)
-		# Keep the key light and inscriptions facing the same way on every placement.
-		yaw = PI/4
-		tint = _ink(scene in TREES)
-		if scene in TREES:
-			# Keep harvested stumps, trunks and walking routes in their original places.
-			var grown := 1.04 + (size-0.7)*0.45
-			part.scale = Vector3.ONE * grown/size
-			_cast(model,p,2.58*grown,1.66*grown)
-		elif kind=="spire":
-			_cast(model,p,.88*size,.52*size)
-			_glow(model,Vector3.UP*1.13,true)
-		else:
-			_cast(model,p,(.63 if kind=="stump" else 1.08)*size,(1.13 if kind in ["beacon","stele"] else .29)*size)
-	else:
-		model = scene.instantiate()
-		if scene == COTTAGE:
-			_cast(model,p,3.87,1.35)
-		elif scene in [CHEST,HERB,BERRIES,RELIC]:
-			_cast(model,p,(.78 if scene==CHEST else .43)*size,.22*size)
-		if scene in FEATURES.values() and scene!=FEATURES.lava:
-			var code := field.regions.code_at(p)
-			if not palettes.has(code):
-				var colored := paint.duplicate()
-				var color := field.regions.colors[code]
-				color = Terrain.Regions.canopy(color,1 if color.get_luminance()>0.45 else 0).lightened(0.22)
-				colored.set_shader_parameter("land_tint",color.srgb_to_linear())
-				palettes[code] = colored
-			tint = palettes[code]
-	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
-	model.rotation.y = yaw
+func _prop(kind: String, p: Vector2, size: float, variant := -1) -> Node3D:
+	if variant<0:
+		variant = posmod(hash(field.start*100+Vector2i(p*100)),3)
+	var model := Node3D.new()
+	model.name = kind.capitalize()
+	var part := MeshInstance3D.new()
+	part.mesh = Scenery.prop(kind,variant)
+	part.material_override = _ink(kind in TREES)
+	model.add_child(part)
+	model.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+	model.rotation.y = 0. if kind in ["home","shop","door"] else PI/4
 	model.scale *= size
-	for mesh in model.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = tint
 	add_child(model)
+	if kind in TREES:
+		# Keep harvested stumps, trunks and walking routes in their original places.
+		var grown := 1.04 + (size-0.7)*0.45
+		part.scale = Vector3.ONE * grown/size
+		_cast(model,p,2.58*grown,1.66*grown)
+	elif kind==CRYSTAL:
+		_cast(model,p,.88*size,.52*size)
+		_glow(model,Vector3.UP*1.13,true)
+	elif kind in ["shop","home"]:
+		_cast(model,p,3.87,1.35)
+	elif kind in [CHEST,"supply","loot",HERB,"flax",BERRIES,RELIC]:
+		_cast(model,p,(.92 if kind in [CHEST,"supply","loot"] else .47)*size,.28*size)
+	elif kind in ["cave","arch","lift","grove","hole","well"]:
+		_cast(model,p,2.62,.84)
+	elif kind not in ["door","bank"]:
+		_cast(model,p,(.63 if kind==STUMP else 1.08)*size,(1.13 if kind==LANTERN or kind in FEATURES.values() else .29)*size)
 	return model
 
 
 func _landmark(p: Vector2, id: String, texture: Texture2D) -> void:
-	var shrine := _prop(LANTERN, p, 0.82, PI / 4)
+	var shrine := _prop(LANTERN, p, 0.82)
 	shrine.set_meta("placement_id", id)
 	_interactive(shrine, "Rest", id)
 	_glow(shrine, Vector3(0, 4.4, 0))
@@ -230,7 +210,7 @@ func _landmark(p: Vector2, id: String, texture: Texture2D) -> void:
 	symbol.icon = texture
 	shrine.add_child(symbol)
 	for side in [-1, 1]:
-		var lamp := _prop(LANTERN, p + Vector2(side * 4.9, 3.5), 0.56, PI / 4)
+		var lamp := _prop(LANTERN, p + Vector2(side * 4.9, 3.5), 0.56)
 		_solid(lamp, Vector2(0.85, 0.85))
 		_glow(lamp, Vector3(0, 4.4, 0))
 
@@ -260,13 +240,13 @@ func _interactive(model: Node3D, action: String, id: String) -> void:
 	model.add_to_group("interactions")
 
 
-func _gatherable(scene: PackedScene, p: Vector2, size: float, yaw: float, key: String) -> void:
+func _gatherable(scene: String, p: Vector2, size: float, key: String) -> void:
 	var id := prefix + key
 	if changes.has(id):
 		if scene in TREES:
-			_prop(STUMP, p, size, yaw)
+			_prop(STUMP, p, size)
 		return
-	var model := _prop(scene, p, size, yaw)
+	var model := _prop(scene, p, size)
 	if scene in TREES:
 		_solid(model, Vector2(0.62 * size, 0))
 		_interactive(model, "Chop tree", id)
@@ -315,7 +295,7 @@ func collect(model: Node3D) -> void:
 	if model.has_meta("obstacle"):
 		model.get_meta("obstacle").queue_free()
 	if model.get_meta("action") == "Chop tree":
-		_prop(STUMP, Vector2(model.position.x, -model.position.z), model.scale.x, model.rotation.y)
+		_prop(STUMP, Vector2(model.position.x, -model.position.z), model.scale.x)
 		var tween := model.create_tween()
 		tween.set_parallel()
 		tween.tween_property(model, "rotation:z", 1.45, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -331,19 +311,20 @@ func _owns(p: Vector2) -> bool:
 	return Rect2(base, Vector2.ONE * Terrain.SIZE).has_point(p)
 
 
-func _downloaded(mesh: Mesh, p: Vector2) -> Node3D:
-	var model := MeshInstance3D.new()
-	model.mesh = mesh
-	model.material_override = paint
-	model.position = Vector3(p.x, field.at(p.x, p.y).w, -p.y)
-	add_child(model)
-	return model
+# Dress the original verified GLBs without writing over their cached content.
+func _landmark_base(model: Node3D, mesh: Mesh) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.material_override = paint
+	model.add_child(part)
 
 
 # Only the current server-designated entrance exists in the overworld.
 func reveal_gate(boss: Dictionary) -> void:
 	if current_gate!=boss.get("id",""):
 		if is_instance_valid(gate):
+			shadows.erase(gate.get_instance_id())
+			casts_changed.emit()
 			gate.remove_from_group("interactions")
 			gate.queue_free()
 			gate = null
@@ -356,13 +337,7 @@ func reveal_gate(boss: Dictionary) -> void:
 	if not _owns(ruin):
 		return
 	var p := ruin - base
-	if boss.gate == "arch":
-		gate = _prop(ARCH,p,1.0,0)
-	else:
-		gate = Node3D.new()
-		gate.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
-		add_child(gate)
-	gate.rotation.y = PI/4
+	gate = _prop(boss.gate,p,1.)
 	_interactive(gate,"Enter " + boss.gate,settlement+"/gate")
 	light_gate(gate,boss)
 	for side in [-1,1]:
@@ -376,10 +351,6 @@ func reveal_gate(boss: Dictionary) -> void:
 					stone.position = Vector3(side*(2.68+i*0.45),0,-i*1.35-0.22)
 					stone.scale *= Vector3.ONE*(0.62+i*0.12) if tree else Vector3(1.48,2.62+i*0.7,1.6)
 					gate.add_child(stone)
-			"lift":
-				var rail := BoxMesh.new()
-				rail.size = Vector3(0.45,5,0.55)
-				_gate_piece(gate,rail,Vector3(1.75*side,2.5,0),Color("79666b"))
 	if boss.gate == "cave":
 		var cap := MeshInstance3D.new()
 		cap.mesh = Landscape.shape("rock",1)
@@ -387,16 +358,7 @@ func reveal_gate(boss: Dictionary) -> void:
 		cap.position = Vector3(0,3.05,-0.75)
 		cap.scale *= Vector3(2.9,1.45,2.1)
 		gate.add_child(cap)
-	if boss.gate == "lift":
-		var lintel := BoxMesh.new()
-		lintel.size = Vector3(4.3,0.75,1.4)
-		_gate_piece(gate,lintel,Vector3(0,3.63,0),Color("cb9342"))
-	if boss.gate == "well":
-		for i in 12:
-			var brick := BoxMesh.new()
-			brick.size = Vector3(0.88,0.85,0.46)
-			var angle := i*TAU/12
-			_gate_piece(gate,brick,Vector3(1.65*sin(angle),0.42,1.65*cos(angle)),Color("82617f") if i%2 else Color("b58590")).rotation.y = angle
+	casts_changed.emit()
 
 
 static func trial_point(stop: Dictionary, in_town: bool) -> Vector2:
@@ -424,10 +386,11 @@ func reveal_trial(stop: Dictionary) -> void:
 		trial = guard
 		add_child(guard)
 		return
-	trial = _prop(CHEST if stop.kind=="supply" else (RELIC if stop.kind=="search" else LANTERN),p,1.3,PI/4)
+	trial = _prop("supply" if stop.kind=="supply" else (RELIC if stop.kind=="search" else LANTERN),p,1.3)
 	_interactive(trial,"Inspect " + stop.label,stop.id)
 	_glow(trial,Vector3.UP*2.0)
 	trial.add_child(People.WorldLabel.new(stop.label,3.9,Color("ffcf71"),0.94))
+	casts_changed.emit()
 
 
 static func light_gate(arch: Node3D, boss: Dictionary) -> void:
@@ -486,47 +449,37 @@ static func _gate_piece(arch: Node3D, mesh: PrimitiveMesh, center: Vector3, tint
 func _village() -> void:
 	if has_relic and _owns(Vector2(11, 25)):
 		if dais:
-			_downloaded(dais, Vector2(11, 25) - base)
-		_gatherable(RELIC, Vector2(11, 25) - base, 1, 0, "sunstone")
+			_landmark_base(_prop("dais",Vector2(11,25)-base,1.),dais)
+		_gatherable(RELIC, Vector2(11, 25) - base, 1, "sunstone")
 	if not town:
 		var post := People.post(settlement,"scout")
 		if _owns(post):
 			_resident("scout",post)
 		return
 	if _owns(counter):
-		var bank := _downloaded(bank_mesh, counter - base) if bank_mesh else _prop(CHEST, counter - base, 1.15, 0)
-		_cast(bank,counter-base,1.34,.68)
+		var bank := _prop("bank",counter-base,1.,int(bank_mesh!=null))
+		_glow(bank,Vector3.UP*3.73,true)
+		if bank_mesh:
+			_landmark_base(bank,bank_mesh)
+		_cast(bank,counter-base,1.67,.79)
 		_interactive(bank, "Open vault", settlement + "/bank")
-		bank.add_child(People.WorldLabel.new("Bank",3.5 if bank_mesh else 2.6,Color("74e5ca")))
+		bank.add_child(People.WorldLabel.new("Bank",5.14,Color("74e5ca")))
 	for i in houses.size():
 		var point: Vector2 = houses[i]
 		if _owns(point):
-			var house := _prop(COTTAGE, point - base, 1, 0)
-			# Rotate the roof colors between neighbors without touching the recipe.
 			var variant := (i+posmod(area.x-area.y,3))%3
-			if variant:
-				var roof_key := -variant
-				if not palettes.has(roof_key):
-					var colored := paint.duplicate()
-					colored.set_shader_parameter("roof",variant)
-					palettes[roof_key] = colored
-				for part in house.find_children("*","MeshInstance3D",true,false):
-					part.material_override = palettes[roof_key]
+			var house := _prop("shop" if i==0 else "home",point-base,1.,variant)
 			_solid(house, Vector2(6.1, 5.1))
 			_glow(house, Vector3(1.5, 2, 3))
-			var door := Node3D.new()
+			var door := _prop("door",point-base,1.)
 			door.position = house.position + Vector3(DOOR.x,0,-DOOR.y)
-			add_child(door)
-			var panel := BoxMesh.new()
-			panel.size = Vector3(1.4,2.3,0.08)
-			_gate_piece(door,panel,Vector3(0,1.16,-0.29),Color("754039"))
 			_interactive(door,"Enter house",settlement+"/home%d"%i)
 			var names := PackedStringArray()
 			for role in People.tenants(i,houses.size()):
 				names.append("Shop" if role=="mira" else People.profile(settlement,role).first)
 			var sign := " / ".join(names)
 			door.set_meta("sign",sign)
-			door.add_child(People.WorldLabel.new(sign,3.25,Color("ffe49d"),0.6))
+			door.add_child(People.WorldLabel.new(sign,3.48,Color("ffe49d"),0.6))
 	for role: String in People.ROLES:
 		if role in People.INDOORS:
 			continue
@@ -549,7 +502,7 @@ func _village() -> void:
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
 		if _owns(entry[1]):
-			_gatherable(entry[0], entry[1] - base, 0.88, 0.0, entry[2])
+			_gatherable(entry[0], entry[1] - base, 0.88, entry[2])
 
 
 func _resident(role: String, point: Vector2) -> void:
@@ -579,10 +532,10 @@ func _forage(p: Vector2, key: String) -> void:
 			return
 	var rarity := Inventory.FORAGE.find(kind)
 	var rank := rarity if rarity<8 else 2+(rarity%6)
-	var models := [HERB,BERRIES,HERB,ROCK,RELIC,CRYSTAL,CRYSTAL,RELIC]
-	var model := _prop(models[rank],p,[1.0,1.2,1.3,0.8,0.6,0.35,0.4,0.72][rank],0)
+	var models := [HERB,BERRIES,"flax",ROCK,RELIC,CRYSTAL,CRYSTAL,RELIC]
+	var model := _prop(models[rank],p,[1.0,1.2,1.3,0.8,0.6,0.35,0.4,0.72][rank])
 	if rank >= 2:
-		var dye := paint.duplicate()
+		var dye := _ink().duplicate()
 		dye.set_shader_parameter("resource_tint",(Color(Inventory.COLORS[rank]) if rarity<8 else Color.from_hsv(fposmod(rarity*0.618,1.0),0.65,1)).srgb_to_linear())
 		dye.set_shader_parameter("is_player",true)
 		for part in model.find_children("*","MeshInstance3D",true,false):
@@ -694,8 +647,9 @@ func _enemy(p: Vector2, id: String, rank: int, tutorial := false) -> void:
 
 
 func loot_chest(p: Vector2, id: String) -> void:
-	var model := _prop(CHEST, p, 0.65, 0.0)
+	var model := _prop("loot", p, 0.65)
 	_interactive(model, "Collect loot", id + "/loot")
+	casts_changed.emit()
 
 
 # This periodic mask matches ground.gdshader. The hot side of the
@@ -739,19 +693,19 @@ func _outcrops() -> void:
 			var summit := MeshInstance3D.new()
 			summit.mesh = Landscape.shape(family,int(variation*4))
 			_cast(summit,p,radius*1.06,radius*.48)
-			summit.material_override = _ink()
+			summit.material_override = _ink(false,true)
 			summit.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
 			summit.scale = Vector3.ONE*radius
 			summit.rotation.y = PI/4
 			add_child(summit)
 			_solid(summit,Vector2(radius,0))
 			continue
-		var rock := _prop(ROCK,p,radius,TAU*variation)
+		var rock := _prop(ROCK,p,radius)
 		rock.scale.y *= 0.75+variation*0.8
 		_solid(rock,Vector2(radius,0))
 		if variation<0.55 and radius<3:
-			var crest: PackedScene = FEATURES.get(family,CYPRESS if family=="marsh" else (FIR if family=="forest" else CRYSTAL))
-			_prop(crest,p,0.6+variation,variation*TAU).position.y += 1.4
+			var crest: String = FEATURES.get(family,CYPRESS if family=="marsh" else (FIR if family=="forest" else CRYSTAL))
+			_prop(crest,p,0.6+variation).position.y += 1.4
 
 
 func road(axis: float, vertical: bool) -> float:
@@ -828,27 +782,27 @@ func _scatter_props() -> void:
 					rng.randf()
 					rng.randf()
 				if not changes.has(prefix+key):
-					var model := _prop(FEATURES[habitat],p,0.67+roll*1.7,p.x+p.y)
+					var model := _prop(FEATURES[habitat],p,0.67+roll*1.7)
 					_solid(model,Vector2(0.64,0))
 			elif roll < chance and not in_front:
 				var size := rng.randf_range(0.7, 1.16)
-				var yaw := rng.randf() * TAU
+				rng.randf() # Preserve the original placement stream (formerly yaw).
 				if not reserved and (not FEATURES.has(habitat) or partial):
 					var tree := CYPRESS if habitat == "marsh" else (FIR if habitat != "meadow" else MAPLE)
-					_gatherable(tree,p,size,yaw,key)
+					_gatherable(tree,p,size,key)
 			elif roll < chance + 0.14:
 				var size := rng.randf_range(0.55, 1.3)
-				var yaw := rng.randf() * TAU
+				rng.randf() # Preserve the original placement stream (formerly yaw).
 				if not reserved:
 					var style := posmod(hash(field.start+Vector2i(p*100)),9)
 					var stone := CRYSTAL if habitat in ["ruins","rocky"] or style==0 else ROCK
 					if style in [1,2] and habitat in ["forest","meadow","marsh"]:
 						stone = FEATURES.ruins
-					var rock := _prop(stone, p, size, yaw)
+					var rock := _prop(stone, p, size)
 					_solid(rock, Vector2(size, 0))
 			elif west_woods and not reserved and roll<0.92:
 				# Fill previously empty points without advancing the saved prop RNG stream.
-				_gatherable(FIR,p,0.75+roll*0.4,roll*19.0,key)
+				_gatherable(FIR,p,0.75+roll*0.4,key)
 
 
 func understory(material: ShaderMaterial) -> void:
@@ -859,6 +813,9 @@ func understory(material: ShaderMaterial) -> void:
 	for i in 126:
 		var p := Vector2(dice.randf(),dice.randf())*Terrain.SIZE
 		var q := base+p
+		if town and q.length_squared()<TOWN_RADIUS*TOWN_RADIUS and (q.distance_squared_to(counter)<4.84 \
+				or houses.any(func(h): return (q-h).abs().x<3.55 and (q-h).abs().y<3.14)):
+			continue
 		if lane(q) or _path(q)<2.23 or q.length()<5.7 or _wet(q,2.82,1.09):
 			continue
 		var fertile := field.regions.code_at(p)/8 in [0,1,4]

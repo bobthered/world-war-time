@@ -1,6 +1,8 @@
 extends Node3D
 ## Detached encounter. The overworld is unloaded and the return position stays in the save.
 const Enemy := preload("res://scripts/beetle.gd")
+const Scenery := preload("res://scripts/scenery.gd")
+var ink: ShaderMaterial
 const RADIUS := 13.0
 const START := Vector3(5, 0, 5)
 var definition: Dictionary
@@ -28,12 +30,13 @@ func _disc(radius: float, y: float, tint: Color, sides := 48) -> MeshInstance3D:
 	return node
 
 
-func _prop(scene: PackedScene, point: Vector3, size: float, paint: Material) -> Node3D:
-	var model := scene.instantiate() as Node3D
+func _prop(kind: String, point: Vector3, size: float, variant := 0) -> Node3D:
+	var model := MeshInstance3D.new()
+	model.mesh = Scenery.prop(kind,variant)
+	model.rotation.y = PI/4
 	model.position = point
 	model.scale *= size
-	for mesh in model.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = paint
+	model.material_override = ink
 	add_child(model)
 	return model
 
@@ -42,25 +45,23 @@ func build(data: Dictionary, paint: ShaderMaterial) -> void:
 	definition = data
 	var color := Color(data.color)
 	_disc(65,-1.0,Color("101024"))
-	_disc(14.6,-0.24,color.darkened(0.5))
-	_disc(13.7,-0.08,Color("e9a449"))
-	_disc(13.4,-0.06,color.darkened(0.35))
-	_disc(11.6,-0.05,color.lightened(0.12))
-	_disc(11.4,-0.04,color.darkened(0.32))
-	_disc(5.0,-0.03,Color("cd855c"),12)
-	_disc(4.8,-0.02,color.darkened(0.2),12)
-	_disc(2.5,-0.01,color.darkened(0.4),4)
+	var floor_art := ShaderMaterial.new()
+	floor_art.shader = preload("res://assets/court.gdshader")
+	floor_art.set_shader_parameter("stone",Vector3(color.r,color.g,color.b))
+	_disc(14.6,-.018,color).material_override = floor_art
+	ink = paint.duplicate()
+	ink.set_shader_parameter("pigment",true)
 	for i in 24:
 		var radial := Vector3(sin(i*TAU/24),0,cos(i*TAU/24))
-		var tick := _disc(0.34 if i%2 == 0 else 0.14,0,Color("f2b875"),4)
-		tick.position += radial * 12.5
-		if i % 3 == 0 and i != 3: # Leave a clear view of the exit.
-			var lamp := _prop(preload("res://assets/lantern.glb"),radial*14,0.74,paint)
-			lamp.add_to_group("lights")
-		var scenery := preload("res://assets/cypress.glb") if data.gate == "grove" else preload("res://assets/rock.glb")
-		_prop(scenery,radial*(17+i%4),0.85 if data.gate == "grove" else 1.4+i%3,paint)
-	ring = _prop(preload("res://assets/arch.glb"), Vector3(7.8,0,7.8),0.86,paint)
-	ring.rotation.y = PI / 4
+		if i % 3 == 0 and i != 3:
+			var lamp := _prop("beacon",radial*14,0.74,i/3%3)
+			var flame := Node3D.new()
+			flame.position.y = 4.42
+			flame.add_to_group("lights")
+			lamp.add_child(flame)
+		var grove: bool = data.gate=="grove"
+		_prop("willow" if grove else "rock",radial*(17+i%4),.81 if grove else 1.4+i%3,i%3)
+	ring = _prop("arch",Vector3(7.8,0,7.8),.86)
 	ring.set_meta("action","Leave arena")
 	ring.set_meta("id",data.id + "/exit")
 	ring.add_to_group("interactions")
@@ -76,6 +77,7 @@ func build(data: Dictionary, paint: ShaderMaterial) -> void:
 
 
 func tick(delta: float, player: CharacterBody3D) -> void:
+	ink.set_shader_parameter("traveler",player.global_position+Vector3.UP*.93)
 	if not is_instance_valid(guardian) or guardian.health == 0:
 		pulse.hide()
 		return

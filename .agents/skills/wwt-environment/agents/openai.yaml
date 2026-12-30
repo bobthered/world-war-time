@@ -1,0 +1,4 @@
+interface:
+  display_name: "World War Time Environment"
+  short_description: "Build matching pixel-art terrain and 3D props"
+  default_prompt: "Use $wwt-environment to build and verify pixel-art scenery in World War Time."

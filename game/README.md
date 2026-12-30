@@ -431,18 +431,40 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 ![The traveler at the shrine in Lantern Vale](docs/lantern-vale.png)
 
-The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass aligns 2 by 2 pixel samples with the moving figure and with the world grid for residents. Both use the same eye geometry and shader. The [cutaway](docs/cutaway.png) clears a larger circle through foreground scenery. Compass directions use the camera's orientation and stay fixed as it follows the traveler. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
+The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass anchors 2×2 pixel samples to the moving traveler’s feet. Residents, creatures and scenery share a world-aligned grid. The traveler and residents share eye geometry and shading. The [cutaway](docs/cutaway.png) clears a larger circle through foreground scenery. Compass directions use the camera's orientation and stay fixed as it follows the traveler. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
 
-Godot imports the checked-in GLBs from `assets/`. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Use these options for a smaller rebuild.
+### Environment art and asset audit
+
+Use the [environment skill](../.agents/skills/wwt-environment/SKILL.md) when adding terrain, props or scenery. The [36-family gallery](docs/scenery.png) shows live meshes fitted to each cell. Use the [town](docs/lantern-vale.png), [outfitter](docs/outfitter.png) and [arena](docs/arena.png) for their scale in play.
+
+| Asset group | Live source and visual checks |
+| --- | --- |
+| [River](docs/river.png), [ponds](docs/pond.png), banks and crossings | `assets/ground.gdshader` uses the same [grouped strokes](assets/brush.gdshaderinc) as the grass and trails. The shore varies around the physical edge, and plank edges follow the crossing exactly. Ice and volcanic areas keep their own colors. The [map](docs/water-map.png) colors only explored cells. |
+| Homes, shops, doors and vaults | [Scenery](scripts/scenery.gd) builds tiled roofs, three roof palettes, awnings, brass locks and a vault surround. Doorways still face the original thresholds. The bank and sun dais retain the verified downloads where present. Older towns have a complete local vault. |
+| Caches, ingredients and furnishings | Red chests, mint loot boxes and braced supply crates distinguish their purposes. Herbs have petals, berries cluster and flax has tall seed heads. [Interiors](scripts/interior.gd) combine the room mesh with solid furniture, window boxes, stacked crates and a shop counter. |
+| Plants, rock and ruins | [Landscape](scripts/landscape.gd) supplies canopies, stumps, grass, reeds, stones, crystals, shrines and ridges. Scenery adds cacti, glaciers, volcanic vents and ore outcrops. The shared paint shader breaks up large cliff surfaces. |
+| Entrances, combat spaces and courtyard | Six entrance frames use the server-selected type and color. The arena and courtyard share the [floor shader](assets/court.gdshader) and world props. Attack warnings retain their combat colors. Foreground meshes and their interaction outlines use the same cutaway. |
+| Characters and overlays | Existing traveler, equipment, resident and wildlife meshes keep their rigs. The world pass pixelates 3D effects and creatures, while UI, dialogue portraits, title art and illustrated story cards retain their own resolution. |
+
+Run these with a graphical renderer from the repository root. The gallery command refreshes the PNG. The shoreline test checks a top-down projection of the actual ground shader against movement, map sampling and both road generators, skipping the narrow decorative shore. It also checks that water colors survive a redraw and unexplored cells stay transparent.
+
+```powershell
+godot --path game --rendering-driver opengl3 --script res://tests/scenery_gallery.gd
+godot --path game --rendering-driver opengl3 --script res://tests/shoreline.gd
+```
+
+### Blender sources
+
+Godot imports the checked-in GLBs from `assets/`. The earlier village, glade, fir and counter exports remain for reference. Edit `art/build_models.py` to regenerate the models with Blender 5.3.1. Run this from the repository root, then let Godot reimport the assets. Use these options for a smaller rebuild.
 
 | Blender arguments | Models |
 | --- | --- |
-| `-- --village` | Cottage, maple, cypress, lantern, rock, herb and chest |
-| `-- --glade` | Courtyard floor |
-| `-- --wildlife --fir` | Forest fir |
+| `-- --village` | Legacy cottage, maple, cypress, lantern, rock, herb and chest |
+| `-- --glade` | Legacy courtyard floor |
+| `-- --wildlife --fir` | Legacy forest fir |
 | `-- --duo` | Wolf and beetle |
 | `-- --woods` | Six other woodland species |
-| `-- --people` | Villagers and counter |
+| `-- --people` | Villagers and legacy counter |
 
 Use `res://tests/villager_gallery.gd` with a graphical Godot renderer to refresh the [portrait comparison](docs/villagers.png). Compare the characters in the [outfitter](docs/outfitter.png). Run `godot --path game --script res://tests/character_pixels.gd` to test eye widths and compass stability during movement.
 

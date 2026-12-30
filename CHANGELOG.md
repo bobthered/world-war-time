@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Matched river and pond edges, reflections, crossings and explored map water to the irregular pixel art of the landscape.
+- Restyled the bank, settlement buildings, interiors, crates, gatherables, biome landmarks, boss entrances and arena. Added a shared environment art skill, a 36-family preview and graphical shoreline checks.
 - Added seven equipment slots. Worn gear frees bag space. Spare armor occupies multiple cells in the bag and vault, and replacing armor keeps the old piece. Older saves retain equipped gear and its upgrades.
 - Added direct deposits of worn gear, repairs for the weapon in hand and keyboard and touch controls for managing equipment. Swaps that would overflow storage leave the original gear in place.
 - Rebuilt all 32 resident models with the traveler's proportions, eye geometry, pixel shading and indoor ground shadows. Updated the character skill and rendered comparisons.

@@ -2,9 +2,8 @@
 
 [ext_resource type="PackedScene" path="res://scenes/stage.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/courtyard.gd" id="2"]
-[ext_resource type="PackedScene" path="res://assets/glade.glb" id="3"]
 
 [node name="Courtyard" instance=ExtResource("1")]
 script = ExtResource("2")
 
-[node name="Ground" parent="." instance=ExtResource("3")]
+[node name="Ground" type="MeshInstance3D" parent="."]

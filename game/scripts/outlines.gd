@@ -8,6 +8,9 @@ var speaking := StandardMaterial3D.new()
 var normal := StandardMaterial3D.new()
 var close := StandardMaterial3D.new()
 var copies := {}
+var scenery := ShaderMaterial.new()
+var canopy := ShaderMaterial.new()
+var figure: Node3D
 
 
 func initialize(daylight: ShaderMaterial) -> void:
@@ -20,6 +23,12 @@ func initialize(daylight: ShaderMaterial) -> void:
 	for material in [normal, close, traveler, resident, speaking]:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Share the cutaway with scenery so the hidden parts of an arch or
+	# tree cannot leave a white line across the traveler.
+	for ink in [scenery,canopy]:
+		ink.shader = preload("res://assets/paint.gdshader")
+		ink.set_shader_parameter("silhouette",true)
+		ink.set_shader_parameter("foliage",ink==canopy)
 	traveler.albedo_color = Color.BLUE
 	# R/G select the outline. Blue marks both kinds of pixel-art figure.
 	resident.albedo_color = Color.CYAN
@@ -31,6 +40,7 @@ func initialize(daylight: ShaderMaterial) -> void:
 
 
 func refresh(targets: Dictionary, hero: Node3D = null) -> void:
+	figure = hero
 	for target in copies.keys():
 		if not is_instance_valid(target) or not targets.has(target):
 			for copy in copies[target].values():
@@ -56,12 +66,20 @@ func refresh(targets: Dictionary, hero: Node3D = null) -> void:
 				copy.material_override = traveler
 			elif part.has_meta("resident"):
 				copy.material_override = speaking if targets[target] else resident
+			elif targets[target] and target.has_meta("action") \
+					and part.material_override is ShaderMaterial and part.material_override.shader==scenery.shader \
+					and not part.material_override.get_shader_parameter("is_player"):
+				copy.material_override = canopy if part.material_override.get_shader_parameter("foliage") else scenery
 			else:
 				copy.material_override = close if targets[target] else normal
 
 
 func _process(_delta: float) -> void:
 	var source: Camera3D = get_parent().get_camera_3d()
+	if is_instance_valid(figure):
+		var center := figure.get_parent_node_3d().global_position + Vector3.UP*.93
+		scenery.set_shader_parameter("traveler",center)
+		canopy.set_shader_parameter("traveler",center)
 	camera.size = source.size
 	camera.global_transform = source.global_transform
 	for pieces: Dictionary in copies.values():

@@ -59,11 +59,13 @@ void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec3 mask = texture(silhouettes,uv).rgb;
 	bool hero = mask.b>.5 && max(mask.r,mask.g)<.5;
-	if (mask.b>.5) {
-		vec2 anchor = floor((hero ? hero_anchor : -pan)+.5);
-		vec2 at = (anchor+floor((pixel-anchor)*.5)*2.+.5)*SCREEN_PIXEL_SIZE;
-		if (texture(silhouettes,at).b>.5) { uv = at; }
-	}
+	// Static props, terrain and creatures share the resident grid. Keep the
+	// traveler on the separate foot anchor, including along silhouette edges.
+	vec2 anchor = floor((hero ? hero_anchor : -pan)+.5);
+	vec2 at = (anchor+floor((pixel-anchor)*.5)*2.+.5)*SCREEN_PIXEL_SIZE;
+	vec3 peer = texture(silhouettes,at).rgb;
+	bool peer_hero = peer.b>.5 && max(peer.r,peer.g)<.5;
+	if (hero==peer_hero) { uv = at; }
 	vec3 base = texture(frame, uv).rgb;
 	float altitude = sin((hour-6.0)*TAU/24.0);
 	float day = smoothstep(-0.26,0.56,altitude);
