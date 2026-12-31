@@ -30,7 +30,7 @@
 		bank: [['tab','sort'], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		map: [['minus', 'plus'], ['center', 'travel', 'back']],
 		smith: [[], ['one', 'two', 'three', 'four', 'back']],
-		shop: [['journal','sell','repair'], ['one', 'two', 'three', 'four', 'back']],
+		shop: [['journal','sell'], ['one', 'two', 'three', 'four', 'back']],
 		counter: [[], ['up', 'left', 'right', 'down', 'confirm', 'back']],
 		journal: [['left'], ['right', 'confirm', 'retry', 'back']],
 		talk: [[], ['up', 'confirm', 'down', 'back']],

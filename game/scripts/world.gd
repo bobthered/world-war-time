@@ -855,10 +855,10 @@ func _command(key: Key) -> void:
 				if not _save():
 					hud.info = journey.fault
 				return
-			if key==KEY_4:
-				key = KEY_6
-			elif key not in [KEY_6,KEY_E,KEY_ESCAPE]:
+			if key not in [KEY_4,KEY_E,KEY_ESCAPE]:
 				return
+		if not hud.smithing and not hud.service and key==KEY_1 and not journey.barters(hud.shop):
+			key = KEY_7
 		if key in [KEY_7,KEY_8] and not hud.service:
 			hud.service = "materials" if key==KEY_7 else "plans"
 			hud.plan_tab = 0
@@ -905,12 +905,12 @@ func _command(key: Key) -> void:
 				if not _save():
 					hud.info = journey.fault
 			return
-		if key in [KEY_5,KEY_6]:
+		if (hud.smithing and key==KEY_4) or (not hud.smithing and key==KEY_5):
 			hud.reset_sale()
-			hud.service = "sell" if key == KEY_5 else "repair"
+			hud.service = "repair" if hud.smithing else "sell"
 			hud.withdraw = false
 			hud.cell = 0
-			hud.worn_slot = 0 if key==KEY_6 and journey.inventory.weapon else -1
+			hud.worn_slot = 0 if hud.smithing and journey.inventory.weapon else -1
 			hud.info = ""
 			return
 		if key == KEY_L:
@@ -925,7 +925,7 @@ func _command(key: Key) -> void:
 			player.wait_for_release = key == KEY_E
 			_status()
 		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_9]:
-			hud.info = journey.trade(hud.shop, key - KEY_1 + 1, shop_danger(hud.shop))
+			hud.info = journey.trade(hud.shop, key - KEY_1 + 1)
 			if not _save():
 				hud.info = journey.fault
 		return
@@ -1043,11 +1043,6 @@ func _command(key: Key) -> void:
 				hud.notify("Test active   •   Saving is paused")
 			else:
 				_feedback("Saved to slot %d" % journey.slot)
-
-
-func shop_danger(site: String) -> int:
-	var recipe: Dictionary = cache.recipes.get(People.area(site),{})
-	return int(recipe.get("difficulty",{}).get("level",1))
 
 
 func _use_cell() -> void:

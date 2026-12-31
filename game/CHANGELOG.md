@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Move wolf bounty acceptance, reminders and payout into the opening conversation. Reserve paid weapon repairs for blacksmiths and remove the outfitter repair shortcut on desktop and mobile.
 - Accept flat +2 danger for new sectors and preserve earlier levels. Fresh worlds now require level 3 to leave Bellmarch.
 - Accept the new 10% sector danger curve alongside earlier saved levels.
 - Credit each new lantern link to all accepted requests currently awaiting one, preserve the tracked route, and show compass guidance, next steps and revisit hints at shrines.

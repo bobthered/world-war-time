@@ -1183,9 +1183,17 @@ func _hunt() -> bool:
 	check(not game.hud.confirm_sale,"Changing the selected cell did not cancel a sale")
 	_key(KEY_ESCAPE)
 	_key(KEY_6)
-	check(game.hud.service == "repair","Missing repair counter")
+	check(game.hud.shop == site and not game.hud.service,"Outfitter offered repairs")
+	_key(KEY_1)
+	check(game.hud.service=="materials" and game.journey.bounty(site)==0,"Shop accepted a quest")
 	_key(KEY_ESCAPE)
-	check(game.hud.shop == site and not game.hud.service,"Back should return to shop")
+	_key(KEY_L)
+	var options: Dictionary = game.book._choices()
+	check(options.has("request") and options.has("bounty"),"Missing opening dialogue quests")
+	game.tap_game(game.book._choice_rect(1,options.size()).get_center())
+	check(game.journey.bounty(site)==1 and game.book.visible,"Bounty tap failed")
+	_key(KEY_1)
+	check(game.book._choices().bounty.contains("wolf"),"Missing bounty reminder")
 	_key(KEY_1)
 	_key(KEY_3)
 	check(game.journey.inventory.held().rank == 0, "Cannot forge without materials")
@@ -1252,9 +1260,11 @@ func _hunt() -> bool:
 	if not await _loaded():
 		return false
 	await _visit("mira")
-	_key(KEY_1)
-	_key(KEY_1)
+	check(game.book._choices().bounty.begins_with("Claim"),"No bounty turn-in in dialogue")
+	_key(KEY_2)
 	var coins: int = game.journey.bag.Coins
+	_key(KEY_1)
+	check(not game.book._choices().has("bounty"),"Paid bounty still offered")
 	_key(KEY_1)
 	check(game.journey.level == 2 and game.journey.xp == 18 and game.journey.bounty(site) == 3 and game.journey.bag.Coins == coins and
 		game.journey.bag.Sunstones == 1, "Bounty should pay once")

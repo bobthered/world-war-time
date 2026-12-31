@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Move wolf bounty acceptance, reminders and payout into the opening conversation. Reserve paid weapon repairs for blacksmiths and remove the outfitter repair shortcut on desktop and mobile.
 - Set new sector danger to the discovering player’s level plus 2. Keep Bellmarch at danger 1 and existing sectors unchanged.
 - Set newly generated sectors outside Bellmarch to the discovering player’s level plus 10%, rounded up. Keep the origin at danger 1 and preserve stored sector levels.
 - Credit each new lantern link to all accepted requests currently awaiting one, preserve the tracked route, and show compass guidance, next steps and revisit hints at shrines.

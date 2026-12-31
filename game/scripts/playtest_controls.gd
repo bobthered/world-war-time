@@ -7,7 +7,7 @@ const KEYS := {
 	"back": KEY_BACKSPACE, "menu": KEY_F1, "confirm": KEY_ENTER, "drop": KEY_DELETE, "tab": KEY_TAB,
 	"title": KEY_T, "craft": KEY_C, "style": KEY_B, "retry": KEY_R,
 	"one": KEY_1, "two": KEY_2, "three": KEY_3, "four": KEY_4,
-	"sell": KEY_5, "repair": KEY_6,
+	"sell": KEY_5,
 	"left": KEY_LEFT, "right": KEY_RIGHT, "up": KEY_UP, "down": KEY_DOWN,
 	"plus": KEY_EQUAL, "minus": KEY_MINUS, "center": KEY_SPACE
 }

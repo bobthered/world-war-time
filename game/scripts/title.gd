@@ -461,7 +461,7 @@ func _draw() -> void:
 				"Bag    U Stats    P Skills    G Armor    R Recipes    X Enhance    O Sort",
 				"Hit, then tap on each NOW for thrust and spin.",
 				"Death resets you to level 1. Only banked items survive.",
-				"F   Travel at shrines. Shop   5 Sell   6 Repair. T in Bag saves."]
+				"F   Travel at shrines. Shop 5 Sell. Smith 4 Repair. T in Bag saves."]
 			if PlaytestControls.touch:
 				lines = ["Drag the stick to walk. Push to the rim to sprint.",
 					"Strike, then tap on each NOW for thrust and spin.",
@@ -469,7 +469,7 @@ func _draw() -> void:
 					"Bag → Stats, Skills, Armor or Enhance.",
 					"Guard bites. Roll clear of red circles. Strike on mint.",
 					"Death resets you to level 1. Banked items survive.",
-					"Sell or repair at a shop. Bag → Title saves before exit."]
+					"Sell at shops. Repair at a smithy. Bag → Title saves before exit."]
 			lines.append("Time Veils open at the next sector’s level. Earn XP from quests and kills.")
 			for i in lines.size():
 				label(88,143+27*i,lines[i],MINT if i in [2,5] else IVORY,14)

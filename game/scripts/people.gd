@@ -163,11 +163,11 @@ static func introduction(data, site: String, role: String) -> String:
 			elif data.story.tier == 1:
 				return [plea,
 					"The broken bell left Time Veils on the borders. My bounty will get you to level 2. Look for a gold collar in the pines west of town.",
-					"You found the key! Claim the bounty at my counter and I'll show you the cave.",
+					"You found the key! Claim your bounty and I'll show you the cave.",
 					"Take the key northeast of the shrine. The Bell Hound guards the belfry under the rocks. Kill it before we lose the hospital."][stage]
 			return [plea,
 				"The wolf is still out there. Wait for its second rush or parry the first. Bring me word when the road is clear.",
-				"You cleared the west road! Come to the counter. I've set aside your pay and a sunstone.",
+				"You cleared the west road! I've set aside your pay and a sunstone.",
 				"The couriers are getting through again. Thank you. I can temper your weapon if you've brought the materials."][stage]
 		"Nell":
 			if area(site) != Vector2i.ZERO:

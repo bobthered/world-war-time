@@ -16,7 +16,7 @@ const TYPES := {
 	"fish":["Feed the camp","The grain carts never arrived. Land two fish with your pole.",2],
 	"craft":["Field dressing","The hospital ran out of clean cloth. Craft a Bandage with Herbs and Flax. Shops sell the recipe.",1],
 	"armor":["Outfit the watch","The volunteers lack protection. Craft any armor piece from a shop pattern.",1],
-	"repair":["Restore steel","Blades are snapping in the cold. Repair a worn weapon at a shop or use a Repair kit.",1],
+	"repair":["Restore steel","Blades are snapping in the cold. Visit a blacksmith to repair a weapon or use a Repair kit.",1],
 	"salvage":["Waste nothing","The tannery needs usable parts. Salvage a trophy from your bag.",1],
 	"heal":["Field triage","Test the field treatment while injured. Heal with Herbs or a Bandage.",1],
 	"link":["Beacon network","We lost contact with the next valley. Walk up to a gold lantern diamond in any sector. It turns mint when linked.",1],

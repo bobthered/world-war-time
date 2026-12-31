@@ -389,7 +389,7 @@ try {
 	await mode('talk');
 	await page.waitForTimeout(500);
 	await shot('talk');
-	await canvasTap(270,317);
+	await canvasTap(270,339);
 	await page.waitForTimeout(400);
 	await shot('story');
 	await canvasTap(260,272);
@@ -420,14 +420,8 @@ try {
 	await canvasTap(76,150);
 	await tap('back');
 	await mode('shop');
-	await tap('repair');
-	await mode('counter');
-	await tap('confirm');
-	await page.waitForTimeout(400);
-	await shot('repair');
-	await tap('back');
-	await mode('shop');
-	console.log('PASS: sell, repair, grid selection and return to shop');
+	assert.equal(await page.locator('[data-action="repair"]').count(), 0);
+	console.log('PASS: sell, grid selection and no outfitter repair shortcut');
 	await tap('back');
 	await mode('play');
 	await walkTo('Leave',-13,38);

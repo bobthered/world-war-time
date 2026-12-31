@@ -138,9 +138,9 @@ Open the red chest with gold trim just right of the shrine. Each town has one pe
 | Left or Right in journal | Turn the page |
 | T in inventory | Save and return to the title |
 | 1–4 at a blacksmith | Buy a sword, buy an axe, request a free worn axe or repair a weapon |
-| 5 or 6 at an outfitter | Sell items or repair weapons |
+| 5 at an outfitter | Sell items |
 | 7, 8 or 9 at an outfitter | Order materials, buy recipes or trade a Warden seal for a shield |
-| 1–4 at Mira's shop | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
+| 1–4 at Mira's shop | Browse materials, buy an herb, improve the equipped weapon or reinforce armor |
 | B in inventory | Switch fighting style from level 2 |
 | H / V | Use an herb for 35 HP or blue berries for 55 stamina |
 | U / P / G / R in the bag | Open Stats, Skills, Armor or Recipes |
@@ -191,7 +191,7 @@ Look for the **Blacksmith** sign in any town. In Lantern Vale, talk to **Kit** i
 1. Buy a sword for 12 coins.
 2. Buy an axe for 15 coins.
 3. If you have no weapon equipped or in your bag, take a free worn axe. It equips even with a full bag. Its 12 durability is enough for two oaks or cedars, yielding six wood. You can replace it when it breaks. It has no resale value.
-4. Repair a damaged weapon for one coin per five missing durability, rounded up. Visit before it breaks. Outfitters still offer repairs.
+4. Repair a damaged weapon for one coin per five missing durability, rounded up. Visit before it breaks. Only blacksmiths offer paid weapon repairs.
 
 Each smith stocks common weapons with stable local stats. Purchases equip if your hands are empty. Otherwise the weapon must fit in your bag. The shop displays each weapon's stats before purchase.
 
@@ -237,10 +237,10 @@ Partial hits survive saving and reloading. Equip a sword or axe to harvest. An a
 
 ### Selling, repairs and crafting
 
-Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png) and [browse recipes](docs/outfitter-recipes.png).
+Choose **Show me your wares** to trade with an outfitter or [browse recipes](docs/outfitter-recipes.png). Accept and turn in quests directly in the opening conversation.
 
 - **Sell (5)** lets you select any cell of a carried item. For resources, type the quantity, tap the on-screen number pad, or select **Sell all** (End on desktop). Check the total, choose **Review sale**, then **Confirm sale**. Enter also reviews and confirms. Selecting another cell clears the quantity. Each piece of gear sells individually. Damaged weapons fetch less. Put equipped gear in the bag before selling it.
-- **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
+- **Repair (4 at a blacksmith)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
 - **Bag → Armor → Shell vest** (shortcut **I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
 - **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.
 
@@ -264,7 +264,7 @@ Elite guards still block damage. **Remove** costs 3 coins and needs room in the 
 
 ### The Western Hunt
 
-Find Mira inside the shop northwest of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira inside the shop northwest of the starting shrine. Choose **Accept wolf bounty** in her opening conversation. Take the west road and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
 Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
@@ -276,7 +276,7 @@ Each window lasts 0.20 seconds. With a 360 ms sword, aim for about 0.37 seconds 
 
 Higher danger increases enemy health, damage and XP, and shortens warnings. Coin rewards from errands stop growing at danger 100 so even a late-game payout can fit in the bag.
 
-Return to Mira for 20 coins, a sunstone and 250 XP at Danger 1. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Use wolf pelts in the bag to salvage fangs.
+Return to Mira and choose **Claim wolf bounty** for 20 coins, a sunstone and 250 XP at Danger 1. Mira pays once per life. Outside Lantern Vale, outfitters trade a sunstone for two fangs and one shell. Previously accepted wolf bounties remain payable. A kill before accepting still counts. Use fangs, wood and coins to temper the active weapon (+7 attack). A sunstone and coins upgrade it to Sunforged (+18 total). Each weapon improves independently. A shell vest can gain another 9 defense with two fangs and 20 coins. Use wolf pelts in the bag to salvage fangs.
 
 At level 2, open the inventory and press **B** to cycle through Duelist (+20% attack), Warden (+8 defense) and Scout (+40 maximum stamina). Only one bonus applies at a time. Changing styles does not refill stamina.
 

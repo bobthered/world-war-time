@@ -478,25 +478,32 @@ func bounty_xp(site: String, danger := 1) -> int:
 	return Progression.quest(int(changes.get(site + "/hunt_danger",danger)))
 
 
-func trade(site: String, choice: int, danger := 1) -> String:
+func wolf_bounty(site: String, danger: int) -> String:
+	if barters(site):
+		return ""
+	match bounty(site):
+		0:
+			changes[site + "/hunt"] = true
+			changes[site + "/hunt_danger"] = danger
+			return "Follow the west road into the woods."
+		1: return "Hunt the wolf in the woods 132 m west of the shrine."
+		2:
+			var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, bounty_xp(site,danger))
+			if bounty(site) == 3 and story.tier == 1 and site.ends_with(":0,0"):
+				return "Key recovered. Enter the cave northeast of the shrine. " + result
+			return result
+		3: return "This bounty has been paid."
+	return ""
+
+
+func trade(site: String, choice: int) -> String:
 	match choice:
 		1:
-			if barters(site):
-				if inventory.exchange({"Fangs":2,"Shells":1},{"Sunstones":1}):
-					return "Traded for a sunstone."
-				return "Bring two fangs and one shell. Leave room in your bag."
-			match bounty(site):
-				0:
-					changes[site + "/hunt"] = true
-					changes[site + "/hunt_danger"] = danger
-					return "Follow the west road into the woods."
-				1: return "Hunt the wolf in the woods 132 m west of the shrine."
-				2:
-					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, bounty_xp(site,danger))
-					if bounty(site) == 3 and story.tier == 1 and site.ends_with(":0,0"):
-						return "Key recovered. Enter the cave northeast of the shrine. " + result
-					return result
-				3: return "This bounty has been paid."
+			if not barters(site):
+				return ""
+			if inventory.exchange({"Fangs":2,"Shells":1},{"Sunstones":1}):
+				return "Traded for a sunstone."
+			return "Bring two fangs and one shell. Leave room in your bag."
 		2:
 			if bag.Coins < price(0):
 				return "You need 6 coins."

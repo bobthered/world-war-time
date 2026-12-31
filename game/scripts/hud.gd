@@ -429,7 +429,7 @@ func tap_panel(point: Vector2) -> void:
 		elif Rect2(74,232,492,96).has_point(point):
 			world._command(KEY_2 + floori((point.y - 232) / 32))
 		elif Rect2(74,334,492,37).has_point(point):
-			world._command(KEY_5 if point.x < 324 else KEY_6)
+			world._command(KEY_5)
 		return
 	for i in Inventory.SLOTS.size():
 		if _slot_rect(i).has_point(point):
@@ -1014,29 +1014,10 @@ func _merchant(data) -> void:
 		_text(88,176,"Trade two fangs and one shell for a sunstone.",PAPER)
 		_text(88,207,"1    Trade    •    %d fangs    /    %d shells" % [data.bag.Fangs,data.bag.Shells],MINT)
 	else:
-		_bounty(data,outfitter)
+		_text(88,151,"SUPPLIES",GOLD)
+		_text(88,176,"Browse crafting materials, prices and trades.",PAPER)
+		_text(88,207,"1    Browse materials",MINT)
 	_services(data)
-
-
-func _bounty(data, outfitter: String) -> void:
-	var stage: int = data.bounty(shop)
-	var opening: bool = data.story.tier == 1 and world.People.area(shop) == Vector2i.ZERO
-	_text(88,151,"THE BELL HOUND    /    Retrieve the keeper's key" if opening else "THE WESTERN HUNT",GOLD)
-	var bounty: Array = ["A wolf stalks the road west of the shrine. Will you hunt it?",
-		"Follow the west road to the marked beast.",
-		"The road is safe again. You earned this sunstone.",
-		"Thanks to you, the western road is open."]
-	if opening:
-		bounty = ["The west road wolf took the key. Bring it back to open the cave.",
-			"Find the gold collar in the pines 132 m west of the shrine.",
-			"That's the keeper's key. Claim it with your pay.",
-			"Enter the cave northeast of the shrine. Bring back the third bell."]
-	_text(88,176,bounty[stage],PAPER)
-	var xp: int = data.bounty_xp(shop,world.shop_danger(shop))
-	_text(88,207,["1    Accept bounty     •     20 coins, 1 sunstone and %d XP" % xp,
-		"Bounty active     •     Defeat the beast and return to "+outfitter,
-		"1    Claim bounty     •     20 coins, 1 sunstone and %d XP" % xp,
-		"Bounty complete"][stage],MINT)
 
 
 func _services(data) -> void:
@@ -1046,9 +1027,7 @@ func _services(data) -> void:
 	_text(324,285,["10 coins, 3 wood, 1 fang", "25 coins, 1 sunstone", "Fully upgraded"][data.inventory.held().rank] if data.weapon >= 0 else "—",GOLD)
 	_text(74,317,"4    Reinforce shell vest",PAPER,14)
 	_text(324,317,"Reinforced" if data.reinforced else "20 coins, 2 fangs",GOLD)
-	for i in 2:
-		_box(74+i*250,334,242,37,PANEL)
-		_text(88+i*250,358,["5    Sell items","6    Repair weapons"][i],MINT,15)
+	_button(Rect2(74,334,492,37),"5    Sell items")
 	_button(MATERIALS,"7    Materials")
 	_button(PLANS,"8    Recipes")
 	_button(SEAL,"9    Seal for shield")

@@ -76,7 +76,7 @@ func handle(key: Key) -> void:
 			selected = posmod(selected + (1 if key in [KEY_DOWN,KEY_S] else -1),choices.size())
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
 			_answer(selected)
-		elif key in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6] and key-KEY_1 < choices.size():
+		elif key in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7] and key-KEY_1 < choices.size():
 			_answer(key-KEY_1)
 		elif key == KEY_R and tier:
 			world.cache.fetch_boss(tier)
@@ -139,7 +139,11 @@ func _choices() -> Dictionary:
 		return {"again":"I have another question.", "leave":"Farewell."}
 	var options := {}
 	if role == "mira":
-		options.shop = "Show me supplies and trades." if world.journey.barters(site) else "Show me your wares and bounties."
+		options.shop = "Show me your wares."
+		var stage: int = world.journey.bounty(site)
+		if not world.journey.barters(site) and stage < 3:
+			var pay := "20 coins, 1 sunstone and %d XP"%world.journey.bounty_xp(site,danger)
+			options.bounty = ["Accept wolf bounty   /   "+pay,"Where can I find the wolf?","Claim wolf bounty   /   "+pay][stage]
 	if role=="home1":
 		options.smith = "Show me weapons and repairs."
 	var chapter: int = world.journey.story.tier
@@ -174,6 +178,11 @@ func _answer(index: int) -> void:
 			world.hud.shop = site
 			world.hud.info = ""
 			close()
+		"bounty":
+			note = world.journey.wolf_bounty(site,danger)
+			if not world._save():
+				note = world.journey.fault
+			reply = "job"
 		"request":
 			note = Requests.answer(world.journey,site,role,danger,route,post)
 			if not world._save():
@@ -274,10 +283,16 @@ func tap(point: Vector2) -> void:
 		if BACK.has_point(point):
 			close()
 		return
-	for i in _choices().size():
-		if Rect2(62,246+i*38,516,35).has_point(point):
+	var count := _choices().size()
+	for i in count:
+		if _choice_rect(i,count).has_point(point):
 			_answer(i)
 			return
+
+
+func _choice_rect(index: int, count: int) -> Rect2:
+	var stride := mini(38,230 / count)
+	return Rect2(62,246+index*stride,516,stride-3)
 
 
 func _conversation() -> void:
@@ -317,11 +332,11 @@ func _conversation() -> void:
 		337,14 if words.length() > 150 else 16,-1,INK,TextServer.AUTOWRAP_WORD_SMART)
 	var choices := _choices().values()
 	for i in choices.size():
-		var y := 246+i*38
-		draw_rect(Rect2(62,y,516,35),Color("443452") if selected == i else INK)
-		draw_rect(Rect2(62,y,4,35),GOLD if selected == i else Color("544866"))
+		var rect := _choice_rect(i,choices.size())
+		draw_rect(rect,Color("443452") if selected == i else INK)
+		draw_rect(Rect2(rect.position,Vector2(4,rect.size.y)),GOLD if selected == i else Color("544866"))
 		var text := "%d    %s" % [i+1,choices[i]]
-		draw_string(ThemeDB.fallback_font,Vector2(78,y+23),text,
+		draw_string(ThemeDB.fallback_font,Vector2(78,rect.get_center().y+5),text,
 			HORIZONTAL_ALIGNMENT_LEFT,-1,world.hud.fitted_size(text,490,16),GOLD if selected == i else PAPER)
 
 
