@@ -168,14 +168,14 @@ static func lane_edge(p: Vector2, lots: int) -> float:
 	return lane
 
 
-static func relief(p: Vector2, distance: float, lots: int) -> float:
+static func relief(p: Vector2, distance: float, lots: int, hub := Vector2.ZERO) -> float:
 	# Periodic swells meet on opposite sector edges. Ease off close to doors.
-	var r := p.length()
+	var r := p.distance_to(hub)
 	var hill := 0.24*sin((p.x+p.y)*TAU/32.0) + 0.17*sin((p.y-2*p.x)*TAU/50.0)
 	hill += 0.075*cos(p.y*TAU/16.0)*sin(p.x*TAU/16.0)
 	var edge := minf(distance-1.85,r-5.2)
 	if lots and r<37:
-		edge = minf(edge,lane_edge(p,lots)-.12)
+		edge = minf(edge,lane_edge(p-hub,lots)-.12)
 	return hill*smoothstep(15,42,r) - CUT*(1.0-smoothstep(-0.49,0.49,edge))
 
 
@@ -220,7 +220,7 @@ func mesh(road: Callable, passes, lots: int) -> ArrayMesh:
 			var tri := Vector3i(sources[i+j*SIDE])
 			var w := weights[i+j*SIDE]
 			var raw := samples[tri.x].w*w.x+samples[tri.y].w*w.y+samples[tri.z].w*w.z
-			var h := raw+relief(p,dist,lots)
+			var h := raw+relief(p,dist,lots,passes.hub)
 			heights.append(h)
 			vertices.append(Vector3(q.x,h,-q.y))
 			uv.append(p)

@@ -110,6 +110,7 @@ describe('missing-coordinate acquisition', () => {
 	it('preserves frontier-v1 and seeds from a diagonal neighbor without including distant records', async () => {
 		const store = memoryStore();
 		const [old, far] = await acquire(store, [{ x: -1, y: -1 }, { x: 2, y: 2 }], 23);
+		Object.assign(old.placements[0], { x:400, y:400 });
 		old.contentVersion = 'frontier-v1';
 		old.difficulty.policy = 'discoverer-v1';
 		old.traversal = { policy: 'open-ground-v1', obstacles: [] };
@@ -171,6 +172,10 @@ describe('missing-coordinate acquisition', () => {
 		const [r, start] = await acquire(memoryStore(), [point, center]);
 		for (const town of [true, false]) for (const rare of [true, false]) for (const plan of [0, 1, 2]) {
 			Object.assign(r, frontierLayout(plan, rare, town, true, r.terrain.biome));
+			for (const f of r.features!) {
+				f.x += r.placements[0].x - 400;
+				f.y += r.placements[0].y - 400;
+			}
 			checkRecipe(r, r.worldId, point);
 			expect(r.assets.some(a => a.id === 'bank')).toBe(town);
 			expect(r.features!.some(f => f.kind === 'merchant')).toBe(town);
@@ -185,7 +190,12 @@ describe('missing-coordinate acquisition', () => {
 		expect(a.terrain.hueShift).toBe(0);
 		expect(Number.isInteger(b.terrain.hueShift)).toBe(true);
 		expect(Math.abs(b.terrain.hueShift!)).toBeGreaterThanOrEqual(16);
-		expect(b.traversal.policy).toBe('mountain-passes-v2');
+		expect(b.traversal.policy).toBe('mountain-passes-v3');
+		const marker = b.placements[0];
+		expect(Math.hypot(marker.x-400,marker.y-400)).toBeGreaterThanOrEqual(56);
+		const moved = structuredClone(b);
+		moved.placements[0].x += 16;
+		expect(() => checkRecipe(moved, b.worldId, b.coordinate)).toThrow(IntegrityError);
 		const draws = [0, .51, .9];
 		expect(sectorBiome({ x: 1, y: 1 },[a],() => draws.shift()!)).toBe(3.4);
 		expect(sectorHue({ x: 1, y: 1 },[a],() => 0)).toBe(-32);
@@ -220,6 +230,7 @@ describe('missing-coordinate acquisition', () => {
 	it('keeps legacy regional shares immutable and projects the dominant habitat', async () => {
 		const [a] = await acquire(memoryStore(), [{x: 2,y: -3}]);
 		Object.assign(a, frontierLayout(1,false,true,true));
+		Object.assign(a.placements[0], { x:400, y:400 });
 		a.contentVersion = 'frontier-v5';
 		a.difficulty.policy = 'discoverer-v1';
 		a.traversal = { policy: 'open-ground-v1', obstacles: [] };

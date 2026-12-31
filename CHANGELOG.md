@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Randomized shrine and town locations beyond the starting sector. New roads bend through gaps in solid ridges. Existing sectors keep their layouts.
 - Enabled the title-screen Development menu and confirmed sector resets on the owner-only phone tunnel. The private LAN key stays on the PC.
 - Added **Development → Reset server sectors** to the debug title screen and private Wi-Fi playtest. The menu previews the world and sector count, defaults to Cancel and keeps previous saves available offline.
 - Added a development reset that switches all discovery, diagnostics and atlas views to an empty world. It archives previous recipes and boundary sites, preserves assets and rejects stale confirmations and discovery requests.

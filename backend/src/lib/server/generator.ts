@@ -202,22 +202,42 @@ export function closedSides(world: string, a: Coordinate, legacy = false) {
 	return closed;
 }
 
+// Even metre anchors line up with the explored-map cells. Keep the whole
+// settlement inside the owning Voronoi region, clear of frontier passes.
+export function landmark(point: Coordinate, seed: string) {
+	if (!point.x && !point.y) return { x: 400, y: 400 };
+	const site = siteOffset(point);
+	const choices: Coordinate[] = [];
+	for (let x = -96; x <= 96; x += 16) for (let y = -96; y <= 96; y += 16) {
+		if (Math.hypot(x, y) >= 56 && Math.hypot(x - site.x, y - site.y) <= 180)
+			choices.push({ x: 400 + x, y: 400 + y });
+	}
+	return choices[routeHash(seed + '/shrine') % choices.length];
+}
+
 export function createRecipe(point: Coordinate, worldId: string, sites: Site[], level = 1, known: Recipe[] = []): Recipe {
 	const id = `${worldId}:${coordinateKey(point)}`;
 	const biome = sectorBiome(point, known);
+	const seed = randomUUID();
+	const hub = landmark(point, seed);
 	const rare = random() < 0.12;
 	const plan = point.x === 0 && point.y === 0 ? 0 : Math.floor(random() * 3);
+	const layout = frontierLayout(plan, rare, hasTown(point), true, biome);
+	for (const item of layout.features) {
+		item.x += hub.x - 400;
+		item.y += hub.y - 400;
+	}
 	return {
 		schemaVersion: 1, id, worldId, coordinate: point,
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
-		seed: randomUUID(), generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
+		seed, generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
 		createdAt: new Date().toISOString(), difficulty: {
 			level: point.x || point.y ? Math.ceil(Math.max(1, level) * 1.5) : 1, policy: 'discoverer-v2'
 		},
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome, hueShift: sectorHue(point, known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
-		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
-		traversal: { policy: 'mountain-passes-v2', obstacles: closedSides(worldId, point) },
-		...frontierLayout(plan, rare, hasTown(point), true, biome)
+		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', ...hub, blocking: false, asset: assetReference }],
+		traversal: { policy: 'mountain-passes-v3', obstacles: closedSides(worldId, point) },
+		...layout
 	};
 }

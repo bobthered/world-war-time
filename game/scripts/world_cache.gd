@@ -154,7 +154,8 @@ func _valid(recipe: Variant, point: Vector2i) -> bool:
 		return false
 	var item: Variant = recipe.placements[0]
 	return item is Dictionary and item.get("kind") == "landmark" and item.get("blocking") == false \
-		and item.get("x") == 400 and item.get("y") == 400 and Content.matches(item.get("asset"), "prototype-landmark") \
+		and item.has_all(["x","y"]) and (recipe.traversal.policy=="mountain-passes-v3" or (item.x==400 and item.y==400)) \
+		and Content.matches(item.get("asset"), "prototype-landmark") \
 		and item.get("id") == recipe.id + ":landmark:0"
 
 
@@ -165,7 +166,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		return false
 	if d.get("policy") == "discoverer-v2":
 		var traversal: Variant = recipe.get("traversal")
-		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") not in ["mountain-passes-v1","mountain-passes-v2"] or not traversal.get("obstacles") is Array:
+		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") not in ["mountain-passes-v1","mountain-passes-v2","mountain-passes-v3"] or not traversal.get("obstacles") is Array:
 			return false
 		if not recipe.get("coordinate") is Dictionary or not recipe.coordinate.has_all(["x","y"]):
 			return false
@@ -204,7 +205,22 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		"house-4": ["cottage", 378, 419], "mira": ["merchant", 395, 400],
 		"fang": ["wolf", 372, 394], "sunstone": ["relic", 411, 425], "bank": ["bank", 406, 397]
 	}
-	if recipe.traversal.policy=="mountain-passes-v2":
+	var hub := Vector2.ZERO
+	if recipe.traversal.policy=="mountain-passes-v3":
+		if not recipe.get("placements") is Array or recipe.placements.size()!=1:
+			return false
+		var marker: Variant = recipe.placements[0]
+		if not marker is Dictionary or not marker.get("x") is float or not marker.get("y") is float:
+			return false
+		hub = Discovery.hub(recipe)
+		var area := Vector2i(recipe.coordinate.x,recipe.coordinate.y)
+		if not hub.is_finite() or maxf(absf(hub.x),absf(hub.y))>96 or hub!=hub.snapped(Vector2(16,16)):
+			return false
+		if area==Vector2i.ZERO:
+			if hub!=Vector2.ZERO: return false
+		elif hub.length()<56 or (hub+Vector2(400,400)).distance_to(Vector2(Discovery.site(area)))>180:
+			return false
+	if recipe.traversal.policy in ["mountain-passes-v2","mountain-passes-v3"]:
 		known["house-1"] = ["cottage",393,426]
 		known["house-2"] = ["cottage",377,422]
 		known["house-3"] = ["cottage",370,410]
@@ -223,7 +239,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 				420.0: layout = ["house-0", "house-1", "house-3", "house-4"]
 				_: return false
 		elif not known.has(obj.key) or obj.get("kind") != known[obj.key][0] \
-				or obj.get("x") != known[obj.key][1] or obj.get("y") != known[obj.key][2]:
+				or obj.get("x") != known[obj.key][1]+hub.x or obj.get("y") != known[obj.key][2]+hub.y:
 			return false
 		seen[obj.key] = true
 	seen.erase("sunstone")

@@ -178,7 +178,7 @@
         "if": { "properties": { "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v2" } } } } },
         "then": { "properties": {
           "contentVersion": { "const": "frontier-v6" },
-          "traversal": { "type": "object", "properties": { "policy": { "enum": ["mountain-passes-v1", "mountain-passes-v2"] } } }
+          "traversal": { "type": "object", "properties": { "policy": { "enum": ["mountain-passes-v1", "mountain-passes-v2", "mountain-passes-v3"] } } }
         } },
         "else": { "properties": {
           "difficulty": { "type": "object", "properties": { "level": { "type": "integer", "maximum": 1000000 } } },
@@ -407,7 +407,7 @@
           ],
           "properties": {
             "policy": {
-              "enum": ["open-ground-v1", "mountain-passes-v1", "mountain-passes-v2"]
+              "enum": ["open-ground-v1", "mountain-passes-v1", "mountain-passes-v2", "mountain-passes-v3"]
             },
             "obstacles": {
               "type": "array",

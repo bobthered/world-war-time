@@ -12,15 +12,15 @@ static func key(area: Vector2i) -> String:
 	return "%d,%d" % [area.x,area.y]
 
 
-static func location(area: Vector2i) -> Vector2i:
-	return area*Discovery.METRES+CENTER
+static func location(area: Vector2i, recipe := {}) -> Vector2i:
+	return area*Discovery.METRES+CENTER+Vector2i(Discovery.hub(recipe))
 
 
 static func nearby(world) -> bool:
 	if not world.started or world.room or world.arena or world.respawn or not world.cache.ready_at(world.sector):
 		return false
 	# The address has no elevation. Measure along the ground, including on high hills.
-	var delta: Vector3 = world.player.position-world._local(location(world.sector))
+	var delta: Vector3 = world.player.position-world._local(location(world.sector,world.cache.recipes[world.sector]))
 	return Vector2(delta.x,delta.z).length()<=RANGE
 
 
@@ -30,18 +30,20 @@ static func discover(world) -> bool:
 	var data = world.journey
 	var area: Vector2i = world.sector
 	var name := key(area)
-	if not data.chart.revealed(location(area)) or data.changes.get(KEY,{}).has(name):
+	if not data.chart.revealed(location(area,world.cache.recipes[area])) or data.changes.get(KEY,{}).has(name):
 		return false
 	var recipe: Dictionary = world.cache.recipes[area]
 	var town: bool = world.chunks[world._key(world.player.position,world.origin)].town
 	if not data.changes.has(KEY):
 		data.changes[KEY] = {}
-	data.changes[KEY][name] = {"town":town,"danger":int(recipe.difficulty.level)}
+	var hub := Discovery.hub(recipe)
+	data.changes[KEY][name] = {"town":town,"danger":int(recipe.difficulty.level),"dx":int(hub.x),"dy":int(hub.y)}
 	return true
 
 
 static func known(data, area: Vector2i) -> bool:
-	return data.changes.get(KEY,{}).has(key(area)) and data.chart.revealed(location(area))
+	var entry: Dictionary = data.changes.get(KEY,{}).get(key(area),{})
+	return not entry.is_empty() and data.chart.revealed(location(area)+Vector2i(entry.get("dx",0),entry.get("dy",0)))
 
 
 static func valid(links: Variant) -> bool:
@@ -59,6 +61,10 @@ static func valid(links: Variant) -> bool:
 		var entry: Variant = links[name]
 		if not entry is Dictionary or not entry.get("town") is bool:
 			return false
+		for axis in ["dx","dy"]:
+			var d: Variant = entry.get(axis,0)
+			if not (d is int or d is float) or absf(d)>96 or d!=int(d) or int(d)%16!=0:
+				return false
 		var level: Variant = entry.get("danger")
 		if not (level is int or level is float) or level<0 or level>Discovery.MAX_DANGER or level!=int(level):
 			return false
@@ -127,7 +133,7 @@ static func travel(world, area: Vector2i) -> String:
 	var offset: Vector2 = data.offset
 	if not data.pay({"Coins":cost}):
 		return "Not enough coins."
-	var arrival := area*Discovery.METRES+LANDING
+	var arrival := location(area,preview.recipes[area])+LANDING-CENTER
 	data.anchor = world._key(Vector3.ZERO,arrival)*world.SIZE
 	data.offset = Vector2(arrival.x-data.anchor.x,data.anchor.y-arrival.y)
 	if not data.save():

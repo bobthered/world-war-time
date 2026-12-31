@@ -49,6 +49,7 @@ var field: Terrain
 var rng := RandomNumberGenerator.new()
 var paint: ShaderMaterial
 var palettes := {}
+var hub := Vector2.ZERO
 var base: Vector2
 var changes: Dictionary
 var prefix: String
@@ -110,7 +111,11 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
 	earth = ground
-	passes = Passes.new(sector_seed,base,Passes.modern(recipe),area)
+	hub = Passes.Discovery.hub(recipe)
+	ground.set_shader_parameter("hub",hub)
+	var routed: bool = recipe.get("traversal",{}).get("policy")=="mountain-passes-v3"
+	ground.set_shader_parameter("routed",routed)
+	passes = Passes.new(sector_seed,base,Passes.modern(recipe),area,routed,hub)
 	if passes.curves.is_empty():
 		ground.set_shader_parameter("detours",passes.shifts)
 	else:
@@ -123,7 +128,7 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		for item in recipe.features:
 			var p := Vector2(item.x, item.y) - Vector2(400, 400)
 			match item.kind:
-				"cottage": houses.append(LOTS[item.key])
+				"cottage": houses.append(LOTS[item.key]+hub)
 				"arch": ruin = p
 				"bank": counter = p
 				"wolf": wolf = p
@@ -142,8 +147,8 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	old_den = wolf
 	if area == Vector2i.ZERO:
 		wolf = DEN
-	elif town and wolf.length()<TOWN_RADIUS:
-		wolf = Vector2(-44,road(-44,false))
+	elif town and wolf.distance_to(hub)<TOWN_RADIUS:
+		wolf = Vector2(hub.x-44,road(hub.x-44,false))
 	fallback_ruin = ruin
 	rng.seed = ("%s/%d/%d" % [recipe.seed, key.x, key.y]).hash()
 
@@ -469,12 +474,13 @@ static func _gate_piece(arch: Node3D, mesh: PrimitiveMesh, center: Vector3, tint
 
 
 func _village() -> void:
-	if has_relic and _owns(Vector2(11, 25)):
+	var relic := hub+Vector2(11,25)
+	if has_relic and _owns(relic):
 		if dais:
-			_landmark_base(_prop("dais",Vector2(11,25)-base,1.),dais)
-		_gatherable(RELIC, Vector2(11, 25) - base, 1, "sunstone")
+			_landmark_base(_prop("dais",relic-base,1.),dais)
+		_gatherable(RELIC, relic - base, 1, "sunstone")
 	if not town:
-		var post := People.post(settlement,"scout")
+		var post := Passes.post(People.post(settlement,"scout"),hub)
 		if _owns(post):
 			_resident("scout",post)
 		return
@@ -491,6 +497,7 @@ func _village() -> void:
 	if houses.size()>=3:
 		lamps.append_array([Vector2(-9.5,15.8),Vector2(-20.6,16.),Vector2(-4.65,22.)])
 	for at: Vector2 in lamps:
+		at += hub
 		if _owns(at):
 			var lamp := _prop(LANTERN,at-base,.5)
 			_solid(lamp,Vector2(.74,.74))
@@ -514,7 +521,7 @@ func _village() -> void:
 	for role: String in People.ROLES:
 		if role in People.INDOORS:
 			continue
-		var post := People.post(settlement,role)
+		var post := Passes.post(People.post(settlement,role),hub)
 		if _owns(post):
 			_resident(role,post)
 	# On the open western road, well clear of water and the village.
@@ -532,8 +539,8 @@ func _village() -> void:
 		_enemy(wolf - base, settlement + "/fang", 1)
 	for entry in [[MAPLE, Vector2(-6, -5), "grove"], [CHEST, Vector2(7, 4), "cache"],
 			[HERB, Vector2(3, -6), "healing"], [HERB, Vector2(-9, 5), "garden"]]:
-		if _owns(entry[1]):
-			_gatherable(entry[0], entry[1] - base, 0.88, entry[2])
+		if _owns(hub+entry[1]):
+			_gatherable(entry[0], hub+entry[1] - base, 0.88, entry[2])
 
 
 func _resident(role: String, point: Vector2) -> void:
@@ -591,9 +598,9 @@ func _wildlife() -> void:
 			return
 		if prefix in ["12,12/","12,11/"]:
 			return
-	var pond := Vector2(-12, -17)
-	var p := (pond if _owns(pond) else Vector2(10, -10)) - base
-	var in_village := base.length() < 45
+	var pond := hub+Vector2(-12, -17)
+	var p := (pond if _owns(pond) else hub+Vector2(10, -10)) - base
+	var in_village := base.distance_to(hub) < 45
 	if not in_village and not _owns(pond):
 		var local_rng := RandomNumberGenerator.new()
 		local_rng.seed = ("%s/wild" % prefix).hash()
@@ -650,7 +657,7 @@ func _wildlife() -> void:
 func _enemy(p: Vector2, id: String, rank: int, tutorial := false) -> void:
 	if changes.has(id + "/unclaimed"):
 		loot_chest(p,id)
-	elif not changes.has(id) and not (town and (base+p).length()<TOWN_RADIUS):
+	elif not changes.has(id) and not (town and (base+p).distance_to(hub)<TOWN_RADIUS):
 		# The scenery cutaway would hide an attacker in front of the player.
 		var shell := paint.duplicate()
 		shell.set_shader_parameter("is_player", true)
@@ -687,26 +694,28 @@ func loot_chest(p: Vector2, id: String) -> void:
 
 # This periodic mask matches ground.gdshader. The hot side of the
 # glowing rim starts at zero. All roads, landmarks and towns are cool.
-static func heat(p: Vector2, lava: float, path: float) -> float:
+static func heat(p: Vector2, lava: float, path: float, hub := Vector2.ZERO) -> float:
 	var waves := sin((p.x+p.y)*TAU/25)+cos((p.x-2*p.y)*TAU/40)
 	waves += 0.54*sin((2*p.x+p.y)*TAU/16)+0.32*cos((p.x-3*p.y)*TAU/10)
-	return minf(waves-0.67,minf((lava-0.62)*3,minf(path-3.5,p.length()-36)))
+	return minf(waves-0.67,minf((lava-0.62)*3,minf(path-3.5,p.distance_to(hub)-36)))
 
 
 func footing(local: Vector2) -> Vector2:
 	var blend := field.footing(local)
 	var p := base+local
-	var hot := blend.y>0.61 and heat(p,blend.y,_path(p))>=0 and not _wet(p,3.1,1.15)
+	var hot := blend.y>0.61 and heat(p,blend.y,_path(p),hub)>=0 and not _wet(p,3.1,1.15,hub)
 	return Vector2(blend.x,1.0 if hot else 0.0)
 
 
 func water(p: Vector2) -> bool:
 	# Same shoreline and plank crossing as ground.gdshader. _wet uses
 	# wider margins for scenery so existing prop IDs do not change.
-	return _wet(p, 2.4, 1.0) and _path(p) > 1.55
+	return _wet(p, 2.4, 1.0,hub) and _path(p) > 1.55
 
 
-static func _wet(p: Vector2, half_width := 3.2, radius := 1.12) -> bool:
+static func _wet(p: Vector2, half_width := 3.2, radius := 1.12, hub := Vector2.ZERO) -> bool:
+	if hub!=Vector2.ZERO and p.distance_to(hub)<40:
+		return false
 	var brook := 19 + 4 * sin(p.y * TAU / 100) + 1.8 * sin(p.y * TAU / 40)
 	var pool := (p + Vector2(15, 10)) / Vector2(6.6, 4.8)
 	var pools := (p.posmod(100) - Vector2(55, 56)) / Vector2(8, 6)
@@ -769,7 +778,7 @@ func inside_house(p: Vector2) -> bool:
 
 
 func lane(p: Vector2) -> bool:
-	return town and Terrain.lane_edge(p,houses.size())<.45
+	return town and Terrain.lane_edge(p-hub,houses.size())<.45
 
 
 func _scatter_props() -> void:
@@ -777,7 +786,7 @@ func _scatter_props() -> void:
 		for j in 4:
 			var p := Vector2(i * 8 + rng.randf_range(1, 7), j * 8 + rng.randf_range(1, 7))
 			var offset := base + p
-			if (passes.curves.is_empty() and _original_path(offset) < 3.4) or offset.length() < 8:
+			if (passes.curves.is_empty() and _original_path(offset) < 3.4) or offset.distance_to(hub) < 8:
 				continue
 			var biome := field.at(p.x, p.y, not modern)
 			var habitat: String = Terrain.Regions.TYPES[field.regions.growth(p)]
@@ -797,8 +806,10 @@ func _scatter_props() -> void:
 				or Rect2(4, 2, 11, 11).has_point(offset) or offset.distance_to(Vector2(-6, -5)) < 3 \
 				or offset.distance_to(Vector2(10, -10)) < 3 or offset.distance_to(Vector2(-12, -17)) < 3 \
 				or p.distance_to(Vector2(16, 16)) < 2
+			if hub!=Vector2.ZERO and has_relic:
+				reserved = reserved or offset.distance_to(hub+Vector2(11,25))<4
 			if town:
-				reserved = reserved or Rect2(-35,3,34,28).has_point(offset)
+				reserved = reserved or Rect2(-35,3,34,28).has_point(offset-hub) or (hub!=Vector2.ZERO and offset.distance_to(hub)<36)
 			if area==Vector2i.ZERO:
 				reserved = reserved or offset.distance_to(DEN)<7
 			if frontier:
@@ -841,7 +852,7 @@ func understory(material: ShaderMaterial) -> void:
 		var q := base+p
 		if town and (q.distance_squared_to(counter)<4.84 or inside_house(q)):
 			continue
-		if lane(q) or _path(q)<2.23 or q.length()<5.7 or _wet(q,2.82,1.09):
+		if lane(q) or _path(q)<2.23 or q.distance_to(hub)<5.7 or _wet(q,2.82,1.09):
 			continue
 		var family := field.regions.growth(p)
 		var fertile := family in [0,1,4]

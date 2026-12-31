@@ -7,6 +7,13 @@ const MAX_LEVEL := 1_000_000
 const MAX_DANGER := 1_500_000
 
 
+static func hub(recipe: Dictionary) -> Vector2:
+	if recipe.get("traversal",{}).get("policy") != "mountain-passes-v3":
+		return Vector2.ZERO
+	var item: Dictionary = recipe.placements[0]
+	return Vector2(item.x-400,item.y-400)
+
+
 static func coordinate(position: Vector3, origin: Vector2i) -> Vector2i:
 	return Vector2i(
 		floori((origin.x + position.x) / METRES),

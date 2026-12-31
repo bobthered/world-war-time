@@ -34,7 +34,7 @@ export type Recipe = {
 	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' | 'discoverer-v2' };
 	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[]; mix?: Mix; regions?: RegionMix; biome?: number; hueShift?: number };
 	placements: { id: string; kind: 'landmark'; x: number; y: number; blocking: false; asset: AssetRef }[];
-	traversal: { policy: 'open-ground-v1' | 'mountain-passes-v1' | 'mountain-passes-v2'; obstacles: string[] };
+	traversal: { policy: 'open-ground-v1' | 'mountain-passes-v1' | 'mountain-passes-v2' | 'mountain-passes-v3'; obstacles: string[] };
 	npcs: string[]; enemies: string[]; quests: string[];
 	assets: AssetRef[];
 };

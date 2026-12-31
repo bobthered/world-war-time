@@ -1,8 +1,10 @@
 extends RefCounted
-## Metres from the shrine. Gaps at every 50 m keep field posts and gates reachable.
+## Sector-relative metres. Keep the gate and trial approaches open.
 ## The ground shader receives the same bend offsets as collision and cartography.
 const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const SIDES := ["north","east","south","west"]
+var routed := false
+var hub := Vector2.ZERO
 var curves := PackedVector2Array()
 var radii := PackedFloat32Array()
 const CENTERS := [72,177,276,350]
@@ -12,7 +14,9 @@ var shifts := PackedVector2Array()
 var ridges := PackedVector2Array()
 
 
-func _init(seed_text: String, base: Vector2, winding := false, area := Vector2i.ZERO) -> void:
+func _init(seed_text: String, base: Vector2, winding := false, area := Vector2i.ZERO, new_routes := false, anchor := Vector2.ZERO) -> void:
+	routed = new_routes
+	hub = anchor
 	if winding:
 		_landscape(seed_text,base,area)
 		return
@@ -76,7 +80,9 @@ func _landscape(seed_text: String, base: Vector2, area: Vector2i) -> void:
 	if area == Vector2i.RIGHT:
 		curves[6].y = 0
 	var density := rng.randf_range(0.3,0.9)
-	for i in 16:
+	if routed:
+		_crossings(seed_text,base)
+	for i in range(0 if routed else 16):
 		for vertical in [false,true]:
 			var shift := curves[i].x if vertical else curves[i].y
 			if absf(shift)<12 or rng.randf()>density:
@@ -102,8 +108,63 @@ func _landscape(seed_text: String, base: Vector2, area: Vector2i) -> void:
 				_place(p,peak if not j else rng.randf_range(1.2,peak),base,area)
 
 
+# Make a transverse rock wall with a walkable notch at the bend. Seed each
+# crossing independently so neighboring chunks reconstruct identical disks.
+func _crossings(seed_text: String, base: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	for i in 16:
+		var leg := i%8
+		if leg==7 or leg<(1 if hub==Vector2.ZERO else 3):
+			continue
+		var span := 100 if leg==6 else 50
+		var shift := curves[i]
+		var skew := 0.9*(fposmod(absf(shift.x+shift.y),1.0)-0.5)
+		var axis := (leg*50+span*(.5-.23*skew))*(-1 if i<8 else 1)
+		for dim in 2:
+			var vertical := dim==0
+			if shift[dim]==0 or absf(base[1-dim]+16-axis)>32:
+				continue
+			rng.seed = ("%s/notch/%d/%d"%[seed_text,i,dim]).hash()
+			if leg in [2,4,5] and rng.randf()<.55:
+				continue
+			var gap := turn(axis,vertical,0)
+			var limit := minf(absf(axis)-24,rng.randf_range(70,124))
+			for side in [-1,1]:
+				var edge := 3.2
+				while true:
+					var radius := 3.0 if edge<4 else rng.randf_range(3.5,9)
+					var across: float = gap+side*(edge+radius)
+					if absf(across)+radius>limit:
+						break
+					var p := Vector2(axis+rng.randf_range(-.65,.65),across)
+					if vertical:
+						p = Vector2(p.y,p.x)
+					if distance(p,base)<=radius+6:
+						ridges.append(p)
+						radii.append(radius)
+					edge += 2*radius-1.4
+
+
+static func inner(axis: float,vertical: bool,anchor: Vector2) -> float:
+	var along := anchor.y if vertical else anchor.x
+	var side := anchor.x if vertical else anchor.y
+	var delta := axis-along
+	return side*(1.0-smoothstep(36.,150.-signf(delta)*along,absf(delta)))
+
+
+static func post(point: Vector2,anchor: Vector2) -> Vector2:
+	if anchor==Vector2.ZERO or point.length()!=100:
+		return point
+	var vertical := point.y!=0
+	var axis := lerpf(anchor.y if vertical else anchor.x,(point.y if vertical else point.x)*1.5,.8)
+	var side := inner(axis,vertical,anchor)
+	return Vector2(side,axis) if vertical else Vector2(axis,side)
+
+
 func _place(p: Vector2, radius: float, base: Vector2, area: Vector2i) -> void:
 	if distance(p,base)>radius+6 or maxf(absf(p.x),absf(p.y))+radius>394 or p.length()<radius+42:
+		return
+	if routed and hub!=Vector2.ZERO and maxf(absf(p.x),absf(p.y))<156+radius:
 		return
 	if area == Vector2i.ZERO and p.distance_to(Vector2(-132,0))<radius+10:
 		return
@@ -125,7 +186,7 @@ func _place(p: Vector2, radius: float, base: Vector2, area: Vector2i) -> void:
 
 
 static func modern(recipe: Dictionary) -> bool:
-	return recipe.get("traversal",{}).get("policy") in ["mountain-passes-v1","mountain-passes-v2"]
+	return recipe.get("traversal",{}).get("policy") in ["mountain-passes-v1","mountain-passes-v2","mountain-passes-v3"]
 
 
 static func exits(area: Vector2i, nearby: Dictionary) -> String:
@@ -201,11 +262,17 @@ func turn(axis: float, vertical: bool, original: float) -> float:
 	if not curves.is_empty():
 		var i := mini(7,floori(a/50))
 		var t := clampf(a/50-i,0,1)
+		if routed:
+			if a<150 and hub!=Vector2.ZERO:
+				return inner(axis,vertical,hub)
+			if a>=300:
+				i = 6
+				t = clampf((a-300)/100,0,1)
 		var shift := curves[i+(8 if axis>0 else 0)]
 		# Move the apex up to six metres either way without shifting landings.
 		var skew := 0.9*(fposmod(absf(shift.x+shift.y),1.0)-0.5)
 		var wave := sin(PI*(t+skew*t*(1.0-t)))
-		var bend := (shift.x if vertical else shift.y)*wave*wave
+		var bend := (shift.x if vertical else shift.y)*(smoothstep(.02,.82,wave) if routed else wave*wave)
 		# Match old paving near the village and seams.
 		var old := (4.0 if vertical else -3.0)*sin(axis*TAU/100)
 		return bend+old*(1.0-smoothstep(32,50,a)+smoothstep(365,400,a))

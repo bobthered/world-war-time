@@ -2,16 +2,29 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform vec2 detours[8];
+uniform vec2 hub = vec2(0.0);
+uniform bool routed = false;
 uniform bool winding = false;
 uniform vec2 curves[16];
 float trail(float axis, bool vertical) {
 	float a = abs(axis);
 	int i = min(7,int(a/50.0));
 	float t = clamp(a/50.0-float(i),0.0,1.0);
+	if (routed) {
+		if (a<150.0 && length(hub)>0.) {
+			float along = vertical ? hub.y : hub.x;
+			float delta = axis-along;
+			return (vertical ? hub.x : hub.y)*(1.-smoothstep(36.,150.-sign(delta)*along,abs(delta)));
+		}
+		if (a>=300.) {
+			i = 6;
+			t = clamp((a-300.)/100.,0.,1.);
+		}
+	}
 	vec2 shift = curves[i+(axis>0.0 ? 8 : 0)];
 	float skew = 0.9*(fract(abs(shift.x+shift.y))-0.5);
 	float wave = sin(PI*(t+skew*t*(1.0-t)));
-	float bend_offset = (vertical ? shift.x : shift.y)*wave*wave;
+	float bend_offset = (vertical ? shift.x : shift.y)*(routed ? smoothstep(.02,.82,wave) : wave*wave);
 	float old = (vertical ? 4.0 : -3.0)*sin(axis*TAU/100.0);
 	return bend_offset + old*(1.0-smoothstep(32.,50.,a)+smoothstep(365.,400.,a));
 }
@@ -118,7 +131,8 @@ void fragment() {
 	vec2 path = abs(p - vec2(pass_offset(p.y,turn.x,true),pass_offset(p.x,turn.y,false)));
 	path /= vec2(pass_width(p.y,true),pass_width(p.x,false));
 	float dist = min(path.x, path.y);
-	float r = length(p);
+	vec2 street = p-hub;
+	float r = length(street);
 	// A shallow stream, irregular pools and stepping stones at trail crossings.
 	float river = abs(p.x - 19.0 - 4.0*sin(p.y*TAU/100.0) - 1.8*sin(p.y*TAU/40.0)) - 2.4;
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
@@ -133,7 +147,7 @@ void fragment() {
 	bank += .26*lip_noise + .13*(speck-.5);
 	float boundary = min(river,(pond-1.)*5.);
 	bank = clamp(bank,boundary-.24,boundary+.24);
-	bool waterside = bank<.72 && (lava<=.5 || river<=.70 || pond<=1.15);
+	bool waterside = (r>=40. || length(hub)==0.) && bank<.72 && (lava<=.5 || river<=.70 || pond<=1.15);
 	// Match WorldChunk.heat in sector metres. Only glowing ground burns.
 	if (lava>0.50 && river>0.70 && pond>1.15) {
 		float waves = sin((p.x+p.y)*TAU/25.0)+cos((p.x-2.0*p.y)*TAU/40.0);
@@ -185,11 +199,11 @@ void fragment() {
 		}
 	}
 	// The settlement track connects the doors back to the main paths.
-	float lane = max(abs(p.y-6.4)-1.15,abs(p.x+14.)-18.);
+	float lane = max(abs(street.y-6.4)-1.15,abs(street.x+14.)-18.);
 	if (lots>=3) {
-		lane = min(lane,max(abs(p.x+7.)-1.,abs(p.y-14.7)-8.7));
-		lane = min(lane,max(abs(p.x+23.)-1.1,abs(p.y-13.)-7.));
-		lane = min(lane,max(abs(p.x+15.3)-8.7,abs(p.y-18.4)-1.));
+		lane = min(lane,max(abs(street.x+7.)-1.,abs(street.y-14.7)-8.7));
+		lane = min(lane,max(abs(street.x+23.)-1.1,abs(street.y-13.)-7.));
+		lane = min(lane,max(abs(street.x+15.3)-8.7,abs(street.y-18.4)-1.));
 	}
 	float edge = min(dist - 1.85, r - 5.2);
 	if (lots>0) { edge = min(edge,lane-.12); }

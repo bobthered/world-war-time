@@ -336,7 +336,7 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 ### Finding a pass
 
-Open **M** and check **Pass Lv** under the current sector name. **S2** means there is a south road and its destination requires level 2. A missing direction marks a closed road. New roads can detour around mountains even when heading straight south from Bellmarch.
+Open **M** and check **Pass Lv** under the current sector name. **S2** means there is a south road and its destination requires level 2. A missing direction marks a closed road. In newly generated sectors beyond Bellmarch, follow the bends to find the shrine and any town. Look for gaps between the rocks where the trail cuts through a ridge. Walking parallel to the trail can leave you facing a long detour.
 
 The broken bell left [Time Veils](docs/time-veil.png) between eras. Gold hourglasses mark an open road into a higher-level sector. Match or exceed the level shown to walk, roll or travel by shrine into it. Turn in Mira’s wolf bounty for 250 XP, enough to open the first level 2 crossings. The barrier disappears as soon as you reach the required level. No coins are spent on a blocked trip. A traveler at the level cap can cross every open road, even when the danger is higher.
 

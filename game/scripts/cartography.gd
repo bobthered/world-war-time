@@ -126,7 +126,7 @@ func revealed(metres: Vector2i) -> bool:
 
 static func _sample(chunk: Chunk, local: Vector2) -> int:
 	var p := chunk.base + local
-	if p == Vector2(1, 1):
+	if p == chunk.hub+Vector2(1, 1):
 		return SHRINE
 	if chunk.gate and p == (chunk.ruin / 2).floor() * 2 + Vector2.ONE:
 		return ARCH
@@ -138,7 +138,7 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 		return RIDGE
 	if chunk.water(p):
 		return WATER
-	if chunk._path(p) < 1.85 or p.length() < 5.6:
+	if chunk._path(p) < 1.85 or p.distance_to(chunk.hub) < 5.6:
 		return TRAIL
 	if chunk.lane(p):
 		return TRAIL

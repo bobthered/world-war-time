@@ -439,8 +439,9 @@ func _fast_travel() -> bool:
 	_key(KEY_BACKSPACE)
 	check(W.travel(game,east).contains("linked"),"Unseen shrine allowed")
 	# Simulate a separate physical visit to the other cached shrine.
-	data.anchor = game._key(Vector3.ZERO,W.location(east))*game.SIZE
-	data.offset = Vector2(16,-14)
+	var east_landing := W.location(east,game.cache.recipes[east])+Vector2i(0,-2)
+	data.anchor = game._key(Vector3.ZERO,east_landing)*game.SIZE
+	data.offset = Vector2(east_landing-data.anchor)*Vector2(1,-1)
 	game._enter(data)
 	if not await _loaded(): return false
 	# A randomly rolled predator can notice the traveler from the eastern

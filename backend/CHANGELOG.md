@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Stored seeded landmark positions and translated town features in new mountain-passes-v3 recipes. Preserved the starter location and earlier recipes.
 - Added a loopback bridge for the owner-only tunnel with an HTTPS origin check for reset confirmation and a disposable WebKit test.
 - Added a development reset that switches all discovery, diagnostics and atlas views to an empty world. It archives previous recipes and boundary sites, preserves assets and rejects stale confirmations and discovery requests.
 - Enabled reset through the private LAN playtest and the loopback development and demo hosts. Added HTTP, restart, simultaneous reset and touch coverage using disposable worlds.

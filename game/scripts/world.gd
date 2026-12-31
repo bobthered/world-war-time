@@ -487,14 +487,15 @@ func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
 	if role=="home0":
 		role = "mira"
 	if role not in People.INDOORS:
-		return fallback
+		var anchor := Discovery.hub(cache.recipes.get(area,{}))
+		return anchor if role in ["night","day"] else Chunk.Passes.post(fallback,anchor)
 	var recipe: Dictionary = cache.recipes.get(area,{})
 	var houses := Chunk.HOUSES
 	if recipe.get("features"):
 		houses = []
 		for item in recipe.features:
 			if item.kind=="cottage":
-				houses.append(Chunk.LOTS[item.key])
+				houses.append(Chunk.LOTS[item.key]+Discovery.hub(recipe))
 	if houses.is_empty():
 		return fallback
 	return houses[People.INDOORS.find(role)%houses.size()]+Chunk.DOOR
@@ -507,7 +508,7 @@ func main_goal() -> Dictionary:
 	var rank := journey.story.tier
 	var boss: Dictionary = cache.bosses.get(rank,{})
 	if journey.story.prize:
-		return _goal("Claim shield",sector,Vector2.ZERO,"Free a 2×2 space and collect your shield at the lantern shrine.")
+		return _goal("Claim shield",sector,Discovery.hub(cache.recipes.get(sector,{})),"Free a 2×2 space and collect your shield at the lantern shrine.")
 	if boss.is_empty() and cache.fetching.has(rank):
 		return {"label":"Finding gate…","detail":"Locating the next entrance."}
 	if boss.is_empty() and rank > 1:
@@ -535,7 +536,7 @@ func main_goal() -> Dictionary:
 			if patrol >= 0:
 				var task := Errands.task(journey,contact,1)
 				return _goal(task.label,town,_contact(town,task.role,task.point),task.detail)
-			return _goal("Find sunstone",area,Vector2.ZERO,"Look for a glowing relic, hunt fanged beasts or trade at another town.")
+			return _goal("Find sunstone",area,Discovery.hub(cache.recipes.get(area,{})),"Look for a glowing relic, hunt fanged beasts or trade at another town.")
 		area = town
 	var site := "%s:%d,%d" % [cache.world_id,area.x,area.y]
 	var stage := journey.bounty(site)
@@ -543,7 +544,7 @@ func main_goal() -> Dictionary:
 	if (hunt or needs_stone) and stage < 3:
 		var position_on_road: Vector2 = chunk.wolf if stage == 1 else _contact(area,"mira")
 		if chunk.area != area and stage==1:
-			position_on_road = Vector2.ZERO
+			position_on_road = Discovery.hub(cache.recipes.get(area,{}))
 		if area == Vector2i.ZERO and stage == 1:
 			position_on_road = Chunk.DEN
 		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
@@ -1051,7 +1052,7 @@ func in_town(pos: Vector3) -> bool:
 	if not chunk or not chunk.town:
 		return false
 	var local := pos-chunk.position
-	return (chunk.base+Vector2(local.x,-local.z)).length()<Chunk.TOWN_RADIUS
+	return (chunk.base+Vector2(local.x,-local.z)).distance_to(chunk.hub)<Chunk.TOWN_RADIUS
 
 
 func habitat_at(pos: Vector3) -> String:

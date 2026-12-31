@@ -1,7 +1,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from '../../../docs/acquire-response.schema.json';
 import { coordinateKey, SITE_SPACING, type Coordinate, type Recipe, type Site } from '../world.js';
-import { closedSides, frontierFeatures, frontierLayout, siteCells } from './generator.js';
+import { closedSides, landmark, frontierFeatures, frontierLayout, siteCells } from './generator.js';
 import { assets, assetReference, frontierAssets } from './assets.js';
 import { ensure } from './integrity.js';
 
@@ -30,6 +30,9 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	ensure(Number.isFinite(Date.parse(recipe.createdAt)) && new Date(recipe.createdAt).toISOString() === recipe.createdAt,
 		'Invalid discovery time.');
 	ensure(recipe.placements[0].id === recipe.id + ':landmark:0', 'Unexpected landmark identity.');
+	const routed = recipe.traversal.policy === 'mountain-passes-v3';
+	const hub = routed ? landmark(point, recipe.seed) : { x: 400, y: 400 };
+	ensure(recipe.placements[0].x === hub.x && recipe.placements[0].y === hub.y, 'Invalid shrine position.');
 	const biome = recipe.terrain.biome;
 	const scalar = recipe.contentVersion === 'frontier-v6';
 	const hue = recipe.terrain.hueShift;
@@ -68,10 +71,10 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 			}
 		}
 		ensure([0, 1, 2].some((plan) => {
-			const expanded = recipe.traversal.policy === 'mountain-passes-v2';
+			const expanded = routed || recipe.traversal.policy === 'mountain-passes-v2';
 			const expected = wild ? frontierLayout(plan, rare, town, regions, biome, expanded).features : frontierFeatures(plan, rare, modern);
 			return expected.length === actual.length && expected.every(({ key, kind, x, y }, i) =>
-				key === actual[i].key && kind === actual[i].kind && x === actual[i].x && y === actual[i].y);
+				key === actual[i].key && kind === actual[i].kind && x + hub.x - 400 === actual[i].x && y + hub.y - 400 === actual[i].y);
 		}), 'Unsupported settlement or obstructed route.');
 	} else {
 		ensure(recipe.terrain.sites.every((s) => s.biome !== 'fen'), 'Unknown legacy biome.');
