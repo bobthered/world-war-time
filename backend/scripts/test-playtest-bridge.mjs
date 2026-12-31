@@ -20,8 +20,8 @@ try {
 	const forward = bridge(new URL(app.url).host, host, key);
 	let base;
 	proxy = createServer((req,res) => {
-		if (req.headers.origin === base) req.headers.origin = 'https://' + host;
-		req.headers.host = host;
+		if (req.headers.origin === base) req.headers.origin = 'http://localhost:43129';
+		req.headers.host = 'localhost:43129';
 		forward(req,res);
 	}).listen(0,'127.0.0.1');
 	await once(proxy,'listening');
@@ -33,6 +33,12 @@ try {
 	assert.equal((await post(base+'/api/quadrants/acquire',base,{coordinates:[{x:0,y:0}]})).status,200);
 	const before = await (await fetch(reset)).json();
 	assert.equal(before.recipes,1);
+	for(const [origin,site,status] of [['http://localhost:43129','cross-site',403],['http://localhost:43129','same-site',403],
+		['https://other.example','same-origin',403],['https://'+host,'same-origin',409],['http://localhost:43129','same-origin',409]]) {
+		const response = await fetch(reset,{method:'POST',headers:{origin,'sec-fetch-site':site,
+			'x-wwt-world':'stale','content-type':'application/json'},body:'{}'});
+		assert.equal(response.status,status);
+	}
 	browser = await webkit.launch();
 	const page = await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
 	page.setDefaultTimeout(45000);

@@ -7,7 +7,9 @@ function bridge(dest, tunnel, key) {
   if (!/^[a-z0-9-]+\.\w+\.devtunnels\.ms$/.test(tunnel) || !/^[a-f0-9]{36}$/.test(key)) {
     throw Error('Expected a private Dev Tunnel hostname and playtest key');
   }
-  const hosts = new Set(['localhost','127.0.0.1','[::1]',tunnel].flatMap(h=>[h,h+':43129',h+':443',h+':80']));
+  const port = Number(tunnel.split('.')[0].split('-').at(-1));
+  if (![43129,43130].includes(port)) throw Error('Expected a playtest port');
+  const hosts = new Set(['localhost','127.0.0.1','[::1]',tunnel].flatMap(h=>[h,h+':'+port,h+':443',h+':80']));
   return (req,res) => {
     const fail = n => {res.writeHead(n);res.end()};
     if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)||!hosts.has(req.headers.host)) return fail(403);
@@ -16,7 +18,12 @@ function bridge(dest, tunnel, key) {
     const post=req.method==='POST';
     const reset = path === '/api/development/reset';
     if(post && path !== '/api/quadrants/acquire' && !reset)return fail(404);
-    if(reset && post && (req.headers.origin !== 'https://'+tunnel ||
+    // Dev Tunnels normally rewrites both Host and Origin to localhost.
+    // Only accept that pair with a browser-confirmed same-origin request.
+    const rewritten = req.headers['sec-fetch-site'] === 'same-origin' &&
+      ['localhost','localhost:'+port].includes(req.headers.host) &&
+      ['http://localhost','https://localhost','http://localhost:'+port,'https://localhost:'+port].includes(req.headers.origin);
+    if(reset && post && ((!rewritten && req.headers.origin !== 'https://'+tunnel) ||
       !req.headers['x-wwt-world'] || req.headers['content-type']?.split(';')[0] !== 'application/json'))return fail(403);
     if(!post && !['GET','HEAD'].includes(req.method))return fail(405);
     if(req.headers['sec-fetch-site']==='cross-site' && post)return fail(403);
@@ -62,5 +69,6 @@ if (require.main === module) {
   };
   check();
   setInterval(check,2000);
-  for (const ip of ['127.0.0.1','::1']) http.createServer(handler).listen(43129,ip);
+  const port = Number(tunnel.split('.')[0].split('-').at(-1));
+  for (const ip of ['127.0.0.1','::1']) http.createServer(handler).listen(port,ip);
 }

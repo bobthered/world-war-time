@@ -359,6 +359,8 @@ func _server_reset(confirm: bool) -> void:
 		message = "Cannot reach the development server. Check the connection."
 		if result.get("status") == 409:
 			message = "The server world changed. Review it again before resetting."
+		elif result.get("status") == 403:
+			message = "Reset blocked (403). The server world has not changed."
 		elif confirm:
 			message = "Reset unconfirmed. Check the active world before retrying."
 		return
@@ -371,7 +373,7 @@ func _server_reset(confirm: bool) -> void:
 			JavaScriptBridge.force_fs_sync()
 		_find_worlds()
 		_back()
-		message = "Server sectors reset. Choose New game to explore the new world."
+		message = "World %s ready. Choose New game." % cache.world_id.left(8)
 		return
 	if data.get("recipes") == 0:
 		message = "No server sectors to reset. Choose New game to generate them."
