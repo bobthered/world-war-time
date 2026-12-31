@@ -109,7 +109,11 @@ Each database test uses a separate randomly named `wwt_test_*` database. The HTT
 
 **Title → Development → Reset server sectors** previews the active map. Confirmation switches the database to an empty world. The next discovery generates its first sectors. Earlier recipes and boundary sites remain archived and continue to use storage. The reset leaves asset revisions and local saves intact. All running hosts for one database should use this version before the first reset.
 
-This action is available to the loopback native client during development and to anyone with the private home-network playtest link on the allowed subnet. Keep the link private. The regular production server and management pages omit this control. See the [reset contract](docs/api.md#development-world-reset).
+This action is available to the loopback native client during development and to anyone with the private home-network playtest link on the allowed subnet. Keep the link private. The owner-only tunnel bridge also enables this menu on the root game URL. The regular production server and management pages omit this control. See the [reset contract](docs/api.md#development-world-reset).
+
+### Owner-only phone tunnel
+
+Verify the tunnel and port are restricted to the owner before starting the bridge. Keep anonymous access disabled. From `backend/`, run `node scripts/playtest-bridge.cjs <tunnel-pid> <LAN-IP>:43129 <tunnel-hostname>` alongside the private LAN playtest. Supply the exact Dev Tunnel hostname without a scheme. The bridge binds loopback only, exits with the tunnel process and checks the HTTPS origin and reviewed world ID on reset. Stop the bridge before sharing the tunnel or changing access. After building the browser backend and exporting Web, run `node scripts/test-playtest-bridge.mjs` for a disposable WebKit check.
 
 ## Recovery and compatibility
 

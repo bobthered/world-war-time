@@ -52,10 +52,11 @@ func _ready() -> void:
 		_display(config.get_value("display","fullscreen",false))
 	development = OS.is_debug_build()
 	if OS.has_feature("web"):
-		# Only the private, keyed playtest link exposes development tools.
-		var path := str(JavaScriptBridge.get_interface("window").location.pathname)
-		var key := path.get_slice("/",1)
-		development = key.length() == 36 and key.replace("-","").is_valid_hex_number(false)
+		# The owner-only bridge keeps the LAN key server-side.
+		var browser := JavaScriptBridge.get_interface("window")
+		var key := str(browser.location.pathname).get_slice("/",1)
+		var private_link := key.length() == 36 and key.replace("-","").is_valid_hex_number(false)
+		development = private_link or browser.wwtDevelopment == true
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
 	_find_worlds()

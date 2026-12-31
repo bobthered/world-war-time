@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Enabled the title-screen Development menu and confirmed sector resets on the owner-only phone tunnel. The private LAN key stays on the PC.
 - Added **Development → Reset server sectors** to the debug title screen and private Wi-Fi playtest. The menu previews the world and sector count, defaults to Cancel and keeps previous saves available offline.
 - Added a development reset that switches all discovery, diagnostics and atlas views to an empty world. It archives previous recipes and boundary sites, preserves assets and rejects stale confirmations and discovery requests.
 - Redrew all seven non-meadow harvestables with irregular pixel silhouettes, stepped shading and three variants each. Preserved the meadow oak, harvest progress, loot and collisions. Updated the environment skill and added a gameplay-scale lineup to the Godot galleries.

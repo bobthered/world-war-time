@@ -46,7 +46,7 @@ Native clients need no Origin header. Browser acquisition requires same-origin J
 
 ## Development world reset
 
-The desktop debug client uses the loopback development server. The disposable demo accepts the same requests. The home-network playtest proxy requires its private path, local subnet and matching browser origin on POST. It supplies a private process key to the backend. The default production server returns 404. Keep this route out of public proxies.
+The desktop debug client uses the loopback development server. The disposable demo accepts the same requests. The home-network playtest proxy requires its private path, local subnet and matching browser origin on POST. It supplies a private process key to the backend. The default production server returns 404. The owner-only development tunnel bridge forwards confirmed JSON resets from its configured HTTPS origin. Keep this route out of public proxies.
 
 - `GET /api/development/reset` previews `{schemaVersion:1, worldId, recipes}`. Show the sector count and world identity to the developer before asking for confirmation.
 - `POST /api/development/reset` with JSON `{}` and `X-WWT-World` set to the reviewed ID selects a new, empty world. Success returns the same fields as `GET /api/world`. A missing header returns 400. A stale or repeated confirmation returns 409 `WORLD_CHANGED`. After a connection loss check the active ID again.

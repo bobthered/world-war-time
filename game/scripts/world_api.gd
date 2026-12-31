@@ -38,7 +38,7 @@ func get_asset_bytes(path: String, byte_count: int) -> PackedByteArray:
 	request.body_size_limit = byte_count
 	request.max_redirects = 0
 	add_child(request)
-	if request.request(get_base_url() + path) != OK:
+	if request.request(get_base_url().trim_suffix("/") + path) != OK:
 		request.queue_free()
 		return PackedByteArray()
 	var response: Array = await request.request_completed
@@ -98,7 +98,7 @@ func _request_json(
 		if expected:
 			headers.append("X-WWT-World: " + expected)
 		body = JSON.stringify(payload)
-	var start_error := request.request(get_base_url() + path, headers, method, body)
+	var start_error := request.request(get_base_url().trim_suffix("/") + path, headers, method, body)
 	if start_error != OK:
 		request.queue_free()
 		return _failure("REQUEST_FAILED", error_string(start_error))
