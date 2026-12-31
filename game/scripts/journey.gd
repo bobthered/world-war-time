@@ -5,7 +5,7 @@ const SLOTS := 3
 const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 11
+const VERSION := 12
 const Echoes := preload("res://scripts/echoes.gd")
 var echoes := Echoes.new()
 const Patterns := preload("res://scripts/patterns.gd")
@@ -727,6 +727,8 @@ func open(directory: String, number: int, overwrite := false) -> bool:
 	yaw = data.yaw
 	hour = data.hour
 	echoes = data.ledger
+	if data.version==11:
+		echoes.credit_legacy_rewards()
 	inventory = data.storage
 	training = data.training
 	story = data.history

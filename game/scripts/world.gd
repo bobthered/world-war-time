@@ -1597,8 +1597,9 @@ func _defeat(enemy: Beetle, events := []) -> void:
 	journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
 	if enemy is Fallen:
 		if journey.echoes.fallen.erase(enemy.id):
+			journey.echoes.balance += 1
 			var prize := journey.reward(enemy.id,{},Journey.Progression.elite(enemy.level))
-			_feedback("Fallen defeated   •   "+prize)
+			_feedback("Fallen defeated   •   +1 Echo   •   "+prize)
 		return
 	if arena:
 		var rank := journey.story.tier

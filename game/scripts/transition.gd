@@ -38,7 +38,8 @@ var farewell := ""
 
 
 func death(earned := 0, balance := 0) -> void:
-	farewell = "+%d Echoes   •   %d banked   •   Menu → Echoes"%[earned,balance]
+	var reward := "+1 Echo" if earned==1 else "+%d Echoes"%earned
+	farewell = "%s   •   %d banked   •   Menu → Echoes"%[reward,balance]
 	_begin()
 	fallen = true
 	shade = 0.0

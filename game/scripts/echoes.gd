@@ -27,7 +27,17 @@ func rescue_chance() -> float:
 
 
 func payout(tier: int) -> int:
-	return (1 if earned_xp>0 else 0)+earned_xp/250+2*maxi(0,tier-1)
+	return 1+earned_xp/250+2*maxi(0,tier-1)
+
+
+func credit_legacy_rewards() -> void:
+	# Version 11 recorded total deaths and outstanding duels, but no per-life XP history.
+	var received := balance
+	for rank in ranks:
+		received += int(rank)*(int(rank)+1)/2
+	var missing_deaths := maxi(0,deaths-received)
+	var defeated := maxi(0,deaths-fallen.size())
+	balance += missing_deaths+defeated
 
 
 func experience(amount: int) -> int:

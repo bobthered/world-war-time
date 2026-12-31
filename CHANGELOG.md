@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Guaranteed one Echo per death and added one immediate Echo per Fallen defeat alongside elite XP. Version 11 saves receive credit for past wins and any shortfall below the lifetime death minimum, including spent Echoes in the calculation.
 - Added permanent Echo upgrades for Attack, Defense, HP, Stamina, XP, Luck and Second Wind. Each save tracks its own death rewards, independent rank costs and purchases through the pause menu.
 - Death now leaves a Fallen opponent with the former character's build at the death site or in the corresponding arena. Fighters react to attacks, guard, flank, evade and chain telegraphed strikes. Defeating one awards elite XP and retires it from that save.
 - Removed automatic water crossings. Use three Wood at a river road to build a bridge in either direction. Decks update collision, terrain and the explored map and persist per save until death.

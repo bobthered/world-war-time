@@ -156,7 +156,7 @@ Approach the steps of a cottage, choose **Enter**, and walk toward the [resident
 
 ### Echoes and fallen fighters
 
-Open **Menu → Echoes** to see your balance and the reward for your current life. On death, earn 1 Echo if you gained any combat or quest XP, another for each full 250 base XP, and 2 for each boss defeated. Bonus XP does not increase this payout. The balance and ranks belong to this save slot and survive death. Overwriting the slot starts fresh.
+Open **Menu → Echoes** to see your balance and the reward for your current life. Every death earns 1 Echo, even at zero XP. Earn another for each full 250 base XP, and 2 for each boss defeated. Bonus XP does not increase this payout. The balance and ranks belong to this save slot and survive death. Overwriting the slot starts fresh.
 
 Select **Buy** or use the arrows and Enter. Each upgrade starts at 1 Echo and costs its next rank, with no designed rank cap. Buying three Attack ranks costs 6 Echoes total and leaves the first Defense rank at 1.
 
@@ -167,7 +167,7 @@ Select **Buy** or use the arrows and Enter. Each upgrade starts at 1 Echo and co
 
 Each death leaves a **Fallen** fighter at the death site, including inside the corresponding boss arena. It carries a copy of your equipment, level, training and Echo ranks at death. Later purchases do not strengthen existing opponents. Multiple fighters can remain in the same area. They stay in your local timeline until defeated.
 
-Watch the amber warning and dodge across a thrust after the fighter commits. A green ring marks an opening. Repeated attacks invite a block or dodge, and holding guard can provoke a flanking spin. Defeating a Fallen awards elite XP. Lost equipment stays lost.
+Watch the amber warning and dodge across a thrust after the fighter commits. A green ring marks an opening. Repeated attacks invite a block or dodge, and holding guard can provoke a flanking spin. Defeating a Fallen immediately awards 1 Echo and elite XP. When loading a version 11 save, the game credits past Fallen defeats and brings lifetime Echo earnings up to at least one per recorded death before adding the defeat rewards. Lost equipment stays lost.
 
 ### Inventory, banks and death
 

@@ -1857,11 +1857,16 @@ func riddle() -> bool:
 		check(false,"Arena Fallen missing")
 		return false
 	var tier := player.story.tier
+	var prior_balance := player.echoes.balance
 	shade.damage(1000000,Vector3.RIGHT)
 	game._defeat(shade)
+	check(player.echoes.balance==prior_balance+1,"Fallen kill missing immediate Echo")
+	game._defeat(shade)
+	check(player.echoes.balance==prior_balance+1,"Duplicate Fallen reward")
 	check(not player.echoes.fallen.has(shade.id) and player.story.tier==tier,"Fallen counted as Warden")
 	var saved := Journey.new()
 	check(saved.open(player.folder,player.slot) and not saved.echoes.fallen.has(shade.id),"Fallen revived after reload")
+	check(saved.echoes.balance==prior_balance+1,"Fallen Echo lost on reload")
 	game._enter(player)
 	if not await _loaded():
 		return false

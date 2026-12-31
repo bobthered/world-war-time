@@ -28,7 +28,7 @@ func run() -> void:
 	var folder := "user://tests/echoes-%d-%d"%[OS.get_process_id(),Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(folder)
 	check(d.open(folder,1),"Open")
-	check(d.echoes.payout(1)==0 and not d.buy_echo(0),"Free death or upgrade")
+	check(d.echoes.payout(1)==1 and not d.buy_echo(0),"Missing death minimum or free upgrade")
 	d.experience({},5000)
 	d.inventory = Journey.Inventory.new(true)
 	d.inventory.shield = {"kind":"Shield","defense":6}
@@ -74,6 +74,28 @@ func run() -> void:
 	check(other.save(),"Repeated deaths save")
 	var repeated := Journey.new()
 	check(repeated.open(folder,2) and repeated.echoes.fallen.size()==2 and repeated.max_health()==600,"Stacked duels or high ranks lost")
+	check(repeated.echoes.balance==2,"Two zero-XP deaths must pay twice")
+	# Simulate a v11 save with three deaths, two wins, one outstanding duel
+	# and the one previously earned Echo spent on Attack.
+	var legacy := Journey.new()
+	check(legacy.open(folder,3),"Legacy setup")
+	for i in 3:
+		legacy.echoes.record(legacy,key,at,"")
+		legacy.restart_life()
+	legacy.echoes.fallen.erase("fallen/1")
+	legacy.echoes.fallen.erase("fallen/2")
+	legacy.echoes.balance = 1
+	check(legacy.buy_echo(0) and legacy.save(),"Legacy purchase")
+	var path := legacy._path(3,legacy.revision%2)
+	var payload := FileAccess.get_file_as_string(path).substr(65).replace('"version":12','"version":11')
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string(payload.sha256_text()+"\n"+payload)
+	file.close()
+	var migrated := Journey.new()
+	check(migrated.open(folder,3) and migrated.echoes.balance==4,"Expected two missed deaths and two Fallen credits")
+	check(migrated.save(),"Migration save")
+	var again := Journey.new()
+	check(again.open(folder,3) and again.echoes.balance==4 and again.echoes.ranks[0]==1,"Duplicate migration or lost rank")
 	var duel := Duel.new()
 	root.add_child(duel)
 	var target = duel.player
