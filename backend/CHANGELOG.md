@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Set newly generated sectors outside Bellmarch to the discovering player’s level plus 10%, rounded up. Keep the origin at danger 1 and preserve stored sector levels.
 - Placed towns two sectors out from Bellmarch and every three steps farther out, with extra coverage for blocked inward routes and gaps beside older wilderness. Preserved existing sectors.
 - Handled the same-origin localhost rewrite for both private playtest ports. Tested rejected origins, stale IDs and confirmed resets with mobile WebKit.
 - Stored seeded landmark positions and translated town features in new mountain-passes-v3 recipes. Preserved the starter location and earlier recipes.

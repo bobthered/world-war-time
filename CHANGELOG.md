@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Set newly generated sectors outside Bellmarch to the discovering player’s level plus 10%, rounded up. Keep the origin at danger 1 and preserve stored sector levels.
 - Credit each new lantern link to all accepted requests currently awaiting one, preserve the tracked route, and show compass guidance, next steps and revisit hints at shrines.
 - Restored gathering while enemies are alert and added a separate combat pickup action for keyboard and touch.
 - Moved town contacts indoors. Added a keeper beside each wilderness shrine who marks 3–10 scattered travelers without uncovering terrain.

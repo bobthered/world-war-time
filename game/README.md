@@ -82,7 +82,7 @@ Bellmarch always contains Lantern Vale. New towns appear two sectors out, then e
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
-**Danger** shows the stored sector level. A fresh world starts at danger 1 in Bellmarch. Elsewhere, newly generated sectors take 150% of the discovering player's level, rounded up. At level 1 the eight neighbors are danger 2. At level 6 new sectors are danger 9. The server locks danger on first generation, including prefetched neighbors, up to 1,500,000. Previously generated sectors keep their danger across visits, deaths and new saves.
+**Danger** shows the stored sector level. A fresh world starts at danger 1 in Bellmarch. Elsewhere, newly generated sectors take 110% of the discovering player's level, rounded up. At level 1 the eight neighbors are danger 2. At level 6 new sectors are danger 7. The server locks danger on first generation, including prefetched neighbors, up to 1,100,000. Previously generated sectors keep their danger across visits, deaths and new saves.
 
 ### World map
 

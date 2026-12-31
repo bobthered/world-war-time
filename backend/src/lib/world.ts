@@ -31,7 +31,7 @@ export type Recipe = {
 	contentVersion: 'prototype-v1' | 'frontier-v1' | 'frontier-v2' | 'frontier-v3' | 'frontier-v4' | 'frontier-v5' | 'frontier-v6';
 	features?: Feature[];
 	createdAt: string;
-	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' | 'discoverer-v2' };
+	difficulty: { level: number; policy: 'fixed-prototype' | 'discoverer-v1' | 'discoverer-v2' | 'discoverer-v3' };
 	terrain: { algorithm: 'compact-kernel-v1'; radius: number; sites: Site[]; mix?: Mix; regions?: RegionMix; biome?: number; hueShift?: number };
 	placements: { id: string; kind: 'landmark'; x: number; y: number; blocking: false; asset: AssetRef }[];
 	traversal: { policy: 'open-ground-v1' | 'mountain-passes-v1' | 'mountain-passes-v2' | 'mountain-passes-v3'; obstacles: string[] };

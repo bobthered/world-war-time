@@ -187,16 +187,26 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 		quit(root.get_texture().get_image().save_png("res://.godot/time-veil.png"))
 		return
-	game.journey.level = 13
+	game.journey.level = 18
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed at %s in %s" % [game.player.position,game.origin])
 	if chart.sectors.size() != 2 or not chart.revealed(Vector2i(889,401)):
 		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
 	for point in EAST_STRIP:
-		if recipes[point].difficulty.level != 20:
+		if recipes[point].difficulty != {"level":20.0,"policy":"discoverer-v3"}:
 			return _fail("New neighbors must use the discovering player's level")
-	print("PASS: origin 1, neighbors 2, new strip 20")
+	var probe: Dictionary = recipes[EAST_STRIP[0]].duplicate(true)
+	probe.difficulty.level = 7.0
+	if not Cache._content_valid(probe):
+		return _fail("Rejected level 6 discovery at danger 7")
+	probe.difficulty.level = 12.0
+	if Cache._content_valid(probe):
+		return _fail("Accepted impossible 10% danger")
+	probe.difficulty.policy = "discoverer-v2"
+	if not Cache._content_valid(probe):
+		return _fail("Rejected existing 50% danger")
+	print("PASS: origin 1, neighbors 2, level 18 strip 20 and legacy danger")
 	var east: Dictionary = await api.get_world_stats()
 	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
 			or requests.size() != 2 or requests[1] != EAST_STRIP or game.chunks.size() != 25:

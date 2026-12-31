@@ -52,14 +52,22 @@ export function assertSeams(recipes: Recipe[]) {
 }
 
 describe('missing-coordinate acquisition', () => {
-	it('raises new danger by half, rounding up once, and fixes the origin at one', async () => {
+	it('raises new danger by 10%, rounding up once, and fixes the origin at one', async () => {
 		const store = memoryStore();
 		const ring = await acquire(store, neighborhood({x: 0, y: 0}), 1);
 		expect(ring.map(r => r.difficulty.level)).toEqual([2,2,2,2,1,2,2,2,2]);
 		const [next, same] = await acquire(store, [{x: -2, y: 0}, {x: -1, y: 0}], 6);
-		expect([next.difficulty.level, same.difficulty.level]).toEqual([9,2]);
+		expect([next.difficulty.level, same.difficulty.level]).toEqual([7,2]);
 		const [last] = await acquire(store, [{x: -3, y: 0}], 1_000_000);
-		expect(last.difficulty.level).toBe(1_500_000);
+		expect(last.difficulty.level).toBe(1_100_000);
+		for (const [level, danger] of [[10,11], [11,13], [50,55], [100,110]]) {
+			const [created] = await acquire(store, [{x: level, y: 1}], level);
+			expect(created.difficulty.level).toBe(danger);
+		}
+		const legacy = structuredClone(next);
+		legacy.difficulty = { level: 9, policy: 'discoverer-v2' };
+		store.recipes.set('-2,0', legacy);
+		expect(await acquire(store, [next.coordinate], 100)).toEqual([legacy]);
 		last.traversal.obstacles = last.traversal.obstacles.length ? [] : ['south'];
 		expect(() => checkRecipe(last,last.worldId,last.coordinate)).toThrow(IntegrityError);
 	});
@@ -157,7 +165,7 @@ describe('missing-coordinate acquisition', () => {
 		const result = await acquire(store, points, 34);
 		expect(result[4]).toEqual(legacy);
 		for (const r of result.filter((r) => r.id !== old.id)) {
-			expect(r.difficulty).toEqual({ level: 51, policy: 'discoverer-v2' });
+			expect(r.difficulty).toEqual({ level: 38, policy: 'discoverer-v3' });
 			expect(r.features?.some((f) => f.kind === 'arch')).toBe(false);
 		}
 		expect(await acquire(store, points, 100_000)).toEqual(result);

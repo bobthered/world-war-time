@@ -164,14 +164,17 @@ static func _content_valid(recipe: Dictionary) -> bool:
 	if not d is Dictionary or not d.get("level") is float or d.level != floorf(d.level) \
 			or d.level < (0 if recipe.get("contentVersion") in ["frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] else 1) or d.level > Discovery.MAX_DANGER:
 		return false
-	if d.get("policy") == "discoverer-v2":
+	if d.get("policy") in ["discoverer-v2","discoverer-v3"]:
 		var traversal: Variant = recipe.get("traversal")
 		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") not in ["mountain-passes-v1","mountain-passes-v2","mountain-passes-v3"] or not traversal.get("obstacles") is Array:
 			return false
 		if not recipe.get("coordinate") is Dictionary or not recipe.coordinate.has_all(["x","y"]):
 			return false
 		var origin: bool = recipe.coordinate.x == 0 and recipe.coordinate.y == 0
-		if (d.level != 1 if origin else d.level < 2 or int(d.level)%3 == 1):
+		var tenth: bool = d.policy == "discoverer-v3"
+		if tenth and d.level > 1_100_000:
+			return false
+		if (d.level != 1 if origin else d.level < 2 or int(d.level) % (11 if tenth else 3) == 1):
 			return false
 		if traversal.obstacles.size() > (0 if origin else 3):
 			return false
@@ -196,7 +199,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		for family in Content.Regions.families(recipe.terrain.biome):
 			for move in Content.MOVES:
 				enemies.append(family+"-"+move)
-	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") not in ["discoverer-v1","discoverer-v2"] \
+	if version not in ["frontier-v1","frontier-v2","frontier-v3","frontier-v4","frontier-v5","frontier-v6"] or d.get("policy") not in ["discoverer-v1","discoverer-v2","discoverer-v3"] \
 			or recipe.get("enemies") != enemies or not recipe.get("features") is Array:
 		return false
 	var known := {

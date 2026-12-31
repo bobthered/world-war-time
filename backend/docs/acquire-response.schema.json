@@ -175,7 +175,7 @@
         } },
         "else": { "properties": { "terrain": { "type": "object", "properties": { "biome": false, "hueShift": false } } } }
       }, {
-        "if": { "properties": { "difficulty": { "type": "object", "properties": { "policy": { "const": "discoverer-v2" } } } } },
+        "if": { "properties": { "difficulty": { "type": "object", "properties": { "policy": { "enum": ["discoverer-v2", "discoverer-v3"] } } } } },
         "then": { "properties": {
           "contentVersion": { "const": "frontier-v6" },
           "traversal": { "type": "object", "properties": { "policy": { "enum": ["mountain-passes-v1", "mountain-passes-v2", "mountain-passes-v3"] } } }
@@ -190,7 +190,7 @@
           "required": ["features"],
           "properties": {
             "contentVersion": { "enum": ["frontier-v4", "frontier-v5", "frontier-v6"] },
-            "difficulty": { "type": "object", "properties": { "policy": { "enum": ["discoverer-v1", "discoverer-v2"] } } },
+            "difficulty": { "type": "object", "properties": { "policy": { "enum": ["discoverer-v1", "discoverer-v2", "discoverer-v3"] } } },
             "enemies": { "type": "array", "minItems": 7, "maxItems": 71, "uniqueItems": true, "items": { "type": "string" } },
             "features": { "type": "array", "items": { "type": "object", "properties": { "kind": { "not": { "const": "arch" } } } } }
           },
@@ -301,7 +301,7 @@
               "type": "integer", "minimum": 0, "maximum": 1500000
             },
             "policy": {
-              "enum": ["fixed-prototype", "discoverer-v1", "discoverer-v2"]
+              "enum": ["fixed-prototype", "discoverer-v1", "discoverer-v2", "discoverer-v3"]
             }
           }
         },
