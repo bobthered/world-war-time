@@ -3,10 +3,21 @@ extends RefCounted
 const Progression := preload("res://scripts/progression.gd")
 const Contracts := preload("res://scripts/contracts.gd")
 const People := preload("res://scripts/people.gd")
+const Discovery := preload("res://scripts/quadrant_discovery.gd")
+const SURVEY := 4
+const SEARCH_RADIUS := 45
+const REPORTS := [
+	["Yesterday's convoy","Trace wagon tracks","Read the manifest","Signal the survivors","The wagons are due tomorrow. How did you find their wreckage?"],
+	["The silent battery","Find shell craters","Trace the firing line","Cut the fuse","The guns fell silent. The eastern road is safe again."],
+	["The second sun","Find scorched earth","Measure the fallout","Seal the fracture","Only one sun rose this morning. You did it."],
+	["Lost transmission","Locate the signal","Tune the relay","Decode the message","It was our own distress call, thirty years too early."],
+	["The empty ward","Search the camp","Recover the medicine","Resupply the medics","The fever has broken. Every bed is empty."],
+	["A stolen minute","Trace the echo","Find the lost watch","Reset the clock","The sentries remember the missing minute now."]
+]
 const ANGLING := 3
-const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit", "A line for tomorrow"]
+const TITLES := ["The torn satchel", "The missing patrol", "Keep the lamps lit", "A line for tomorrow","Field quest"]
 const STARTERS := ["Nell","Orrin","Vale"]
-const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"],["Vale"],["runner","home0"]]
+const ROUTES := [["runner","medic","Nell"],["miner","nest","scout","Orrin"],["Vale"],["runner","home0"],["trace","search","resolve","return"]]
 const TRACK := "errands/tracked"
 
 
@@ -33,6 +44,8 @@ static func step(data, site: String, job: int) -> int:
 static func reward(job: int, danger: int) -> Dictionary:
 	if job == ANGLING:
 		return {"Coins":0,"XP":Progression.quest(danger,2)}
+	if job == SURVEY:
+		return {"Coins":30+8*clampi(danger,1,100),"XP":Progression.quest(danger,4)}
 	var scale := clampi(danger,1,100)
 	# Satchel has three stops, patrol adds a miniboss, wick is one craft and delivery.
 	var coins := [15+5*scale,45+10*scale,25+6*scale]
@@ -48,6 +61,13 @@ static func task(data, site: String, job: int) -> Dictionary:
 		return Contracts.next(data,site,id,job,index)
 	if stage < 0 or stage >= ROUTES[job].size():
 		return {}
+	if job == SURVEY:
+		var report: Array = REPORTS[site.hash()%REPORTS.size()]
+		var coords: Array = data.changes[id+"/route"][stage]
+		var label: String = report[stage+1] if stage<3 else "Return to shrine"
+		var detail := "Use Field pay at the lantern shrine." if stage==3 else label+" within 45 m of the marker. Use Search when safe."
+		return {"title":report[0],"label":label,"point":Vector2(coords[0],coords[1]),"detail":detail,
+			"role":"survey","site":site,"step":stage+1,"job":job}
 	var role: String = ROUTES[job][stage]
 	if job == ANGLING:
 		var runner := role == "runner"
@@ -72,10 +92,62 @@ static func task(data, site: String, job: int) -> Dictionary:
 	return {"label":target,"point":point,"detail":detail,"role":role,"site":site,"job":job,"step":stage+1}
 
 
+# Store metre offsets so reopening a save never rerolls a partially explored route.
+static func survey_route(data, site: String, hub: Vector2) -> Array:
+	var area := People.area(site)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = site.hash()
+	var corners := [Vector2i(-1,-1),Vector2i(1,-1),Vector2i(1,1),Vector2i(-1,1)]
+	var route := []
+	for i in 3:
+		var direction: Vector2i = corners.pop_at(rng.randi_range(0,corners.size()-1))
+		var best := -INF
+		# At 194 m per axis the centre is always closer to our own site
+		# (at most 467 m) than to the closest neighbour (at least 470 m).
+		var chosen := direction*194
+		for attempt in 48:
+			var offset := direction*Vector2i(rng.randi_range(115,295),rng.randi_range(115,295))
+			var local := Vector2i(400,400)+offset
+			var metres := area*800+local
+			if Discovery.region(Vector3.ZERO,metres)!=area:
+				continue
+			var score := minf(Vector2(offset).distance_to(hub),280.0)-0.6*local.distance_to(Discovery.site(area))
+			if not data.chart.revealed(metres):
+				score += 100
+			if offset.distance_to(Vector2i(hub))>=155 and score>best:
+				best = score
+				chosen = offset
+		route.append([chosen.x,chosen.y])
+	route.append([int(hub.x),int(hub.y)])
+	return route
+
+
+static func bulletin(data, recipe: Dictionary) -> String:
+	var site: String = recipe.id
+	var id := key(site,SURVEY)
+	var stage := step(data,site,SURVEY)
+	if stage==-2:
+		return "Field report filed."
+	if stage==3:
+		var pay := reward(SURVEY,int(data.changes[id]))
+		var result: String = data.reward(id+"/paid",{"Coins":pay.Coins},pay.XP)
+		if not data.changes.has(id+"/paid"):
+			return result
+		if data.changes.get(TRACK)==id:
+			data.changes.erase(TRACK)
+		return REPORTS[site.hash()%REPORTS.size()][4]+" "+result
+	if stage==-1:
+		data.changes[id] = int(recipe.difficulty.level)
+		data.changes[id+"/route"] = survey_route(data,site,Discovery.hub(recipe))
+	data.changes[TRACK] = id
+	var current := task(data,site,SURVEY)
+	return current.title+"   /   "+current.label+"   /   Search within 45 m"
+
+
 static func active(data) -> Array:
 	var jobs := []
 	for change: String in data.changes:
-		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2") or change.ends_with("/errand-3"):
+		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2") or change.ends_with("/errand-3") or change.ends_with("/errand-4"):
 			var current := task(data,change.get_base_dir(),int(change.right(1)))
 			if current:
 				jobs.append(current)

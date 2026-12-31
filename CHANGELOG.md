@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Placed towns two sectors out from Bellmarch and every three steps farther out, with extra coverage for blocked inward routes and gaps beside older wilderness. Preserved existing sectors.
+- Added six field quest stories at lantern shrines. Search three off-road areas, resume from the journal and return for coins and XP once per life. Added map search circles and nearby town directions in Fast Travel.
 - Removed gameplay stack limits for resources, consumables, trophies, crystals and coins. Existing saves merge split stacks within each grid, and banks transfer the full quantity. Equipment retains its individual footprint.
 - Added quantity entry and Sell all at outfitters, including a touch keypad, price preview and confirmation. Invalid quantities and failed payouts leave goods intact.
 - Added a signed blacksmith in each town with a forge, weapon sales, repairs and a free worn axe for travelers without a carried weapon. Kit runs the Lantern Vale smithy.

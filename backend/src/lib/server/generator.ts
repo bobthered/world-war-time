@@ -106,8 +106,22 @@ export function sectorHue(point: Coordinate, known: Recipe[], rng = random): num
 	return best;
 }
 
-export function hasTown(point: Coordinate, rng = random) {
-	return (point.x === 0 && point.y === 0) || rng() < 0.10;
+// Each road step changes Manhattan distance by one. A winding trip out from
+// Bellmarch therefore still crosses every settlement band. Cover detours where
+// the road toward the next inner band is closed, including old wilderness gaps.
+export function hasTown(point: Coordinate, world: string, known: Recipe[] = []) {
+	const distance = Math.abs(point.x) + Math.abs(point.y);
+	if (!distance || distance % 3 === 2) return true;
+	const closed = closedSides(world, point);
+	return !sides.some(([side, dx, dy]) => {
+		if (closed.includes(side)) return false;
+		const x = point.x + dx, y = point.y + dy;
+		const inner = Math.abs(x) + Math.abs(y);
+		if (inner >= distance) return false;
+		const existing = known.find(r => r.coordinate.x === x && r.coordinate.y === y);
+		if (!existing) return true;
+		return existing.npcs?.includes('mira') || (inner !== 0 && inner % 3 !== 2);
+	});
 }
 
 export function frontierLayout(plan: number, rare: boolean, town: boolean, regions = false, biome?: number, expanded = biome !== undefined) {
@@ -222,7 +236,7 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 	const hub = landmark(point, seed);
 	const rare = random() < 0.12;
 	const plan = point.x === 0 && point.y === 0 ? 0 : Math.floor(random() * 3);
-	const layout = frontierLayout(plan, rare, hasTown(point), true, biome);
+	const layout = frontierLayout(plan, rare, hasTown(point, worldId, known), true, biome);
 	for (const item of layout.features) {
 		item.x += hub.x - 400;
 		item.y += hub.y - 400;

@@ -163,13 +163,20 @@ describe('missing-coordinate acquisition', () => {
 		expect(await acquire(store, points, 100_000)).toEqual(result);
 		assertSeams(result);
 	});
-	it('rolls once at ten percent outside the guaranteed town and validates both layouts', async () => {
+	it('covers signed road networks within two inward crossings and validates both layouts', async () => {
 		const center = { x: 0, y: 0 };
-		expect(hasTown(center, () => 1)).toBe(true);
+		expect(hasTown(center, 'roads')).toBe(true);
+		for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) {
+			const p = { x, y };
+			if ((Math.abs(x) + Math.abs(y)) % 3 === 2) expect(hasTown(p, 'roads')).toBe(true);
+			if (hasTown(p, 'roads')) continue;
+			const walls = closedSides('roads', p);
+			expect((x && !walls.includes(x > 0 ? 'west' : 'east')) ||
+				(y && !walls.includes(y > 0 ? 'south' : 'north'))).toBeTruthy();
+		}
 		const point = { x: 1, y: -2 };
-		expect(hasTown(point, () => 0.09999)).toBe(true);
-		expect(hasTown(point, () => 0.10)).toBe(false);
 		const [r, start] = await acquire(memoryStore(), [point, center]);
+		expect(hasTown({ x: 3, y: 0 }, 'roads', [{ ...r, coordinate: { x: 2, y: 0 }, npcs: ['scout'] }])).toBe(true);
 		for (const town of [true, false]) for (const rare of [true, false]) for (const plan of [0, 1, 2]) {
 			Object.assign(r, frontierLayout(plan, rare, town, true, r.terrain.biome));
 			for (const f of r.features!) {

@@ -37,7 +37,7 @@ func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, dire
 	journal = data.chart
 	linked = data.changes.get(Journey.Waypoints.KEY,{})
 	active_gate = entrance
-	goal = objective if objective.has("metres") and journal.revealed(objective.metres) else {}
+	goal = objective if objective.has("metres") and (objective.has("search_radius") or journal.revealed(objective.metres)) else {}
 	slot = data.slot
 	sector = current
 	anchor = origin / Chart.SIZE
@@ -49,6 +49,11 @@ func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, dire
 		var corner := Vector2((key - anchor) * Chart.SIZE) * AXES
 		bounds = bounds.expand(corner).expand(corner + Vector2(Chart.SIZE, -Chart.SIZE))
 	zoom = 6
+	if goal.has("search_radius") and goal.local:
+		var marker := Vector2(goal.target.x,goal.target.z)
+		bounds = bounds.expand(marker)
+		while zoom>0 and (marker-traveler).length()*_scale()>150:
+			zoom -= 1
 	show()
 	queue_redraw()
 
@@ -253,6 +258,10 @@ func _draw() -> void:
 			_arch(p)
 	if goal:
 		var marker := center + (Vector2(goal.target.x, goal.target.z) * _scale()).round()
+		if goal.has("search_radius"):
+			var radius := maxf(4.0,goal.search_radius*_scale())
+			draw_circle(marker,radius,Color(HUD.GOLD,0.12))
+			draw_arc(marker,radius,0,TAU,48,HUD.GOLD,1.5)
 		# A flag stays distinct from the shrine's gold diamond.
 		_box(marker.x-2,marker.y-15,4,18,HUD.INK)
 		_box(marker.x,marker.y-15,13,10,HUD.INK)

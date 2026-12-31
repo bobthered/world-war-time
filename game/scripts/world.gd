@@ -613,6 +613,11 @@ func objective() -> Dictionary:
 		return {}
 	var job := Errands.tracked(journey)
 	if job and not journey.story.prize:
+		if job.role=="survey":
+			var target := _goal(job.label,People.area(job.site),job.point,job.detail)
+			if job.step<=3:
+				target.search_radius = Errands.SEARCH_RADIUS
+			return target
 		if job.role=="field":
 			return {"label":job.label,"detail":job.detail}
 		return _goal(job.label,People.area(job.site),_contact(People.area(job.site),job.role,job.point),job.detail)
@@ -689,6 +694,8 @@ func tap_game(point: Vector2) -> bool:
 		hud.tap_panel(point)
 	elif hud.pause_page:
 		hud.tap_menu(point)
+	elif Waypoints.nearby(self) and hud.FIELD_BUTTON.has_point(point) and survey_stage()!=-2:
+		_command(KEY_Y)
 	elif Waypoints.nearby(self) and hud.TRAVEL.has_point(point):
 		_command(KEY_F)
 	elif started and not paused and (hud.stat_button.has_point(point) or hud.skill_button.has_point(point)):
@@ -747,6 +754,9 @@ func _command(key: Key) -> void:
 		return
 	if key == KEY_L and started and not paused:
 		book.open("journal")
+		return
+	if key==KEY_Y and not paused and Waypoints.nearby(self):
+		_feedback(Errands.bulletin(journey,cache.recipes[sector]))
 		return
 	if key==KEY_F and started and not hud.menu and not hud.shop and not arena and not room:
 		atlas.hide()
@@ -1269,6 +1279,20 @@ func _build_bridge() -> void:
 	_feedback("Bridge built")
 
 
+func survey_stage() -> int:
+	return Errands.step(journey,cache.recipes[sector].id,Errands.SURVEY)
+
+
+func _search_zone() -> Dictionary:
+	if arena or room or journey.story.prize or not str(journey.changes.get(Errands.TRACK,"")).ends_with("/errand-4"):
+		return {}
+	var job := Errands.tracked(journey)
+	if not job or job.step>3 or People.area(job.site)!=sector:
+		return {}
+	var delta := player.position-_local(sector*800+Waypoints.CENTER+Vector2i(job.point))
+	return job if Vector2(delta.x,delta.z).length()<=Errands.SEARCH_RADIUS else {}
+
+
 func _nearest() -> void:
 	_clear_nameplates()
 	interaction = null
@@ -1322,6 +1346,10 @@ func _nearest() -> void:
 		primary_label = "Reel" if fishing.hooked() else "Wait"
 		hud.prompt = "" if fishing.hooked() else "Watch the float   •   Move to cancel"
 		return
+	elif not interaction and _search_zone():
+		primary_label = "Search"
+		hud.prompt = "Search   /   "+Errands.tracked(journey).label
+		return
 	elif not interaction and not arena and not room and not _bridge_site().is_empty():
 		primary_label = "Build"
 		hud.prompt = "Build bridge   ·   %d/%d Wood" % [journey.bag.Wood,Chunk.BRIDGE_WOOD]
@@ -1365,6 +1393,14 @@ func _interact() -> void:
 
 
 func _use_target() -> void:
+	if primary_label=="Search":
+		var job := _search_zone()
+		if job:
+			var id := Errands.key(job.site,job.job)
+			journey.changes[id+"/"+Errands.ROUTES[job.job][job.step-1]] = true
+			_feedback(job.label+"   /   Next: "+Errands.tracked(journey).label)
+			_nearest()
+		return
 	if primary_label=="Build":
 		_build_bridge()
 		return

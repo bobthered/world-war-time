@@ -458,6 +458,27 @@ func _fast_travel() -> bool:
 		check(not W.valid(invalid),"Invalid waypoint data accepted")
 	check(W.fare(home,east)==5 and W.fare(home,Vector2i(-3,-4))==13,"Waypoint pricing")
 	_place(game._local(W.CENTER)+Vector3.BACK*2)
+	game.tap_game(game.hud.FIELD_BUTTON.get_center())
+	check(game.survey_stage()==0 and game.objective().local and not game._search_zone(),"Shrine field quest start")
+	_key(KEY_M)
+	await _frames(2)
+	check(game.atlas.goal.has("search_radius") and not data.chart.revealed(game.objective().metres),"Field search marker or fog failed")
+	_key(KEY_BACKSPACE)
+	var start_position := game.player.position
+	for i in 3:
+		game.player.position = game.objective().target
+		game._interact()
+		check(game.survey_stage()==i+1,"Off-road search did not advance")
+	game.player.position = start_position
+	game.tap_game(game.hud.FIELD_BUTTON.get_center())
+	check(game.survey_stage()==-2,"Field quest payout")
+	check(data.bag.Coins==38 and data.level==2,"Missing field quest coins or XP")
+	game._command(KEY_Y)
+	check(data.bag.Coins==38,"Duplicate field pay")
+	data = Journey.new()
+	game._enter(data)
+	if not await _loaded(): return false
+	_place(game._local(W.CENTER)+Vector3.BACK*2)
 	game.tap_game(game.hud.TRAVEL.get_center())
 	check(game.hud.page=="travel" and W.known(data,home) and game.hud.routes.is_empty(),"First lantern link")
 	_key(KEY_BACKSPACE)

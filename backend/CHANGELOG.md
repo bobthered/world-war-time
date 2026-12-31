@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Placed towns two sectors out from Bellmarch and every three steps farther out, with extra coverage for blocked inward routes and gaps beside older wilderness. Preserved existing sectors.
 - Handled the same-origin localhost rewrite for both private playtest ports. Tested rejected origins, stale IDs and confirmed resets with mobile WebKit.
 - Stored seeded landmark positions and translated town features in new mountain-passes-v3 recipes. Preserved the starter location and earlier recipes.
 - Added a loopback bridge for the owner-only tunnel with an HTTPS origin check for reset confirmation and a disposable WebKit test.

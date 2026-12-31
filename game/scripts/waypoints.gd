@@ -71,6 +71,19 @@ static func valid(links: Variant) -> bool:
 	return true
 
 
+static func town_hint(world) -> String:
+	var recipes: Dictionary = world.cache.recipes
+	for d in [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT]:
+		var area: Vector2i = world.sector+d
+		if not recipes.has(area) or not recipes[area].get("npcs",[]).has("mira") or known(world.journey,area):
+			continue
+		if world.Chunk.Passes.sealed(world.sector,area,recipes):
+			continue
+		var direction: String = {Vector2i.DOWN:"north",Vector2i.RIGHT:"east",Vector2i.UP:"south",Vector2i.LEFT:"west"}[d]
+		return "Town to the %s   /   %s   /   Lv %d" % [direction,People.town(area),Discovery.required_level(recipes[area])]
+	return ""
+
+
 static func destinations(data, origin: Vector2i) -> Array:
 	var list := []
 	var links: Dictionary = data.changes.get(KEY,{})

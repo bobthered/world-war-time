@@ -23,6 +23,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_sector_names()
+	_surveys()
 	_market()
 	_bulk_sales()
 	_rolls()
@@ -39,6 +40,35 @@ func _run() -> void:
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
+
+
+func _surveys() -> void:
+	var data := Journey.new()
+	for x in range(-12,13):
+		for y in range(-12,13):
+			var area := Vector2i(x,y)
+			var site := "test:%d,%d"%[x,y]
+			var hub := Vector2(96*signi(x),96*signi(y))
+			var route := Errands.survey_route(data,site,hub)
+			var corners := {}
+			for i in 3:
+				var offset := Vector2i(route[i][0],route[i][1])
+				var centre := area*800+Vector2i(400,400)+offset
+				check(Errands.Discovery.region(Vector3.ZERO,centre)==area,"Search left sector "+site)
+				check(offset.distance_to(Vector2i(hub))>=155 and mini(absi(offset.x),absi(offset.y))>=115,"Search too close to shrine or main road "+site)
+				corners[offset.sign()] = true
+			check(corners.size()==3 and route[3]==[int(hub.x),int(hub.y)],"Route repeated a corner or lost the return shrine")
+	var recipe := {"id":"test:2,-7","difficulty":{"level":5}}
+	data.open("user://test-expeditions/survey",1,true)
+	Errands.bulletin(data,recipe)
+	data.changes[Errands.key(recipe.id,Errands.SURVEY)+"/trace"] = true
+	var next := Errands.tracked(data)
+	var restored := Journey.new()
+	check(data.save() and restored.open(data.folder,1),"Survey save")
+	Errands.bulletin(restored,recipe)
+	check(Errands.active(restored).size()==1 and next.step==2 and Errands.tracked(restored)==next,"Survey changed after loading")
+	restored.restart_life()
+	check(Errands.active(restored).is_empty(),"Survey leaked across lives")
 
 
 func _bulk_sales() -> void:
