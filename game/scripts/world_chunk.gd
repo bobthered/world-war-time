@@ -33,7 +33,10 @@ const BERRIES := "berries"
 const HERB := "herb"
 const Inventory := preload("res://scripts/inventory.gd")
 const Beetle := preload("res://scripts/beetle.gd")
-const HOUSES := [Vector2(-15, 10), Vector2(-6, 12), Vector2(-14, 19)]
+# Keep house IDs, door orientation and the first shop on the original square.
+const LOTS := {"house-0":Vector2(-15,10),"house-1":Vector2(-7,26),
+	"house-2":Vector2(-23,22),"house-3":Vector2(-30,10),"house-4":Vector2(-23,23)}
+const HOUSES := [LOTS["house-0"],LOTS["house-1"],LOTS["house-2"]]
 const RUIN := Vector2(11, 9)
 const Landscape := preload("res://scripts/landscape.gd")
 var earth: ShaderMaterial
@@ -120,7 +123,7 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 		for item in recipe.features:
 			var p := Vector2(item.x, item.y) - Vector2(400, 400)
 			match item.kind:
-				"cottage": houses.append(p)
+				"cottage": houses.append(LOTS[item.key])
 				"arch": ruin = p
 				"bank": counter = p
 				"wolf": wolf = p
@@ -483,6 +486,15 @@ func _village() -> void:
 		_cast(bank,counter-base,1.67,.79)
 		_interactive(bank, "Open vault", settlement + "/bank")
 		bank.add_child(People.WorldLabel.new("Bank",5.14,Color("74e5ca")))
+	# Pair lamps with the cross streets. All points lie off the through roads.
+	var lamps := [Vector2(-19.5,4.),Vector2(-28,4.)]
+	if houses.size()>=3:
+		lamps.append_array([Vector2(-9.5,15.8),Vector2(-20.6,16.),Vector2(-4.65,22.)])
+	for at: Vector2 in lamps:
+		if _owns(at):
+			var lamp := _prop(LANTERN,at-base,.5)
+			_solid(lamp,Vector2(.74,.74))
+			_glow(lamp,Vector3.UP*4.4)
 	for i in houses.size():
 		var point: Vector2 = houses[i]
 		if _owns(point):
@@ -544,6 +556,8 @@ func _glow(node: Node3D, offset: Vector3, crystal := false) -> void:
 func _forage(p: Vector2, key: String) -> void:
 	var id := prefix + key
 	var kind := Inventory.forage(sector_seed + id)
+	if town and (inside_house(base+p) or lane(base+p)):
+		return
 	if not Rect2(Vector2.ZERO,Vector2.ONE*32).has_point(p) or kind.is_empty() or changes.has(id) or _wet(base+p) or passes.obstructed(base+p,1.2):
 		return
 	for child in get_children():
@@ -750,17 +764,12 @@ func _turn(axis: float) -> float:
 	return bend * sin(axis * TAU / 200) * smoothstep(40, 120, absf(axis)) * edge
 
 
+func inside_house(p: Vector2) -> bool:
+	return town and houses.any(func(h): return absf(p.x-h.x)<3.5 and absf(p.y-h.y)<2.95)
+
+
 func lane(p: Vector2) -> bool:
-	if not town:
-		return false
-	var west := -16.4 if houses.size() == 3 else -24.4
-	if absf(p.y - 6.4) < 1.4 and p.x > west and p.x < 4.4:
-		return true
-	if houses.size() == 2:
-		return false
-	var fork := -18.8 if houses.size() == 4 else -10.5
-	return (absf(p.x - fork) < 1.3 and absf(p.y - 11) < 5.4) \
-		or (absf(p.y - 15.3) < 1.25 and absf(p.x - fork + 1.5) < 3.4)
+	return town and Terrain.lane_edge(p,houses.size())<.45
 
 
 func _scatter_props() -> void:
@@ -771,7 +780,7 @@ func _scatter_props() -> void:
 			if (passes.curves.is_empty() and _original_path(offset) < 3.4) or offset.length() < 8:
 				continue
 			var biome := field.at(p.x, p.y, not modern)
-			var habitat := field.regions.habitat(p)
+			var habitat: String = Terrain.Regions.TYPES[field.regions.growth(p)]
 			var roll := rng.randf()
 			var west_woods := habitat=="forest" and field.regions.starter_woods(p)
 			var chance := 0.12 + 0.66 * biome.y - 0.07 * biome.z
@@ -788,6 +797,8 @@ func _scatter_props() -> void:
 				or Rect2(4, 2, 11, 11).has_point(offset) or offset.distance_to(Vector2(-6, -5)) < 3 \
 				or offset.distance_to(Vector2(10, -10)) < 3 or offset.distance_to(Vector2(-12, -17)) < 3 \
 				or p.distance_to(Vector2(16, 16)) < 2
+			if town:
+				reserved = reserved or Rect2(-35,3,34,28).has_point(offset)
 			if area==Vector2i.ZERO:
 				reserved = reserved or offset.distance_to(DEN)<7
 			if frontier:
@@ -828,12 +839,11 @@ func understory(material: ShaderMaterial) -> void:
 	for i in 126:
 		var p := Vector2(dice.randf(),dice.randf())*Terrain.SIZE
 		var q := base+p
-		if town and q.length_squared()<TOWN_RADIUS*TOWN_RADIUS and (q.distance_squared_to(counter)<4.84 \
-				or houses.any(func(h): return (q-h).abs().x<3.55 and (q-h).abs().y<3.14)):
+		if town and (q.distance_squared_to(counter)<4.84 or inside_house(q)):
 			continue
 		if lane(q) or _path(q)<2.23 or q.length()<5.7 or _wet(q,2.82,1.09):
 			continue
-		var family := field.regions.code_at(p)/8
+		var family := field.regions.growth(p)
 		var fertile := family in [0,1,4]
 		if not fertile and i%4: continue
 		var foot := Vector3(p.x,field.at(p.x,p.y).w-.024,-p.y)

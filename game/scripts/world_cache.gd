@@ -162,7 +162,7 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		return false
 	if d.get("policy") == "discoverer-v2":
 		var traversal: Variant = recipe.get("traversal")
-		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") != "mountain-passes-v1" or not traversal.get("obstacles") is Array:
+		if recipe.get("contentVersion") != "frontier-v6" or not traversal is Dictionary or traversal.get("policy") not in ["mountain-passes-v1","mountain-passes-v2"] or not traversal.get("obstacles") is Array:
 			return false
 		if not recipe.get("coordinate") is Dictionary or not recipe.coordinate.has_all(["x","y"]):
 			return false
@@ -201,6 +201,11 @@ static func _content_valid(recipe: Dictionary) -> bool:
 		"house-4": ["cottage", 378, 419], "mira": ["merchant", 395, 400],
 		"fang": ["wolf", 372, 394], "sunstone": ["relic", 411, 425], "bank": ["bank", 406, 397]
 	}
+	if recipe.traversal.policy=="mountain-passes-v2":
+		known["house-1"] = ["cottage",393,426]
+		known["house-2"] = ["cottage",377,422]
+		known["house-3"] = ["cottage",370,410]
+		known["house-4"] = ["cottage",377,423]
 	var seen := {}
 	var layout: Array
 	for obj in recipe.features:

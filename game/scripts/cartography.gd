@@ -14,6 +14,7 @@ const RIDGE := LAND + 64
 var tiles := {}
 var sectors := {}
 var hues := {}
+var layouts := {}
 var last_cell: Vector2i
 var last_region: Vector2i
 var has_position := false
@@ -50,6 +51,7 @@ func restore(data: Dictionary) -> void:
 	tiles.clear()
 	sectors.clear()
 	hues.clear()
+	layouts.clear()
 	has_position = false
 	encoded = data.duplicate()
 	for name in data:
@@ -79,7 +81,8 @@ func load_hues(cache) -> void:
 			if not FileAccess.file_exists(path): continue
 			recipe = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if not cache._valid(recipe,owner): continue
-		hues[owner] = int(recipe.terrain.get("hueShift",0))
+		hues[owner] = Chunk.Terrain.Regions.display_hue(recipe)
+		layouts[owner] = Chunk.Terrain.Regions.layout(owner,Chunk.Terrain.Regions.value(recipe))
 
 
 # Repaint only explored land from older saves. Do not reveal cells, move

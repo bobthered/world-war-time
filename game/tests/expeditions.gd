@@ -344,6 +344,10 @@ func _new_paths() -> void:
 		check(ridge.obstructed(base+Vector2(at-start)),"Missing visible Voronoi wall")
 		samples += 1
 	check(samples==2,"Wrong edge tested")
+	walls[b].traversal.policy = "mountain-passes-v2"
+	check(Chunk.Passes.sealed(a,b,walls),"Missing shared v1/v2 ridge")
+	walls[b].traversal.obstacles.clear()
+	check(not Chunk.Passes.sealed(a,b,walls) and not Chunk.Passes.sealed(b,a,walls),"Mixed generation bypass blocked")
 	walls[b].traversal.policy = "open-ground-v1"
 	check(not Chunk.Passes.sealed(a,b,walls),"Closed old trail")
 	chunk.free()

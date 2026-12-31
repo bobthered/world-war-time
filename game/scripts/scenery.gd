@@ -377,22 +377,25 @@ func wall() -> void:
 	pennant(Vector3(0,1.82,.61),.53,1.03)
 
 
-func furnish(v: int) -> void:
+func furnish(v: int, half_width := 7., back := -6., bed := Vector3(4.8,0,-3.1),
+		hearth := Vector3(-4.46,0,-5.2), stores := Vector3(-3.56,0,4.35)) -> void:
 	# Wood inlays, woven border, foot of the bed, hearth, supply crates.
 	var cloth: Array = [JADE,ROOFS[0],ROOFS[1],ROOFS[2]][v]
 	# Stagger the ends of floorboards and chip the lit faces. The rug
 	# covers the middle. Keep a whole plank clear at the exit.
-	for j in 20:
-		var z := j*.6-5.7
-		for k in 3:
-			var x := -6.35+k*4.26+rng.randf_range(.0,3.35)
+	for j in roundi((6.-back)/.6):
+		var z := back+j*.6+.3
+		var boards := ceili(half_width*.5)
+		var width := half_width*2/boards
+		for k in boards:
+			var x := -half_width+k*width+rng.randf_range(.15,width-.24)
 			block(Vector3(x,.001,z),.082,.003,.59,WOOD,1)
 			block(Vector3(x+.19,.002,z-.15),.074,.003,.072,WOOD,2)
-			if k<2:
+			if k<boards-1:
 				block(Vector3(x+.76,.001,z+.17),rng.randf_range(.23,1.1),.003,.105,WOOD,2)
 	# The two window boxes face into the room.
 	for i in 2:
-		var anchor := Vector3(-6.32,1.25,0) if i else Vector3(0,1.25,-5.32)
+		var anchor := Vector3(.68-half_width,1.25,(back+6.)*.5) if i else Vector3(0,1.25,back+.68)
 		var axis := FRONT if i else RIGHT
 		for j in 3:
 			var pot := anchor+axis*(.71*j-.71)
@@ -404,15 +407,15 @@ func furnish(v: int) -> void:
 		for i in 8:
 			var p := Vector3(s*2.75,.058,(i-3.5)*.51)
 			block(p,.15,.018,.16,BRASS,2)
-		for x in [3.76,5.87]:
-			block(Vector3(x,0,-3.1+s*1.85),.27,1.24,.28,WOOD)
-			block(Vector3(x,1.24,-3.1+s*1.85),.28,.18,.30,BRASS)
-		block(Vector3(4.8,1.195,-2.46+s*.88),2.49,.025,.21,BRASS,3)
+		for x in [-1.04,1.07]:
+			block(bed+Vector3(x,0,s*1.85),.27,1.24,.28,WOOD)
+			block(bed+Vector3(x,1.24,s*1.85),.28,.18,.30,BRASS)
+		block(bed+Vector3(0,1.195,.64+s*.88),2.49,.025,.21,BRASS,3)
 		for j in 3:
-			block(Vector3(-4.45+s*1.35,j*.75,-4.49),.35,.73,.29,SLATE,2+j%2)
-	block(Vector3(4.8,1.19,-2.46),.72,.043,.72,cloth,3)
+			block(hearth+Vector3(s*1.35,j*.75,.71),.35,.73,.29,SLATE,2+j%2)
+	block(bed+Vector3(0,1.19,.64),.72,.043,.72,cloth,3)
 	for i in 3:
-		var p := Vector3(-4.16+(i%2)*1.2,.02+(i/2)*1.035,4.35)
+		var p := stores+Vector3(-.6+(i%2)*1.2,.02+(i/2)*1.035,0)
 		block(p,1.13,.92,1.07,WOOD)
 		for y in [0.,.82]:
 			block(p+UP*y,1.19,.164,1.15,WOOD,3)

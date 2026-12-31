@@ -371,9 +371,31 @@ func tap_panel(point: Vector2) -> void:
 		info = ""
 
 
+func _time_veil(camera: Camera3D, offset: Vector2) -> void:
+	var gate: Dictionary = world.veil
+	if not gate or world.room or world.arena or world.journey.level>=gate.level:
+		return
+	var last := Vector2.ZERO
+	var lift := camera.unproject_position(Vector3.UP*1.6)-camera.unproject_position(Vector3.ZERO)
+	for i in gate.points.size():
+		var foot := (camera.unproject_position(gate.points[i])-offset).round()
+		if i:
+			draw_colored_polygon(PackedVector2Array([last,foot,foot+lift,last+lift]),Color("ffaa422f"))
+			draw_line(last,foot,GOLD,2)
+		if (i+gate.parity)%2==0:
+			var c := (foot+lift*.5).round()
+			draw_colored_polygon(PackedVector2Array([c+Vector2(0,-10),c+Vector2(8,0),c+Vector2(0,10),c-Vector2(8,0)]),INK)
+			for s in [-1,1]:
+				draw_polyline(PackedVector2Array([c,c+Vector2(-3,5*s),c+Vector2(3,5*s),c]),GOLD,1.5)
+		last = foot
+	_tag(309,"Time Veil   •   %s   •   Requires Lv %d   /   You Lv %d"%[gate.place,gate.level,world.journey.level],GOLD)
+	_tag(333,"Quests and victories bring you in sync with this era.",PAPER)
+
+
 func _world_markers() -> void:
 	var camera: Camera3D = world.camera
 	var offset: Vector2 = get_parent().offset
+	_time_veil(camera,offset)
 	var panels: Array[Rect2] = [Rect2(left,9,348,48),Rect2(left,56,318,42),Rect2(right-198,12,198,62),MENU_BUTTON]
 	if remaining > 0:
 		panels.append(_tag_rect(205 if world.arena else 123,message))
@@ -1074,8 +1096,11 @@ func _waypoints(data) -> void:
 			var y := int(rect.get_center().y)+5
 			_text(65,y,entry.label,PAPER,fitted_size(entry.label,165,15))
 			_text(240,y,entry.shrine,MINT,14)
-			_text(359,y,"Lv %d"%entry.danger,SOFT,14)
+			var needed := mini(entry.danger,Waypoints.Discovery.MAX_LEVEL)
+			_text(359,y,"Lv %d"%needed,RED if needed>data.level else SOFT,14)
 			_text(518,y,"%d coins"%entry.fare,GOLD if data.bag.Coins>=entry.fare else RED,14,true)
+		if data.level<mini(routes[row].danger,Waypoints.Discovery.MAX_LEVEL):
+			reason = "Time Veil  •  Reach the destination level before traveling."
 		_button(BUY,"Travel",data.bag.Coins>=routes[row].fare and reason.is_empty())
 	_text(51,405,info if info else reason,GOLD,12)
 	_text(51,436,"Depart at a shrine   •   3 coins + 2 per 800 m, rounded up",SOFT,13)

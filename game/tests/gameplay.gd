@@ -477,6 +477,8 @@ func _fast_travel() -> bool:
 	var restored := Journey.new()
 	check(restored.open(folder,1) and restored.bag.Coins==9 and W.known(restored,home) and W.known(restored,east),"Travel snapshot lost fare or destinations")
 	check(game.sector==home and W.nearby(game) and data.bag.Coins==9 and not data.chart.revealed(Vector2i(800,400)),"Travel revealed route or failed")
+	check(W.travel(game,east).contains("Time Veil") and data.bag.Coins==9 and game.sector==home,"Underlevel travel charged a fare or moved the player")
+	data.experience({},Journey.Progression.quest(1))
 	_key(KEY_F)
 	check(game.hud.routes.size()==1 and game.hud.routes[0].label=="Orchard End","Offline return lost the named destination")
 	_key(KEY_ENTER)

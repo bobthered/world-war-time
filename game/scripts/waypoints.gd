@@ -117,6 +117,9 @@ static func travel(world, area: Vector2i) -> String:
 	for point in Discovery.missing(area,{}):
 		if not preview.ready_at(point):
 			return "Missing terrain. Revisit this shrine online first."
+	var required := Discovery.required_level(preview.recipes[area])
+	if data.level<required:
+		return "Time Veil  •  Reach Lv %d to travel here." % required
 	# Save the debit and arrival in the same snapshot. No overworld walk
 	# occurs along this route, so neither the map nor any trials advance.
 	var old_pack: Array = data.inventory.pack

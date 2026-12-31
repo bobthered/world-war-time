@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Replaced the straight biome split with a fade from every irregular edge. Mixed ground colors, vegetation, ice, lava and explored map colors now follow the same depth. Strengthened faint saved hues without modifying recipes.
+- Added gold Time Veils, pass levels on the map and a travel check before payment. Entries require the destination level, up to the player cap. Mira and the road scout explain how to cross.
+- Spread cottages along lantern-lined streets and moved quest directions with the doors. Kept outdoor zoom inside, added four furnished floor plans with seeded dimensions, and verified doors, collision and room previews.
 - Applied stored sector hues to blended terrain, water, paths, natural props and the explored map. Added cedar and willow silhouettes, habitat-specific surface patterns and a [comparison sheet](docs/biomes.png). Updated the scenery gallery and the environment skill.
 - Made cacti, ice formations, vents, pillars and ore crags harvestable. Added distinct wood, resin and fiber yields for trees. Preserved tool wear, partial hits, depleted sites and per-life saves. Documented where to get weapons.
 - Added A line for tomorrow after the first boss. Robin sends the player to Jory for a hook and accepts wood and flax in exchange for a fishing pole and XP. The journal tracks each step. Death removes the pole. Added gameplay, reload and map color checks.

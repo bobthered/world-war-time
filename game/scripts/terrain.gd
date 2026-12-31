@@ -157,20 +157,25 @@ static var sources := PackedVector3Array()
 static var weights := PackedVector3Array()
 
 
+# Market street, northbound garden lane and the back court. Keep this
+# distance field identical to the lanes in ground.gdshader.
+static func lane_edge(p: Vector2, lots: int) -> float:
+	var lane := maxf(absf(p.y-6.4)-1.15,absf(p.x+14.)-18.)
+	if lots>=3:
+		lane = minf(lane,maxf(absf(p.x+7.)-1.,absf(p.y-14.7)-8.7))
+		lane = minf(lane,maxf(absf(p.x+23.)-1.1,absf(p.y-13.)-7.))
+		lane = minf(lane,maxf(absf(p.x+15.3)-8.7,absf(p.y-18.4)-1.))
+	return lane
+
+
 static func relief(p: Vector2, distance: float, lots: int) -> float:
 	# Periodic swells meet on opposite sector edges. Ease off close to doors.
 	var r := p.length()
 	var hill := 0.24*sin((p.x+p.y)*TAU/32.0) + 0.17*sin((p.y-2*p.x)*TAU/50.0)
 	hill += 0.075*cos(p.y*TAU/16.0)*sin(p.x*TAU/16.0)
 	var edge := minf(distance-1.85,r-5.2)
-	if lots and r<36:
-		var extra := 0.0 if lots==3 else 4.0
-		var lane := maxf(absf(p.y-6.4)-1.0,absf(p.x+6.0+extra)-10.0-extra)
-		if lots!=2:
-			var fork := 18.8 if lots==4 else 10.5
-			lane = minf(lane,maxf(absf(p.x+fork)-0.9,absf(p.y-11.0)-5.0))
-			lane = minf(lane,maxf(absf(p.y-15.3)-0.85,absf(p.x+fork+1.5)-3.0))
-		edge = minf(edge,lane-0.12)
+	if lots and r<37:
+		edge = minf(edge,lane_edge(p,lots)-.12)
 	return hill*smoothstep(15,42,r) - CUT*(1.0-smoothstep(-0.49,0.49,edge))
 
 

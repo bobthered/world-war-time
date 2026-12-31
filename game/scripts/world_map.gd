@@ -125,7 +125,13 @@ func _tile(key: Vector2i) -> Texture2D:
 		if not single:
 			owner = Chart.Discovery.region(Vector3.ZERO,key*Chart.SIZE+Vector2i(x,y)*Chart.STEP+Vector2i.ONE)
 		var hue: int = journal.hues.get(owner,0)
-		if kind>=Chart.LAND or kind==Chart.TRAIL:
+		if kind>=Chart.LAND and journal.layouts.has(owner):
+			var cell: Dictionary = journal.layouts[owner]
+			var local := Vector2(key*Chart.SIZE+Vector2i(x,y)*Chart.STEP+Vector2i.ONE-owner*800)
+			var first := Chart.Chunk.Terrain.Regions.shifted(regions.colors[cell.low],hue)
+			var second := Chart.Chunk.Terrain.Regions.shifted(regions.colors[cell.high],hue)
+			tone = first.lerp(second,Chart.Chunk.Terrain.Regions.blend(cell,local))
+		elif kind>=Chart.LAND or kind==Chart.TRAIL:
 			tone = Chart.Chunk.Terrain.Regions.shifted(tone,hue)
 		image.fill_rect(Rect2i(px, py, RES, RES), tone)
 		if kind == Chart.SHRINE or kind == Chart.ARCH:
@@ -272,7 +278,8 @@ func _frame() -> void:
 	var place := Chart.Discovery.Names.at(sector)
 	_text(188, 21 if passes else 30, place, HUD.MINT, HUD.fitted_size(place, 176, 14))
 	if passes:
-		_text(188,39,"Passes    "+passes,HUD.GOLD,12)
+		var route := "Pass Lv   "+passes
+		_text(188,39,route,HUD.GOLD,HUD.fitted_size(route,179,12))
 	var count := journal.sectors.size()
 	_text(374, 30, "%d sector%s explored" % [count, "" if count == 1 else "s"], HUD.SOFT)
 	draw_rect(BACK,HUD.PANEL)

@@ -134,6 +134,24 @@ func _run() -> void:
 	downloads.sort()
 	if downloads != expected or not game.cache.content.bank is Mesh:
 		return _fail("Did not download exactly the required content once " + str(downloads))
+	var before_gate := game.player.position
+	game.player.position.x += 9.
+	game._moved(before_gate)
+	if game.player.position!=before_gate or not game.veil or game.veil.level!=2 or chart.revealed(Vector2i(889,401)) or requests.size()!=1:
+		return _fail("Time Veil admitted an underlevel roll, revealed land or requested recipes")
+	if game.veil.points.size()<2:
+		return _fail("Time Veil missing from the loaded border")
+	for p: Vector3 in game.veil.points:
+		var h := game.height_at(p)
+		if not is_nan(h) and not is_equal_approx(h,p.y):
+			return _fail("Time Veil detached from the ground")
+	print("PASS: level 1 blocked at the level 2 Time Veil")
+	if "--veil-preview" in OS.get_cmdline_user_args():
+		game.hud.remaining = 0.
+		for frame in 45:
+			await RenderingServer.frame_post_draw
+		quit(root.get_texture().get_image().save_png("res://.godot/time-veil.png"))
+		return
 	game.journey.level = 13
 	if not await _walk(true) or game.sector != Vector2i.RIGHT:
 		return _fail("Eastward discovery failed at %s in %s" % [game.player.position,game.origin])
@@ -176,7 +194,8 @@ func _run() -> void:
 	root.add_child(offline)
 	if not await _open(offline, start) or _layout(game.chunks[Vector2i(27, 12)]) != layout:
 		return _fail("Cached layout did not survive a reload")
-	if not await _walk(true) or offline.calls != 0:
+	game.journey.experience({},World.Journey.Progression.quest(1))
+	if game.journey.level!=2 or not await _walk(true) or offline.calls != 0:
 		return _fail("Cached crossing should require no network calls")
 	if not await _open(offline, Vector2i(2000, 394)):
 		return _fail("Failed to open level 20 sector offline")
@@ -189,6 +208,16 @@ func _run() -> void:
 	if not high or game.journey.level != 1:
 		return _fail("Offline visitor rescaled a high-level encounter")
 	var old := recipes[Vector2i.ZERO].duplicate(true) as Dictionary
+	for lot in old.features:
+		if lot.key=="house-1":
+			lot.x = 394.
+			lot.y = 412.
+		if lot.key=="house-2":
+			lot.x = 386.
+			lot.y = 419.
+	old.traversal.policy = "mountain-passes-v1"
+	if not Cache._content_valid(old):
+		return _fail("Legacy town or mountain routes rejected")
 	old.difficulty.policy = "discoverer-v1"
 	old.traversal = {"policy":"open-ground-v1","obstacles":[]}
 	old.difficulty.level = 100000.0
@@ -451,33 +480,38 @@ func _regions(recipes: Dictionary) -> bool:
 			counts[owner][code] = true
 			if counts[owner].size()>2 or field.habitat(pos) not in (["forest","meadow"] if owner==Vector2i.ZERO else Terrain.Regions.families(simulated[owner].terrain.biome)):
 				return false
-	for point: Vector2i in simulated:
-		var cell := Terrain.Regions.layout(point,1.25)
-		var poly := World.Discovery.polygon(point)
-		var full := Terrain.Regions._area(poly,cell.normal,3000)
-		if absf(Terrain.Regions._area(poly,cell.normal,cell.cut)/full-0.75) > 0.0001:
-			return false
-		# Check the visual fade separately from the two exact logical codes.
-		if point == Vector2i.ZERO:
-			continue
-		var center := Vector2(World.Discovery.site(point))
-		var crossing: Vector2 = center+cell.normal*(cell.cut-center.dot(cell.normal))
-		var seen := {}
-		var blended := 0
-		for step in range(-36,37):
-			var sample := point*800+Vector2i((crossing+cell.normal*step).round())
-			if World.Discovery.region(Vector3.ZERO,sample)!=point:
-				continue
-			field.append(sample.x,sample.y)
-			var code := field.codes[-1]
-			if code not in [cell.low,cell.high]:
-				return false
-			if field.tones[-1].to_html(false)!=Terrain.Regions.shifted(field.colors[code],simulated[point].terrain.get("hueShift",0)).to_html(false):
-				if absi(step)>17:
+	for number in [.75,.25]:
+		var cell := Terrain.Regions.layout(Vector2i.RIGHT,number)
+		var poly := World.Discovery.polygon(Vector2i.RIGHT)
+		for i in poly.size():
+			var edge := (poly[i]+poly[i-1])*.5
+			for depth: float in [0.,.125,.25,.5,1.]:
+				var actual := Terrain.Regions.blend(cell,edge.lerp(cell.center,depth))
+				var expected := minf(depth*4.,1.)
+				if absf(actual-(expected if number==.75 else 1.-expected))>.001:
 					return false
-				blended += 1
-			seen[code] = true
-		if seen.size()!=2 or blended<20:
+	# Sample the actual adjacent recipes on all cardinal borders, including
+	# natural spawns. A pure meadow must stay meadow up to the boundary.
+	var owner := Vector2i(4,4)
+	var neighborhood := {}
+	for offset in World.Discovery.missing(owner,{}):
+		var r := {"coordinate":{"x":offset.x,"y":offset.y},"terrain":{"biome":.75 if offset==owner else 0.}}
+		neighborhood[offset] = r
+	var woods := Terrain.Regions.layout(owner,.75)
+	for dir in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+		var other: Vector2i = owner+dir
+		var center: Vector2 = woods.center
+		var seam := center.lerp(Vector2(World.Discovery.site(other)+dir*800),.5)
+		var sample := Terrain.Regions.new()
+		sample.prepare(owner*800+Vector2i(seam.floor()),neighborhood[owner],neighborhood)
+		var local := seam-seam.floor()
+		var core := local+(center-seam)*.25
+		if sample.growth(local)!=0 or sample.growth(core)!=1 or sample.habitat(local)!="meadow" or sample.habitat(core)!="forest":
+			return false
+	var meadow: Dictionary = simulated[Vector2i.RIGHT]
+	for degrees in [-4,-1,0,1,32]:
+		meadow.terrain.hueShift = degrees
+		if absi(Terrain.Regions.display_hue(meadow))<16:
 			return false
 	var chart := World.Journey.Cartography.new()
 	var cells := PackedByteArray()
@@ -513,7 +547,7 @@ func _regions(recipes: Dictionary) -> bool:
 			return false
 	if not clear or Cache._content_valid(wild):
 		return false
-	print("PASS: 81 Voronoi cells, shared edges, 64 colors, 75/25 split with a local fade and explored map recoloring")
+	print("PASS: 81 Voronoi cells, shared edges, 64 colors, four-sided 75/25 and 25/75 fades and explored map recoloring")
 	return true
 
 

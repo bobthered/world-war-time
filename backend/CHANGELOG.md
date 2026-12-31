@@ -8,6 +8,8 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Added mountain-passes-v2 with detours on the four central roads and expanded settlement lots. Retained the original placement and route validators for existing records. Tested connectivity with both generations.
+- New nonstarter sectors roll hue shifts of 16–32 degrees in either direction. Documented the biome fade, pass policy and local level requirements.
 - New frontier-v6 sectors sample wider signed biome offsets and favor different dominant habitats and hues among their neighbors. Persisted optional hueShift in degrees, checked its bounds and displayed it in the atlas tooltip and inspector. Preserved recipes that predate the field. Updated the API contract and acquisition tests.
 - Archived the former world identity, 33 sector recipes and 336 boundary sites in Atlas. Seeded a new level-one starting neighborhood with nine sectors and 144 sites. Kept all 17 published assets and local saves. Verified desktop and phone terrain, seeds and all 212 boundary samples.
 - Updated the mobile playtest to leave town for combat, enter the outfitter's shop, browse the recipe catalog and return outside before opening the map.

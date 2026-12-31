@@ -31,10 +31,14 @@ Match physical water in `WorldChunk._wet`, `water` and `_path`. Keep foam and ro
 
 Compare the eight panels and paired meadow views in `game/docs/biomes.png`. On a fixed camera and light, each family should read from its ground marks and silhouette. Use raspberry crowns on teal meadow, stepped jade cedars on deep forest, dune ribbons with cacti, ice shelves with blue shards, reed beds with trailing yellow willows, dark lava crust with glowing vents, chipped masonry with marked pillars and slate faults with ore crags. Keep hot ground and attack warnings unmistakable.
 
-- Keep one float per Voronoi sector. An integer is pure, a fraction splits the cell into two contiguous areas by area share. The origin keeps the tutorial woods to the west. Keep each habitat's base color stable inside a sector. Use the owner's stored hueShift in whole degrees, zero if absent. Never draw fresh colors per chunk or frame.
-- Read `game/CONTENT.md` and `backend/docs/api.md` before editing generation. Preserve the signed variation around the neighbor mean, including diagonals, and old records. Only the surface fades at a boundary. Use the same site weights for terrain color and CUSTOM0. Check the map, vegetation, banks, rivers, ponds and ridges. Apply the shift just once per color. Keep downloaded palettes intact.
+- Keep one float per Voronoi sector. An integer is pure. Use the smaller share as fade depth from each actual Voronoi edge toward the site. With 0.75 the border is meadow, 12.5% inward is an even mix and 25% inward is solid forest. Test every edge and both dominant families. The origin keeps the tutorial woods to the west. Keep each habitat's base color stable inside a sector. Use Regions.display_hue for the whole sector. New nonstarter shifts have magnitude 16–32 degrees. Boost faint stored angles only at draw time. Keep missing angles and the starter neutral. Never draw fresh colors per chunk or frame.
+- Read `game/CONTENT.md` and `backend/docs/api.md` before editing generation. Preserve the signed variation around the neighbor mean, including diagonals, and old records. Use Regions.blend for surfaces and explored map tint. Use Regions.growth for stable mixed specimens. Keep wildlife on its dominant habitat. Use the same site weights for terrain color and CUSTOM0. Check the map, vegetation, banks, rivers, ponds and ridges. Apply the shift just once per color. Keep downloaded palettes intact.
 - For resource sites, connect WorldChunk.HARVEST, the scatter rule, interaction label, reward, durability and collision. Preserve IDs and random draw order. Use /cuts for trees and /hits for formations. Check partial progress, bag space, depletion after reload and death. Keep pass barriers, town entrances and decorative ridge caps intact.
 - Compare two angles of the same scene with the same seed. Inspect the full gallery and an explored seam for hue jumps or changed reachability. Update the sheet, harvest tests, guide and skill together when expanding the catalog.
+
+## Streets and interiors
+
+Keep the same orthographic scale indoors and out, including zoom overrides. Keep the market doorstep, resident IDs and clear aisles. Match the lot keys to the server placements. Keep Terrain.lane_edge and the ground shader in sync, and test doors and quest arrows at all three town sizes. Anchor walls, trim, firelight, furnishings and collision to the same seeded room dimensions. Check the four room types in game/docs/interiors.png.
 
 ## Verify
 
@@ -43,6 +47,7 @@ Run these from the repository root with the installed Godot executable and a gra
 ```powershell
 godot --path game --rendering-driver opengl3 --script res://tests/biome_gallery.gd
 godot --path game --rendering-driver opengl3 --script res://tests/scenery_gallery.gd
+godot --path game --rendering-driver opengl3 --script res://tests/settlement_gallery.gd
 godot --path game --rendering-driver opengl3 --script res://tests/shoreline.gd
 godot --path game --rendering-driver opengl3 --script res://tests/character_pixels.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/courtyard.gd

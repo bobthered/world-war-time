@@ -96,56 +96,60 @@ static func families(number: float) -> Array:
 	return TYPES.slice(floori(number),ceili(number)+1)
 
 
-# Intersect the convex cell with one half-plane. An area quantile gives a
-# single connected patch on each side, even for a very skewed cell.
-static func _area(polygon: PackedVector2Array, normal: Vector2, cut: float) -> float:
-	var prev := polygon[-1]
-	var last := Vector2.ZERO
-	var first := Vector2.ZERO
-	var area := 0.0
-	var begun := false
-	for curr in polygon:
-		var a := prev.dot(normal)-cut
-		var b := curr.dot(normal)-cut
-		if (a > 0) != (b > 0):
-			var hit := prev.lerp(curr,a/(a-b))
-			if not begun:
-				first = hit
-				begun = true
-			area += last.cross(hit)
-			last = hit
-		if b <= 0:
-			if not begun:
-				first = curr
-				begun = true
-			area += last.cross(curr)
-			last = curr
-		prev = curr
-	return absf(area+last.cross(first))*0.5
+# A faint shift on an already saved meadow should still read at game scale.
+# Keep the original unshifted starter and pre-hue terrain neutral.
+static func display_hue(recipe: Dictionary) -> int:
+	var terrain: Dictionary = recipe.get("terrain",{})
+	if not terrain.has("hueShift"):
+		return 0
+	var degrees := int(terrain.hueShift)
+	if absi(degrees)>=16 or (recipe.coordinate.x==0 and recipe.coordinate.y==0):
+		return degrees
+	# Spread old, nearly invisible shifts across the same range as new
+	# recipes, preserving their direction and relative order.
+	return (-1 if degrees<0 else 1)*(16+absi(degrees))
 
 
 static func layout(owner: Vector2i, number: float) -> Dictionary:
-	# The immutable starter recipe is meadow. Its west road has a fixed
-	# wooded fringe for the den, shared by map, mesh, HUD and inhabitants.
+	# Preserve the starter's west road and den.
 	if owner == Vector2i.ZERO and number == 0.0:
-		return {"low":0,"high":8,"normal":Vector2.LEFT,"cut":-WOODS_EDGE}
+		return {"low":0,"high":8,"den":true}
 	var palette := 0 if owner == Vector2i.ZERO else posmod(hash(owner),8)
 	var low := floori(number)*8+palette
 	var high := ceili(number)*8+palette
 	if low == high:
 		return {"low":low,"high":high}
-	var normal := Vector2.from_angle(posmod(hash(owner+Vector2i(37,91)),360)*PI/180)
-	var shape := Discovery.polygon(owner)
-	var target := _area(shape,normal,3000)*(1.0-fposmod(number,1.0))
-	var a := -3000.0
-	var b := 3000.0
-	for iteration in 19:
-		var mid := (a+b)*0.5
-		if _area(shape,normal,mid) < target:
-			a = mid
-		else:
-			b = mid
-	return {"low":low,"high":high,"normal":normal,"cut":(a+b)*0.5}
+	# Each plane projects to 1 on its Voronoi edge, 0 at the site.
+	# The maximum is radial distance normalized to the actual boundary,
+	# including clipped corners. Compute once, never per terrain sample.
+	var center := Vector2(Discovery.site(owner))
+	var polygon := Discovery.polygon(owner)
+	var planes := PackedVector2Array()
+	var prev := polygon[-1]
+	for vertex in polygon:
+		var normal := (vertex-prev).orthogonal()
+		var reach := normal.dot(vertex-center)
+		if not is_zero_approx(reach):
+			planes.append(normal/reach)
+		prev = vertex
+	var fraction := number-floorf(number)
+	return {"low":low,"high":high,"center":center,"planes":planes,
+		"depth":minf(fraction,1.-fraction),"upper":fraction>=0.5}
+
+
+# Return the weight of the higher-numbered family. A 0.75 woodland
+# finishes fading from meadow a quarter of the way in from every side.
+static func blend(cell: Dictionary, local: Vector2) -> float:
+	if cell.low==cell.high:
+		return 0.
+	if cell.has("den"):
+		return 1.-smoothstep(WOODS_EDGE-BORDER,WOODS_EDGE+BORDER,local.x)
+	var offset: Vector2 = local-cell.center
+	var distance := 0.
+	for plane: Vector2 in cell.planes:
+		distance = maxf(distance,offset.dot(plane))
+	var core := smoothstep(0.,cell.depth,1.-distance)
+	return core if cell.upper else 1.-core
 
 
 func prepare(anchor: Vector2i, recipe: Dictionary, nearby: Dictionary) -> void:
@@ -204,14 +208,13 @@ func _at(owner: Vector2i) -> Dictionary:
 			missing[owner] = true
 			layouts[owner] = layout(owner,0.0)
 		var cell: Dictionary = layouts[owner]
-		cell.hue = int(recipe.get("terrain",{}).get("hueShift",0))
+		cell.hue = display_hue(recipe)
 		cell.first = shifted(colors[cell.low],cell.hue)
 		cell.second = shifted(colors[cell.high],cell.hue)
 	return layouts[owner]
 
 
-# Only the surface fades. Object IDs, spawns and the explored map still
-# use the exact Voronoi owner and the original two habitat codes.
+# Smooth hue and unrelated families across the seam without changing ownership.
 func append(x: int, y: int) -> void:
 	var point := Vector2i(x,y)
 	var owner := Discovery.region(Vector3.ZERO,point)
@@ -232,9 +235,7 @@ func append(x: int, y: int) -> void:
 		if weight<=0.0:
 			continue
 		var patch := _at(site)
-		var mix := 0.0
-		if patch.low!=patch.high:
-			mix = smoothstep(-BORDER,BORDER,Vector2(offset).dot(patch.normal)-patch.cut)
+		var mix := blend(patch,Vector2(offset))
 		var first: Color = patch.first
 		tint += first.lerp(patch.second,mix)*weight
 		style += _style(patch.low/8,patch.hue).lerp(_style(patch.high/8,patch.hue),mix)*weight
@@ -278,9 +279,17 @@ func starter_woods(p: Vector2) -> bool:
 
 
 static func classify(cell: Dictionary, local: Vector2) -> int:
-	if cell.high == cell.low:
-		return cell.low
-	return cell.high if local.dot(cell.normal) > cell.cut else cell.low
+	return cell.high if blend(cell,local)>0.5 else cell.low
+
+
+# Dither whole specimens through the gradient. A position hash keeps the
+# placement stream, IDs and harvest state independent of the blend.
+func growth(p: Vector2) -> int:
+	var owner := owner_at(p)
+	var cell := _at(owner)
+	var local := Vector2(start-owner*800)+p
+	var sample := posmod(hash(Vector2i((local*100).round())),65536)/65536.
+	return (cell.high if sample<blend(cell,local) else cell.low)/8
 
 
 func habitat(p: Vector2) -> String:

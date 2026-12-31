@@ -8,6 +8,11 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Replaced the straight biome split with a fade from every irregular edge. Mixed ground colors, vegetation, ice, lava and explored map colors now follow the same depth. Strengthened faint saved hues without modifying recipes.
+- Added gold Time Veils, pass levels on the map and a travel check before payment. Entries require the destination level, up to the player cap. Mira and the road scout explain how to cross.
+- Spread cottages along lantern-lined streets and moved quest directions with the doors. Kept outdoor zoom inside, added four furnished floor plans with seeded dimensions, and verified doors, collision and room previews.
+- Added mountain-passes-v2 with detours on the four central roads and expanded settlement lots. Retained the original placement and route validators for existing records. Tested connectivity with both generations.
+- New nonstarter sectors roll hue shifts of 16–32 degrees in either direction. Documented the biome fade, pass policy and local level requirements.
 - Varied new sectors around the neighboring biome average and saved a hue shift per sector. Gave all eight habitats distinct scenery and harvesting rewards. Added a [Godot comparison sheet](game/docs/biomes.png) and expanded the environment skill.
 - Moved fishing behind Robin's quest after the Bell Hound. Documented the guaranteed weapon in each town chest.
 - Archived the former world identity, 33 sector recipes and 336 boundary sites in Atlas. Seeded a new level-one starting neighborhood with nine sectors and 144 sites. Kept all 17 published assets and local saves. Verified desktop and phone terrain, seeds and all 212 boundary samples.

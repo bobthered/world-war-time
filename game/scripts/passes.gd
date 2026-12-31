@@ -125,7 +125,7 @@ func _place(p: Vector2, radius: float, base: Vector2, area: Vector2i) -> void:
 
 
 static func modern(recipe: Dictionary) -> bool:
-	return recipe.get("traversal",{}).get("policy") == "mountain-passes-v1"
+	return recipe.get("traversal",{}).get("policy") in ["mountain-passes-v1","mountain-passes-v2"]
 
 
 static func exits(area: Vector2i, nearby: Dictionary) -> String:
@@ -136,8 +136,11 @@ static func exits(area: Vector2i, nearby: Dictionary) -> String:
 	for i in 4:
 		var other: Vector2i = area+[Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT][i]
 		if not sealed(area,other,nearby) and (nearby.has(other) or SIDES[i] not in recipe.traversal.obstacles):
-			names.append(SIDES[i].left(1).to_upper())
-	return "   ".join(names)
+			var label: String = SIDES[i].left(1).to_upper()
+			if nearby.has(other):
+				label += str(Discovery.required_level(nearby[other]))
+			names.append(label)
+	return "  ".join(names)
 
 
 static func sealed(a: Vector2i, b: Vector2i, nearby: Dictionary) -> bool:
@@ -147,7 +150,10 @@ static func sealed(a: Vector2i, b: Vector2i, nearby: Dictionary) -> bool:
 	if delta.length_squared()!=1:
 		return true
 	var side := [Vector2i.DOWN,Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT].find(delta)
-	return SIDES[side] in nearby[a].traversal.obstacles or SIDES[(side+2)%4] in nearby[b].traversal.obstacles
+	# A mixed-generation edge keeps any existing path and any new bypass.
+	var first: bool = SIDES[side] in nearby[a].traversal.obstacles
+	var second: bool = SIDES[(side+2)%4] in nearby[b].traversal.obstacles
+	return first and second if nearby[a].traversal.policy != nearby[b].traversal.policy else first or second
 
 
 # Stamp overlapping rocks along the visible Voronoi border. The same

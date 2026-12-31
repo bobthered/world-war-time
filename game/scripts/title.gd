@@ -366,6 +366,7 @@ func _draw() -> void:
 					"Guard bites. Roll clear of red circles. Strike on mint.",
 					"Death resets you to level 1. Banked items survive.",
 					"Sell or repair at a shop. Bag → Title saves before exit."]
+			lines.append("Time Veils open at the next sector’s level. Earn XP from quests and kills.")
 			for i in lines.size():
 				label(88,143+27*i,lines[i],MINT if i in [2,5] else IVORY,14)
 	var rows := _rows()

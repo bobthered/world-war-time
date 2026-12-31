@@ -32,8 +32,10 @@ export function siteCells(point: Coordinate): Coordinate[] {
 }
 // Coordinates are sector-local metres. Lots stay clear of both through roads,
 // the shrine, pond, stream, starter grove and chest. Keep these v1 plans stable.
-export function frontierFeatures(plan: number, rare: boolean, withBank = true): Feature[] {
-	const lots = [[385, 410], [394, 412], [386, 419], [377, 410], [378, 419]];
+export function frontierFeatures(plan: number, rare: boolean, withBank = true, expanded = false): Feature[] {
+	const lots = expanded
+		? [[385, 410], [393, 426], [377, 422], [370, 410], [377, 423]]
+		: [[385, 410], [394, 412], [386, 419], [377, 410], [378, 419]];
 	const houses = [[0, 1, 2], [0, 3], [0, 1, 3, 4]][plan];
 	const features: Feature[] = houses.map((i) => ({
 		key: 'house-' + i, kind: 'cottage', x: lots[i][0], y: lots[i][1]
@@ -92,7 +94,8 @@ export function sectorHue(point: Coordinate, known: Recipe[], rng = random): num
 	let best = 0;
 	let score = -1;
 	for (let i = 0; i < 6; i++) {
-		const degrees = Math.floor(rng() * 65) - 32;
+		const roll = Math.floor(rng() * 34);
+		const degrees = roll < 17 ? roll - 32 : roll - 1;
 		const gap = Math.min(...shifts.map(n => Math.abs(degrees - n)));
 		if (gap >= 15) return degrees;
 		if (gap > score) {
@@ -107,8 +110,8 @@ export function hasTown(point: Coordinate, rng = random) {
 	return (point.x === 0 && point.y === 0) || rng() < 0.10;
 }
 
-export function frontierLayout(plan: number, rare: boolean, town: boolean, regions = false, biome?: number) {
-	const features = frontierFeatures(plan, rare).filter(({ kind }) =>
+export function frontierLayout(plan: number, rare: boolean, town: boolean, regions = false, biome?: number, expanded = biome !== undefined) {
+	const features = frontierFeatures(plan, rare, true, expanded).filter(({ kind }) =>
 		kind !== 'arch' && (town || kind === 'relic'));
 	return {
 		features,
@@ -145,7 +148,46 @@ function siteOffset(p: Coordinate) {
 	return { x: n % 273 - 136, y: Math.floor(n / 273) % 273 - 136 };
 }
 
-export function closedSides(world: string, a: Coordinate) {
+function safeRidge(a: Coordinate, b: Coordinate) {
+	const dx = b.x - a.x, dy = b.y - a.y;
+	const u = siteOffset(a), v = siteOffset(b);
+	return Math.hypot(u.x - dx * 320, u.y - dy * 320) < Math.hypot(v.x + dx * 480, v.y + dy * 480) &&
+		Math.hypot(v.x + dx * 320, v.y + dy * 320) < Math.hypot(u.x - dx * 480, u.y - dy * 480);
+}
+
+function legacyWall(world: string, a: Coordinate, b: Coordinate) {
+	if (coordinateKey(parent(world, a)) === coordinateKey(b) ||
+		coordinateKey(parent(world, b)) === coordinateKey(a)) return false;
+	const edge = [coordinateKey(a), coordinateKey(b)].sort().join('/');
+	return routeHash(world + ':' + edge) % 100 >= 19 && safeRidge(a, b);
+}
+
+// Reroute some of the four infinitely straight trunk roads around the next
+// ridge. Use an existing parallel road so even two old sectors can carry the
+// middle leg. Both new endpoints reserve their turn onto that road.
+function bypass(world: string, a: Coordinate, b: Coordinate) {
+	const x = a.x || b.x, y = a.y || b.y;
+	if ((x && y) || !safeRidge(a, b)) return 0;
+	const step = Math.min(Math.abs(a.x + a.y), Math.abs(b.x + b.y));
+	if (step < 2 || step % 3 === 1) return 0;
+	const key = [coordinateKey(a), coordinateKey(b)].sort().join('/');
+	const seed = routeHash(world + '/pass/' + key);
+	if (step % 3 === 0 && seed % 3 !== 0) return 0;
+	for (const side of (seed % 2 ? [1, -1] : [-1, 1])) {
+		const offset = (p: Coordinate) => ({ x: p.x + (y ? side : 0), y: p.y + (x ? side : 0) });
+		if (!legacyWall(world, offset(a), offset(b))) return side;
+	}
+	return 0;
+}
+
+function turn(world: string, a: Coordinate, b: Coordinate) {
+	if ((a.x && a.y) || (!a.x && !a.y)) return false;
+	const side = a.x ? b.y : b.x;
+	return side !== 0 && [-1, 1].some(d =>
+		bypass(world, a, { x: a.x + (a.x ? d : 0), y: a.y + (a.y ? d : 0) }) === side);
+}
+
+export function closedSides(world: string, a: Coordinate, legacy = false) {
 	const closed: string[] = [];
 	for (const [side, dx, dy] of sides) {
 		const b = { x: a.x + dx, y: a.y + dy };
@@ -153,14 +195,9 @@ export function closedSides(world: string, a: Coordinate) {
 			closed.push(side);
 			continue;
 		}
-		if (coordinateKey(parent(world, a)) === coordinateKey(b) ||
-			coordinateKey(parent(world, b)) === coordinateKey(a)) continue;
-		const edge = [coordinateKey(a), coordinateKey(b)].sort().join('/');
-		if (routeHash(world + ':' + edge) % 100 < 19) continue;
-		const u = siteOffset(a), v = siteOffset(b);
-		if (Math.hypot(u.x - dx * 320, u.y - dy * 320) >= Math.hypot(v.x + dx * 480, v.y + dy * 480) ||
-			Math.hypot(v.x + dx * 320, v.y + dy * 320) >= Math.hypot(u.x - dx * 480, u.y - dy * 480)) continue;
-		closed.push(side);
+		if (legacyWall(world, a, b)) {
+			if (legacy || !(turn(world, a, b) || turn(world, b, a))) closed.push(side);
+		} else if (!legacy && bypass(world, a, b)) closed.push(side);
 	}
 	return closed;
 }
@@ -180,7 +217,7 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome, hueShift: sectorHue(point, known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },
 		placements: [{ id: `${id}:landmark:0`, kind: 'landmark', x: 400, y: 400, blocking: false, asset: assetReference }],
-		traversal: { policy: 'mountain-passes-v1', obstacles: closedSides(worldId, point) },
+		traversal: { policy: 'mountain-passes-v2', obstacles: closedSides(worldId, point) },
 		...frontierLayout(plan, rare, hasTown(point), true, biome)
 	};
 }

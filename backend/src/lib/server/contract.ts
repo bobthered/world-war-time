@@ -39,7 +39,7 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 	if (recipe.difficulty.policy === 'discoverer-v2') {
 		const level = recipe.difficulty.level;
 		ensure(point.x || point.y ? level >= 2 && level % 3 !== 1 : level === 1, 'Invalid discovery danger.');
-		ensure(recipe.traversal.obstacles.join() === closedSides(worldId, point).join(), 'Invalid mountain passes.');
+		ensure(recipe.traversal.obstacles.join() === closedSides(worldId, point, recipe.traversal.policy === 'mountain-passes-v1').join(), 'Invalid mountain passes.');
 	}
 	const regions = scalar || recipe.contentVersion === 'frontier-v5';
 	if (scalar && !point.x && !point.y) ensure(biome === 0, 'Starting meadow required.');
@@ -68,7 +68,8 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 			}
 		}
 		ensure([0, 1, 2].some((plan) => {
-			const expected = wild ? frontierLayout(plan, rare, town).features : frontierFeatures(plan, rare, modern);
+			const expanded = recipe.traversal.policy === 'mountain-passes-v2';
+			const expected = wild ? frontierLayout(plan, rare, town, regions, biome, expanded).features : frontierFeatures(plan, rare, modern);
 			return expected.length === actual.length && expected.every(({ key, kind, x, y }, i) =>
 				key === actual[i].key && kind === actual[i].kind && x === actual[i].x && y === actual[i].y);
 		}), 'Unsupported settlement or obstructed route.');

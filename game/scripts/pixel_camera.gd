@@ -3,7 +3,7 @@ extends Camera3D
 @export var target: Node3D
 const PIXELS_PER_METRE := 21.0
 
-# Session-only framing control. Preserve both the HUD scale and indoor ratio.
+# Session-only framing control. Keep the same world scale on either side of a door.
 const MIN_ZOOM := 65
 const MAX_ZOOM := 400
 var zoom_percent := 100
@@ -11,7 +11,7 @@ var outdoor_density: float:
 	get: return PIXELS_PER_METRE * zoom_percent / 100.0
 var indoor := false
 var pixels_per_metre: float:
-	get: return 30.0 * zoom_percent / 100.0 if indoor else outdoor_density
+	get: return outdoor_density
 
 var _pixel := Vector2i.ZERO
 var _phase := Vector2.ZERO

@@ -153,7 +153,7 @@ func run() -> void:
 	game.adjust_camera(-500)
 	assert(camera.zoom_percent==65 and game.render_radius==2)
 	camera.set_indoor(true)
-	assert(is_equal_approx(camera.pixels_per_metre,19.5))
+	assert(is_equal_approx(camera.pixels_per_metre,camera.outdoor_density))
 	camera.set_indoor(false)
 	game.adjust_camera(500)
 	assert(camera.zoom_percent==400 and game.render_radius==2)

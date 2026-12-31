@@ -11,7 +11,7 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 Open **Menu → Development** or press **F4** during play. The game pauses while two live previews show your current outfit and equipment. Use the arrows and Enter, click a button or tap it. **Resume** applies the current settings in play. Adjustments last until you return to the title or close the game. They leave the save and any active cheat test alone.
 
 - **Walk** starts at 3.6 steps per second and **Sprint** at 5.6. Adjust either by 0.1 or 0.5 steps per second, from 0.5 to 12.0. **Reset** restores just that gait. The animation slows for partial movement. The settings leave travel speed, stamina, roll duration and attack timing unchanged.
-- Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (21 pixels per metre outdoors, 30 indoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
+- Choose **Camera zoom** or press **Z** to see the playfield. Adjust the camera by 5 or 25 percentage points from 65% to 400%. **Reset** restores 100% (21 pixels per metre indoors and outdoors). **Back** returns to the previews. While playing, **+** and **-** adjust by five points and **0** resets. The map has separate zoom controls.
 
 ![Walk and sprint previews with touch controls](docs/development.png)
 
@@ -150,7 +150,7 @@ Once you have the pole, stand on dry ground within 3.4 metres of open water. Whe
 
 Eight fish use the shared rarity curve, from river perch (50%) to crown koi (0.01%). Eat one in the bag to restore health and stamina, store it or sell it to an outfitter. If your bag is full, you release the catch.
 
-Approach the steps of a cottage, choose **Enter**, and walk toward the [resident inside](docs/cottage.png) to talk. The door marked **Outside** returns you to the street. Cottages have their own camera and stay off the map. Saving inside keeps your progress and resumes at the outdoor doorway. [Compare the 32 models with their dialogue portraits](docs/villagers.png).
+Approach the steps of a cottage, choose **Enter**, and walk toward the [resident inside](docs/cottage.png) to talk. The door marked **Outside** returns you to the street. The shop stays on the square. Follow the longer lantern-lined streets to the other houses. The [four interior layouts](docs/interiors.png) vary in size and furnishing by building. They stay off the map and keep the same zoom you use outdoors. Saving inside keeps your progress and resumes at the outdoor doorway. [Compare the 32 models with their dialogue portraits](docs/villagers.png).
 
 ### Inventory, banks and death
 
@@ -334,13 +334,17 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 ### Finding a pass
 
-Open **M** and check **Passes** under the current sector name. Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails and crossings into legacy sectors stay open.
+Open **M** and check **Pass Lv** under the current sector name. **S2** means there is a south road and its destination requires level 2. A missing direction marks a closed road. New roads can detour around mountains even when heading straight south from Bellmarch.
+
+The broken bell left [Time Veils](docs/time-veil.png) between eras. Gold hourglasses mark an open road into a higher-level sector. Match or exceed the level shown to walk, roll or travel by shrine into it. Turn in Mira’s wolf bounty for 250 XP, enough to open the first level 2 crossings. The barrier disappears as soon as you reach the required level. No coins are spent on a blocked trip. A traveler at the level cap can cross every open road, even when the danger is higher.
+
+Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails and crossings into legacy sectors stay open.
 
 ![A trail bending around a rocky pass](docs/passes.png)
 
 ### Biomes and wildlife
 
-Each sector has one biome or a single split between two. A value of 1.25 means 75% forest and 25% desert by area. Walk straight across that sector and you will cross at most one internal boundary. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. [Compare the eight habitats and two shifts of the same meadow](docs/biomes.png). Look for pink crowns, stepped conifers, drooping gold willows, rippled sand, ice shelves, ember cracks, broken masonry and slate. New sectors rotate their palette by up to 32° in either direction, including trees, stones, ground, rivers, ponds and the explored map. The shift stays fixed across reloads. The starter meadow and older sectors without a stored angle use 0°. Bright warning colors still mark burning ground.
+Each sector stores one biome number. Integers give a single habitat. With a value of 0.75, the sector starts as meadow at the border, reaches an even mix 12.5% of the way to the center and becomes fully wooded at 25%. This works on all sides, including irregular corners. The ground, plant mix, ice, lava and explored map follow the transition. The sector picks one palette from Dawn, Dusk, Pale, Rose, Jade, Rust, Iris and Ash. Each habitat keeps one base color throughout its part of the sector. Ground and grass fade into the next palette near the dividing line and across sector edges. [Compare the eight habitats and two shifts of the same meadow](docs/biomes.png). Look for pink crowns, stepped conifers, drooping gold willows, rippled sand, ice shelves, ember cracks, broken masonry and slate. New sectors rotate their palette by 16° to 32° in either direction, including trees, stones, ground, rivers, ponds and the explored map. The shift stays fixed across reloads. The starter meadow and older sectors without a stored angle use 0°. Subtle stored angles on other sectors get a stronger tint for visibility. Bright warning colors still mark burning ground.
 
 ![Forest fading into desert in a test sector](docs/biome-fade.png)
 

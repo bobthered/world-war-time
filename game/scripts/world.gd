@@ -26,6 +26,7 @@ var spawn := Vector2i(400, 394)
 var cache: Cache
 var origin: Vector2i
 var sector: Vector2i
+var veil := {}
 var chunks := {}
 var render_radius := MIN_RADIUS
 # One shared scenery material per palette keeps the cutaway in sync on WebGL.
@@ -146,6 +147,7 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 
 
 func _enter(next: Journey) -> void:
+	veil.clear()
 	fishing.cancel()
 	if room:
 		room.queue_free()
@@ -396,7 +398,8 @@ func _restore_dry_ground() -> void:
 	# Older saves could stop midstream. Search locally before the first save.
 	var chunk: Chunk = chunks.get(_key(player.position,origin))
 	var relative := player.position-chunk.position
-	if not _water(player.position) and not chunk.passes.obstructed(chunk.base+Vector2(relative.x,-relative.z),0.55):
+	var at := chunk.base+Vector2(relative.x,-relative.z)
+	if not _water(player.position) and not chunk.inside_house(at) and not chunk.passes.obstructed(at,0.55):
 		return
 	for step in range(1, 49):
 		for i in 16:
@@ -407,7 +410,8 @@ func _restore_dry_ground() -> void:
 			if not near:
 				continue
 			var offset := point-near.position
-			if near.passes.obstructed(near.base+Vector2(offset.x,-offset.z),0.55):
+			var local := near.base+Vector2(offset.x,-offset.z)
+			if near.inside_house(local) or near.passes.obstructed(local,.55):
 				continue
 			var height := height_at(point)
 			if is_nan(height):
@@ -420,7 +424,7 @@ func _restore_dry_ground() -> void:
 
 func _moved(previous: Vector3) -> void:
 	if room:
-		player.position = player.position.clamp(Vector3(-6.4,0,-5.4),Vector3(6.4,0,5.6))
+		player.position = room.confine(player.position)
 		return
 	if arena:
 		player.position = player.position.limit_length(Arena.RADIUS)
@@ -443,6 +447,11 @@ func _moved(previous: Vector3) -> void:
 	for step in range(1, steps + 1):
 		var sample := previous.lerp(player.position, float(step) / steps)
 		var area := Discovery.region(sample,origin)
+		if area!=from_area and (not cache.ready_at(area) or journey.level < Discovery.required_level(cache.recipes[area])):
+			player.position = previous
+			player.glide = Vector3.ZERO
+			_find_veil()
+			return
 		if _water(sample,true) or Chunk.Passes.sealed(from_area,area,cache.recipes):
 			player.position = previous
 			player.glide = Vector3.ZERO
@@ -454,6 +463,7 @@ func _moved(previous: Vector3) -> void:
 		var delta := -_local(anchor)
 		origin = anchor
 		player.position += delta
+		veil.clear()
 		for chunk in chunks.values():
 			chunk.position += delta
 		# Flying shards are independent of the shooter's motion.
@@ -465,6 +475,7 @@ func _moved(previous: Vector3) -> void:
 		_plan()
 	if next != sector:
 		sector = next
+		veil.clear()
 		_refresh()
 		_status()
 	_follow_ground()
@@ -483,7 +494,7 @@ func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
 		houses = []
 		for item in recipe.features:
 			if item.kind=="cottage":
-				houses.append(Vector2(item.x,item.y)-Vector2(400,400))
+				houses.append(Chunk.LOTS[item.key])
 	if houses.is_empty():
 		return fallback
 	return houses[People.INDOORS.find(role)%houses.size()]+Chunk.DOOR
@@ -1069,7 +1080,49 @@ func clear_path(a: Vector3, b: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+# Nearest open edge in local metres. Clip the luminous line at corners so
+# another territory's gate never appears to run across an open path.
+func _find_veil() -> void:
+	veil = {}
+	var closest := 24.
+	var site := Vector2(Discovery.site(sector))
+	var p := Vector2(origin-sector*800)+Vector2(player.position.x,-player.position.z)
+	for d in [Vector2i.UP,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1),Vector2i(-1,-1)]:
+		var other: Vector2i = sector+d
+		if not cache.recipes.has(other) or Chunk.Passes.sealed(sector,other,cache.recipes):
+			continue
+		var level := Discovery.required_level(cache.recipes[other])
+		if journey.level>=level:
+			continue
+		var delta := Vector2(Discovery.site(other)+d*800)-site
+		var normal := delta.normalized()
+		var distance := (site+delta*.5-p).dot(normal)
+		if distance<0. or distance>=closest:
+			continue
+		var axis := Vector3(normal.x,0,-normal.y)
+		var edge := player.position+axis*distance
+		if Discovery.region(edge+axis*.1,origin)!=other:
+			continue
+		var tangent := Vector3(normal.y,0,normal.x)
+		# Anchor to the two sites, not the traveler's moving projection.
+		var mid := _local(sector*800+Discovery.site(sector))+axis*delta.length()*.5
+		var index := roundi(tangent.dot(edge-mid)/2.)
+		var points := PackedVector3Array()
+		for i in range(index-18,index+19):
+			var spot := mid+tangent*i*2.
+			if Discovery.region(spot+axis*.1,origin)!=other or Discovery.region(spot-axis*.1,origin)!=sector:
+				continue
+			var tile: Chunk = chunks.get(_key(spot,origin))
+			if tile:
+				var local := spot-tile.position
+				spot.y = tile.field.at(local.x,-local.z).w
+				points.append(spot)
+		veil = {"level":level,"place":Discovery.Names.at(other),"points":points,"parity":index%2}
+		closest = distance
+
+
 func _region() -> void:
+	_find_veil()
 	var key := _key(player.position, origin)
 	if not chunks.has(key):
 		return

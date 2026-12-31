@@ -63,22 +63,35 @@ describe('missing-coordinate acquisition', () => {
 		last.traversal.obstacles = last.traversal.obstacles.length ? [] : ['south'];
 		expect(() => checkRecipe(last,last.worldId,last.coordinate)).toThrow(IntegrityError);
 	});
-	it('agrees on both sides of every pass and always has a shorter way home', () => {
+	it('keeps routes home through detours, including mixed generations of passes', () => {
 		const directions = [[0,1],[1,0],[0,-1],[-1,0]];
 		const names = ['north','east','south','west'];
 		const counts = new Set<number>();
-		for (let x = -30; x <= 30; x++) for (let y = -30; y <= 30; y++) {
-			const walls = closedSides('example', {x,y});
-			counts.add(walls.length);
-			let home = !x && !y;
-			directions.forEach(([dx,dy],i) => {
-				const other = closedSides('example', {x: x+dx, y: y+dy});
-				const open = !walls.includes(names[i]);
-				expect(open).toBe(!other.includes(names[(i+2)%4]));
-				if (open && x*dx + y*dy < 0) home = true;
-			});
-			expect(home).toBe(true);
+		const blocked = new Set<string>();
+		for (const mixed of [false, true]) {
+			const seen = new Set(['0,0']);
+			const queue = [[0,0]];
+			const old = (x: number,y: number) => mixed && (x*y % 3 !== 0 || y === -4);
+			for (const [x,y] of queue) {
+				const walls = closedSides('example', {x,y}, old(x,y));
+				counts.add(walls.length);
+				directions.forEach(([dx,dy],i) => {
+					const a = x+dx, b = y+dy;
+					const other = closedSides('example', {x:a,y:b}, old(a,b));
+					const sealed = walls.includes(names[i]);
+					const reverse = other.includes(names[(i+2)%4]);
+					if (old(x,y) === old(a,b)) expect(sealed).toBe(reverse);
+					if (!mixed && sealed && (x === 0 && dx === 0 || y === 0 && dy === 0) && x*dx+y*dy>0)
+						blocked.add(names[i]);
+					const key = a+','+b;
+					if ((sealed && reverse) || Math.max(Math.abs(a), Math.abs(b))>30 || seen.has(key)) return;
+					seen.add(key);
+					queue.push([a,b]);
+				});
+			}
+			expect(seen.size).toBe(61*61);
 		}
+		expect(blocked).toEqual(new Set(names));
 		expect(counts).toEqual(new Set([0,1,2,3]));
 	});
 	it('averages known mixes, varies in both directions and keeps the center normalized', async () => {
@@ -171,6 +184,8 @@ describe('missing-coordinate acquisition', () => {
 		expect(a.terrain.biome).toBe(0);
 		expect(a.terrain.hueShift).toBe(0);
 		expect(Number.isInteger(b.terrain.hueShift)).toBe(true);
+		expect(Math.abs(b.terrain.hueShift!)).toBeGreaterThanOrEqual(16);
+		expect(b.traversal.policy).toBe('mountain-passes-v2');
 		const draws = [0, .51, .9];
 		expect(sectorBiome({ x: 1, y: 1 },[a],() => draws.shift()!)).toBe(3.4);
 		expect(sectorHue({ x: 1, y: 1 },[a],() => 0)).toBe(-32);
@@ -224,6 +239,7 @@ describe('missing-coordinate acquisition', () => {
 		const old = structuredClone(recipe);
 		expect(old.quests.pop()).toBe('lamp-wick');
 		old.contentVersion = 'frontier-v4';
+		old.features = frontierLayout(0, old.features!.some(f => f.kind === 'relic'), true).features;
 		old.difficulty.policy = 'discoverer-v1';
 		old.traversal = { policy: 'open-ground-v1', obstacles: [] };
 		delete old.terrain.biome;
@@ -253,6 +269,14 @@ describe('missing-coordinate acquisition', () => {
 			Object.assign(r, frontierLayout(plan, rare, true, true, r.terrain.biome));
 			expect(assets.required([r]).some((a) => a.id === 'sun-dais')).toBe(rare);
 			checkRecipe(r, r.worldId, r.coordinate);
+			const lots = r.features!.filter(f => f.kind === 'cottage');
+			for (const a of lots) for (const b of lots) if (a !== b) {
+				expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
+			}
+			const old = structuredClone(r);
+			old.traversal.policy = 'mountain-passes-v1';
+			old.features = frontierLayout(plan, rare, true, true, 0, false).features;
+			checkRecipe(old, old.worldId, old.coordinate);
 			r.features![0].x = r.features![0].y = 400;
 			expect(() => checkRecipe(r, r.worldId, r.coordinate)).toThrow(IntegrityError);
 		}

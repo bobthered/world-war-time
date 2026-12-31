@@ -155,7 +155,7 @@ static func introduction(data, site: String, role: String) -> String:
 				plea = "Our supply wagons are stranded outside %s. Can you clear the road?" % town(area(site))
 			elif data.story.tier == 1:
 				return [plea,
-					"Take the west road. Look for a gold collar in the pines beyond Flint. Strike after its second rush.",
+					"The broken bell left Time Veils on the borders. My bounty will get you to level 2. Look for a gold collar in the pines west of Flint.",
 					"You found the key! Claim the bounty at my counter and I'll show you the cave.",
 					"Take the key northeast of the shrine. The Bell Hound guards the belfry under the rocks. Kill it before we lose the hospital."][stage]
 			return [plea,
@@ -177,7 +177,7 @@ static func introduction(data, site: String, role: String) -> String:
 		"runner": return "My satchel tore at the crossing. I lost the medicine in the water. Could you spare two herbs for the hospital?"
 		"medic": return "This used to be a toll station. Now it's the last dressing station before the front."
 		"miner": return "I was hauling ore when the horses bolted. I followed the tracks to a nest on the west road."
-		"scout": return "I watch the south road. Until that nest is clear, I can't let the supply carts through."
+		"scout": return "See those gold hourglasses? Each road leads to a different hour of the war. Match the level on your map to cross its Time Veil."
 	return ""
 
 

@@ -69,6 +69,12 @@ static func polygon(point: Vector2i) -> PackedVector2Array:
 	return shape
 
 
+# Time Veils check the fixed danger of the territory being entered. Above
+# the level cap, combat still scales but a capped traveler can cross.
+static func required_level(recipe: Dictionary) -> int:
+	return clampi(int(recipe.get("difficulty",{}).get("level",1)),1,MAX_LEVEL)
+
+
 static func missing(center: Vector2i, acquired: Dictionary) -> Array[Vector2i]:
 	var points: Array[Vector2i] = []
 	for y in range(center.y - 1, center.y + 2):

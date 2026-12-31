@@ -185,12 +185,11 @@ void fragment() {
 		}
 	}
 	// The settlement track connects the doors back to the main paths.
-	float extra = lots == 3 ? 0.0 : 4.0;
-	float lane = max(abs(p.y-6.4)-1.0,abs(p.x+6.0+extra)-10.0-extra);
-	if (lots != 2) {
-		float fork = lots == 4 ? 18.8 : 10.5;
-		lane = min(lane, max(abs(p.x+fork)-0.9,abs(p.y-11.0)-5.0));
-		lane = min(lane, max(abs(p.y-15.3)-0.85,abs(p.x+fork+1.5)-3.0));
+	float lane = max(abs(p.y-6.4)-1.15,abs(p.x+14.)-18.);
+	if (lots>=3) {
+		lane = min(lane,max(abs(p.x+7.)-1.,abs(p.y-14.7)-8.7));
+		lane = min(lane,max(abs(p.x+23.)-1.1,abs(p.y-13.)-7.));
+		lane = min(lane,max(abs(p.x+15.3)-8.7,abs(p.y-18.4)-1.));
 	}
 	float edge = min(dist - 1.85, r - 5.2);
 	if (lots>0) { edge = min(edge,lane-.12); }
