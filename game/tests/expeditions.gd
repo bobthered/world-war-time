@@ -1,6 +1,7 @@
 extends SceneTree
 ## Offline checks across the complete commission book, forage table and trail passes.
 const Names := preload("res://scripts/sector_names.gd")
+const Stock := preload("res://tests/stock_fixture.gd")
 const Journey := preload("res://scripts/journey.gd")
 const Inventory := Journey.Inventory
 const Errands := preload("res://scripts/errands.gd")
@@ -23,6 +24,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_sector_names()
 	_market()
+	_bulk_sales()
 	_rolls()
 	_progression()
 	_return_visit()
@@ -37,6 +39,45 @@ func _run() -> void:
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
+
+
+func _bulk_sales() -> void:
+	var data := Journey.new()
+	data.open("user://test-expeditions/bulk",1,true)
+	var inv := data.inventory
+	var large := 4_000_000_000
+	check(inv.exchange({},{"Herbs":10,"Coins":50000}) and inv.exchange({},{"Herbs":large,"Coins":12}),"Large stack")
+	check(inv.pack.count(null)==62 and inv.pack[0].count==large+10,"Split resources")
+	Stock.fill(inv.pack)
+	check(inv.exchange({},{"Herbs":15}) and inv.totals().Herbs==large+25,"Full bag pickup")
+	inv.transfer(0,false)
+	inv.exchange({},{"Herbs":12})
+	inv.transfer(0,false)
+	check(inv.vault[0].count==large+37 and inv.vault.count(null)==95,"Vault merge")
+	check(data.save(),"Large stack save")
+	var loadout := Journey.new()
+	check(loadout.open(data.folder,1) and loadout.inventory.vault[0].count==large+37,"Vault precision")
+	inv = loadout.inventory
+	inv.transfer(0,true)
+	for invalid in [-1,0,large+38]:
+		inv.service(0,false,invalid)
+	check(inv.totals().Herbs==large+37 and inv.totals().Coins==50012,"Invalid sale mutated stock")
+	inv.service(0,false,37)
+	check(inv.totals().Herbs==large and inv.totals().Coins==50086,"Partial sale")
+	inv.service(0,false,large)
+	check(inv.pack[0]==null and inv.totals().Coins==50086+2*large,"Sell all")
+	var legacy := Inventory.new()
+	legacy.pack[3] = {"kind":"Herbs","count":10}
+	legacy.pack[4] = {"kind":"Herbs","count":6}
+	legacy.vault[0] = {"kind":"Herbs","count":7}
+	legacy.vault[2] = {"kind":"Herbs","count":10}
+	var old := {"version":12,"pack":Inventory.snapshot(legacy.pack),"vault":Inventory.snapshot(legacy.vault),"weapon":{},"shield":{}}
+	check(inv.restore(old) and inv.pack[3].count==16 and inv.pack[4]==null and inv.vault[0].count==17 and inv.vault[2]==null,"Old stacks not merged independently")
+	inv.exchange({},{"Coins":Inventory.MAX_COUNT})
+	inv.service(3,false,16)
+	check(inv.totals().Herbs==16 and inv.totals().Coins==Inventory.MAX_COUNT,"Overflow consumed goods")
+	if not failed:
+		print("PASS: single stacks, old split stacks, full grids, vault, large sales and overflow")
 
 
 func _sector_names() -> void:
@@ -146,10 +187,11 @@ func _progression() -> void:
 	data = Journey.new()
 	data.trade(site,1)
 	data.changes[site+"/fang"] = true
-	check(data.inventory.exchange({},{"Wood":1280}),"Full bag fixture")
+	Stock.fill(data.inventory.pack)
 	data.trade(site,1)
 	check(data.xp==0 and data.bounty(site)==2,"Premature bounty XP")
-	data.pay({"Wood":40})
+	data.inventory.discard(0)
+	data.inventory.discard(1)
 	var receipt := data.trade(site,1)
 	data.trade(site,1)
 	check(data.level==2 and data.xp==0 and receipt.contains("+250 XP"),"Bounty should pay once")
@@ -359,11 +401,10 @@ func _salvage() -> void:
 	var data := Journey.new()
 	var hide := {"Wolf pelt":2}
 	check(data.inventory.exchange({},hide),"Missing wolf trophy")
-	var stack: int = Inventory.capacity("Wood")
-	check(data.inventory.exchange({},{"Wood":stack*data.inventory.pack.count(null)}),"Fill spare cells")
+	Stock.fill(data.inventory.pack)
 	data.consume("Wolf pelt")
 	check(data.bag.get("Wolf pelt")==2 and data.bag.Fangs==0,"Lost a trophy with no free cell")
-	data.inventory.exchange({"Wood":stack})
+	data.inventory.discard(1)
 	data.consume("Wolf pelt")
 	check(data.bag.get("Wolf pelt")==1 and data.bag.Fangs==1,"Wrong trophy salvage amount")
 	data.consume("Wolf pelt")
@@ -477,7 +518,8 @@ func _equipment() -> void:
 		inv.transfer(inv.vault.find(item)+1,true)
 		loadout.equip_cell(inv.pack.find(item)+1)
 	check(loadout.book.totals==stats and loadout.reinforced and inv.pack.count(null)==64,"Vault rerolled or weakened gear")
-	inv.exchange({},{"Wood":20*63,"Shells":20})
+	inv.exchange({},{"Wood":1260,"Shells":20})
+	Stock.fill(inv.pack)
 	var before := loadout.bag
 	loadout.take_off(3)
 	loadout.tailor(1,0,true)
@@ -487,7 +529,7 @@ func _equipment() -> void:
 	loadout.take_off(3,true)
 	check(not loadout.armored and inv.vault[0]==vest and inv.pack.count(null)==0,"Direct deposit used pack space")
 	var hat := loadout.equipment(2)
-	check(Inventory._put(inv.vault,"Wood",20*inv.vault.count(null)),"Fill vault")
+	Stock.fill(inv.vault)
 	loadout.take_off(2,true)
 	check(loadout.equipment(2)==hat and loadout.book.totals==stats and inv.vault[0]==vest,"Full vault removed gear or stats")
 	var legacy := Inventory.new(true)
@@ -498,7 +540,7 @@ func _equipment() -> void:
 	check(inv.restore(old) and inv.held().kind=="Sword" and inv.shield==shield and inv.pack.count(null)==56,"Old equipment migration")
 	var full := Inventory.new(true)
 	full.cycle()
-	full.exchange({},{"Wood":20*full.pack.count(null)})
+	Stock.fill(full.pack)
 	var original := full.pack.duplicate(true)
 	check(not full.cycle() and full.pack==original and full.held().kind=="Axe","Lost larger weapon during swap")
 	if not failed:

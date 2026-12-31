@@ -193,9 +193,9 @@ A new slot starts at level 1 in plain clothes with an empty bag. Use your fists 
 
 Selecting any covered cell selects the entire item. An equipment swap needs room for the outgoing piece after freeing the new piece's cells. If it won't fit, both items stay where they are.
 
-Examples of full stacks include 50,000 coins, 20 wood or shells, 10 herbs or fangs, or 5 sunstones. A full bag leaves unclaimed resources and chests in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
+Each resource, consumable, trophy, crystal or currency uses one cell per kind in the bag and one in the vault. Existing stacks accept more even when every cell is occupied. Older saves merge duplicate stacks in each grid separately. Select a cell to see the exact count. A full bag leaves new resource types and chests that need extra space in place. Enemy loot that won't fit stays at the enemy's home until collected or the life ends.
 
-Use **Sort bag** or **Sort vault** to pack large gear first and merge partial stacks alphabetically. At a bank, tap the desired grid or use **Tab** first. Sorting keeps the same weapon equipped.
+Use **Sort bag** or **Sort vault** to pack large gear first and arrange resources alphabetically. At a bank, tap the desired grid or use **Tab** first. Sorting keeps the same weapon equipped.
 
 Look for the **Bank** sign just southeast of a town shrine. Press **E** nearby. All banks in a slot share one 12×8 vault. Use **Tab** to select the other grid and **Enter** to move a stack. Click **Back** or press **Backspace** to leave. Press **G** to select worn gear and **Enter** to deposit it directly, even with a full bag. Deposited gear retains its stats, quality and upgrades. Older saves move the active weapon and strongest carried shield into their slots and keep existing armor equipped.
 
@@ -225,7 +225,7 @@ Partial hits survive saving and reloading. Equip a sword or axe to harvest. An a
 
 Ask Mira to **Show me your wares and bounties**. Outside Lantern Vale, choose **Show me supplies and trades**. [See the shop on mobile](docs/shop.png) and [browse recipes](docs/outfitter-recipes.png).
 
-- **Sell (5)** lets you select any cell of a carried item. Check the offer and confirm twice. Each sale takes one item from a stack. Damaged weapons fetch less. Put equipped gear in the bag before selling it.
+- **Sell (5)** lets you select any cell of a carried item. For resources, type the quantity, tap the on-screen number pad, or select **Sell all** (End on desktop). Check the total, choose **Review sale**, then **Confirm sale**. Enter also reviews and confirms. Selecting another cell clears the quantity. Each piece of gear sells individually. Damaged weapons fetch less. Put equipped gear in the bag before selling it.
 - **Repair (6)** restores a sword or axe for one coin per five missing durability, rounded up. Confirm the quote to keep its stats and upgrades. At zero durability the weapon breaks permanently.
 - **Bag → Armor → Shell vest** (shortcut **I**, then **C**) consumes 3 wood and 2 shells to make and equip a shell vest (+5 defense). At the outfitter, **4** adds 9 defense for 20 coins and 2 fangs.
 - **3** improves the equipped weapon. Tempering costs 10 coins, 3 wood and 1 fang. Sunforging a tempered weapon costs 25 coins and 1 sunstone.

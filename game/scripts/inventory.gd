@@ -16,9 +16,10 @@ static var crystals := {}
 const Goods := preload("res://scripts/field_goods.gd")
 const Market := preload("res://scripts/market.gd")
 const Catalog := preload("res://scripts/commissions.gd")
-const LIMIT := {"Wood": 20, "Herbs": 10, "Shells": 20, "Coins": 50000, "Fangs": 10, "Sunstones": 5,
-	"Berries": 15, "Flax": 20, "Iron": 12, "Resin": 10, "Salt": 10, "Quartz": 8, "Moonstone": 5,
-	"Tonic": 5, "Bandage": 8, "Repair kit": 5, "Lamp wick": 10}
+# No gameplay stack cap. JSON save numbers round-trip exactly through this integer.
+const MAX_COUNT := 9_007_199_254_740_991
+const BASICS := ["Wood","Herbs","Shells","Coins","Fangs","Sunstones","Berries","Flax","Iron",
+	"Resin","Salt","Quartz","Moonstone","Tonic","Bandage","Repair kit","Lamp wick"]
 static var FORAGE := ["Herbs","Berries","Flax","Iron","Resin","Salt","Quartz","Moonstone"]
 const COLORS := ["ff5960","43e7f6","ffc95e","a9b9d7","ff8c38","fff9cd","ef9eff","8aaaff"]
 const QUALITY := ["Common","Fine","Rare","Epic","Legendary","Mythic","Astral","Eternal"]
@@ -49,8 +50,8 @@ static func _static_init() -> void:
 		products[Catalog.product(i)] = i
 
 
-static func capacity(kind: String) -> int:
-	return LIMIT.get(kind, 10 if materials.has(kind) or Goods.prices.has(kind) or crystals.has(kind) else (5 if products.has(kind) else 0))
+static func stackable(kind: String) -> bool:
+	return kind in BASICS or materials.has(kind) or Goods.prices.has(kind) or crystals.has(kind) or products.has(kind)
 
 
 static func use_text(kind: String, learned := {}) -> String:
@@ -64,7 +65,7 @@ static func use_text(kind: String, learned := {}) -> String:
 		return "Craft " + Catalog.product(materials[kind]) + "  •  " + Market.odds(FORAGE.size(),materials[kind]+8)
 	if products.has(kind):
 		return Catalog.effect(products[kind])+"  •  Commission"
-	return USES.get(kind,"Stack limit %d" % capacity(kind))
+	return USES.get(kind,"Resource")
 
 
 var pack := []
@@ -299,7 +300,17 @@ func quote(index: int, repair: bool) -> int:
 	return 3 + item.defense if item.kind == "Shield" else VALUES[item.kind]
 
 
-func service(index: int, repair: bool) -> String:
+func sale_total(index: int, quantity: int) -> int:
+	if index<0 or index>=pack.size() or quantity<=0:
+		return 0
+	var price := quote(index,false)
+	if price<=0 or quantity>MAX_COUNT/price:
+		return 0
+	var item: Dictionary = pack[anchor(pack,index)]
+	return price*quantity if quantity<=item.get("count",1) else 0
+
+
+func service(index: int, repair: bool, quantity := 1) -> String:
 	if index!=IN_HAND:
 		index = anchor(pack,index)
 	var amount := quote(index,repair)
@@ -314,21 +325,23 @@ func service(index: int, repair: bool) -> String:
 		else:
 			pack[index].durability = DURABILITY[item.kind]
 		return "%s restored for %d coins." % [item.kind,amount]
-	# Remove from the selected stack only. A failed payout consumes nothing.
+	amount = sale_total(index,quantity)
+	if not amount:
+		return "Invalid quantity or sale total."
 	var next := pack.duplicate(true)
-	if item.get("count",1) > 1:
-		next[index].count -= 1
+	if item.get("count",1)>quantity:
+		next[index].count -= quantity
 	else:
 		_clear(next,index)
 	if not _put(next,"Coins",amount):
 		return "Make space for the coins first."
 	pack = next
-	return "Sold one unit of %s for %d coins." % [item.kind,amount]
+	return "Sold %d × %s for %d coins." % [quantity,item.kind,amount]
 
 
 func totals() -> Dictionary:
 	var result := {}
-	for kind in LIMIT:
+	for kind in BASICS:
 		result[kind] = 0
 	for item in pack:
 		if item is Dictionary and item.has("count"):
@@ -337,20 +350,20 @@ func totals() -> Dictionary:
 
 
 static func _put(slots: Array, kind: String, amount: int) -> bool:
-	if capacity(kind)<=0:
+	if amount<0 or amount>MAX_COUNT or not stackable(kind):
 		return false
+	if amount==0:
+		return true
 	for item in slots:
-		if item is Dictionary and item.kind == kind:
-			var moved := mini(amount, maxi(0, capacity(kind) - item.count))
-			item.count += moved
-			amount -= moved
-	while amount > 0:
-		var index := slots.find(null)
-		if index < 0:
-			return false
-		var moved := mini(amount, capacity(kind))
-		slots[index] = {"kind": kind, "count": moved}
-		amount -= moved
+		if item is Dictionary and item.kind==kind:
+			if item.count>MAX_COUNT-amount:
+				return false
+			item.count += amount
+			return true
+	var index := slots.find(null)
+	if index<0:
+		return false
+	slots[index] = {"kind":kind,"count":amount}
 	return true
 
 
@@ -385,15 +398,11 @@ func organize(bank: bool) -> String:
 	next.resize(slots.size())
 	var gear := []
 	var stacks := {}
-	var legacy := []
 	for item in slots:
 		if not item is Dictionary:
 			continue
 		if item.kind in SHAPES:
 			gear.append(item)
-		elif bank and item.count > capacity(item.kind):
-			# Leave migrated oversized stacks intact without creating new ones.
-			legacy.append(item)
 		else:
 			stacks[item.kind] = stacks.get(item.kind,0)+item.count
 	gear.sort_custom(func(a,b):
@@ -402,9 +411,6 @@ func organize(bank: bool) -> String:
 		return a.get("damage",a.get("defense",0)) > b.get("damage",b.get("defense",0)))
 	for item in gear:
 		if not _place(next,-1,item):
-			return "No room to rearrange."
-	for stack in legacy:
-		if not _place(next,-1,stack):
 			return "No room to rearrange."
 	var kinds := stacks.keys()
 	kinds.sort()
@@ -427,19 +433,12 @@ func transfer(index: int, withdraw: bool) -> String:
 	var item: Dictionary = source[index]
 	var next := target.duplicate(true)
 	var full := "Bag full." if withdraw else "Vault full."
-	var remainder := 0
 	if item.kind in SHAPES:
 		if not _place(next, -1, item):
 			return full + " Need adjacent cells."
-	else:
-		var amount := mini(item.count, capacity(item.kind))
-		if not _put(next, item.kind, amount):
-			return full
-		remainder = item.count - amount
-	if remainder:
-		item.count = remainder
-	else:
-		_clear(source, index)
+	elif not _put(next,item.kind,item.count):
+		return full
+	_clear(source,index)
 	if withdraw:
 		pack = next
 	else:
@@ -451,16 +450,15 @@ static func _integer(value: Variant, low: int, high: int) -> bool:
 	return (value is float or value is int) and value >= low and value <= high and value == int(value)
 
 
-static func _validate(item: Variant, version: int, carried: bool) -> bool:
+static func _validate(item: Variant, version: int, _carried: bool) -> bool:
 	if not item is Dictionary or not item.get("kind") is String:
 		return false
 	if item.kind in SHAPES and item.has("count"):
 		return false
 	if item.has("sockets") and (item.kind not in WEAPONS or not _integer(item.get("grade",1),1,2147483647) or not Crystals.valid(item)):
 		return false
-	if capacity(item.kind)>0:
-		var cap: int = capacity(item.kind) if carried else 2147483647
-		if not _integer(item.get("count"), 1, cap):
+	if stackable(item.kind):
+		if not _integer(item.get("count"), 1, MAX_COUNT):
 			return false
 		item.count = int(item.count)
 	elif item.kind in ARMOR_SLOTS:
@@ -521,6 +519,20 @@ func restore(data: Dictionary) -> bool:
 			var index: int = (i / columns * columns * 4 + i % columns * 2) if old else i
 			if not _place(target, index, item):
 				return false
+		# Validate every footprint first, then free only duplicate resource cells.
+		var first := {}
+		for i in target.size():
+			var item: Variant = target[i]
+			if not item is Dictionary or not item.has("count"):
+				continue
+			if first.has(item.kind):
+				var stack: Dictionary = first[item.kind]
+				if stack.count>MAX_COUNT-item.count:
+					return false
+				stack.count += item.count
+				target[i] = null
+			else:
+				first[item.kind] = item
 	if data.version>=10:
 		for key in ["weapon","shield"]:
 			var item: Variant = data.get(key)
@@ -560,13 +572,10 @@ func _legacy(data: Dictionary) -> bool:
 			return false
 		pack[i].rank = int(ranks[i])
 	equip_hand(int(data.weapon))
-	for kind in LIMIT:
+	for kind in BASICS:
 		var count: Variant = data.bag.get(kind, 0)
 		if not _integer(count, 0, 2147483647):
 			return false
-		var carried := mini(int(count), pack.count(null) * (99 if kind=="Coins" else capacity(kind)))
-		_put(pack, kind, carried)
-		if count > carried:
-			# Pre-grid saves may have huge totals. Withdraw one capped stack per action.
-			vault[vault.find(null)] = {"kind": kind, "count": int(count) - carried}
+		if not _put(pack,kind,int(count)):
+			return false
 	return true

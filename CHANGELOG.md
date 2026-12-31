@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Removed gameplay stack limits for resources, consumables, trophies, crystals and coins. Existing saves merge split stacks within each grid, and banks transfer the full quantity. Equipment retains its individual footprint.
+- Added quantity entry and Sell all at outfitters, including a touch keypad, price preview and confirmation. Invalid quantities and failed payouts leave goods intact.
 - Added a signed blacksmith in each town with a forge, weapon sales, repairs and a free worn axe for travelers without a carried weapon. Kit runs the Lantern Vale smithy.
 - Reduced repeated work at locked sector boundaries by reusing map samples, Time Veil geometry and drawing commands. Map samples stay local to loaded chunks and refresh when bridges and gates change.
 - Guaranteed one Echo per death and added one immediate Echo per Fallen defeat alongside elite XP. Version 11 saves receive credit for past wins and any shortfall below the lifetime death minimum, including spent Echoes in the calculation.

@@ -187,7 +187,7 @@ func _enter(next: Journey) -> void:
 	hud.shop = ""
 	hud.smithing = false
 	hud.service = ""
-	hud.confirm_sale = false
+	hud.reset_sale()
 	atlas.hide()
 	hud.remaining = 0
 	hud.discovery_time = 0
@@ -736,6 +736,8 @@ func _command(key: Key) -> void:
 		if key != KEY_F1:
 			hud.menu_key(key)
 		return
+	if hud.shop and hud.service=="sell" and hud.sale_key(key):
+		return
 	if key == KEY_BACKSPACE:
 		if not paused:
 			return
@@ -818,7 +820,7 @@ func _command(key: Key) -> void:
 		if hud.service:
 			if key in [KEY_ESCAPE,KEY_E]:
 				hud.service = ""
-				hud.confirm_sale = false
+				hud.reset_sale()
 				hud.info = ""
 			elif hud.service=="plans":
 				if key in [KEY_ENTER,KEY_KP_ENTER]:
@@ -835,19 +837,25 @@ func _command(key: Key) -> void:
 				else:
 					hud.catalog_key(key,true)
 			elif hud.navigate(key):
-				hud.confirm_sale = false
+				hud.reset_sale()
 			elif key in [KEY_ENTER,KEY_KP_ENTER]:
 				var repair: bool = hud.service == "repair"
-				if not repair and not hud.confirm_sale and journey.inventory.quote(hud.cell,false):
-					hud.confirm_sale = true
-					return
-				hud.confirm_sale = false
-				hud.info = journey.inventory.service(Journey.Inventory.IN_HAND if repair and hud.worn_slot==0 else hud.cell,repair)
+				var quantity: int = 1 if repair else hud.sale_count()
+				if not repair and journey.inventory.quote(hud.cell,false):
+					if not journey.inventory.sale_total(hud.cell,quantity):
+						hud.info = "Check quantity or sale total."
+						return
+					if not hud.confirm_sale:
+						hud.confirm_sale = true
+						return
+				hud.reset_sale()
+				hud.info = journey.inventory.service(Journey.Inventory.IN_HAND if repair and hud.worn_slot==0 else hud.cell,repair,quantity)
 				player.chain_time = 0
 				if not _save():
 					hud.info = journey.fault
 			return
 		if key in [KEY_5,KEY_6]:
+			hud.reset_sale()
 			hud.service = "sell" if key == KEY_5 else "repair"
 			hud.withdraw = false
 			hud.cell = 0

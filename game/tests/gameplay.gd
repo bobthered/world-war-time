@@ -1,6 +1,7 @@
 extends RefCounted
 ## Runs in the exploration test's isolated cache. Never uses real playthroughs.
 const World := preload("res://scripts/world.gd")
+const Stock := preload("res://tests/stock_fixture.gd")
 const Journey := preload("res://scripts/journey.gd")
 
 var game: World
@@ -431,7 +432,7 @@ func run(scene: World) -> bool:
 	var upgraded := Journey.new()
 	check(upgraded.open(test.folder, 3) and upgraded.bag.Wood == 9 and upgraded.chart.tiles.is_empty(),
 		"Pre-map saves must open without inheriting charted areas")
-	check(upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Legacy overflow lost coins")
+	check(upgraded.bag.Coins == 8000 and upgraded.inventory.vault[0]==null, "Pre-grid coin stack lost or split")
 	check(upgraded.save() and upgraded.open(test.folder, 3), "Migrated inventory did not reload")
 	# Simulate a character who died under the previous level-zero rule.
 	upgraded.level = 0
@@ -439,7 +440,7 @@ func run(scene: World) -> bool:
 	upgraded.stamina = upgraded.max_stamina() - 3
 	check(upgraded.save() and upgraded.open(test.folder, 3) and upgraded.level == 1
 		and upgraded.health == 93 and upgraded.stamina == 97 and upgraded.bag.Wood == 9
-		and upgraded.bag.Coins + upgraded.inventory.vault[0].count == 8000, "Level-zero save migration")
+		and upgraded.bag.Coins == 8000 and upgraded.inventory.vault[0]==null, "Level-zero save migration")
 	return not failed
 
 
@@ -548,9 +549,7 @@ func _crystals() -> bool:
 	check(not data.bag.has("Rime crystal") and inv.held().sockets.size()==5,"Refitting")
 	var previous := inv.pack
 	inv.exchange({},{"Coins":4})
-	for i in inv.pack.size():
-		if inv.pack[i]==null:
-			inv.pack[i] = {"kind":"Wood","count":20}
+	Stock.fill(inv.pack)
 	Gems.change(inv,2,true)
 	check(inv.totals().Coins==4 and inv.held().sockets.size()==5,"Full bag ate a crystal or fee")
 	inv.pack = previous
@@ -702,7 +701,8 @@ func _smithy(site: String) -> bool:
 	_key(KEY_BACKSPACE)
 	check(not game.paused and not game.hud.smithing,"Smith exit")
 	var full := Journey.Inventory.new()
-	full.exchange({},{"Coins":40,"Wood":63*20})
+	full.exchange({},{"Coins":40})
+	Stock.fill(full.pack)
 	full.smith(site,2)
 	full.smith(site,0)
 	check(full.held().kind=="Axe" and full.totals().Coins==40 and full.pack.count(null)==0,"Full bag safety")
@@ -745,8 +745,10 @@ func _fieldcraft(start: Vector3) -> bool:
 	check(inventory.vault[0].count==5,"Lost trophies in vault")
 	inventory._place(inventory.vault,32,{"kind":"Hawk feather","count":10})
 	inventory.organize(true)
-	check(inventory.vault[0].count==10 and inventory.vault[1].count==5,"Sorting bypassed vault stack limits")
+	check(inventory.vault[0].count==15 and inventory.vault[1]==null,"Vault did not merge trophies")
 	inventory.transfer(0,true)
+	check(inventory.totals()["Hawk feather"]==15,"Incomplete withdrawal")
+	inventory.transfer(inventory.pack.find({"kind":"Hawk feather","count":15}),false)
 	inventory.organize(true)
 	for id in Journey.Patterns.BASIC:
 		data.discover(id)
@@ -757,9 +759,9 @@ func _fieldcraft(start: Vector3) -> bool:
 		check(data.wearing(i),"Failed to wear "+data.ARMOR[i][1])
 	check(data.defense()==16 and data.save(),"Armor bonus or save")
 	var loaded := Journey.new()
-	check(loaded.open(data.folder,1) and loaded.defense()==16 and loaded.inventory.vault[0].count==5,"Armor reload")
+	check(loaded.open(data.folder,1) and loaded.defense()==16 and loaded.inventory.vault[0].count==15,"Armor reload")
 	loaded.restart_life()
-	check(loaded.defense()==0 and loaded.inventory.vault[0].count==5,"Death must clear armor and keep bank")
+	check(loaded.defense()==0 and loaded.inventory.vault[0].count==15,"Death must clear armor and keep bank")
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
 	if not await _smithy(site):
 		return false
@@ -1088,6 +1090,31 @@ func _hunt() -> bool:
 	_key(KEY_1)
 	check(game.paused and game.hud.shop == site, "Merchant dialogue failed")
 	_key(KEY_5)
+	var original := game.journey.inventory
+	var market := Journey.Inventory.new()
+	game.journey.inventory = market
+	market.exchange({},{"Herbs":130})
+	game.hud.cell = 0
+	_key(KEY_1)
+	_key(KEY_2)
+	_key(KEY_ENTER)
+	check(game.hud.confirm_sale and market.totals().Herbs==130,"Sale preview changed inventory")
+	_key(KEY_9)
+	check(not game.hud.confirm_sale,"Edited quantity bypassed review")
+	_key(KEY_DELETE)
+	_key(KEY_ENTER)
+	_key(KEY_ENTER)
+	check(market.totals().Herbs==118 and market.totals().Coins==24,"Typed sale")
+	game.tap_game(game.hud.sale_rect(1).get_center())
+	game.tap_game(game.hud.sale_rect(11).get_center())
+	for i in 2:
+		game.tap_game(game.hud.SALE_REVIEW.get_center())
+	check(market.totals().Herbs==98 and market.totals().Coins==64,"Keypad sale")
+	game.tap_game(game.hud.sale_rect(7).get_center())
+	for i in 2:
+		game.tap_game(game.hud.SALE_REVIEW.get_center())
+	check(market.totals().Herbs==0 and market.totals().Coins==260,"Sell all")
+	game.journey.inventory = original
 	game.hud.cell = game.journey.inventory.pack.find_custom(func(item): return item is Dictionary and item.kind!="Coins")
 	_key(KEY_ENTER)
 	check(game.hud.confirm_sale and game.hud.service == "sell","A sale must wait for confirmation")
@@ -1524,6 +1551,7 @@ func _full_bag() -> void:
 		"Selling a stored multi-cell weapon lost the payout or left a ghost")
 	var crowded := Journey.Inventory.new(false)
 	crowded.exchange({},{"Wood":1280})
+	Stock.fill(crowded.pack)
 	crowded.service(0,false)
 	check(crowded.totals().Wood == 1280 and not crowded.totals().Coins,"A failed coin payout removed goods")
 	if not failed:
@@ -1550,7 +1578,7 @@ func _full_bag() -> void:
 	check(variants.size() == 2, "Weapon types never varied")
 	check(inv.pack.count(null)==60 and inv.stow_hand(0),"Held sword used bag space")
 	check(inv.pack.count(null) == 58 and inv.anchor(inv.pack, 10) == 1, "Weapon coverage")
-	check(inv.exchange({}, {"Wood": 58 * 20}), "Fill remaining cells")
+	Stock.fill(inv.pack)
 	check(test.collect("chest", {"Wood": 2}).contains("full") and not test.changes.has("chest")
 		and test.xp == 0, "Full bag consumed a chest")
 	inv.transfer(8, false)
@@ -1559,8 +1587,8 @@ func _full_bag() -> void:
 	test.trade("site", 2)
 	check(test.bag.Coins == 7 and test.bag.Herbs == 0, "Full bag charged for failed purchase")
 	check(inv.transfer(12, true).contains("full") and inv.vault[0] != null, "Full bag lost deposit")
-	check(inv.exchange({"Coins": 7}, {"Wood": 20}) and not inv.exchange({}, {"Wood": 1}),
-		"Stack cap or exchange failed")
+	check(inv.exchange({"Coins": 7}, {"Wood": 20}) and inv.exchange({}, {"Wood": 1}) and inv.totals().Wood==21,
+		"Full grid did not accept an existing resource")
 	inv.vault.fill({"kind": "Coins", "count": 99})
 	check(inv.transfer(1, false).contains("full") and inv.pack[1] != null, "Full vault ate a weapon")
 	var old := {"version": 2, "pack": [], "vault": [], "equipped": 15}
@@ -1587,7 +1615,7 @@ func _recover_loot() -> bool:
 	if not foe:
 		return false
 	var storage := game.journey.inventory
-	storage.exchange({}, {"Wood": storage.pack.count(null) * 20})
+	Stock.fill(storage.pack)
 	_place(foe.global_position + Vector3.LEFT * 1.6)
 	game.player.direction = Vector3.RIGHT
 	game.player.swing_power = 999

@@ -79,6 +79,10 @@ var shop := ""
 var smithing := false
 var service := ""
 var confirm_sale := false
+var sale_digits := ""
+const SALE_KEYS := [KEY_1,KEY_2,KEY_3,KEY_DELETE,KEY_4,KEY_5,KEY_6,KEY_END,KEY_7,KEY_8,KEY_9,KEY_0]
+const SALE_LABELS := ["1","2","3","Erase","4","5","6","Sell all","7","8","9","0"]
+const SALE_REVIEW := Rect2(278,384,298,48)
 var message := ""
 var remaining := 0.0
 var discovery := ""
@@ -377,7 +381,7 @@ func _pause_menu() -> void:
 
 func tap_panel(point: Vector2) -> void:
 	if _back_rect().has_point(point):
-		world._command(KEY_BACKSPACE)
+		world._command(KEY_ESCAPE if service=="sell" else KEY_BACKSPACE)
 		return
 	if page:
 		page_tap(point)
@@ -386,6 +390,16 @@ func tap_panel(point: Vector2) -> void:
 		_catalog_tap(point,true)
 		return
 	if service:
+		var inv: Inventory = world.journey.inventory
+		var item: Variant = inv.pack[Inventory.anchor(inv.pack,cell)]
+		if service=="sell" and item and item.has("count") and inv.quote(cell,false):
+			if SALE_REVIEW.has_point(point):
+				world._command(KEY_ENTER)
+				return
+			for i in SALE_KEYS.size():
+				if sale_rect(i).has_point(point):
+					world._command(SALE_KEYS[i])
+					return
 		if service=="repair" and REPAIR_HAND.has_point(point) and world.journey.inventory.weapon:
 			worn_slot = 0
 			info = ""
@@ -393,7 +407,7 @@ func tap_panel(point: Vector2) -> void:
 			worn_slot = -1
 			cell = floori((point.y-113)/25) * Inventory.PACK_COLS + floori((point.x-60)/25)
 			info = ""
-			confirm_sale = false
+			reset_sale()
 		return
 	if not menu:
 		if smithing:
@@ -735,8 +749,8 @@ func _grid(items: Array, left: int, columns: int, focused: bool) -> void:
 					if pixel != " ":
 						_box(x+w/2+(col-4)*scale_px-1,y+h/2+(row-4)*scale_px-1,scale_px,scale_px,accent if pixel == "g" and resource > 0 else PAINT[pixel])
 			if item.has("count"):
-				_box(x+7,y+12,16,11,INK)
-				_text(x+15,y+21,str(item.count) if item.count <= 99 else "+",PAPER,10,true)
+				_box(x,y+12,23,11,INK)
+				_text(x+11,y+21,short_count(item.count),PAPER,10,true)
 			else:
 				for star in int(item.get("rank", 0)):
 					_box(x+5+star*7,y+h-6,5,4,GOLD)
@@ -825,6 +839,75 @@ func _inventory(data) -> void:
 		_text(60,446 if banking else 436,info if info else hint,GOLD,13)
 
 
+static func short_count(count: int) -> String:
+	if count<1000:
+		return str(count)
+	var unit := 0
+	while count>=1000:
+		count /= 1000
+		unit += 1
+	return str(count)+["","k","M","B","T","Q"][unit]
+
+
+func reset_sale() -> void:
+	sale_digits = ""
+	confirm_sale = false
+
+
+func sale_count() -> int:
+	return 1 if sale_digits.is_empty() else sale_digits.to_int()
+
+
+func sale_rect(i: int) -> Rect2:
+	return Rect2(278+(i%4)*75,233+(i/4)*48,72,44)
+
+
+func sale_key(key: Key) -> bool:
+	if key==KEY_BACKSPACE and (PlaytestControls.touch or sale_digits.is_empty()):
+		return false
+	var inv: Inventory = world.journey.inventory
+	var item: Variant = inv.pack[Inventory.anchor(inv.pack,cell)]
+	if not item or not item.has("count") or not inv.quote(cell,false):
+		return false
+	var digit := -1
+	if key>=KEY_0 and key<=KEY_9:
+		digit = key-KEY_0
+	elif key>=KEY_KP_0 and key<=KEY_KP_9:
+		digit = key-KEY_KP_0
+	if key==KEY_END:
+		sale_digits = str(item.count)
+	elif key in [KEY_DELETE,KEY_BACKSPACE]:
+		sale_digits = sale_digits.left(-1) if sale_digits else ""
+	elif digit>=0:
+		if sale_digits.length()<16:
+			sale_digits = ("" if sale_digits=="0" else sale_digits)+str(digit)
+	else:
+		return false
+	info = ""
+	confirm_sale = false
+	return true
+
+
+func _sale_panel(inv: Inventory, item: Dictionary, price: int) -> void:
+	var total := inv.sale_total(cell,sale_count())
+	var title := "%s    × %d"%[item.kind,item.count]
+	_text(278,119,title,PAPER,fitted_size(title,295,17))
+	_text(278,144,"%d coins each"%price,SOFT,14)
+	_box(278,155,297,36,PANEL)
+	_text(288,179,"Quantity",SOFT,14)
+	_text(370,179,str(sale_count()),GOLD,16)
+	var offer := "+%d coins"%total if total else "Check quantity or sale total"
+	_text(278,217,offer,MINT if total else RED,16)
+	for i in SALE_KEYS.size():
+		_button(sale_rect(i),SALE_LABELS[i],SALE_KEYS[i]==KEY_END)
+	var action := "Confirm sale" if confirm_sale else "Review sale"
+	_button(SALE_REVIEW,action,confirm_sale)
+	_text(60,344,"Coins    %d"%inv.totals().Coins,GOLD,13)
+	_text(60,370,"Enter quantity or tap Sell all." if PlaytestControls.touch else "Type quantity or End for all.",SOFT,13)
+	_text(60,392,"Check your total, then confirm." if PlaytestControls.touch else "Enter to review, then confirm.",SOFT,13)
+	_text(60,425,info,GOLD,fitted_size(info,210,13))
+
+
 func _counter(data) -> void:
 	var inv: Inventory = data.inventory
 	var repair := service == "repair"
@@ -838,6 +921,9 @@ func _counter(data) -> void:
 	_button(_back_rect(),"‹   Back")
 	_text(60,92,"PICK AN ITEM",MINT,13)
 	_grid(inv.pack,60,Inventory.PACK_COLS,not in_hand)
+	if not repair and amount and item.has("count"):
+		_sale_panel(inv,item,amount)
+		return
 	_box(278,113,298,198,PANEL)
 	_text(294,139,"%d coins available" % data.bag.Coins,GOLD,14)
 	var name: String = ("Equipped   •   " if in_hand else "") + (data.item_name(item) if item else "Empty cell")
@@ -860,7 +946,7 @@ func _counter(data) -> void:
 		_text(294,279,"Select a damaged weapon" if repair else "Select goods to sell",SOFT,14)
 	if item and item.get("relief",false) and not repair:
 		_text(294,301,"Free tools have no resale value.",GOLD,13)
-	var hint := "A broken weapon is lost. Repair it before zero." if repair else "Sell one item at a time. Gear sales are permanent."
+	var hint := "A broken weapon is lost. Repair it before zero." if repair else "Select a resource to sell by quantity. Gear sales are permanent."
 	_text(60,351,hint,SOFT,14)
 	_text(60,385,"Confirm again to sell this item." if confirm_sale else info,GOLD,14)
 	_text(60,428,"Tap a cell, then Confirm." if PlaytestControls.touch else "Arrow keys    Select      Enter    Confirm",MINT,14)
