@@ -91,7 +91,7 @@ try {
 	const strip = await eastResponse.json();
 	assert.deepEqual(strip.recipes.map((r) => r.coordinate), east);
 	// The browser tour already discovered this strip without a level header.
-	assert.deepEqual(strip.recipes.map((r) => r.difficulty.level), Array(3).fill(browser ? 2 : 110000));
+	assert.deepEqual(strip.recipes.map((r) => r.difficulty.level), Array(3).fill(browser ? 3 : 100002));
 	assert.deepEqual(await (await post({ coordinates: east }, { 'X-WWT-Level': '77' })).json(), strip);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
 	const stats = await (await request('/api/world/stats')).json();

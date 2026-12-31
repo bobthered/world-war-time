@@ -82,7 +82,7 @@ Bellmarch always contains Lantern Vale. New towns appear two sectors out, then e
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
-**Danger** shows the stored sector level. A fresh world starts at danger 1 in Bellmarch. Elsewhere, newly generated sectors take 110% of the discovering player's level, rounded up. At level 1 the eight neighbors are danger 2. At level 6 new sectors are danger 7. The server locks danger on first generation, including prefetched neighbors, up to 1,100,000. Previously generated sectors keep their danger across visits, deaths and new saves.
+**Danger** shows the stored sector level. A fresh world starts at danger 1 in Bellmarch. Elsewhere, newly generated sectors take the discovering player's level plus 2. At level 1 the eight neighbors are danger 3. At level 6 new sectors are danger 8. The server locks danger on first generation, including prefetched neighbors, up to 1,000,002. Previously generated sectors keep their danger across visits, deaths and new saves.
 
 ### World map
 
@@ -379,7 +379,7 @@ Epic or better drops roll one element. **Ember** adds fire damage equal to 6 plu
 
 Open **M** and check **Pass Lv** under the current sector name. **S2** means there is a south road and its destination requires level 2. A missing direction marks a closed road. In newly generated sectors beyond Bellmarch, follow the bends to find the shrine and any town. Look for gaps between the rocks where the trail cuts through a ridge. Walking parallel to the trail can leave you facing a long detour.
 
-The broken bell left [Time Veils](docs/time-veil.png) between eras. Gold hourglasses mark an open road into a higher-level sector. Match or exceed the level shown to walk, roll or travel by shrine into it. Turn in Mira’s wolf bounty for 250 XP, enough to open the first level 2 crossings. The barrier disappears as soon as you reach the required level. No coins are spent on a blocked trip. A traveler at the level cap can cross every open road, even when the danger is higher.
+The broken bell left [Time Veils](docs/time-veil.png) between eras. Gold hourglasses mark an open road into a higher-level sector. Match or exceed the level shown to walk, roll or travel by shrine into it. In a fresh world the first crossings require level 3 (650 total XP). Mira’s wolf bounty pays 250 XP. Complete more local requests or hunt in Bellmarch for the rest. The barrier disappears as soon as you reach the required level. No coins are spent on a blocked trip. A traveler at the level cap can cross every open road, even when the danger is higher.
 
 Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails still connect across sector boundaries. Rivers require construction in existing saves too.
 

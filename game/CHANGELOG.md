@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Accept flat +2 danger for new sectors and preserve earlier levels. Fresh worlds now require level 3 to leave Bellmarch.
 - Accept the new 10% sector danger curve alongside earlier saved levels.
 - Credit each new lantern link to all accepted requests currently awaiting one, preserve the tracked route, and show compass guidance, next steps and revisit hints at shrines.
 - Restored gathering while enemies are alert and added a separate combat pickup action for keyboard and touch.

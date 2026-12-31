@@ -8,6 +8,7 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 #### Changed
 
+- Set new sector danger to the discovering player’s level plus 2. Keep Bellmarch at danger 1 and existing sectors unchanged.
 - Set newly generated sectors outside Bellmarch to the discovering player’s level plus 10%, rounded up. Keep the origin at danger 1 and preserve stored sector levels.
 - Placed towns two sectors out from Bellmarch and every three steps farther out, with extra coverage for blocked inward routes and gaps beside older wilderness. Preserved existing sectors.
 - Handled the same-origin localhost rewrite for both private playtest ports. Tested rejected origins, stale IDs and confirmed resets with mobile WebKit.

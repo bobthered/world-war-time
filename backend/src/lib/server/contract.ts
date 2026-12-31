@@ -40,9 +40,12 @@ export function checkRecipe(recipe: Recipe, worldId: string, point: Coordinate) 
 		ensure(scalar && (!!point.x || !!point.y || hue === 0), 'Unexpected sector hue.');
 	}
 	const tenth = recipe.difficulty.policy === 'discoverer-v3';
-	if (tenth || recipe.difficulty.policy === 'discoverer-v2') {
+	const flat = recipe.difficulty.policy === 'discoverer-v4';
+	if (flat || tenth || recipe.difficulty.policy === 'discoverer-v2') {
 		const level = recipe.difficulty.level;
-		ensure(point.x || point.y ? level >= 2 && (tenth ? level <= 1_100_000 && level % 11 !== 1 : level % 3 !== 1) : level === 1, 'Invalid discovery danger.');
+		const valid = flat ? level >= 3 && level <= 1_000_002
+			: level >= 2 && (tenth ? level <= 1_100_000 && level % 11 !== 1 : level % 3 !== 1);
+		ensure(point.x || point.y ? valid : level === 1, 'Invalid discovery danger.');
 		ensure(recipe.traversal.obstacles.join() === closedSides(worldId, point, recipe.traversal.policy === 'mountain-passes-v1').join(), 'Invalid mountain passes.');
 	}
 	const regions = scalar || recipe.contentVersion === 'frontier-v5';

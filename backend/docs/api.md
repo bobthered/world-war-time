@@ -16,7 +16,7 @@ For a player moving east from (0,0) to (1,0) with the first nine sectors cached,
 
 Godot sends the discovering player's current level in the `X-WWT-Level` HTTP header. It clamps the value to 0–1,000,000. The server accepts canonical decimal integers in that range and rejects invalid values with HTTP 400 before database access. The atlas and callers omitting the header default to level 1. This is a bounded client report. There is no server verification of progression.
 
-For new sectors the origin always has danger 1. Every other sector receives `ceil(11 * max(1, playerLevel) / 10)`. A level 1 start gives danger 2 in all eight adjacent sectors. Level 6 produces danger 7. Zero is accepted for legacy callers.
+For new sectors the origin always has danger 1. Every other sector receives `max(1, playerLevel) + 2`. A level 1 start gives danger 3 in all eight adjacent sectors. Level 6 produces danger 8. Zero is accepted for legacy callers.
 
 Each successful first insert locks that sector's level, including neighbors requested ahead of player entry. Overlapping requests return the winning stored record for each coordinate. Retries after a partial batch can only set difficulty for the remaining missing records. The client uses the stored value for local enemy stats, loot and the minimum level for walking or traveling into the sector. The entry requirement stops at the player level cap. Acquisition itself remains independent of entry.
 
@@ -102,7 +102,7 @@ All seven content versions use the schema v1 envelope. Frontier recipes include 
 | `generator` | `"discovery-sites-v1"` |
 | `contentVersion` | `"frontier-v6"` on new inserts. Existing prototype and frontier v1–v5 records remain unchanged. |
 | `createdAt` | UTC ISO-8601 creation timestamp |
-| `difficulty` | New frontier-v6 sectors use `{level:1..1100000,policy:"discoverer-v3"}`. Previously stored `discoverer-v2` (up to 1,500,000), `discoverer-v1` and `fixed-prototype` levels remain unchanged. |
+| `difficulty` | New frontier-v6 sectors use `{level:1..1000002,policy:"discoverer-v4"}`. Previously stored `discoverer-v3` (up to 1,100,000), `discoverer-v2` (up to 1,500,000), `discoverer-v1` and `fixed-prototype` levels remain unchanged. |
 | `terrain` | `{algorithm:"compact-kernel-v1",radius:1000,sites:[...]}` plus a `mix` object for frontier v2 through v5, `regions` in v5 or `biome` in v6 |
 | `placements` | One nonblocking landmark; stable `id`, `kind:"landmark"`, local `x,y` in metres (400,400 in the starting sector and older recipes), `blocking:false`, and `asset` reference |
 | `traversal` | New frontier-v6 sectors use `mountain-passes-v3`. The seed selects a shrine at least 56 m from center outside the starting sector, with offsets of up to 96 m per axis in 16 m steps. Town features move with it. Both v1 and v2 retain their original layouts. The `obstacles` array lists closed cardinal sides in north, east, south, west order. Legacy sectors retain `{policy:"open-ground-v1",obstacles:[]}`. |

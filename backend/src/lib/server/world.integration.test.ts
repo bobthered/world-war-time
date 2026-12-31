@@ -48,7 +48,7 @@ describe.skipIf(!enabled)('Atlas persistence (isolated temporary database)', () 
 		expect(await models.sites.countDocuments()).toBe(0);
 		const points = neighborhood({ x: 0, y: 0 });
 		const [initial, simultaneous] = await Promise.all([acquire(store, points, 7), acquire(store, [...points].reverse(), 42)]);
-		for (const r of initial) expect(r.coordinate.x || r.coordinate.y ? [8, 47] : [1]).toContain(r.difficulty.level);
+		for (const r of initial) expect(r.coordinate.x || r.coordinate.y ? [9, 44] : [1]).toContain(r.difficulty.level);
 		const savedRecipe = await models.quadrants.findById('-1,-1').lean();
 		expect(savedRecipe?.value).toEqual(initial[0]);
 		await expect(models.quadrants.create({ _id: '8,8', value: initial[0] })).rejects.toThrow();
@@ -65,7 +65,7 @@ describe.skipIf(!enabled)('Atlas persistence (isolated temporary database)', () 
 		const east = missingNeighborhood({ x: 1, y: 0 }, new Set(initial.map((r) => coordinateKey(r.coordinate))));
 		expect(east.length).toBe(3);
 		const added = await acquire(store, east, 65);
-		expect(added.map((r) => r.difficulty.level)).toEqual([72, 72, 72]);
+		expect(added.map((r) => r.difficulty.level)).toEqual([67, 67, 67]);
 		expect(added.map((r) => r.coordinate)).toEqual(east);
 		expect(await models.quadrants.countDocuments()).toBe(12);
 		expect(await acquire(store, points)).toEqual(initial);

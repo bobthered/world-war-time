@@ -52,19 +52,22 @@ export function assertSeams(recipes: Recipe[]) {
 }
 
 describe('missing-coordinate acquisition', () => {
-	it('raises new danger by 10%, rounding up once, and fixes the origin at one', async () => {
+	it('raises new danger by two and fixes the origin at one', async () => {
 		const store = memoryStore();
 		const ring = await acquire(store, neighborhood({x: 0, y: 0}), 1);
-		expect(ring.map(r => r.difficulty.level)).toEqual([2,2,2,2,1,2,2,2,2]);
+		expect(ring.map(r => r.difficulty.level)).toEqual([3,3,3,3,1,3,3,3,3]);
 		const [next, same] = await acquire(store, [{x: -2, y: 0}, {x: -1, y: 0}], 6);
-		expect([next.difficulty.level, same.difficulty.level]).toEqual([7,2]);
+		expect([next.difficulty.level, same.difficulty.level]).toEqual([8,3]);
 		const [last] = await acquire(store, [{x: -3, y: 0}], 1_000_000);
-		expect(last.difficulty.level).toBe(1_100_000);
-		for (const [level, danger] of [[10,11], [11,13], [50,55], [100,110]]) {
+		expect(last.difficulty.level).toBe(1_000_002);
+		for (const [level, danger] of [[10,12], [11,13], [50,52], [100,102]]) {
 			const [created] = await acquire(store, [{x: level, y: 1}], level);
 			expect(created.difficulty.level).toBe(danger);
 		}
 		const legacy = structuredClone(next);
+		legacy.difficulty = { level: 7, policy: 'discoverer-v3' };
+		store.recipes.set('-2,0', legacy);
+		expect(await acquire(store, [next.coordinate], 100)).toEqual([legacy]);
 		legacy.difficulty = { level: 9, policy: 'discoverer-v2' };
 		store.recipes.set('-2,0', legacy);
 		expect(await acquire(store, [next.coordinate], 100)).toEqual([legacy]);
@@ -104,7 +107,7 @@ describe('missing-coordinate acquisition', () => {
 	});
 	it('averages known mixes, varies in both directions and keeps the center normalized', async () => {
 		const [a, b] = await acquire(memoryStore(), [{ x: -1, y: -1 }, { x: 0, y: 0 }], 0);
-		expect(a.difficulty.level).toBe(2);
+		expect(a.difficulty.level).toBe(3);
 		expect(a.terrain.biome).toBeDefined();
 		a.terrain.mix = { meadow: 1, forest: 0, heath: 0, fen: 0 };
 		b.terrain.mix = { meadow: 0, forest: 0, heath: 0, fen: 1 };
@@ -165,7 +168,7 @@ describe('missing-coordinate acquisition', () => {
 		const result = await acquire(store, points, 34);
 		expect(result[4]).toEqual(legacy);
 		for (const r of result.filter((r) => r.id !== old.id)) {
-			expect(r.difficulty).toEqual({ level: 38, policy: 'discoverer-v3' });
+			expect(r.difficulty).toEqual({ level: 36, policy: 'discoverer-v4' });
 			expect(r.features?.some((f) => f.kind === 'arch')).toBe(false);
 		}
 		expect(await acquire(store, points, 100_000)).toEqual(result);

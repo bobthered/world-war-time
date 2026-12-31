@@ -246,7 +246,7 @@ export function createRecipe(point: Coordinate, worldId: string, sites: Site[], 
 		dimensions: { width: QUADRANT_METERS, height: QUADRANT_METERS, unit: 'meter' },
 		seed, generator: 'discovery-sites-v1', contentVersion: 'frontier-v6',
 		createdAt: new Date().toISOString(), difficulty: {
-			level: point.x || point.y ? Math.ceil(Math.max(1, level) * 11 / 10) : 1, policy: 'discoverer-v3'
+			level: point.x || point.y ? Math.max(1, level) + 2 : 1, policy: 'discoverer-v4'
 		},
 		terrain: { algorithm: 'compact-kernel-v1', radius: INFLUENCE_RADIUS, biome, hueShift: sectorHue(point, known),
 			sites: [...sites].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) },

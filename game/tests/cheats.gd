@@ -275,7 +275,7 @@ func run() -> void:
 	data.offset = Vector2(pos.x-data.anchor.x,data.anchor.y-pos.y)
 	game._enter(data)
 	await loaded()
-	assert(game.cache.recipes[Vector2i(2,0)].difficulty.level==3)
+	assert(game.cache.recipes[Vector2i(2,0)].difficulty.level==4)
 	assert(game.journey.cheats.active() and game.journey.revision==rev+1)
 	print("PASS skill mastery, level cap, toggles off, ordinary damage and drain, permanent difficulty uses original level")
 	game._fallen()

@@ -146,7 +146,7 @@ func _run() -> void:
 	var layout := _layout(first)
 	var expected := ["prototype-landmark", "biomes", "bank", "enemies","regions"]
 	for recipe in recipes.values():
-		if recipe.difficulty.level != (1 if recipe.coordinate.x == 0 and recipe.coordinate.y == 0 else 2) or recipe.contentVersion != "frontier-v6":
+		if recipe.difficulty.level != (1 if recipe.coordinate.x == 0 and recipe.coordinate.y == 0 else 3) or recipe.contentVersion != "frontier-v6":
 			return _fail("Unexpected initial difficulty or content")
 		if recipe.terrain.has("mix") or recipe.terrain.has("regions"):
 			return _fail("Multiple sources of habitat")
@@ -162,7 +162,7 @@ func _run() -> void:
 	var before_gate := game.player.position
 	game.player.position.x += 9.
 	game._moved(before_gate)
-	if game.player.position!=before_gate or not game.veil or game.veil.level!=2 or chart.revealed(Vector2i(889,401)) or requests.size()!=1:
+	if game.player.position!=before_gate or not game.veil or game.veil.level!=3 or chart.revealed(Vector2i(889,401)) or requests.size()!=1:
 		return _fail("Time Veil admitted an underlevel roll, revealed land or requested recipes")
 	if game.veil.points.size()<2:
 		return _fail("Time Veil missing from the loaded border")
@@ -176,11 +176,15 @@ func _run() -> void:
 		return _fail("Stationary border rebuilt geometry")
 	game.journey.level = 2
 	game._find_veil()
+	if not game.veil:
+		return _fail("Level 2 bypassed danger 3")
+	game.journey.level = 3
+	game._find_veil()
 	if game.veil:
 		return _fail("Stale Time Veil after leveling")
 	game.journey.level = 1
 	game._find_veil()
-	print("PASS: level 1 blocked at the level 2 Time Veil")
+	print("PASS: level 1 blocked at the level 3 Time Veil")
 	if "--veil-preview" in OS.get_cmdline_user_args():
 		game.hud.remaining = 0.
 		for frame in 45:
@@ -194,9 +198,16 @@ func _run() -> void:
 		return _fail("Crossing the boundary did not chart the new sector")
 	recipes.merge(game.cache.recipes)
 	for point in EAST_STRIP:
-		if recipes[point].difficulty != {"level":20.0,"policy":"discoverer-v3"}:
+		if recipes[point].difficulty != {"level":20.0,"policy":"discoverer-v4"}:
 			return _fail("New neighbors must use the discovering player's level")
 	var probe: Dictionary = recipes[EAST_STRIP[0]].duplicate(true)
+	probe.difficulty.level = 12.0
+	if not Cache._content_valid(probe):
+		return _fail("Rejected level 10 discovery at danger 12")
+	probe.difficulty.level = 2.0
+	if Cache._content_valid(probe):
+		return _fail("Accepted below-minimum flat danger")
+	probe.difficulty.policy = "discoverer-v3"
 	probe.difficulty.level = 7.0
 	if not Cache._content_valid(probe):
 		return _fail("Rejected level 6 discovery at danger 7")
@@ -206,7 +217,7 @@ func _run() -> void:
 	probe.difficulty.policy = "discoverer-v2"
 	if not Cache._content_valid(probe):
 		return _fail("Rejected existing 50% danger")
-	print("PASS: origin 1, neighbors 2, level 18 strip 20 and legacy danger")
+	print("PASS: origin 1, neighbors 3, level 18 strip 20 and legacy danger")
 	var east: Dictionary = await api.get_world_stats()
 	if not east.ok or east.data.recipes != 12 or east.data.areaKm2 != 7.68 \
 			or requests.size() != 2 or requests[1] != EAST_STRIP or game.chunks.size() != 25:
@@ -239,8 +250,8 @@ func _run() -> void:
 	root.add_child(offline)
 	if not await _open(offline, start) or _layout(game.chunks[Vector2i(27, 12)]) != layout:
 		return _fail("Cached layout did not survive a reload")
-	game.journey.experience({},World.Journey.Progression.quest(1))
-	if game.journey.level!=2 or not await _walk(true) or offline.calls != 0:
+	game.journey.experience({},World.Journey.Progression.quest(1)*3)
+	if game.journey.level!=3 or not await _walk(true) or offline.calls != 0:
 		return _fail("Cached crossing should require no network calls")
 	if not await _open(offline, Vector2i(2000, 394)):
 		return _fail("Failed to open level 20 sector offline")

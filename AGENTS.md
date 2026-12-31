@@ -28,7 +28,7 @@
 - Leveling grants points to spend on stats and branching skills. Keep stats unchanged until the player invests points. Increase skill costs with depth and keep meaningful choices through level 100,000.
 - Death returns the player to the starting sector at level 1 with zero XP. Lose all carried and equipped items. Keep banked items safe within that playthrough. Never clear immutable recipes, verified assets or another slot.
 - Limit carried items through a finite inventory grid. Allow vault transfers at banks. Roll the type and combat stats of every weapon drop procedurally and preserve those rolls across saves.
-- Keep the origin at danger 1. Give every other new sector 110% of the discovering player's level rounded up, including newly seeded neighbors in the 3x3 acquisition. At player level 1 the eight new neighbors have danger 2. Never rescale an existing sector.
+- Keep the origin at danger 1. Give every other new sector the discovering player's level plus 2, including newly seeded neighbors in the 3x3 acquisition. At player level 1 the eight new neighbors have danger 3. Never rescale an existing sector.
 - Preserve the initial difficulty in the immutable shared recipe for all playthroughs. Keep combat and progression local. Preserve legacy recipes when adding support.
 - Every new sector needs a reciprocal path to the starting sector. Keep access to quest posts, boss entrances and water crossings clear when placing mountains and winding roads.
 - New characters start without crafting recipes. Use the shared rarity curve for discoveries and rolled armor benefits. Provide required recipes through the relevant quest.
