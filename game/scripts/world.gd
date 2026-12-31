@@ -1178,6 +1178,51 @@ func _clear_nameplates() -> void:
 		label.visible = absf(gap.x) > width or absf(gap.y) > 1.55
 
 
+# Either bank can start a short east-west span. Leave fishing available
+# away from the trail and never charge for blocked or overlapping decks.
+func _bridge_site() -> String:
+	var tile: Chunk = chunks.get(_key(player.position,origin))
+	if not tile:
+		return ""
+	var local := player.position-tile.position
+	var p := tile.base+Vector2(local.x,-local.z)
+	var row := roundi(p.y)
+	var x := Chunk.river_x(row)
+	if absf(x-p.x)>5.6 or tile.water(p) or tile.on_bridge(p):
+		return ""
+	var center := Vector2(x,row)
+	if not tile.water(center) or (tile._path(p)>2.6 and tile._path(center)>2.6):
+		return ""
+	for nearby_row in range(row-3,row+4):
+		if journey.changes.has(tile.bridge_key(nearby_row)):
+			return ""
+	var mid := player.position+Vector3(x-p.x,0,p.y-row)
+	var west := mid-Vector3.RIGHT*3.6
+	var east := mid+Vector3.RIGHT*3.6
+	if is_nan(height_at(west)) or is_nan(height_at(east)) or not clear_path(west,east):
+		return ""
+	return tile.bridge_key(row)
+
+
+func _build_bridge() -> void:
+	var key := _bridge_site()
+	if key.is_empty():
+		return
+	if not journey.pay({"Wood":Chunk.BRIDGE_WOOD}):
+		hud.notify("Chop trees for %d Wood to build a bridge." % Chunk.BRIDGE_WOOD)
+		return
+	journey.changes[key] = true
+	for tile: Chunk in chunks.values():
+		tile.refresh_bridges()
+	if staging and staging.earth:
+		staging.refresh_bridges()
+	journey.chart.has_position = false
+	journey.chart.explore(origin,player.position,sector,chunks)
+	sound.effect("chop")
+	_nearest()
+	_feedback("Bridge built")
+
+
 func _nearest() -> void:
 	_clear_nameplates()
 	interaction = null
@@ -1231,6 +1276,10 @@ func _nearest() -> void:
 		primary_label = "Reel" if fishing.hooked() else "Wait"
 		hud.prompt = "" if fishing.hooked() else "Watch the float   •   Move to cancel"
 		return
+	elif not interaction and not arena and not room and not _bridge_site().is_empty():
+		primary_label = "Build"
+		hud.prompt = "Build bridge   ·   %d/%d Wood" % [journey.bag.Wood,Chunk.BRIDGE_WOOD]
+		return
 	elif not interaction and not arena and not room and fishing.find_water(self):
 		if not journey.has_pole():
 			hud.prompt = "Fishing pole · Defeat the Bell Hound" if journey.story.tier==1 else "Fishing pole · Ask Robin in Lantern Vale's shop"
@@ -1270,6 +1319,9 @@ func _interact() -> void:
 
 
 func _use_target() -> void:
+	if primary_label=="Build":
+		_build_bridge()
+		return
 	if primary_label in ["Cast","Reel","Wait"]:
 		fishing.action(self)
 		_nearest()

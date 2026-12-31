@@ -100,7 +100,6 @@ func run(scene: World) -> bool:
 	var river := game._local(Vector2i(415, 390))
 	var shore := river + Vector3.LEFT * 4
 	check(game._water(river) and game._water(game._local(Vector2i(385,390))), "River and pond must block walking")
-	check(not game._water(game._local(Vector2i(417,397))), "Paved crossing must remain dry")
 	game.player.position = river + Vector3.RIGHT * 4
 	game._moved(shore)
 	check(game.player.position == shore, "Knockback crossed water")
@@ -150,6 +149,28 @@ func run(scene: World) -> bool:
 	_key(KEY_M)
 	_key(KEY_M)
 	check(not game.atlas.visible and game.atlas.journal == null, "Closing the map should release the chart")
+	var crossing := game._local(Vector2i(417,397))
+	check(game._water(crossing),"Road crossed the river for free")
+	_place(game._local(Vector2i(414,397)))
+	game._nearest()
+	check(game.primary_label=="Build","No bridge action on west bank: "+game.primary_label)
+	game._primary()
+	check(game._water(crossing),"Built without Wood")
+	game.journey.inventory.exchange({},{"Wood":3})
+	game._primary()
+	check(not game._water(crossing) and game.journey.bag.Wood==0,"Bridge cost or deck")
+	check(game._water(crossing+Vector3.BACK*2),"Bridge opened unrelated water")
+	var after_bridge := Journey.new()
+	check(after_bridge.open(game.journey.folder,1) and after_bridge.changes.has("bridge/0/397"),"Bridge not saved")
+	game.player.position = game._local(Vector2i(421,397))
+	game._moved(game._local(Vector2i(414,397)))
+	check(game.player.position.distance_to(game._local(Vector2i(421,397))+Vector3.UP*game.player.position.y)<.01,"Deck not traversable")
+	game._nearest()
+	check(game.primary_label!="Build","Charged twice from east bank")
+	game.player.position = game._local(Vector2i(414,397))
+	game._moved(game._local(Vector2i(421,397)))
+	check(game.player.position.x==game._local(Vector2i(414,397)).x,"Return over bridge")
+	_place(start)
 	var prefix := "12,12/"
 	var grove := _find("interactions", prefix + "grove")
 	if not grove:
@@ -191,6 +212,7 @@ func run(scene: World) -> bool:
 	_key(KEY_ESCAPE)
 	if not await _loaded():
 		return false
+	check(game._water(game._local(Vector2i(417,397))),"Bridge leaked across slots")
 	check(game.journey.slot == 2 and game.journey.bag.Wood == 0 and
 		_find("interactions", prefix + "grove") != null, "Second timeline lost its tree")
 	check(game.journey.chart.snapshot() == initial_map, "Another slot's map leaked into a new playthrough")
@@ -204,6 +226,7 @@ func run(scene: World) -> bool:
 	if game.journey.slot != 1:
 		push_error("Slot 1 could not be reopened: " + game.hud.info)
 		return false
+	check(not game._water(game._local(Vector2i(417,397))),"Lost bridge on reload")
 	check(game.journey.chart.snapshot() == walked_map, "Offline reload lost explored ground")
 	check(game.journey.slot == 1 and game.journey.bag.Wood == 3 and
 		not _find("interactions", prefix + "grove"), "First timeline lost wood or regrew tree")

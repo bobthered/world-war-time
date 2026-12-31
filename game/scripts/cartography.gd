@@ -136,6 +136,8 @@ static func _sample(chunk: Chunk, local: Vector2) -> int:
 			return HOUSE
 	if chunk.passes.obstructed(p):
 		return RIDGE
+	if chunk.on_bridge(p):
+		return TRAIL
 	if chunk.water(p):
 		return WATER
 	if chunk._path(p) < 1.85 or p.distance_to(chunk.hub) < 5.6:

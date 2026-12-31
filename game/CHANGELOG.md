@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Removed automatic water crossings. Use three Wood at a river road to build a bridge in either direction. Decks update collision, terrain and the explored map and persist per save until death.
 - Show the new world ID after a development reset and distinguish a blocked reset from a lost connection.
 - Added a Godot exploration check that loads fresh server recipes, checks rock collision shapes due south of spawn and verifies the southern shrine is off center.
 - Routed new roads through narrow ridge crossings and moved town lanes, map markers, travel, field posts and safe zones with the shrine. Added tests for 256 approaches.

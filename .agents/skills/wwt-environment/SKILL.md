@@ -25,7 +25,7 @@ Work from the World War Time repository root. Read the applicable project instru
 
 Use `game/assets/brush.gdshaderinc` for grouped 1×1, 2×1 and 2×2 strokes. In `ground.gdshader` the sector coordinates are east and north in metres. Project the brush along the sum and difference of these axes. Keep periodic detail continuous over 800 metres. Avoid screen-space randomness and slowly sliding noise.
 
-Match physical water in `WorldChunk._wet`, `water` and `_path`. Keep foam and rock chips within the shore margin. Preserve the exact plank crossing, safe lava margin, fishing checks and ice behavior. Animate only grouped glints in whole time steps. Check both pond formulas, the river, crossings and negative coordinates. Style explored map cells in `world_map.gd` without revealing new cells.
+Match physical water in `WorldChunk._wet`, `water` and `_path`. Keep foam and rock chips within the shore margin. Roads stop at water. Only a player-built bridge may render planks and open passage. Keep deck rows aligned across chunk seams and test both banks, unbuilt water, map changes and reload. Preserve the safe lava margin, fishing checks and ice behavior. Animate only grouped glints in whole time steps. Check both pond formulas, the river, crossings and negative coordinates. Style explored map cells in `world_map.gd` without revealing new cells.
 
 ## Sector art and harvesting
 

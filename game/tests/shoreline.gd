@@ -46,11 +46,16 @@ func run() -> void:
 			ink.set_shader_parameter("curves",chunk.passes.curves)
 		else:
 			ink.set_shader_parameter("detours",chunk.passes.shifts)
-		for i in 3:
-			await RenderingServer.frame_post_draw
-		if not compare(port.get_texture().get_image(),chunk):
-			quit(1)
-			return
+		chunk.base = Vector2(0,-16)
+		chunk.earth = ink
+		for built in [false,true]:
+			chunk.changes = {"bridge/0/397":true} if built else {}
+			chunk.refresh_bridges()
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			if built==chunk.decks.is_empty() or not compare(port.get_texture().get_image(),chunk):
+				quit(1)
+				return
 	quit(0 if chart_colors() else 1)
 
 
@@ -115,7 +120,7 @@ func compare(frame: Image, chunk: Chunk) -> bool:
 			var blue := color.b>color.g and color.b>color.r+.21 and color.b>.43
 			if water:
 				wet[0 if p.x<0 else (1 if p.x<35 else 2)] += 1
-				if not chunk.passes.obstructed(p) and Chart._sample(chunk,p)!=Chart.WATER:
+				if not chunk.passes.obstructed(p) and Chart._sample(chunk,p-chunk.base)!=Chart.WATER:
 					errors += 1
 			elif deep:
 				boards += 1
@@ -128,4 +133,4 @@ func compare(frame: Image, chunk: Chunk) -> bool:
 				if errors<3: print("Mismatch ",p," wet ",water," pixel ",color)
 				errors += 1
 	print("Water samples (pond, river, pool) ",wet,", planks ",boards,", dry ",dry,", errors ",errors)
-	return wet.min()>100 and boards>12 and dry>30000 and errors==0
+	return wet.min()>100 and (boards==0 if chunk.decks.is_empty() else boards>12) and dry>30000 and errors==0

@@ -64,7 +64,7 @@ Recipes and verified content live under `user://worlds/`, grouped by backend URL
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The 34 metres around a town shrine are safe from enemies. Door signs identify the shop and the residents who give quests. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Look for plank crossings at streams. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
+Bellmarch always contains Lantern Vale. Each other new recipe has a 10% chance of a town on first generation. Existing towns stay put, including those acquired before you visited. The 34 metres around a town shrine are safe from enemies. Door signs identify the shop and the residents who give quests. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Roads end at the water. Chop an oak or cedar for **3 Wood**, approach either bank near the road, then use **Build** with the main action. The bridge appears on the explored map and remains in that save until death. Ponds stay impassable. Move away from the road to fish. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
 The upper-right panel shows the current sector name above the local town or biome. The lower-right counter shows the frame rate in frames per second (FPS) while playing. [See the gameplay screen](docs/bellmarch.png).
 
@@ -74,7 +74,7 @@ The upper-right panel shows the current sector name above the local town or biom
 
 Press **M** during play to pause and open the north-up map. The arrow shows the traveler's position and facing. Pan with **WASD**, the arrow keys or a mouse drag. Zoom with **+** and **−** or the mouse wheel. Press **Space** to center on the traveler. Click **Back** or press **M** or **Backspace** to return to play.
 
-In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Look for plank crossings to get past water.
+In the isometric view, north is up-right and east is down-right. The gold needle points toward the current objective. Follow it to Mira, the wolf den, a reward or a known gate. The map adds a labeled flag only when you have charted the local destination. The bearing is a straight line. Bring three Wood to build a bridge where a road meets a river.
 
 Each slot charts terrain within roughly 26 metres of the traveler in two-metre cells. Entering a sector starts charting its nearby ground. The rest stays hidden until you explore it. [Zoom out to see the names of sectors you have entered](docs/sectors.png). Your current sector appears in mint. A quest can mention a distant place without revealing it on the map. The map records paths, water, biomes, houses, shrines and the current boss entrance as you discover them. Opening or panning the map never requests recipes.
 
@@ -340,7 +340,7 @@ Open **M** and check **Pass Lv** under the current sector name. **S2** means the
 
 The broken bell left [Time Veils](docs/time-veil.png) between eras. Gold hourglasses mark an open road into a higher-level sector. Match or exceed the level shown to walk, roll or travel by shrine into it. Turn in Mira’s wolf bounty for 250 XP, enough to open the first level 2 crossings. The barrier disappears as soon as you reach the required level. No coins are spent on a blocked trip. A traveler at the level cap can cross every open road, even when the danger is higher.
 
-Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails and crossings into legacy sectors stay open.
+Some sectors have just one approach. A continuous ridge marks a closed border, including diagonal shortcuts. Follow the winding trails to another exit. Roads keep field posts, mission sites and water crossings accessible. Some hillsides have scattered stones and others have mountain ranges up to 58 metres across. Every new sector has a route back toward Bellmarch. Older trails still connect across sector boundaries. Rivers require construction in existing saves too.
 
 ![A trail bending around a rocky pass](docs/passes.png)
 
@@ -450,7 +450,7 @@ The courtyard measures 64 metres between opposing wall centers. The traveler sta
 
 ![The traveler at the shrine in Lantern Vale](docs/lantern-vale.png)
 
-The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass anchors 2×2 pixel samples to the moving traveler’s feet. Residents, creatures and scenery share a world-aligned grid. The traveler and residents share eye geometry and shading. The [cutaway](docs/cutaway.png) clears a larger circle through foreground scenery. Compass directions use the camera's orientation and stay fixed as it follows the traveler. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [crossing](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
+The traveler, villagers, weapons, armor and scenery are 3D meshes rendered in real time. The traveler is roughly 2.4 heads tall without the plume. The face, scarf and boots use flat color shapes. The silhouette pass anchors 2×2 pixel samples to the moving traveler’s feet. Residents, creatures and scenery share a world-aligned grid. The traveler and residents share eye geometry and shading. The [cutaway](docs/cutaway.png) clears a larger circle through foreground scenery. Compass directions use the camera's orientation and stay fixed as it follows the traveler. The ground uses larger, irregular clusters of cells anchored to world coordinates. The [completed bridge](docs/ford.png) and [west road](docs/west-road.png) show the same camera with the HUD hidden.
 
 ### Environment art and asset audit
 

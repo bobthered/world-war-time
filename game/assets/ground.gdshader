@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform vec2 detours[8];
 uniform vec2 hub = vec2(0.0);
+uniform int deck_count = 0;
+uniform float deck_rows[12];
 uniform bool routed = false;
 uniform bool winding = false;
 uniform vec2 curves[16];
@@ -133,7 +135,7 @@ void fragment() {
 	float dist = min(path.x, path.y);
 	vec2 street = p-hub;
 	float r = length(street);
-	// A shallow stream, irregular pools and stepping stones at trail crossings.
+	// Water interrupts every trail until the player builds a deck.
 	float river = abs(p.x - 19.0 - 4.0*sin(p.y*TAU/100.0) - 1.8*sin(p.y*TAU/40.0)) - 2.4;
 	float pond = length((p + vec2(15,10)) / vec2(6.6,4.8));
 	pond = min(pond, length((mod(p,100.0) - vec2(55,56)) / vec2(8,6)));
@@ -215,7 +217,16 @@ void fragment() {
 		edge = min(stroke.x,stroke.y)-1.85;
 	}
 	edge += (noise(detail,1.)-.5)*.51+(speck-.5)*.16;
-	if (waterside) { edge = dist<=1.55 ? -.9 : 1.; }
+	if (waterside) {
+		float deck = 99.;
+		if (river<=.8) {
+			for (int i=0; i<deck_count; i++) {
+				deck = min(deck,abs(p.y-deck_rows[i]));
+			}
+		}
+		edge = deck<=1.55 ? -.9 : 1.;
+		dist = deck;
+	}
 	if (edge<.32) {
 		// A slim soil lip beneath the turf. Darkest on the lee side.
 		float lip = step(.0, path.x<path.y ? p.x-pass_offset(p.y,turn.x,true) : p.y-pass_offset(p.x,turn.y,false));
@@ -250,7 +261,7 @@ void fragment() {
 			}
 		}
 		if (waterside) {
-			float run = (path.y<path.x ? p.x : p.y)*1.26;
+			float run = p.x*1.26;
 			float plank = fract(run);
 			float grade = hash_cell(vec2(floor(run),0.),200.);
 			tone = mix(vec3(.67,.324,.351),vec3(.88,.513,.415),step(.37,grade));

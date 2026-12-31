@@ -111,6 +111,7 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
 	earth = ground
+	refresh_bridges()
 	hub = Passes.Discovery.hub(recipe)
 	ground.set_shader_parameter("hub",hub)
 	var routed: bool = recipe.get("traversal",{}).get("policy")=="mountain-passes-v3"
@@ -707,16 +708,51 @@ func footing(local: Vector2) -> Vector2:
 	return Vector2(blend.x,1.0 if hot else 0.0)
 
 
+# The river runs north/south. Store crossings by global integer northing
+# and river column so adjacent chunks (including sector seams) share a deck.
+const BRIDGE_WOOD := 3
+const HALF_DECK := 1.55
+var decks := PackedFloat32Array()
+
+
+static func river_x(north: float) -> float:
+	return 19 + 4 * sin(north * TAU / 100) + 1.8 * sin(north * TAU / 40)
+
+
+func bridge_key(row: int) -> String:
+	return "bridge/%d/%d" % [area.x,area.y*800+400+row]
+
+
+func refresh_bridges() -> void:
+	decks.clear()
+	if base.x<=30 and base.x+32>=8:
+		for row in range(int(base.y)-2,int(base.y)+35):
+			if changes.has(bridge_key(row)):
+				decks.append(row)
+	earth.set_shader_parameter("deck_count",decks.size())
+	if not decks.is_empty():
+		var rows := decks.duplicate()
+		rows.resize(12)
+		earth.set_shader_parameter("deck_rows",rows)
+
+
+func on_bridge(p: Vector2) -> bool:
+	if decks.is_empty() or absf(p.x-river_x(p.y))>3.2:
+		return false
+	for row in decks:
+		if absf(p.y-row)<=HALF_DECK:
+			return true
+	return false
+
+
 func water(p: Vector2) -> bool:
-	# Same shoreline and plank crossing as ground.gdshader. _wet uses
-	# wider margins for scenery so existing prop IDs do not change.
-	return _wet(p, 2.4, 1.0,hub) and _path(p) > 1.55
+	return _wet(p,2.4,1.0,hub) and not on_bridge(p)
 
 
 static func _wet(p: Vector2, half_width := 3.2, radius := 1.12, hub := Vector2.ZERO) -> bool:
 	if hub!=Vector2.ZERO and p.distance_to(hub)<40:
 		return false
-	var brook := 19 + 4 * sin(p.y * TAU / 100) + 1.8 * sin(p.y * TAU / 40)
+	var brook := river_x(p.y)
 	var pool := (p + Vector2(15, 10)) / Vector2(6.6, 4.8)
 	var pools := (p.posmod(100) - Vector2(55, 56)) / Vector2(8, 6)
 	return absf(p.x - brook) < half_width or pool.length() < radius or pools.length() < radius

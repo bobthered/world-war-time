@@ -8,6 +8,7 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Removed automatic water crossings. Use three Wood at a river road to build a bridge in either direction. Decks update collision, terrain and the explored map and persist per save until death.
 - Fixed private tunnel world resets blocked by the Dev Tunnel origin rewrite. The title shows the new world ID after success and identifies rejected requests.
 - Added a Godot exploration check that loads fresh server recipes, checks rock collision shapes due south of spawn and verifies the southern shrine is off center.
 - Randomized shrine and town locations beyond the starting sector. New roads bend through gaps in solid ridges. Existing sectors keep their layouts.

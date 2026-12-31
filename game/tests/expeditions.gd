@@ -279,7 +279,7 @@ func _paths() -> void:
 				if not tiles.has(base):
 					tiles[base]=Chunk.Passes.new(seed_text,base)
 				chunk.passes=tiles[base]
-				check(not chunk.passes.obstructed(point,0.8) and not chunk.water(point),"Closed road "+str(point))
+				check(not chunk.passes.obstructed(point,0.8) and chunk.water(point)==Chunk._wet(point,2.4,1.),"Closed road "+str(point))
 				check(absf(previous-d)<2.6,"Discontinuous pass "+str(point))
 				if absi(t) in [200,300,400,500,600,800]:
 					check(absf(d)<0.001,"Blocked post "+str(point))
@@ -316,7 +316,7 @@ func _new_paths() -> void:
 						max_radius = maxf(r,max_radius)
 						total += 1
 				chunk.passes = tiles[base]
-				check(not chunk.passes.obstructed(p,1.0) and not chunk.water(p),"Impassable bend "+str(p))
+				check(not chunk.passes.obstructed(p,1.0) and chunk.water(p)==Chunk._wet(p,2.4,1.),"Impassable bend "+str(p))
 				check(absf(previous-bend)<1.5,"New road jumped")
 				if t%100==0:
 					check(absf(bend)<0.001,"New trail misses post")
