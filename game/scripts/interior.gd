@@ -210,7 +210,7 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 	residents.append(role)
 	var places := [Vector3(-2.4,0,-1.5) if index==0 else Vector3(-side*2.6,0,mid+.7),
 		Vector3(2.1,0,-2.7) if index==0 else Vector3(side*3.1,0,-1.8),
-		Vector3(2.85,0,1.45)]
+		Vector3(2.85,0,1.45),Vector3(-3.6,0,1.65),Vector3(.1,0,-5.4)]
 	for i in residents.size():
 		var npc := People.resident(site,residents[i],paint)
 		npc.position = places[i]

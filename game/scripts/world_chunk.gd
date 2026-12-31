@@ -486,9 +486,13 @@ func _village() -> void:
 			_landmark_base(_prop("dais",relic-base,1.),dais)
 		_gatherable(RELIC, relic - base, 1, "sunstone")
 	if not town:
-		var post := Passes.post(People.post(settlement,"scout"),hub)
-		if _owns(post):
-			_resident("scout",post)
+		var keeper := hub+Vector2(-3,-2)
+		if _owns(keeper):
+			_resident("scout",keeper)
+		var points := camps(settlement,area,hub,sector_seed,not passes.curves.is_empty(),passes.routed)
+		for i in points.size():
+			if _owns(points[i]):
+				_resident("wild"+str(i),_clearing(points[i]))
 		return
 	if _owns(counter):
 		var bank := _prop("bank",counter-base,1.,int(bank_mesh!=null))
@@ -526,12 +530,6 @@ func _village() -> void:
 			var sign := " / ".join(names)
 			door.set_meta("sign",sign)
 			door.add_child(People.WorldLabel.new(sign,3.48,Color("ffe49d"),0.6))
-	for role: String in People.ROLES:
-		if role in People.INDOORS:
-			continue
-		var post := Passes.post(People.post(settlement,role),hub)
-		if _owns(post):
-			_resident(role,post)
 	# On the open western road, well clear of water and the village.
 	var nest := settlement + "/errand-1/nest"
 	if _owns(People.LAIR) and not changes.has(nest):
@@ -551,10 +549,65 @@ func _village() -> void:
 			_gatherable(entry[0], hub+entry[1] - base, 0.88, entry[2])
 
 
+# Reserve distinct chunks inside this Voronoi cell. A separate random stream
+# keeps old scenery, enemy identities and resource rolls unchanged.
+static var camp_cache := {}
+
+
+static func camps(site: String, region: Vector2i, anchor: Vector2, seed_text := "", winding := false, routed := false) -> Array[Vector2]:
+	var cache_key := site+"/"+seed_text+str(anchor)+str(winding)+str(routed)
+	if camp_cache.has(cache_key):
+		return camp_cache[cache_key]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = (site+"/camps").hash()
+	var count := dice.randi_range(3,10)
+	var points: Array[Vector2] = []
+	var start := region*800+Vector2i(400,400)
+	for attempt in 512:
+		var point := Vector2(dice.randi_range(-10,10),dice.randi_range(-10,10))*32
+		if point.distance_to(anchor)<90 or points.any(func(other): return point.distance_to(other)<75):
+			continue
+		if _wet(point,12,2.5,anchor):
+			continue
+		var inside := true
+		for corner in [Vector2i(24,24),Vector2i(-24,24),Vector2i(24,-24),Vector2i(-24,-24)]:
+			if Passes.Discovery.region(Vector3.ZERO,start+Vector2i(point)+corner)!=region:
+				inside = false
+				break
+		if inside:
+			var terrain := Passes.new(seed_text,point-Vector2.ONE*16,winding,region,routed,anchor)
+			if terrain.obstructed(point,5):
+				continue
+			points.append(point)
+			if points.size()==count:
+				break
+	if camp_cache.size()>=64:
+		camp_cache.clear()
+	camp_cache[cache_key] = points
+	return points
+
+
+func _clearing(point: Vector2) -> Vector2:
+	for ring in 7:
+		for i in 16:
+			var p := point+Vector2.from_angle(i*TAU/16)*ring*2
+			if _wet(p,4,1.4,hub) or passes.obstructed(p,2):
+				continue
+			var clear := true
+			for body in get_children():
+				if body is StaticBody3D and (base+Vector2(body.position.x,-body.position.z)).distance_to(p)<2.5:
+					clear = false
+					break
+			if clear:
+				return p
+	return point
+
+
 func _resident(role: String, point: Vector2) -> void:
 	var p := point-base
 	var npc := People.resident(settlement,role,paint)
 	npc.position = Vector3(p.x,field.at(p.x,p.y).w,-p.y)
+	npc.set_meta("post",point)
 	_cast(npc,p,.72,.37)
 	add_child(npc)
 

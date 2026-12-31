@@ -1,6 +1,7 @@
 extends RefCounted
 ## A local playthrough owns its rewards and world changes. Two alternating
 ## snapshots allow recovery if a write is interrupted, including on Windows.
+const Requests := preload("res://scripts/requests.gd")
 const SLOTS := 3
 const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
@@ -263,6 +264,7 @@ func tailor(slot_index: int, id := -1, replace := false) -> String:
 		return "Gather the missing materials first."
 	var quality := Inventory.Market.draw(8,RandomNumberGenerator.new()) if id>=Patterns.FIRST else 0
 	_fit(slot_index,{"pattern":id,"quality":quality})
+	Requests.record(self,["armor"])
 	return equipped_name(slot_index)+" equipped."
 
 
@@ -313,6 +315,7 @@ func consume(kind: String) -> String:
 		var part: String = Inventory.Goods.SALVAGE[kind]
 		if not inventory.exchange({kind:1},{part:1}):
 			return "Free a bag slot to salvage this trophy."
+		Requests.record(self,["salvage"])
 		return "Salvaged 1 fang." if part=="Fangs" else "Salvaged 1 shell."
 	var fish := Inventory.Goods.FISH.find(kind)
 	if fish >= 0:
@@ -360,6 +363,8 @@ func consume(kind: String) -> String:
 					weapon_item.durability = mini(Inventory.DURABILITY[weapon_item.kind],weapon_item.durability+amount)
 				_: return "Deliver this order or sell it at a shop."
 	pay({kind:1})
+	if kind in ["Herbs","Bandage","Repair kit"]:
+		Requests.record(self,["repair" if kind=="Repair kit" else "heal"])
 	return "Used " + kind.to_lower() + "."
 
 
@@ -421,7 +426,10 @@ func craft(index: int) -> String:
 	if not inventory.exchange(RECIPES[index][1],output):
 		return "Check the ingredients and free bag space."
 	match index:
-		0: armored = true
+		0:
+			armored = true
+			Requests.record(self,["armor"])
+		1: Requests.record(self,["craft"])
 		4:
 			inventory.held().damage += 6
 			inventory.held().honed = true
@@ -481,7 +489,7 @@ func trade(site: String, choice: int, danger := 1) -> String:
 				0:
 					changes[site + "/hunt"] = true
 					changes[site + "/hunt_danger"] = danger
-					return "Follow the west road past Flint into the woods."
+					return "Follow the west road into the woods."
 				1: return "Hunt the wolf in the woods 132 m west of the shrine."
 				2:
 					var result := reward(site + "/paid", {"Coins": 20, "Sunstones": 1}, bounty_xp(site,danger))
@@ -621,6 +629,8 @@ func _read(number: int) -> Dictionary:
 		if not Inventory._integer(data.revision,1,9007199254740991):
 			continue
 		if not data.changes is Dictionary or not data.armored is bool or not data.get("reinforced", false) is bool:
+			continue
+		if data.changes.keys().any(func(key: String): return key.get_file().begins_with("request-") and not Requests.valid(data.changes[key])):
 			continue
 		if not Waypoints.valid(data.changes.get(Waypoints.KEY,{})):
 			continue

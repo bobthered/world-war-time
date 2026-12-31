@@ -23,7 +23,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_sector_names()
-	_surveys()
+	_requests()
 	_market()
 	_bulk_sales()
 	_rolls()
@@ -43,33 +43,50 @@ func _run() -> void:
 	quit(int(failed))
 
 
-func _surveys() -> void:
+func _requests() -> void:
+	const R := Errands.Requests
 	var data := Journey.new()
-	for x in range(-12,13):
-		for y in range(-12,13):
-			var area := Vector2i(x,y)
-			var site := "test:%d,%d"%[x,y]
-			var hub := Vector2(96*signi(x),96*signi(y))
-			var route := Errands.survey_route(data,site,hub)
-			var corners := {}
-			for i in 3:
-				var offset := Vector2i(route[i][0],route[i][1])
-				var centre := area*800+Vector2i(400,400)+offset
-				check(Errands.Discovery.region(Vector3.ZERO,centre)==area,"Search left sector "+site)
-				check(offset.distance_to(Vector2i(hub))>=155 and mini(absi(offset.x),absi(offset.y))>=115,"Search too close to shrine or main road "+site)
-				corners[offset.sign()] = true
-			check(corners.size()==3 and route[3]==[int(hub.x),int(hub.y)],"Route repeated a corner or lost the return shrine")
-	var recipe := {"id":"test:2,-7","difficulty":{"level":5}}
-	data.open("user://test-expeditions/survey",1,true)
-	Errands.bulletin(data,recipe)
-	data.changes[Errands.key(recipe.id,Errands.SURVEY)+"/trace"] = true
-	var next := Errands.tracked(data)
-	var restored := Journey.new()
-	check(data.save() and restored.open(data.folder,1),"Survey save")
-	Errands.bulletin(restored,recipe)
-	check(Errands.active(restored).size()==1 and next.step==2 and Errands.tracked(restored)==next,"Survey changed after loading")
-	restored.restart_life()
-	check(Errands.active(restored).is_empty(),"Survey leaked across lives")
+	var site := "test:2,-7"
+	data.open("user://test-expeditions/requests",1,true)
+	check(Errands.bulletin(data,{"id":site})=="" and Errands.active(data).is_empty(),"New shrine search")
+	var counts := {}
+	for i in range(-40,41):
+		var region := Vector2i(i,i-1)
+		var address := "test:%d,%d"%[region.x,region.y]
+		var points := Chunk.camps(address,region,Vector2.ZERO)
+		counts[points.size()] = true
+		check(points.size() in range(3,11) and points==Chunk.camps(address,region,Vector2.ZERO),"Camp count or instability")
+		for p in points:
+			check(not Chunk._wet(p) and Chunk.Passes.Discovery.region(Vector3.ZERO,region*800+Vector2i(400,400)+Vector2i(p))==region,"Camp outside safe sector")
+		var route := R.plan(address,"wild0",100,false)
+		check("fish" not in route and route==R.plan(address,"wild0",100,false),"Invalid plan")
+		for code in route:
+			check(route.count(code)==1,"Repeated step")
+	check(counts.size()==8 and R.TYPES.size()==20,"Missing counts or objective types")
+	var key := R.id(site,"wild0")
+	var all := R.TYPES.keys()
+	R.answer(data,site,"wild0",5,all,Vector2(-100,234))
+	for i in all.size():
+		var code: String = all[i]
+		check(Errands.tracked(data).code==code and Errands.active(data).size()==1,"Wrong task")
+		check(not R.record(data,["invalid"]),"Unrelated event")
+		if R.COST.has(code):
+			data.inventory.exchange({},R.COST[code])
+			R.answer(data,site,"wild0",5,[],Vector2.INF)
+		else:
+			for n in R.TYPES[code][2]:
+				check(R.record(data,[code]),"Event did not advance")
+		if i==5:
+			var fresh := Journey.new()
+			check(data.save() and fresh.open(data.folder,1) and Errands.tracked(fresh)==Errands.tracked(data),"Request progress lost")
+			data = fresh
+	var pay := R.reward(5,20)
+	check(data.bag.Coins==pay.Coins and data.changes.has(key+"/paid") and pay.XP>R.reward(5,19).XP,"Wrong payout")
+	R.answer(data,site,"wild0",5,all,Vector2.ZERO)
+	check(data.bag.Coins==pay.Coins and Errands.active(data).is_empty(),"Paid twice")
+	data.restart_life()
+	check(not data.changes.has(key),"Quest survived death")
+	print("PASS: all 20 objective types, 3-10 camps, save, payout and death")
 
 
 func _bulk_sales() -> void:

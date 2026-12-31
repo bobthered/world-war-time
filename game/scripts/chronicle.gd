@@ -10,6 +10,9 @@ const Names := preload("res://scripts/sector_names.gd")
 const People := preload("res://scripts/people.gd")
 const Progression := preload("res://scripts/progression.gd")
 const Errands := preload("res://scripts/errands.gd")
+const Requests := Errands.Requests
+var route := []
+var post := Vector2.INF
 var role := ""
 var person := {}
 var danger := 1
@@ -32,6 +35,8 @@ func open(view: String, who := "", rank := 0, settlement := "") -> void:
 		person = People.profile(settlement,role)
 		speaker = person.name
 		danger = int(world.cache.recipes[People.area(settlement)].difficulty.level)
+		post = world.interaction.get_meta("post",Vector2.INF) if is_instance_valid(world.interaction) else Vector2.INF
+		route = Requests.plan(settlement,role,danger,world.journey.has_pole())
 	tier = rank
 	site = settlement
 	note = ""
@@ -71,7 +76,7 @@ func handle(key: Key) -> void:
 			selected = posmod(selected + (1 if key in [KEY_DOWN,KEY_S] else -1),choices.size())
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
 			_answer(selected)
-		elif key in [KEY_1,KEY_2,KEY_3,KEY_4] and key-KEY_1 < choices.size():
+		elif key in [KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6] and key-KEY_1 < choices.size():
 			_answer(key-KEY_1)
 		elif key == KEY_R and tier:
 			world.cache.fetch_boss(tier)
@@ -85,7 +90,7 @@ func handle(key: Key) -> void:
 			if entry.is_empty():
 				world.journey.changes.erase(Errands.TRACK)
 			elif entry.has("role"):
-				world.journey.changes[Errands.TRACK] = Errands.key(entry.site,entry.job)
+				world.journey.changes[Errands.TRACK] = (entry.request if entry.has("request") else Errands.key(entry.site,entry.job))
 			world._save()
 		elif key == KEY_R:
 			world.cache.fetch_boss(tier if tier else story.tier)
@@ -145,6 +150,15 @@ func _choices() -> Dictionary:
 	var offer := Errands.option(world.journey,site,role,danger)
 	if offer:
 		options.job = offer.label
+	var key := Requests.id(site,role)
+	var data = world.journey
+	if not data.changes.has(key+"/paid"):
+		var request := Requests.task(data,key)
+		if request:
+			options.request = "Collect payment." if not request.code else ("Hand over supplies." if Requests.COST.has(request.code) else "Review and track "+request.title)
+		else:
+			var pay := Requests.reward(danger,route.size())
+			options.request = "Accept %s   /   %d %s   /   %d XP"%[Requests.TYPES[route[0]][0],route.size(),"step" if route.size()==1 else "steps",pay.XP]
 	options.leave = "Farewell."
 	return options
 
@@ -160,6 +174,11 @@ func _answer(index: int) -> void:
 			world.hud.shop = site
 			world.hud.info = ""
 			close()
+		"request":
+			note = Requests.answer(world.journey,site,role,danger,route,post)
+			if not world._save():
+				note = world.journey.fault
+			reply = "job"
 		"job":
 			note = Errands.advance(world.journey,site,role,danger)
 			if not world._save():
@@ -183,24 +202,26 @@ func _journal() -> void:
 	var rank: int = data.story.tier
 	var main := entry.is_empty()
 	var task := not main and entry.has("role")
-	var id := Errands.key(entry.site,entry.job) if task else ""
+	var id: String = (entry.request if entry.has("request") else Errands.key(entry.site,entry.job)) if task else ""
 	var tracked: bool = data.changes.get(Errands.TRACK,"") == id
 	_line(94,"Field journal     /     %d of %d" % [page+1,pages.size()],GOLD,21)
 	if main or task:
 		var goal: Dictionary = world.main_goal() if main else entry
-		var title: String = "The stolen hours    •    Tier %d" % rank if main else str(entry.get("title",Errands.TITLES[entry.job])) + "    •    Step %d" % entry.step
+		var title: String = "The stolen hours    •    Tier %d" % rank if main else str(entry.title if entry.has("title") else Errands.TITLES[entry.job]) + "    •    Step %d" % entry.step
 		if main and rank == 1:
 			title = "The stolen hours    /    The Bell Hound"
+		if entry.has("request"):
+			title += " of %d"%entry.length
 		_line(132,title,GOLD,17)
 		if goal:
 			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
 			_line(170,"%s    /    %s" % [goal.label,Names.at(sector)],MINT,16)
 			_line(205,goal.detail,PAPER,16)
 			if task:
-				var danger_level := int(data.changes[id])
-				var pay := Errands.Contracts.reward(entry.index,danger_level) if entry.has("index") else Errands.reward(entry.job,danger_level)
-				var stone: bool = "K" in Errands.Contracts.Catalog.LIST[entry.index][3] if entry.has("index") else entry.job==1
-				var prize := "Fishing pole" if entry.job==Errands.ANGLING else "%d coins" % pay.Coins
+				var danger_level := 0 if entry.has("request") else int(data.changes[id])
+				var pay: Dictionary = entry.pay if entry.has("request") else Errands.Contracts.reward(entry.index,danger_level) if entry.has("index") else Errands.reward(entry.job,danger_level)
+				var stone: bool = "K" in Errands.Contracts.Catalog.LIST[entry.index][3] if entry.has("index") else entry.get("job",-1)==1
+				var prize := "Fishing pole" if entry.get("job",-1)==Errands.ANGLING else "%d coins" % pay.Coins
 				_line(280,"Reward    %s    •    %d XP" % [prize,pay.XP] + ("    •    Sunstone" if stone else ""),SOFT)
 			else:
 				var chapter: String = ["Three bells mean ceasefire. The Hound stole the third. At dawn the dead march back to the guns.",
@@ -208,7 +229,8 @@ func _journal() -> void:
 					"The fire is out. The missing veterans rode a lift into the earth and came back as children.",
 					"The freed watchmen remember a well where the sun casts no shadow. Recover the lost hour."][(rank-1)%4]
 				_line(271,chapter,SOFT,14)
-			_line(329,"Tracking on compass" if tracked else "Select / Enter    Track this route",MINT)
+			var tracking := "Tracking field action" if goal.get("role")=="field" else "Tracking on compass"
+			_line(329,tracking if tracked else "Select / Enter    Track this route",MINT)
 		else:
 			_line(196,"Leave through the arena arch to follow the next route.",PAPER)
 	else:
@@ -249,7 +271,7 @@ func tap(point: Vector2) -> void:
 			close()
 		return
 	for i in _choices().size():
-		if Rect2(62,252+i*46,516,41).has_point(point):
+		if Rect2(62,246+i*38,516,35).has_point(point):
 			_answer(i)
 			return
 
@@ -270,8 +292,13 @@ func _conversation() -> void:
 				words = "You defeated %s. %s" % [boss.name,boss.lore]
 			else:
 				words = "%s waits in %s. %s %s" % [boss.name,Names.from_site(boss.entrance),boss.lore,requirement(boss)]
-	elif role == "scout" and world.cache.recipes[People.area(site)].get("npcs") == ["scout"]:
-		words = "I'm the only one left at this crossing. The road leads back to Lantern Vale in %s. Rest at a lantern if you need to." % Names.at(Vector2i.ZERO)
+	elif post.is_finite():
+		var key := Requests.id(site,role)
+		var current := Requests.task(world.journey,key)
+		var effort: Array = Requests.EFFORTS[key.hash()%Requests.EFFORTS.size()]
+		words = current.detail if current else (effort[2] if world.journey.changes.has(key+"/paid") else effort[1]+" "+Requests.TYPES[route[0]][1])
+		if role=="scout":
+			words = "I've marked the other travelers on your map. "+words
 	draw_rect(Rect2(-get_parent().offset,get_viewport_rect().size),Color("070921ae"))
 	draw_rect(Rect2(54,63,532,169),INK)
 	draw_rect(Rect2(54,63,532,3),GOLD)
@@ -286,11 +313,11 @@ func _conversation() -> void:
 		337,14 if words.length() > 150 else 16,-1,INK,TextServer.AUTOWRAP_WORD_SMART)
 	var choices := _choices().values()
 	for i in choices.size():
-		var y := 252+i*46
-		draw_rect(Rect2(62,y,516,41),Color("443452") if selected == i else INK)
-		draw_rect(Rect2(62,y,4,41),GOLD if selected == i else Color("544866"))
+		var y := 246+i*38
+		draw_rect(Rect2(62,y,516,35),Color("443452") if selected == i else INK)
+		draw_rect(Rect2(62,y,4,35),GOLD if selected == i else Color("544866"))
 		var text := "%d    %s" % [i+1,choices[i]]
-		draw_string(ThemeDB.fallback_font,Vector2(78,y+26),text,
+		draw_string(ThemeDB.fallback_font,Vector2(78,y+23),text,
 			HORIZONTAL_ALIGNMENT_LEFT,-1,world.hud.fitted_size(text,490,16),GOLD if selected == i else PAPER)
 
 

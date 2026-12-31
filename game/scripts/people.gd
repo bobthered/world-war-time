@@ -11,7 +11,7 @@ const ENDINGS := ["an","ia","is","et","en","a","on","il","in","es","yn","ra","as
 const TOWNS := ["Ashford","Redbank","Alder's End","Hillwatch","Harrow","Elmwick","Dunbar","Starling"]
 const POSTS := [Vector2(-5,0),Vector2(-3,7),Vector2(9,1),Vector2(-10,1),
 	Vector2(100,0),Vector2(0,100),Vector2(-100,0),Vector2(0,-100)]
-const INDOORS := ["mira","Nell","Orrin","Vale"]
+const INDOORS := ROLES
 const LAIR := Vector2(-200,0)
 
 
@@ -70,11 +70,10 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	var tag := WorldLabel.new(person.first+" / Smith" if role=="home1" else person.first,3.0,Color("ffe49d"),0.56 if role.begins_with("home") else 0.67)
 	if role=="home0" and site.ends_with(":0,0"):
 		npc.set_meta("angler",true)
-		npc.set_meta("nameplate",tag)
 	elif role in ["Nell","Orrin","Vale"]:
 		npc.set_meta("job",["Nell","Orrin","Vale"].find(role))
-		npc.set_meta("nameplate",tag)
-		npc.set_meta("first",person.first)
+	npc.set_meta("nameplate",tag)
+	npc.set_meta("first",tag.text)
 	npc.add_child(tag)
 	return npc
 
@@ -102,6 +101,12 @@ static func _family(n: int) -> String:
 static func profile(site: String, role: String) -> Dictionary:
 	var p := area(site)
 	var index := ROLES.find(role)
+	if role.begins_with("wild"):
+		var number := role.substr(4).to_int()
+		var keeper := posmod(p.x*3+p.y*5+7,8)+8*posmod(p.x+2*p.y,3)
+		var given: String = ROOTS[posmod(p.x*7+p.y*13+number,24)]+ENDINGS[posmod(number*7+p.y,24)]
+		return {"first":given,"name":given+" "+_family(p.x)+"-"+_family(p.y)+" Reed",
+			"face":8+posmod(keeper+number+1,24),"tint":Color.WHITE}
 	if role.begins_with("home"):
 		var house := role.trim_prefix("home").to_int()
 		var portrait := 8 + 8*posmod(p.x+2*p.y+1,3) + posmod(3*p.x+5*p.y+house,8)
@@ -157,7 +162,7 @@ static func introduction(data, site: String, role: String) -> String:
 				plea = "Our supply wagons are stranded outside %s. Can you clear the road?" % town(area(site))
 			elif data.story.tier == 1:
 				return [plea,
-					"The broken bell left Time Veils on the borders. My bounty will get you to level 2. Look for a gold collar in the pines west of Flint.",
+					"The broken bell left Time Veils on the borders. My bounty will get you to level 2. Look for a gold collar in the pines west of town.",
 					"You found the key! Claim the bounty at my counter and I'll show you the cave.",
 					"Take the key northeast of the shrine. The Bell Hound guards the belfry under the rocks. Kill it before we lose the hospital."][stage]
 			return [plea,
@@ -167,7 +172,7 @@ static func introduction(data, site: String, role: String) -> String:
 		"Nell":
 			if area(site) != Vector2i.ZERO:
 				return "Fever's spreading in %s. Our runner %s missed the handoff at the ford. Will you take two herbs out east?" % [town(area(site)),runner]
-			return "The Bell Hound took our last hour of daylight. My ward filled up before I could light the lamps. %s never came back with the medicine. Will you look east?" % runner if data.story.tier == 1 else "The runners still haven't reached my ward. Will you look for %s on the east road?" % runner
+			return "The Bell Hound took our last hour of daylight. My ward filled up before I could light the lamps. %s never came back with the medicine. Will you ask around town?" % runner if data.story.tier == 1 else "The runners still haven't reached my ward. Will you look for %s in town?" % runner
 		"Orrin":
 			if area(site) != Vector2i.ZERO:
 				return "The relief column never reached %s. The last witness was a miner named %s. Can you find out what happened?" % [town(area(site)),miner]
@@ -192,7 +197,7 @@ static func account(data, role: String) -> String:
 				"Orrin","miner": return "I gave the order myself. Three strokes at noon meant cease fire. The Bell Hound swallowed the third. Now my men die on the same hill every morning."
 				"Vale","scout": return "Three bells meant peace. The keeper sent the Bell Hound to fetch the missing hour. It came back with two shadows. Watch for two charges."
 				_: return "At dawn the dead wake up and march back to the guns. Only the third bell can stop them. You must reach the Bell Hound below Lantern Vale."
-	var witness := role.trim_prefix("home").to_int()%4 if role.begins_with("home") else ROLES.find(role)%4
+	var witness := role.trim_prefix("home").to_int()%4 if role.begins_with("home") else posmod(ROLES.find(role),4)
 	match (chapter-1) % 4:
 		1:
 			return ["We heard the third bell. The guns fell silent for a heartbeat. Then the wind brought ash from the orchard, and the shooting started again.",

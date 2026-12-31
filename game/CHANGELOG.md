@@ -8,6 +8,9 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Restored gathering while enemies are alert and added a separate combat pickup action for keyboard and touch.
+- Moved town contacts indoors. Added a keeper beside each wilderness shrine who marks 3–10 scattered travelers without uncovering terrain.
+- Replaced new shrine searches with personal requests for every resident. Chains draw from 20 objectives, save progress and scale coins and XP with length and danger. Existing shrine searches remain finishable.
 - Enabled 3 Wood bridges along clear river and pond banks, including off-road locations. Raised the plank deck and walking surface together, retained existing crossings and added a separate Build button for anglers.
 - Added six field quest stories at lantern shrines. Search three off-road areas, resume from the journal and return for coins and XP once per life. Added map search circles and nearby town directions in Fast Travel.
 - Removed gameplay stack limits for resources, consumables, trophies, crystals and coins. Existing saves merge split stacks within each grid, and banks transfer the full quantity. Equipment retains its individual footprint.

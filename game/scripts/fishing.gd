@@ -68,6 +68,7 @@ func action(world) -> void:
 		return
 	var fish: String = Goods.FISH[Goods.Market.draw(Goods.FISH.size(),rng)]
 	if world.journey.inventory.exchange({},{fish:1}):
+		world.Errands.Requests.record(world.journey,["fish"])
 		world._feedback("Caught a "+fish.to_lower()+"! Eat it or sell it in town.")
 	else:
 		world.hud.notify("Bag full. Released the "+fish.to_lower()+".")

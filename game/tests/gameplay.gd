@@ -472,27 +472,7 @@ func _fast_travel() -> bool:
 		check(not W.valid(invalid),"Invalid waypoint data accepted")
 	check(W.fare(home,east)==5 and W.fare(home,Vector2i(-3,-4))==13,"Waypoint pricing")
 	_place(game._local(W.CENTER)+Vector3.BACK*2)
-	game.tap_game(game.hud.FIELD_BUTTON.get_center())
-	check(game.survey_stage()==0 and game.objective().local and not game._search_zone(),"Shrine field quest start")
-	_key(KEY_M)
-	await _frames(2)
-	check(game.atlas.goal.has("search_radius") and not data.chart.revealed(game.objective().metres),"Field search marker or fog failed")
-	_key(KEY_BACKSPACE)
-	var start_position := game.player.position
-	for i in 3:
-		game.player.position = game.objective().target
-		game._interact()
-		check(game.survey_stage()==i+1,"Off-road search did not advance")
-	game.player.position = start_position
-	game.tap_game(game.hud.FIELD_BUTTON.get_center())
-	check(game.survey_stage()==-2,"Field quest payout")
-	check(data.bag.Coins==38 and data.level==2,"Missing field quest coins or XP")
-	game._command(KEY_Y)
-	check(data.bag.Coins==38,"Duplicate field pay")
-	data = Journey.new()
-	game._enter(data)
-	if not await _loaded(): return false
-	_place(game._local(W.CENTER)+Vector3.BACK*2)
+	check(game.survey_stage()==-1,"Unexpected shrine search")
 	game.tap_game(game.hud.TRAVEL.get_center())
 	check(game.hud.page=="travel" and W.known(data,home) and game.hud.routes.is_empty(),"First lantern link")
 	_key(KEY_BACKSPACE)
@@ -819,7 +799,18 @@ func _fieldcraft(start: Vector3) -> bool:
 	await _frames(2)
 	await _action("attack")
 	check(game.book.visible and game.book.role=="home0" and host.has_node("Face%02d"%game.book.person.face) and not host.has_node("Counter"),"Wrong household, counter or portrait")
+	var old_changes := game.journey.changes.duplicate(true)
+	var actions: Array = game.book._choices().keys()
+	check("request" in actions,"Cottage resident missing request")
+	game.book._answer(actions.find("request"))
+	check(World.Errands.tracked(game.journey).has("request"),"NPC request not tracked")
 	_key(KEY_BACKSPACE)
+	_key(KEY_L)
+	_key(KEY_RIGHT)
+	await _frames(2)
+	_key(KEY_ENTER)
+	_key(KEY_BACKSPACE)
+	game.journey.changes = old_changes
 	check(before==game.journey.chart.snapshot(),"Interior revealed new terrain")
 	game.player.position = World.Interior.START
 	await _frames(2)
@@ -941,15 +932,12 @@ func _errands() -> bool:
 	check(loaded.level == 3 and loaded.xp == 250 and loaded.bag.Coins == 75 and loaded.bag.Sunstones == 1 and jobs.active(loaded).is_empty(), "Hunt reward incorrect")
 	loaded.restart_life()
 	check(jobs.step(loaded,site,1) == -1, "Quest survived death")
-	# Stream all four road contacts and the miniboss using actual recipe coordinates.
-	for role: String in ["runner","miner","medic","scout","nest"]:
-		var point := World.People.LAIR if role == "nest" else World.People.post(site,role)
-		var metres := Vector2i(400,400) + Vector2i(point)
-		game._build(World._key(Vector3.ZERO,metres))
-		var actor := _find("enemies",site+"/errand-1/nest") if role == "nest" else _find("interactions",site+"/"+role)
-		check(actor and actor.global_position.distance_to(game._local(metres)) < 10 and not game._water(actor.global_position),
-			"Missing or submerged field placement " + role)
-	print("PASS: 1452 unique residents, field spawns, task order, saved delivery, scaled rewards and reset")
+	for role in World.People.ROLES:
+		var number := World.People.INDOORS.find(role)%3
+		check(role in World.People.tenants(number,3),"Missing indoor contact")
+	game._build(World._key(Vector3.ZERO,Vector2i(400,400)+Vector2i(World.People.LAIR)))
+	check(_find("enemies",site+"/errand-1/nest")!=null,"Missing nest")
+	print("PASS: 1452 unique residents, indoor contacts, saved delivery, scaled rewards and reset")
 	return not failed
 
 
@@ -1015,7 +1003,23 @@ func _encounters(start: Vector3) -> bool:
 	game._nearest()
 	check(game.primary_label == "Gather", "Herb should be usable at three metres")
 	var gathered: int = game.journey.bag.Herbs
-	game._use_target()
+	var attacker := World.Beetle.new()
+	attacker.setup("pickup-test",game.player.position+Vector3.RIGHT*6,game.paint.duplicate(),1,false,roster.rime)
+	game.add_child(attacker)
+	attacker.alerted = true
+	game._nearest()
+	check(game.primary_label=="Gather","An alerted enemy blocked gathering")
+	var plant := game.pickup
+	plant.set_meta("action","Gather herbs")
+	plant.set_meta("resource","Herbs")
+	game._nearest()
+	check(game.primary_label=="Gather" and game.pickup==plant,"Wild forage blocked by alert")
+	attacker.position = game.player.position+Vector3.RIGHT
+	game.player.direction = Vector3.RIGHT
+	game._nearest()
+	check(game.pickup!=null,"Lost combat pickup")
+	game.tap_game(game.hud.PICKUP_BUTTON.get_center())
+	attacker.free()
 	check(game.journey.bag.Herbs==gathered+1 and game.journey.xp==0 and game.journey.level==1,"Gathering XP")
 	game.journey.pay({"Herbs":1})
 	var field := game._local(Vector2i(400,439))

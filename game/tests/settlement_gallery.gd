@@ -43,7 +43,7 @@ func render() -> void:
 			var approach := door+Vector2.UP
 			assert(chunk.lane(approach) and not chunk.inside_house(approach))
 			assert(not Chunk._wet(approach) and approach.length()<Chunk.TOWN_RADIUS)
-			assert(Chunk.People.tenants(i,plan.size()).size() in [1,2])
+			assert(Chunk.People.tenants(i,plan.size()).size() in [2,3,4])
 		chunk.free()
 	var sheet := SubViewport.new()
 	sheet.size = (SIZE+Vector2i(8,40))*Vector2i(2,2)+Vector2i(8,8)

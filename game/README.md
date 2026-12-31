@@ -64,7 +64,19 @@ Recipes and verified content live under `user://worlds/`, grouped by backend URL
 
 Each sector you walk through is a Voronoi cell. The closest sector site determines your location, danger and the neighborhood to acquire. The map draws the same irregular boundaries. Underneath, the server still stores 800-metre squares so every cached recipe and placement keeps its address. A moving 5×5 window of 32-metre chunks draws the terrain. Nearby chunks share an integer origin to keep movement precise far from spawn.
 
-At any lantern shrine, tap **Field quest** or press **Y**. Follow the compass or the gold search circle on the map to three different parts of the sector. Use **Search** within 45 metres when clear of enemies and other interactions. Return to that lantern for **Field pay**. Use the journal to resume tracking. Each shrine pays once per life, including shrines in older saves.
+Every resident offers a personal request. Town residents live inside the houses. In wilderness sectors talk to the keeper beside the lantern to mark 3–10 travelers on your map. The **!** marks show their approximate positions without revealing terrain. Previously accepted shrine searches can still be finished.
+
+Track a request in the journal with **L**. Only the current step advances. Field actions count anywhere. Return to the person who asked for help to hand over requested supplies and collect payment. Danger 1 offers 1–3 steps. The limit increases by one every two danger levels up to 20 distinct objectives. Fishing enters the pool once you have a pole. At Danger 1, one step earns 250 base XP, two earn 300 and three earn 350.
+
+| Theme | Possible objectives |
+| --- | --- |
+| Defense | Thin a pack, fight at night, parry twice, land a combo finisher, fight unarmed, hit with an axe |
+| Wilderness | Gather three plants, fell a tree, build a bridge, catch two fish |
+| Workshop | Make a bandage, craft armor, repair a weapon, salvage a trophy |
+| Relief | Treat an injury, sell goods, supply wood, supply herbs |
+| Exploration | Link a new lantern, cross a sector boundary on foot |
+
+During combat use **Z** or tap **Pick up** to gather, open a chest or collect loot while keeping the attack button available. An enemy outside striking range no longer blocks the normal pickup action.
 
 Bellmarch always contains Lantern Vale. New towns appear two sectors out, then every three steps farther from home (count north/south plus east/west distance). Extra towns cover blocked inward roads. Fast Travel lists a direction and level for an unlinked town when a direct road leads there. Existing towns stay put, including those acquired before you visited. The 34 metres around a town shrine are safe from enemies. Door signs identify the shop and the residents who give quests. The lantern, trails, scouts and occasional sunstones also appear in the wilderness. Roads end at the water. Chop an oak or cedar for **3 Wood**, approach a clear riverbank or pond edge anywhere, then tap **Build** or press **B**. Walk up and over the arched planks to cross. The bridge appears on the explored map and remains in that save until death. With a fishing pole, the main action stays available to cast. An in-game day lasts eight minutes of play. See [Adding world content](CONTENT.md) for biome, model and versioning details.
 
@@ -149,7 +161,7 @@ A base sprint covers 15.5 metres per second for 10 stamina. Running eight metres
 
 ### Fishing and visiting houses
 
-Defeat the Bell Hound, then speak to **Robin** inside Mira's shop in Lantern Vale. Accept **A line for tomorrow**. Ask **Jory** on the east road for the missing hook. Return to Robin with **2 wood and 2 flax** for the pole and quest XP. The hook and pole are quest tools tracked for this life without using bag space. Death resets the quest. Use the journal to switch between the hook and the satchel if both need Jory.
+Defeat the Bell Hound, then speak to **Robin** inside Mira's shop in Lantern Vale. Accept **A line for tomorrow**. Ask **Jory** in town for the missing hook. Return to Robin with **2 wood and 2 flax** for the pole and quest XP. The hook and pole are quest tools tracked for this life without using bag space. Death resets the quest. Use the journal to switch between the hook and the satchel if both need Jory.
 
 Once you have the pole, stand on dry ground within 3.4 metres of open water. When **Cast** appears, use the primary action. Wait for the float to dip, then press again during the 1.15-second **Reel** window. Moving away, guarding, rolling or engaging an enemy ends the cast. Try the river southeast of the shrine, beyond the mantis. [See the bite indicator](docs/fishing.png).
 
@@ -252,7 +264,7 @@ Elite guards still block damage. **Remove** costs 3 coins and needs room in the 
 
 ### The Western Hunt
 
-Find Mira inside the shop northwest of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road, pass Flint and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
+Find Mira inside the shop northwest of the starting shrine. Talk to her, choose **Show me your wares and bounties**, then choose **1** for her bounty. Take the west road and look for the gold-collared wolf in the pines 132 m west of the shrine. The wolf flanks you, crouches and commits to the marked line. After a sidestep it alternates between a second charge and a pounce. Sidestep or face it and press **K** just before impact. The first 0.17 seconds of guard can parry, stunning the attacker for 1.25 seconds. Repeated taps have a 0.64-second cooldown. Holding guard drains stamina and a regular block costs 22 stamina. Attacks from behind bypass guard.
 
 Watch the enemy's motion and ground ring. Orange signals a windup, red signals imminent danger and mint marks the opening. Roll input stays queued for up to 0.16 seconds. A roll can cut short recovery after contact. Sprinting spends 10 stamina per second and leaves enough for one roll. Regeneration resumes after 0.38 seconds at 32 per second. A parry restores 12 stamina.
 
@@ -431,10 +443,10 @@ Wardens stay engaged across the arena. Their guard breaks after a sequence or a 
 
 ### Field work
 
-Check the signs at the houses. Look for **!** above the nurse, veteran and lamplighter inside. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
+Check the signs at the houses. Look for **!** above residents with work. Accepting work tracks the next task on your compass. Open **Journal** or press **L**, page left or right, then choose **Select** or **Enter** to track another job. The first page returns you to the main story. Lantern Vale offers three starting jobs.
 
-- **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier east of the shrine, carry the satchel north to the medic and bring back a receipt. A level-one sector pays 20 coins and 350 XP.
-- **The missing patrol** starts with Orrin. Find the miner on the west road, hunt the winged Ashwing at the nest, report to the southern scout and bring the report back. A level-one sector pays 55 coins, 550 XP and a sunstone in addition to the kill XP.
+- **The torn satchel** starts with Nell in Lantern Vale. Take two herbs to the courier in town, carry the satchel to the medic and bring back a receipt. A level-one sector pays 20 coins and 350 XP.
+- **The missing patrol** starts with Orrin. Find the miner in town, hunt the winged Ashwing at the nest, report to the scout in town and bring the report back. A level-one sector pays 55 coins, 550 XP and a sunstone in addition to the kill XP.
 - **Keep the lamps lit** starts with Vale. Buy the lamp wick plan for 5 coins, gather two flax and one resin, make a lamp wick in Recipes and deliver it for 31 coins and 250 XP at Danger 1.
 
 Other towns draw up to three jobs from a book of **248 commissions**. Meeting a client reserves that job for the rest of the life, even if you defer it. When all 248 have been offered, new clients have no further orders until the next life. Accepted jobs from older saves retain their original tasks.

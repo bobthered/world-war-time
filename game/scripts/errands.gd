@@ -1,9 +1,9 @@
 extends RefCounted
 ## Optional contracts use existing per-life change flags. No task mutates the shared recipe.
+const Requests := preload("res://scripts/requests.gd")
 const Progression := preload("res://scripts/progression.gd")
 const Contracts := preload("res://scripts/contracts.gd")
 const People := preload("res://scripts/people.gd")
-const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const SURVEY := 4
 const SEARCH_RADIUS := 45
 const REPORTS := [
@@ -73,55 +73,26 @@ static func task(data, site: String, job: int) -> Dictionary:
 		var runner := role == "runner"
 		return {"label":"Find Jory" if runner else "Return to Robin","role":role,"site":site,"step":stage+1,"job":job,
 			"point":People.post(site,"runner" if runner else "mira"),
-			"detail":"Ask Jory on the east road for Robin's hook." if runner else "Take the hook, 2 wood and 2 flax to Robin inside Mira's shop in Lantern Vale."}
+			"detail":"Ask Jory in town for Robin's hook." if runner else "Take the hook, 2 wood and 2 flax to Robin inside Mira's shop in Lantern Vale."}
 	var name := "the Ashwing" if role == "nest" else str(People.profile(site,role).first)
 	var point := People.LAIR if role == "nest" else People.post(site,role)
 	var target := "Find " + name
 	var detail := ""
 	match role:
-		"runner": detail = "Find %s on the east road. Bring two herbs for the torn satchel." % name
-		"medic": detail = "Deliver the sealed satchel to %s at the north aid station." % name
+		"runner": detail = "Find %s in town. Bring two herbs for the torn satchel." % name
+		"medic": detail = "Deliver the sealed satchel to %s in town." % name
 		"Vale": detail = "Buy the lamp wick recipe at the shop. Craft with 2 flax and 1 resin for %s." % name
 		"Nell": detail = "Return to %s in town with the medic's receipt." % name
-		"miner": detail = "Find %s on the west road. Ask about the missing patrol." % name
+		"miner": detail = "Find %s in town. Ask about the missing patrol." % name
 		"nest":
 			target = "Hunt Ashwing"
 			detail = "Kill the Ashwing on the west road. Roll out of its dives."
-		"scout": detail = "Tell %s on the south road that the nest is clear." % name
+		"scout": detail = "Tell %s in town and report that the nest is clear." % name
 		"Orrin": detail = "Take the scout's report back to %s in town." % name
 	return {"label":target,"point":point,"detail":detail,"role":role,"site":site,"job":job,"step":stage+1}
 
 
-# Store metre offsets so reopening a save never rerolls a partially explored route.
-static func survey_route(data, site: String, hub: Vector2) -> Array:
-	var area := People.area(site)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = site.hash()
-	var corners := [Vector2i(-1,-1),Vector2i(1,-1),Vector2i(1,1),Vector2i(-1,1)]
-	var route := []
-	for i in 3:
-		var direction: Vector2i = corners.pop_at(rng.randi_range(0,corners.size()-1))
-		var best := -INF
-		# At 194 m per axis the centre is always closer to our own site
-		# (at most 467 m) than to the closest neighbour (at least 470 m).
-		var chosen := direction*194
-		for attempt in 48:
-			var offset := direction*Vector2i(rng.randi_range(115,295),rng.randi_range(115,295))
-			var local := Vector2i(400,400)+offset
-			var metres := area*800+local
-			if Discovery.region(Vector3.ZERO,metres)!=area:
-				continue
-			var score := minf(Vector2(offset).distance_to(hub),280.0)-0.6*local.distance_to(Discovery.site(area))
-			if not data.chart.revealed(metres):
-				score += 100
-			if offset.distance_to(Vector2i(hub))>=155 and score>best:
-				best = score
-				chosen = offset
-		route.append([chosen.x,chosen.y])
-	route.append([int(hub.x),int(hub.y)])
-	return route
-
-
+# Only previously accepted shrine searches can still be completed.
 static func bulletin(data, recipe: Dictionary) -> String:
 	var site: String = recipe.id
 	var id := key(site,SURVEY)
@@ -137,8 +108,7 @@ static func bulletin(data, recipe: Dictionary) -> String:
 			data.changes.erase(TRACK)
 		return REPORTS[site.hash()%REPORTS.size()][4]+" "+result
 	if stage==-1:
-		data.changes[id] = int(recipe.difficulty.level)
-		data.changes[id+"/route"] = survey_route(data,site,Discovery.hub(recipe))
+		return ""
 	data.changes[TRACK] = id
 	var current := task(data,site,SURVEY)
 	return current.title+"   /   "+current.label+"   /   Search within 45 m"
@@ -147,7 +117,11 @@ static func bulletin(data, recipe: Dictionary) -> String:
 static func active(data) -> Array:
 	var jobs := []
 	for change: String in data.changes:
-		if change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2") or change.ends_with("/errand-3") or change.ends_with("/errand-4"):
+		if change.get_file().begins_with("request-"):
+			var request := Requests.task(data,change)
+			if request:
+				jobs.append(request)
+		elif change.ends_with("/errand-0") or change.ends_with("/errand-1") or change.ends_with("/errand-2") or change.ends_with("/errand-3") or change.ends_with("/errand-4"):
 			var current := task(data,change.get_base_dir(),int(change.right(1)))
 			if current:
 				jobs.append(current)
@@ -158,13 +132,15 @@ static func tracked(data) -> Dictionary:
 	var id: String = data.changes.get(TRACK,"")
 	if id.is_empty():
 		return {}
+	if id.get_file().begins_with("request-"):
+		return Requests.task(data,id)
 	return task(data,id.get_base_dir(),int(id.right(1)))
 
 
 static func _priority(data, site: String) -> Array:
 	var order := [0,1,2]
 	var selected: String = data.changes.get(TRACK,"")
-	if selected.get_base_dir()==site:
+	if selected.get_base_dir()==site and selected.get_file().begins_with("errand-"):
 		var job := selected.right(1).to_int()
 		if job in order:
 			order.erase(job)

@@ -16,6 +16,7 @@ const Crystals := Inventory.Crystals
 const Names := preload("res://scripts/sector_names.gd")
 const Waypoints := preload("res://scripts/waypoints.gd")
 const BUILD_BUTTON := Rect2(476,205,155,38)
+const PICKUP_BUTTON := Rect2(476,250,155,38)
 const FIELD_BUTTON := Rect2(476,162,155,38)
 const TRAVEL := Rect2(476,119,155,38)
 const ENHANCE := Rect2(407,94,171,45)
@@ -521,7 +522,7 @@ func _world_markers() -> void:
 		panels.append(_tag_rect(420,prompt))
 	if Waypoints.nearby(world):
 		panels.append(TRAVEL)
-		if world.survey_stage()!=-2:
+		if world.survey_stage()>=0:
 			panels.append(FIELD_BUTTON)
 	for label: WorldLabel in get_tree().get_nodes_in_group("world_labels"):
 		if label.is_visible_in_tree() and world.is_ancestor_of(label):
@@ -614,13 +615,15 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
+		if is_instance_valid(world.pickup) and not world.paused and world.primary_label in ["Strike","Punch"]:
+			_button(PICKUP_BUTTON,"Pick up" if PlaytestControls.touch else "Z   Pick up",true)
 		if world.bridge_offer and not world.paused:
 			_button(BUILD_BUTTON,("" if PlaytestControls.touch else "B   ")+"Build · %d Wood"%world.Chunk.BRIDGE_WOOD,true)
 		if Waypoints.nearby(world) and not world.paused:
 			_button(TRAVEL,"Travel" if PlaytestControls.touch else "F   Fast travel",true)
 			var stage: int = world.survey_stage()
-			if stage!=-2:
-				var label := "Field quest" if stage<0 else ("Field pay" if stage==3 else "Track quest")
+			if stage>=0:
+				var label := "Field pay" if stage==3 else "Track quest"
 				_button(FIELD_BUTTON,("" if PlaytestControls.touch else "Y   ")+label,true)
 		if data.cheats.active():
 			_box(420,448,139,23,INK)

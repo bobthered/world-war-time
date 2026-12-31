@@ -4,6 +4,7 @@ const Chart := preload("res://scripts/cartography.gd")
 const Journey := preload("res://scripts/journey.gd")
 const HUD := preload("res://scripts/hud.gd")
 const ROUTES := Rect2(293,410,161,32)
+var camps := PackedVector2Array()
 var linked := {}
 var passes := ""
 const BACK := Rect2(533,8,98,34)
@@ -49,6 +50,10 @@ func open(data: Journey, current: Vector2i, origin: Vector2i, pos: Vector3, dire
 		var corner := Vector2((key - anchor) * Chart.SIZE) * AXES
 		bounds = bounds.expand(corner).expand(corner + Vector2(Chart.SIZE, -Chart.SIZE))
 	zoom = 6
+	for camp in camps:
+		bounds = bounds.expand(camp)
+		while zoom>0 and (camp-traveler).length()*_scale()>150:
+			zoom -= 1
 	if goal.has("search_radius") and goal.local:
 		var marker := Vector2(goal.target.x,goal.target.z)
 		bounds = bounds.expand(marker)
@@ -256,6 +261,11 @@ func _draw() -> void:
 				_diamond(p, 4, HUD.INK)
 		elif _scale() >= 1.0:
 			_arch(p)
+	for camp in camps:
+		var pos := center+(camp*_scale()).round()
+		if Rect2(10,54,620,338).has_point(pos):
+			_diamond(pos,10,HUD.INK)
+			_text(int(pos.x)-2,int(pos.y)+5,"!",HUD.GOLD,14)
 	if goal:
 		var marker := center + (Vector2(goal.target.x, goal.target.z) * _scale()).round()
 		if goal.has("search_radius"):

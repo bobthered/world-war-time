@@ -16,6 +16,7 @@ const INTERACTION_RANGE := 4.2
 const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
 	"Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave", "Leave house":"Leave"}
 var bridge_offer := false
+var pickup: Node3D
 var primary_label := "Strike"
 var battle_hold := 0.0
 var opponent := ""
@@ -382,6 +383,7 @@ func _process(delta: float) -> void:
 		if not arena and not room:
 			_region()
 			if Waypoints.discover(self):
+				Errands.Requests.record(journey,["link"])
 				_feedback("Waypoint linked   •   " + Discovery.Names.at(sector))
 		_nearest()
 		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
@@ -495,6 +497,7 @@ func _moved(previous: Vector3) -> void:
 		camera.shift_origin(delta)
 		_plan()
 	if next != sector:
+		Errands.Requests.record(journey,["border"])
 		sector = next
 		veil = {}
 		_refresh()
@@ -505,8 +508,8 @@ func _moved(previous: Vector3) -> void:
 
 
 func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
-	if role in ["home0","home1"]:
-		role = "mira" if role=="home0" else "Nell"
+	if role.begins_with("home"):
+		role = People.INDOORS[role.substr(4).to_int()]
 	if role not in People.INDOORS:
 		var anchor := Discovery.hub(cache.recipes.get(area,{}))
 		return anchor if role in ["night","day"] else Chunk.Passes.post(fallback,anchor)
@@ -570,7 +573,7 @@ func main_goal() -> Dictionary:
 			position_on_road = Chunk.DEN
 		var label: String = ["Talk to "+trader,"Wolf den","Return to "+trader][stage]
 		var detail: String = ["Speak to %s inside the shop northwest of the shrine. Take the wolf bounty to recover the bell keeper's key." % trader,
-			"Follow the west road past Flint. Find the gold-collared wolf 132 m west of the shrine.",
+			"Follow the west road. Find the gold-collared wolf 132 m west of the shrine.",
 			"Report to %s at the shop. She can open the way to the Sunken Belfry." % trader][stage]
 		if needs_stone:
 			detail = ["Take %s's bounty to earn a sunstone." % trader,"Defeat the marked beast west of the shrine.","Claim the sunstone from %s." % trader][stage]
@@ -614,6 +617,8 @@ func objective() -> Dictionary:
 		return {}
 	var job := Errands.tracked(journey)
 	if job and not journey.story.prize:
+		if job.role=="camp":
+			return _goal(job.label,People.area(job.site),job.point,job.detail)
 		if job.role=="survey":
 			var target := _goal(job.label,People.area(job.site),job.point,job.detail)
 			if job.step<=3:
@@ -695,9 +700,11 @@ func tap_game(point: Vector2) -> bool:
 		hud.tap_panel(point)
 	elif hud.pause_page:
 		hud.tap_menu(point)
+	elif is_instance_valid(pickup) and primary_label in ["Strike","Punch"] and hud.PICKUP_BUTTON.has_point(point):
+		_command(KEY_Z)
 	elif bridge_offer and hud.BUILD_BUTTON.has_point(point):
 		_command(KEY_B)
-	elif Waypoints.nearby(self) and hud.FIELD_BUTTON.has_point(point) and survey_stage()!=-2:
+	elif Waypoints.nearby(self) and hud.FIELD_BUTTON.has_point(point) and survey_stage()>=0:
 		_command(KEY_Y)
 	elif Waypoints.nearby(self) and hud.TRAVEL.has_point(point):
 		_command(KEY_F)
@@ -758,17 +765,26 @@ func _command(key: Key) -> void:
 	if key == KEY_L and started and not paused:
 		book.open("journal")
 		return
+	if key==KEY_Z and started and not paused:
+		_nearest()
+		if pickup:
+			interaction = pickup
+			primary_label = ACTIONS.get(pickup.get_meta("action"),"Gather")
+			_use_target()
+			_nearest()
+		return
 	if key==KEY_B and started and not paused:
 		_nearest()
 		if bridge_offer:
 			_build_bridge()
 		return
-	if key==KEY_Y and not paused and Waypoints.nearby(self):
+	if key==KEY_Y and not paused and Waypoints.nearby(self) and survey_stage()>=0:
 		_feedback(Errands.bulletin(journey,cache.recipes[sector]))
 		return
 	if key==KEY_F and started and not hud.menu and not hud.shop and not arena and not room:
 		atlas.hide()
 		if Waypoints.discover(self):
+			Errands.Requests.record(journey,["link"])
 			_save()
 		hud.open_routes()
 		_status()
@@ -867,7 +883,10 @@ func _command(key: Key) -> void:
 						hud.confirm_sale = true
 						return
 				hud.reset_sale()
+				var coins: int = journey.bag.Coins
 				hud.info = journey.inventory.service(Journey.Inventory.IN_HAND if repair and hud.worn_slot==0 else hud.cell,repair,quantity)
+				if journey.bag.Coins!=coins:
+					Errands.Requests.record(journey,["repair" if repair else "trade"])
 				player.chain_time = 0
 				if not _save():
 					hud.info = journey.fault
@@ -909,6 +928,16 @@ func _command(key: Key) -> void:
 			return
 		journey.chart.load_hues(cache)
 		atlas.passes = Chunk.Passes.exits(sector,cache.recipes)
+		atlas.camps.clear()
+		var recipe: Dictionary = cache.recipes[sector]
+		if journey.changes.has(recipe.id+"/camp-map"):
+			var points := Chunk.camps(recipe.id,sector,Discovery.hub(recipe),recipe.seed,Chunk.Passes.modern(recipe),
+				recipe.get("traversal",{}).get("policy")=="mountain-passes-v3")
+			for i in points.size():
+				var id := Errands.Requests.id(recipe.id,"wild"+str(i))
+				if not journey.changes.has(id+"/paid"):
+					var point := _local(sector*800+Waypoints.CENTER+Vector2i(points[i]))
+					atlas.camps.append(Vector2(point.x,point.z))
 		atlas.open(journey,sector,origin,player.position,player.direction,objective(),
 			cache.bosses.get(journey.story.tier,{}).get("entrance",{}))
 		_status()
@@ -1326,6 +1355,7 @@ func _build_bridge() -> void:
 	journey.chart.has_position = false
 	journey.chart.explore(origin,player.position,sector,chunks)
 	sound.effect("chop")
+	Errands.Requests.record(journey,["bridge"])
 	_nearest()
 	_feedback("Bridge built")
 
@@ -1345,6 +1375,8 @@ func _search_zone() -> Dictionary:
 
 
 func _nearest() -> void:
+	pickup = null
+	var reach := INTERACTION_RANGE
 	bridge_offer = false
 	_clear_nameplates()
 	interaction = null
@@ -1372,15 +1404,20 @@ func _nearest() -> void:
 			continue
 		var distance := obj.global_position.distance_to(player.position)
 		var action: String = obj.get_meta("action")
+		if distance<reach and (action.begins_with("Gather ") or action in ["Open chest","Collect loot","Take sunstone"]):
+			pickup = obj
+			reach = distance
 		var npc := action.begins_with("Speak to ")
-		if npc and obj.has_meta("angler"):
-			var robin: People.WorldLabel = obj.get_meta("nameplate")
-			robin.text = "Robin  !" if journey.story.tier>=2 and not journey.has_pole() else "Robin"
-		elif npc and distance < 50 and obj.has_meta("job"):
-			var id := Errands.key(obj.get_parent().settlement,obj.get_meta("job"))
+		if npc and distance<50 and obj.has_meta("nameplate"):
 			var tag: People.WorldLabel = obj.get_meta("nameplate")
-			var exhausted: bool = not journey.changes.has(id+"/index") and journey.changes.get(Errands.Contracts.USED,{}).size()>=Errands.Contracts.Catalog.LIST.size() and not id.begins_with(cache.world_id+":0,0/")
-			tag.text = obj.get_meta("first") + ("" if journey.changes.has(id+"/paid") or exhausted else "  !")
+			var full_id: String = obj.get_meta("id")
+			var request := Errands.Requests.id(full_id.get_base_dir(),full_id.get_file())
+			var available := not journey.changes.has(request+"/paid")
+			if obj.has_meta("job"):
+				available = available or not journey.changes.has(Errands.key(full_id.get_base_dir(),obj.get_meta("job"))+"/paid")
+			if obj.has_meta("angler"):
+				available = available or (journey.story.tier>=2 and not journey.has_pole())
+			tag.text = obj.get_meta("first") + ("  !" if available else "")
 		if distance < INTERACTION_RANGE or (npc and distance < 50):
 			targets[obj] = distance < INTERACTION_RANGE
 		if distance < best:
@@ -1393,6 +1430,12 @@ func _nearest() -> void:
 	# Combat always takes priority over a cast, including a bite in progress.
 	if attack or opponent or player.link_ready():
 		fishing.cancel()
+		if pickup and not attack and not player.link_ready():
+			interaction = pickup
+			hud.prompt = pickup.get_meta("action")
+			primary_label = ACTIONS.get(hud.prompt,"Gather")
+		else:
+			hud.prompt = ""
 		return
 	elif fishing.active():
 		interaction = null
@@ -1515,6 +1558,8 @@ func _use_target() -> void:
 		return
 	if action.begins_with("Speak to "):
 		var site := room.settlement if room else chunk.settlement
+		if not room and id.get_file()=="scout" and not chunk.town:
+			journey.changes[site+"/camp-map"] = true
 		var client := Errands.STARTERS.find(id.get_file())
 		if client>=0:
 			Errands.Contracts.assign(journey,site,client)
@@ -1708,6 +1753,10 @@ func _strike(start := 0.0, finish := 1.0) -> void:
 func _defeat(enemy: Beetle, events := []) -> void:
 	if journey.changes.has(enemy.id):
 		return
+	if not arena:
+		events.append("hunt")
+		if journey.hour>=18 or journey.hour<6:
+			events.append("night")
 	if not arena and enemy.habitat=="forest" and enemy.behavior in ["charge","bite"]:
 		events.append("F" if enemy.wolf else "B")
 	# A killing blow can satisfy several conditions, but only the current task.

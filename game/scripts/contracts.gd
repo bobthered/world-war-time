@@ -1,6 +1,7 @@
 extends RefCounted
 ## Each commission is reserved once per life, on meeting the client. Save the
 ## chosen record, so returning to town never rerolls the job or its progress.
+const Requests := preload("res://scripts/requests.gd")
 const Progression := preload("res://scripts/progression.gd")
 const Catalog := preload("res://scripts/commissions.gd")
 const People := preload("res://scripts/people.gd")
@@ -103,6 +104,8 @@ static func next(data, site: String, id: String, job: int, index: int) -> Dictio
 
 
 static func record(data, tracked: String, events: Array) -> bool:
+	if Requests.record(data,events):
+		return true
 	var id: String = data.changes.get(tracked,"")
 	if id.is_empty() or not data.changes.has(id) or data.changes.has(id+"/paid"):
 		return false
