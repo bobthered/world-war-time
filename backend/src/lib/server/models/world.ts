@@ -70,11 +70,16 @@ export function worldModels(connection: Connection) {
 	return {
 		quadrants: immutableModel<Recipe>(connection, 'QuadrantRecipe', 'quadrant_recipes', records.recipe, (key, value) => {
 			checkRecipe(value, value.worldId, value.coordinate);
-			ensure(key === coordinateKey(value.coordinate), 'Invalid recipe key.');
+			ensure(key === coordinateKey(value.coordinate) || key === value.id, 'Invalid recipe key.');
 		}),
 		sites: immutableModel<Site>(connection, 'BoundarySite', 'boundary_sites', records.site, (key, value) => {
-			const [x, y] = key.split(',').map(Number);
-			ensure(Number.isSafeInteger(x) && Number.isSafeInteger(y) && value.id === key, 'Invalid site key.');
+			const [x, y] = value.id.split(',').map(Number);
+			if (key !== value.id) {
+				const world = key.split(':')[0];
+				checkWorld(world);
+				ensure(key === world + ':' + value.id, 'Invalid world site key.');
+			}
+			ensure(Number.isSafeInteger(x) && Number.isSafeInteger(y), 'Invalid site key.');
 			checkSite(value, { x, y });
 		}),
 		world: immutableModel<WorldIdentity>(connection, 'WorldIdentity', 'world_identity', records.identity, (key, value) => {

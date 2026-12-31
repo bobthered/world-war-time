@@ -4,6 +4,13 @@ Only backend changes are recorded here. See the [root changelog](../CHANGELOG.md
 
 ## Unreleased
 
+### 2026-12-31
+
+#### Changed
+
+- Added a development reset that switches all discovery, diagnostics and atlas views to an empty world. It archives previous recipes and boundary sites, preserves assets and rejects stale confirmations and discovery requests.
+- Enabled reset through the private LAN playtest and the loopback development and demo hosts. Added HTTP, restart, simultaneous reset and touch coverage using disposable worlds.
+
 ### 2026-12-30
 
 #### Changed

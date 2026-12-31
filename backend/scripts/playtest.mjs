@@ -59,6 +59,7 @@ export async function startPlaytest({ host = '127.0.0.1', port = 43129, key, dem
 	const allowed = allowedClient(host);
 	let authority, origin;
 	const prefix = '/' + key + '/';
+	const secret = process.env.WWT_PLAYTEST_RESET_KEY = randomBytes(32).toString('hex');
 	const adapter = demo ? await import('../build-browser/adapter-node.js') : await import('../build/adapter-node.js');
 	const { handler } = demo ? await import('../build-browser/handler.js') : await import('../build/handler.js');
 	let files = gameFiles();
@@ -80,7 +81,11 @@ export async function startPlaytest({ host = '127.0.0.1', port = 43129, key, dem
 			return res.end(req.method === 'HEAD' ? undefined : bytes);
 		}
 		const acquire = req.method === 'POST' && path === 'api/quadrants/acquire' && req.headers.origin === origin;
-		if (!acquire && !(get && readRoute.test(path))) return res.writeHead(404).end();
+		const reset = path === 'api/development/reset' &&
+			(req.method === 'GET' || (req.method === 'POST' && req.headers.origin === origin));
+		delete req.headers['x-wwt-playtest-key'];
+		if (reset) req.headers['x-wwt-playtest-key'] = secret;
+		if (!reset && !acquire && !(get && readRoute.test(path))) return res.writeHead(404).end();
 		// SvelteKit uses a build-time origin. Translate only after checking the browser origin.
 		if (req.headers.origin) req.headers.origin = adapter.origin;
 		req.url = '/' + path;

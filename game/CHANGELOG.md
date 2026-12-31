@@ -4,6 +4,13 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 ## Unreleased
 
+### 2026-12-31
+
+#### Changed
+
+- Added **Development → Reset server sectors** to the debug title screen and private Wi-Fi playtest. The menu previews the world and sector count, defaults to Cancel and keeps previous saves available offline.
+- Redrew all seven non-meadow harvestables with irregular pixel silhouettes, stepped shading and three variants each. Preserved the meadow oak, harvest progress, loot and collisions. Updated the environment skill and added a gameplay-scale lineup to the Godot galleries.
+
 ### 2026-12-30
 
 #### Changed

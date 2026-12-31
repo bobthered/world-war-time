@@ -44,10 +44,20 @@ Errors use `{ "error": { "code": "...", "message": "..." } }`. Codes: `INVALID_R
 
 Native clients need no Origin header. Browser acquisition requires same-origin JSON requests; cross-origin browser generation is rejected. No accounts or progression uploads are involved. The unauthenticated management server is for local use.
 
+## Development world reset
+
+The desktop debug client uses the loopback development server. The disposable demo accepts the same requests. The home-network playtest proxy requires its private path, local subnet and matching browser origin on POST. It supplies a private process key to the backend. The default production server returns 404. Keep this route out of public proxies.
+
+- `GET /api/development/reset` previews `{schemaVersion:1, worldId, recipes}`. Show the sector count and world identity to the developer before asking for confirmation.
+- `POST /api/development/reset` with JSON `{}` and `X-WWT-World` set to the reviewed ID selects a new, empty world. Success returns the same fields as `GET /api/world`. A missing header returns 400. A stale or repeated confirmation returns 409 `WORLD_CHANGED`. After a connection loss check the active ID again.
+- Acquisition accepts the same optional `X-WWT-World` header. A mismatch returns 409 before generation. Each request uses one world throughout, including a request still in flight during a switch.
+
+The first reset inserts a single `active_world` pointer. Subsequent resets compare and replace the ID atomically. Existing unprefixed keys stay associated with the original `world_identity`. Later worlds store recipes and boundary sites under `<world UUID>:<x>,<y>`. Their wire formats stay unchanged. Archived records remain immutable. There is no per-sector delete API.
+
 ## Read-only endpoints
 
 - `GET /api/world` returns `{schemaVersion:1,worldId,boundaryVersion}`. Both identity fields are null before the first discovery. Treat this as an optional check while online. Fully cached gameplay has no dependency on it.
-- `GET /api/world/stats` returns database-wide `recipes`, `sites`, `placements`, `areaKm2`, `minX`, `maxX`, `minY`, `maxY`, `first` and `latest`. Area counts generated squares only (0.64 km² each), including disconnected regions. Bounds and UTC timestamps are null for an empty world. Support sites count independently and may exist after an interrupted POST. Totals are live aggregates and can change during a concurrent discovery.
+- `GET /api/world/stats` returns active-world `recipes`, `sites`, `placements`, `areaKm2`, `minX`, `maxX`, `minY`, `maxY`, `first` and `latest`. Area counts generated squares only (0.64 km² each), including disconnected regions. Bounds and UTC timestamps are null for an empty world. Support sites count independently and may exist after an interrupted POST. Totals are live aggregates and can change during a concurrent discovery.
 - `GET /api/world/diagnostics?x=0&y=0&radius=2` checks generated recipes in a square, clipped at the coordinate limits. The defaults are shown. Radius 0–4 is allowed. The response includes `worldId`, `center`, `radius`, `capacity` (in-bounds slots), `generated`, `edges`, `corners`, `samples`, `maxWeightDelta`, `maxElevationDelta`, `tolerance`, `status` and `issues`. Each issue identifies a point, an optional neighbor and a reason. A successful read returns HTTP 200 even if issues exist. Broken storage keys or identity can prevent inspection and return 409.
 - Each edge pair contributes 17 samples, 50 m apart including endpoints. Each diagonal pair contributes one corner. Pairs are counted once inside the requested square. A difference above 1e-8 in any weight or elevation (meters) fails. The report also compares each embedded support site to its stored value exactly and checks open-ground traversal and asset identity. Malformed recipes are reported and excluded from sampling. `passed` means all checks passed with at least one pair, `insufficient` means no comparable pairs and no problems, and `failed` means at least one issue. Checks are local to the requested square.
 

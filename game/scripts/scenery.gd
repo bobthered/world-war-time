@@ -36,7 +36,6 @@ static func prop(kind: String, variant := 0) -> ArrayMesh:
 		"chest","loot","supply": part.cache_box(kind)
 		"herb","berries","flax": part.plant(kind)
 		"relic": part.relic()
-		"cactus","glacier","chimney","crag": part.wild(kind,variant)
 		"arch","well","hole","lift","grove","cave": part.portal(kind)
 		"counter": part.counter()
 		"room": part.furnish(variant)
@@ -273,53 +272,6 @@ func plant(kind: String) -> void:
 		column(p-UP*.18,Vector2.ONE*.201,p+UP*.141,.98,ROOFS[2],4)
 		column(p+UP*.14,Vector2.ONE*.192,p+UP*.227,.52,ROOFS[2],5)
 		panel(p+FRONT*.22,.115,.113,LIGHT)
-
-
-func wild(kind: String,v: int) -> void:
-	if kind=="cactus":
-		var green := ["19234b","184364","126f78","16957e","3cc795","9df0ac"]
-		for i in 3:
-			var s := i-1
-			var h := 3.65+.29*v if not s else 2.11+(.57 if s==1 else 0.)
-			var p: Vector3 = RIGHT*s*.86
-			var size := Vector2.ONE*(.56 if not s else .38)
-			if s:
-				column(UP*(h-1.49),size,p+UP*(h-.83),1.,green)
-			column(p+UP*(h-1.04 if s else -.15),size,p+UP*h,1.,green)
-			column(p+UP*h,size,p+UP*(h+.32),.48,green,5)
-			panel(p+UP*(h-.77)+FRONT*size.y,.109,.68,Color(green[4]))
-			if i!=v:
-				column(p+UP*(h+.31),Vector2.ONE*.25,p+UP*(h+.69),.72,ROOFS[0],5)
-		return
-	if kind=="crag":
-		for i in 3:
-			var p := Vector3(i-1,0,.48 if i==0 else 0.)
-			var top := p+Vector3(.51,4.08+.37*v if i==1 else 1.79+.33*i,0)
-			var width := Vector2(.82,.67) if i==1 else Vector2(.61,.53)
-			column(p-UP*.16,width,top,.76,SLATE,4)
-			column(top,width*.77,top+UP*.23,.84,SLATE,5)
-			var lode := p.lerp(top,.51)+FRONT*width.y
-			for j in 3:
-				diamond(lode+(UP+RIGHT)*.227*j,.128,.225,Color(BRASS[4-j]))
-		return
-	var ice := kind=="glacier"
-	var fire := kind=="chimney"
-	var tones := ["31337a","2d60b3","249ad1","3bd3db","97ffff","efffff"] if ice else SLATE
-	var cut := ["361632","6e1e4e","d03846","ff6025","ffb531","ffef83"] if fire else BRASS
-	for i in 5:
-		var foot := Vector3((i-2)*.53,0,.34 if i%2 else -.034)
-		var h := 4.21+.39*v if i==2 else rng.randf_range(.93,3.14)
-		var w := Vector2(.54,.52) if i==2 else Vector2(.38,.39)
-		var shoulder := foot*1.19+UP*h*.61
-		var end := foot*1.35+UP*h
-		column(foot-UP*.21,w,shoulder,.94,tones)
-		column(shoulder,w*.94,shoulder+UP*.17,.95,tones if ice else cut,4)
-		column(shoulder+UP*.17,w*.892,end,.08 if ice else .78,tones,4)
-		if fire:
-			column(end,w*.58,end+UP*.09,.97,cut,5)
-			panel(end+FRONT*.18-UP*.31,.112,.36,Color(cut[4]))
-		if ice:
-			panel(shoulder+FRONT*w.y-UP*.65,.108,.76,LIGHT)
 
 
 func portal(kind: String) -> void:

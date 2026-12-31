@@ -40,6 +40,15 @@ Compare the eight panels and paired meadow views in `game/docs/biomes.png`. On a
 
 Keep the same orthographic scale indoors and out, including zoom overrides. Keep the market doorstep, resident IDs and clear aisles. Match the lot keys to the server placements. Keep Terrain.lane_edge and the ground shader in sync, and test doors and quest arrows at all three town sizes. Anchor walls, trim, firelight, furnishings and collision to the same seeded room dimensions. Check the four room types in game/docs/interiors.png.
 
+## Irregular 2D silhouettes
+
+Use the **meadow oak** in the first panel of `game/docs/biomes.png` as the visual standard for every destructible environment item. Compare it with the isolated oak in `game/docs/scenery.png`. Preserve the oak itself. At the default gameplay zoom each prop should read as a flat pixel illustration on the ground, even though the scene uses 3D meshes.
+
+- Sketch the outer contour in large, uneven steps. Break symmetry with an off-center high point, chipped corners, overhangs, short gaps and clusters of different sizes. Use broad connected patches of light, middle tone and deep shadow. Let a few bright pixels describe the material. Avoid smooth cones, cylinders, repeated rings, evenly spaced teeth, scattered noise and gradients.
+- Let the material determine the outline. Build cedar boughs in overlapping sprays, cactus pads in lobes, ice in broken fans, willows in hanging curtains, lava in a cracked lip, ruins in chipped slabs, and ore in a low fractured mass. Keep the shapes recognizable without color or action text.
+- Draw new harvest designs in `game/scripts/harvest_art.gd` with dots for negative space and digits for palette indices. Use the existing horizontal runs, pitch compensation, placement variant and shared ink shader. For trees keep the trunk, root and stump alignment. For other props bring the bottom pixels to the ground. Preserve wind, hue, foot shadows, interaction outlines and the cutaway around the player.
+- Review all three variants beside the oak at 21 pixels per metre in `game/docs/harvest.png`. The scenery gallery script renders the lineup as well as the isolated props. Check gaps at the root, clipped edges and distracting repeat patterns. Run both gallery scripts below and inspect the actual Godot renders before accepting the art.
+
 ## Verify
 
 Run these from the repository root with the installed Godot executable and a graphical Compatibility renderer. The gallery rewrites its checked-in preview. Inspect the result before staging.

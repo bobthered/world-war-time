@@ -33,7 +33,7 @@ static func _valid_id(value: String) -> bool:
 		and value.replace("-", "").is_valid_hex_number(false)
 
 
-# Only an explicit New game may select a replacement server world. Existing
+# New game and confirmed development resets can select a fresh world. Existing
 # slots keep their original world ID and can still load cached terrain offline.
 func select_server_world() -> bool:
 	if world_id.is_empty() or not api.has_method("get_world"):
@@ -41,7 +41,10 @@ func select_server_world() -> bool:
 	var response: Dictionary = await api.get_world()
 	if not response.ok:
 		return true # Offline play uses the last known world.
-	var data: Dictionary = response.data
+	return adopt_world(response.data)
+
+
+func adopt_world(data: Dictionary) -> bool:
 	var id: Variant = data.get("worldId")
 	if data.get("schemaVersion") != 1 or data.get("boundaryVersion") != "discovery-sites-v1" \
 			or not id is String or not _valid_id(id):
@@ -346,7 +349,7 @@ func acquire(center: Vector2i, level := 1) -> String:
 			if identity.data.get("worldId") != world_id:
 				return "Server world changed. Choose New game at the title for new sectors."
 		requesting.emit(points)
-		var result: Dictionary = await api.acquire_quadrants(points, level)
+		var result: Dictionary = await api.acquire_quadrants(points, level, world_id)
 		if not result.ok:
 			return result.error.message
 		var data: Dictionary = result.data

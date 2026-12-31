@@ -22,6 +22,8 @@ func display(index: int) -> SubViewport:
 	root.add_child(port)
 	var recipe := {"coordinate":{"x":1,"y":0},"terrain":{"biome":float(family),"hueShift":degrees,"radius":1000,
 		"sites":[{"x":1200,"y":400,"elevation":2.0,"biome":"meadow"}]}}
+	if degrees==0:
+		recipe.terrain.erase("hueShift")
 	var tiles := {}
 	for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.DOWN,Vector2i(-1,1)]:
 		var chunk := landscape(KEY+offset,recipe)

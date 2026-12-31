@@ -30,7 +30,7 @@ class Disconnected extends Node:
 			return {"ok": true, "data": {"worldId": "another-world"}}
 		return unavailable()
 
-	func acquire_quadrants(_points: Array, _level := 1) -> Dictionary:
+	func acquire_quadrants(_points: Array, _level := 1, _world_id := "") -> Dictionary:
 		return unavailable()
 
 	func get_asset_bytes(_path: String, _size: int) -> PackedByteArray:

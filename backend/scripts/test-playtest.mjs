@@ -19,6 +19,10 @@ try {
 	}
 	assert.equal((await fetch(base + 'api/quadrants/acquire', { method:'POST',headers:{origin:'https://other.example'} })).status,403);
 	assert.equal((await fetch(base + 'api/world')).status,200);
+	const resetPath = base + 'api/development/reset';
+	assert.equal((await fetch(resetPath, { method:'POST' })).status,404);
+	assert.equal((await fetch(resetPath, { method:'POST',headers:{origin:'https://other.example'} })).status,403);
+	assert.equal((await fetch(new URL('/api/development/reset', base))).status,404);
 	browser = safari ? await webkit.launch() : await chromium.launch({ channel: process.env.WWT_BROWSER || 'chrome', headless:true,
 		args:['--enable-unsafe-swiftshader','--use-angle=swiftshader'] });
 	page = await browser.newPage({ viewport:{width:844,height:390}, deviceScaleFactor:3, isMobile:true, hasTouch:true });
@@ -94,6 +98,31 @@ try {
 	else assert.equal(worklets.length,0, 'The fallback must skip audio worklets');
 	console.log('Audio startup:',supportsAudio ? 'Godot driver available' : 'No worklet');
 	await shot('title');
+	// Seed just one sector in the throwaway DB, then exercise both reset paths
+	// before the usual mobile tour. A successful reset leaves discovery blank.
+	const seed = await fetch(base + 'api/quadrants/acquire', {
+		method:'POST', headers:{origin:new URL(base).origin,'content-type':'application/json'},
+		body:JSON.stringify({coordinates:[{x:0,y:0}]})
+	});
+	assert.equal(seed.status,200);
+	const before = await seed.json();
+	await canvasTap(135,423);
+	await screen('development');
+	await canvasTap(200,270);
+	await screen('reset');
+	await shot('reset');
+	await canvasTap(200,270);
+	await screen('development');
+	assert.equal((await (await fetch(resetPath)).json()).worldId,before.worldId);
+	await canvasTap(200,270);
+	await screen('reset');
+	await canvasTap(200,327);
+	await screen('title');
+	const after = await (await fetch(resetPath)).json();
+	assert.equal(after.recipes,0);
+	assert.notEqual(after.worldId,before.worldId);
+	console.log('PASS: private touch reset, cancellation and empty world');
+
 	await page.locator('#full').tap();
 	await page.waitForFunction(() => document.fullscreenElement || document.webkitFullscreenElement || document.querySelector('#screen-tip').open);
 	if (await page.locator('#screen-tip').isVisible()) {
@@ -288,6 +317,9 @@ try {
 		await page.mouse.down();
 		await page.mouse.move(toward.x,toward.y);
 		await page.locator('main[data-score="battle"]').waitFor();
+		// Battle music starts outside melee reach. Walk into the encounter
+		// before holding still for the death and respawn checks.
+		await page.waitForTimeout(750);
 		await page.mouse.move(move.x,move.y);
 		release = () => page.mouse.up();
 	}

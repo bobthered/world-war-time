@@ -5,7 +5,7 @@ const Cache := preload("res://scripts/world_cache.gd")
 const Journey := preload("res://scripts/journey.gd")
 const MINT := Color("86e4cc")
 const MUTED := Color("acb2ce")
-const OPTIONS := ["New game","Continue","Settings","How to play","Delete save","Quit"]
+const OPTIONS := ["New game","Continue","Settings","How to play","Delete save"]
 const DANGER := Color("ff937e")
 const SLOT_MENUS := ["new","load","delete"]
 const CONFIRM := ["overwrite","erase"]
@@ -17,6 +17,9 @@ var cache: Cache
 var saved_worlds: Array[String] = []
 var world_index := 0
 var checking_world := false
+var development := false
+var reviewed_world := ""
+var reviewed_count := 0
 var slots := []
 var last_slot := 0
 var folder := ""
@@ -47,6 +50,12 @@ func _ready() -> void:
 	motion = config.get_value("display","motion",true)
 	if config.has_section_key("display","fullscreen"):
 		_display(config.get_value("display","fullscreen",false))
+	development = OS.is_debug_build()
+	if OS.has_feature("web"):
+		# Only the private, keyed playtest link exposes development tools.
+		var path := str(JavaScriptBridge.get_interface("window").location.pathname)
+		var key := path.get_slice("/",1)
+		development = key.length() == 36 and key.replace("-","").is_valid_hex_number(false)
 	if cache == null:
 		cache = Cache.new(get_node("/root/WorldApi"))
 	_find_worlds()
@@ -127,18 +136,36 @@ func _rows() -> Array:
 			return ["Display     " + ("Fullscreen" if config.get_value("display","fullscreen",false) else "Windowed"),
 				"Menu motion     " + ("On" if motion else "Off"), sound, "Back"]
 		"guide": return ["Watch intro","Back"]
-	return OPTIONS.slice(0,5) if OS.has_feature("web") else OPTIONS
+		"development": return ["Reset server sectors","Back"]
+		"reset": return ["Cancel","Reset all server sectors"]
+	var main := OPTIONS.duplicate()
+	if development:
+		main.append("Development")
+	if not OS.has_feature("web"):
+		main.append("Quit")
+	return main
 
 
 func _rect(i: int) -> Rect2:
 	if screen == "title":
+		if development and not OS.has_feature("web"):
+			return Rect2(47,207+i*37,226,34)
 		return Rect2(47,207+i*40,226,34)
+	if screen in ["development","reset"]:
+		return Rect2(88,249+i*58,464,44)
 	if screen in CONFIRM:
 		return Rect2(88,274+i*54,464,44)
 	return Rect2(88,331+i*42 if screen == "guide" else 158+i*49,464,39)
 
 
 func _back() -> void:
+	if screen == "reset":
+		screen = "development"
+		cursor = 0
+		reviewed_world = ""
+		message = ""
+		queue_redraw()
+		return
 	if screen in CONFIRM:
 		screen = "new" if screen == "overwrite" else "delete"
 		cursor = selected_slot-1
@@ -231,12 +258,24 @@ func _choose() -> void:
 			2: screen = "settings"
 			3: screen = "guide"
 			4: screen = "delete"
-			5:
-				get_tree().quit()
-				return
+			5,6:
+				if _rows()[cursor] == "Quit":
+					get_tree().quit()
+					return
+				screen = "development"
 		cursor = maxi(0,last_slot - 1) if screen == "load" else 0
 		if screen == "new":
 			cursor = maxi(0,slots.find("New adventure"))
+	elif screen == "development":
+		if cursor == 0:
+			await _server_reset(false)
+		else:
+			_back()
+	elif screen == "reset":
+		if cursor == 0:
+			_back()
+		else:
+			await _server_reset(true)
 	elif screen in CONFIRM:
 		if cursor == 0:
 			_back()
@@ -296,6 +335,56 @@ func _choose() -> void:
 		_launch(cursor+1)
 
 
+func _server_reset(confirm: bool) -> void:
+	if not development or checking_world or (confirm and not Cache._valid_id(reviewed_world)):
+		return
+	checking_world = true
+	message = "Resetting sectors..." if confirm else "Checking the active world..."
+	queue_redraw()
+	var result: Dictionary
+	if confirm:
+		result = await cache.api.reset_world(reviewed_world)
+	else:
+		result = await cache.api.preview_reset()
+	checking_world = false
+	if not is_inside_tree():
+		return
+	queue_redraw()
+	cursor = 0
+	screen = "development"
+	var expected := reviewed_world
+	reviewed_world = ""
+	if not result.ok:
+		message = "Cannot reach the development server. Check the connection."
+		if result.get("status") == 409:
+			message = "The server world changed. Review it again before resetting."
+		elif confirm:
+			message = "Reset unconfirmed. Check the active world before retrying."
+		return
+	var data: Dictionary = result.data
+	if confirm:
+		if data.get("worldId") == expected or not cache.adopt_world(data):
+			message = "Cannot select the new world. Reconnect before New game."
+			return
+		if OS.has_feature("web"):
+			JavaScriptBridge.force_fs_sync()
+		_find_worlds()
+		_back()
+		message = "Server sectors reset. Choose New game to explore the new world."
+		return
+	if data.get("recipes") == 0:
+		message = "No server sectors to reset. Choose New game to generate them."
+		return
+	if data.get("schemaVersion") != 1 or not data.get("worldId") is String \
+			or not Cache._valid_id(data.worldId) or int(data.get("recipes",-1)) < 1:
+		message = "Cannot verify the active world."
+		return
+	reviewed_world = data.worldId
+	reviewed_count = int(data.recipes)
+	screen = "reset"
+	message = ""
+
+
 func _launch(number: int, overwrite := false) -> void:
 	var world = load("res://scenes/world.tscn").instantiate()
 	world.requested_slot = number
@@ -328,11 +417,23 @@ func _draw() -> void:
 		rect(49,177,209,1,Color("ad6a4d"))
 		rect(262,175,5,5,GOLD)
 		if message:
-			label(49,452,message,MUTED,13)
+			label(49,475 if development and not OS.has_feature("web") else 459,message,MUTED,13)
 	else:
 		rect(58,58,524,364,Color("11152bf9"))
 		rect(58,58,524,3,GOLD)
-		if screen in CONFIRM:
+		if screen in ["development","reset"]:
+			var confirm := screen == "reset"
+			label(88,109,"Reset server sectors?" if confirm else "Development",IVORY,25)
+			if confirm:
+				var unit := "sector" if reviewed_count == 1 else "sectors"
+				label(88,149,"World %s   •   %d %s" % [reviewed_world.left(8),reviewed_count,unit],GOLD,17)
+				label(88,182,"This clears the active map for everyone.",IVORY,16)
+				label(88,207,"Old saves can only explore their cached sectors.",IVORY,16)
+			else:
+				label(88,149,"Start a fresh world for testing.",GOLD,17)
+				label(88,182,"Review the active server map before clearing it.",IVORY,16)
+				label(88,207,"Saves, vaults and downloaded areas stay on this device.",MUTED,15)
+		elif screen in CONFIRM:
 			var verb := "Overwrite" if screen == "overwrite" else "Delete"
 			label(88,109,"%s slot %d?" % [verb,selected_slot],IVORY,25)
 			label(88,153,slots[selected_slot-1],GOLD,16)
@@ -376,12 +477,14 @@ func _draw() -> void:
 		var enabled := not (screen == "title" and i == 1 and last_slot == 0 and saved_worlds.size() == 1)
 		if screen in ["delete","load"] and i < slots.size():
 			enabled = slots[i] != "New adventure" if screen == "delete" else slots[i].begins_with("Lv ")
-		var danger := (screen in CONFIRM and i == 1) or (screen == "title" and i == 4)
-		if screen in CONFIRM:
+		var danger := ((screen in CONFIRM or screen == "reset") and i == 1) or (screen == "title" and i == 4)
+		if screen in CONFIRM or screen in ["development","reset"]:
 			draw_rect(box,Color("362032") if danger else Color("1b283c"))
 		if selected:
 			draw_rect(box,Color("38304a"))
 			draw_rect(Rect2(box.position,Vector2(3,box.size.y)),GOLD)
-			label(int(box.position.x)+13,int(box.position.y)+22,"◆",GOLD,11)
+			var marker := box.position + Vector2(17,box.size.y*.5)
+			draw_colored_polygon(PackedVector2Array([marker+Vector2.UP*4,marker+Vector2.RIGHT*4,
+				marker+Vector2.DOWN*4,marker+Vector2.LEFT*4]),GOLD)
 		label(int(box.position.x)+35,int(box.position.y)+23,rows[i],
 			(DANGER if danger else (GOLD if selected else IVORY)) if enabled else Color("81819a"),16 if screen == "title" else 15)

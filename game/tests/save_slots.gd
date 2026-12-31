@@ -10,6 +10,21 @@ var folder: String
 
 class Local extends Node:
 	var server := ""
+	var changes := 0
+	var count := 12
+
+	func preview_reset() -> Dictionary:
+		if server.is_empty():
+			return {"ok":false}
+		return {"ok":true,"data":{"schemaVersion":1,"worldId":server,"recipes":count}}
+
+	func reset_world(expected: String) -> Dictionary:
+		if expected != server:
+			return {"ok":false,"status":409}
+		server = "ad48c290-fe98-4bce-ac8b-41dad633a42e"
+		changes += 1
+		count = 0
+		return get_world()
 
 	func get_world() -> Dictionary:
 		if server.is_empty():
@@ -187,7 +202,38 @@ func run() -> void:
 	check(title.world_index==1 and title.folder==folder,"Previous world unavailable")
 	title.tap(Vector2(210,322))
 	check(title.world_index==0 and current._read(1).history.tier==1,"Current world changed")
+	press(KEY_ESCAPE)
+	var second := cache.world_id
+	local.server = ""
+	title.tap(Vector2(135,422))
+	check(title.screen=="development","Missing development menu")
+	press(KEY_ENTER)
+	check(title.screen=="development" and title.message and cache.world_id==second,"Offline reset")
+	local.server = second
+	press(KEY_ENTER)
+	check(title.screen=="reset" and title.cursor==0 and title.reviewed_count==12,"Reset preview")
+	await capture("reset-review")
+	press(KEY_ENTER)
+	check(title.screen=="development" and local.changes==0,"Enter must cancel by default")
+	title.tap(Vector2(135,264))
+	local.server = previous
+	title.tap(Vector2(135,327))
+	check(title.screen=="development" and local.changes==0 and cache.world_id==second,"Stale confirmation")
+	local.server = second
+	title.tap(Vector2(135,264))
+	press(KEY_DOWN)
+	press(KEY_ENTER)
+	check(title.screen=="title" and local.changes==1 and cache.world_id==local.server,"Reset action")
+	check(title.saved_worlds.size()==3 and title.last_slot==0 and Cache.new(local,cache.root.get_base_dir()).world_id==local.server,"New world identity")
+	check(old._read(1).history.tier==3 and current._read(1).history.tier==1,"Reset damaged saved journeys")
+	title.tap(Vector2(135,422))
+	press(KEY_ENTER)
+	check(title.screen=="development" and title.message and local.changes==1,"Empty server reset")
+	press(KEY_ESCAPE)
+	title.development = false
+	check(not title._rows().has("Development") and title._rows().back()=="Quit","Release menu")
 	if not failed:
+		print("PASS: development preview, cancel, connection loss, stale confirmation, reset and older saves")
 		print("PASS: world rotation, new and archived saves and invalid identity protection")
 		print("PASS: intro replay, slot isolation, damaged saves, cancel, dual-copy replacement, recovery, active fallback and last deletion")
 	title.queue_free()

@@ -14,10 +14,10 @@ const validate = new Ajv2020().compile(JSON.parse(readFileSync('docs/acquire-res
 let child;
 let connection;
 let phase = 'connecting to the isolated database';
-async function start(offline = false) {
+async function start(offline = false, demo = false) {
 	phase = 'starting the HTTP server';
 	child = spawn(process.execPath, [browser ? 'build-browser' : 'build'], {
-		env: { ...process.env, MONGODB_DB: database, HOST: '127.0.0.1', PORT: new URL(base).port, ...(offline ? { MONGODB_URI: '' } : {}) }, stdio: 'pipe'
+		env: { ...process.env, WWT_DEMO: demo ? '1' : '0', MONGODB_DB: database, HOST: '127.0.0.1', PORT: new URL(base).port, ...(offline ? { MONGODB_URI: '' } : {}) }, stdio: 'pipe'
 	});
 	let logs = '';
 	child.stdout.on('data', (chunk) => { logs += chunk; });
@@ -128,6 +128,7 @@ try {
 	assert.deepEqual(await (await post({ coordinates })).json(), initial);
 	assert.deepEqual(await (await request('/api/bosses/1')).json(), firstBoss);
 	assert.equal(await connection.collection('asset_revisions').countDocuments({ _id: 'bank/1' }), 1);
+	const bank = await connection.collection('asset_revisions').findOne({ _id: 'bank/1' });
 	await connection.collection('asset_revisions').updateOne({ _id: 'bank/1' }, { $set: { payload: Buffer.from('broken') } });
 	assert.equal((await request('/api/assets/bank/1')).status, 409);
 	// Break a shared site only inside this run's scratch database.
@@ -137,6 +138,44 @@ try {
 	assert.equal((await post({ coordinates: [{ x: 3, y: 0 }] })).status, 409);
 	assert.equal(await connection.collection('boundary_sites').countDocuments(), 167);
 	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 12);
+	// Test the desktop development path with only the disposable database.
+	const path = '/api/development/reset';
+	const reset = (id, more = {}) => request(path, { method: 'POST', headers: { 'content-type': 'application/json', ...(id ? { 'X-WWT-World': id } : {}), ...more } });
+	assert.equal((await request(path)).status, 404);
+	assert.equal((await reset(initial.worldId)).status, 404);
+	await connection.collection('asset_revisions').replaceOne({ _id: 'bank/1' }, bank);
+	await stop();
+	await start(false, true);
+	assert.deepEqual(await (await request(path)).json(), { schemaVersion: 1, worldId: initial.worldId, recipes: 12 });
+	assert.ok([403, 404].includes((await reset(initial.worldId, { origin: base })).status));
+	assert.equal((await reset(initial.worldId, { 'x-forwarded-for': '192.0.2.1' })).status, 404);
+	assert.equal((await reset()).status, 400);
+	assert.equal((await reset(randomUUID())).status, 409);
+	let id = initial.worldId;
+	for (let i = 0; i < 2; i++) {
+		const results = await Promise.all([reset(id), reset(id)]);
+		assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+		const next = await results.find(r => r.ok).json();
+		assert.notEqual(next.worldId, id);
+		assert.equal((await post({ coordinates }, { 'X-WWT-World': id })).status, 409);
+		const empty = await (await request('/api/world/stats')).json();
+		assert.deepEqual([empty.recipes, empty.sites], [0, 0]);
+		assert.equal((await request('/api/quadrants/0/0')).status, 404);
+		id = next.worldId;
+		const fresh = await (await post({ coordinates }, { 'X-WWT-World': id })).json();
+		assert.ok(validate(fresh));
+		assert.equal(fresh.worldId, id);
+		assert.equal(fresh.recipes.length, 9);
+		assert.equal((await (await request('/api/world/stats')).json()).recipes, 9);
+		assert.equal((await (await request('/api/world/diagnostics')).json()).status, 'passed');
+	}
+	await stop();
+	await start();
+	assert.equal((await (await request('/api/world')).json()).worldId, id);
+	assert.equal((await (await request('/api/world/stats')).json()).recipes, 9);
+	assert.equal((await connection.collection('quadrant_recipes').findOne({ _id: '0,0' })).value.worldId, initial.worldId);
+	assert.equal(await connection.collection('quadrant_recipes').countDocuments(), 30);
+	console.log('Development reset passed including concurrent confirmation, archive isolation, fresh discovery and restart.');
 	console.log('HTTP checks passed: exact 9 then 3 requests, validation, read-only map, asset bytes, and full server restart persistence.');
 } catch (error) {
 	// Assertion messages contain only fixture data. Other driver failures are deliberately redacted.

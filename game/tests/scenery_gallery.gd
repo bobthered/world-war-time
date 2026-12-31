@@ -45,11 +45,9 @@ func display(kind: String, index: int) -> Node3D:
 	return tile
 
 
-func render() -> void:
-	ink.shader = preload("res://assets/paint.gdshader")
-	ink.set_shader_parameter("traveler",Vector3(500,0,0))
+func studio(size: Vector2i, ppm: float) -> SubViewport:
 	var port := SubViewport.new()
-	port.size = SIZE
+	port.size = size
 	port.own_world_3d = true
 	port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(port)
@@ -60,9 +58,42 @@ func render() -> void:
 	port.add_child(env)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = SIZE.y/PPM
+	camera.size = size.y/ppm
 	port.add_child(camera)
 	camera.look_at_from_position(Vector3.ONE*40,Vector3.ZERO)
+	return port
+
+
+func harvest_sheet() -> SubViewport:
+	# Keep feet aligned and scale constant so the meadow tree is a useful yardstick.
+	var kinds := Chunk.HARVEST.keys()
+	var cell := Vector2i(224,244)
+	var port := studio(cell*Vector2i(kinds.size(),3),21.)
+	var camera := port.get_camera_3d()
+	for column in kinds.size():
+		var kind: String = kinds[column]
+		for variant in 3:
+			var model := display(kind,variant)
+			port.add_child(model)
+			var corner := Vector2(cell*Vector2i(column,variant))
+			var foot := (corner+Vector2(112,202)-Vector2(port.size)*.5)/21.
+			model.position = camera.basis*Vector3(foot.x,-foot.y,0)-model.get_child(0).position
+			var caption := Label.new()
+			caption.text = Chunk.HARVEST[kind].action
+			caption.position = corner+Vector2(0,212)
+			caption.size = Vector2(224,24)
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			caption.add_theme_color_override("font_color",Color("a5e4dc"))
+			port.add_child(caption)
+	return port
+
+
+func render() -> void:
+	ink.shader = preload("res://assets/paint.gdshader")
+	ink.set_shader_parameter("traveler",Vector3(500,0,0))
+	var port := studio(SIZE,PPM)
+	var camera := port.get_camera_3d()
+	var harvest := harvest_sheet()
 	for kind in ["door","room","forest","rocky","marsh"]:
 		for v in 4:
 			assert(Scenery.prop(kind,v).get_aabb().has_volume())
@@ -71,6 +102,13 @@ func render() -> void:
 		for v in 3:
 			var mesh := Scenery.prop(kind,v)
 			assert(mesh==Scenery.prop(kind,v) and mesh.get_surface_count()==1 and mesh.get_aabb().has_volume())
+			if Scenery.HarvestArt.ART.has(kind):
+				var bounds := mesh.get_aabb().size
+				assert(bounds.x>3.2 and bounds.y>3.)
+				if kind not in Chunk.TREES:
+					assert(bounds.z<.1, "Keep harvest silhouettes flat")
+				if v:
+					assert(bounds!=Scenery.prop(kind,v-1).get_aabb().size)
 		var model := display(kind,i)
 		port.add_child(model)
 		var rect := Rect2()
@@ -95,5 +133,9 @@ func render() -> void:
 		port.add_child(label)
 	for i in 3:
 		await RenderingServer.frame_post_draw
-	print("Rendered ",KINDS.size()," prop and landmark families")
+	var status := harvest.get_texture().get_image().save_png("res://docs/harvest.png")
+	if status != OK:
+		quit(status)
+		return
+	print("Rendered ",KINDS.size()," prop and landmark families and all harvest variants")
 	quit(port.get_texture().get_image().save_png("res://docs/scenery.png"))

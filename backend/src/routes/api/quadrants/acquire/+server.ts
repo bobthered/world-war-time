@@ -1,6 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { worldConnection } from '#lib/server/world-runtime.js';
-import { mongoWorldStore } from '#lib/server/world-store.js';
+import { worldConnection, worldStore } from '#lib/server/world-runtime.js';
 import { publishAssets } from '#lib/server/models/asset-revision.js';
 import { acquire } from '#lib/server/world-service.js';
 import { readAcquisition, readLevel } from '#lib/server/validation.js';
@@ -16,7 +15,12 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		const coordinates = await readAcquisition(request);
 		const level = readLevel(request.headers);
 		const db = await worldConnection();
-		const recipes = await acquire(mongoWorldStore(db), coordinates, level);
+		const store = await worldStore(db);
+		const expected = request.headers.get('x-wwt-world');
+		if (expected && expected !== (await store.getWorld())?.id) {
+			return json({ error: { code: 'WORLD_CHANGED', message: 'Server world changed. Choose New game for new sectors.' } }, { status: 409 });
+		}
+		const recipes = await acquire(store, coordinates, level);
 		const required = assets.required(recipes);
 		await publishAssets(db, required);
 		return json({ schemaVersion: 1, worldId: recipes[0].worldId, recipes, assets: required }, { headers: { 'cache-control': 'no-store' } });

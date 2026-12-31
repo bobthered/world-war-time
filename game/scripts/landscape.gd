@@ -11,8 +11,7 @@ const FOLIAGE := [
 	["271542","5c1c5e","931c64","bc2169","e72970","ff4676"],
 	["39193e","751a4a","af1e51","df265c","fb4567","ff7275"]
 ]
-const NEEDLES := ["102043","113354","095356","087661","12aa76","63db86"]
-const WILLOW := ["20304b","306351","628741","9cae39","d5cb47","ffe980"]
+const HarvestArt := preload("res://scripts/harvest_art.gd")
 const BARK := ["171535","23173c","36204b","4e2951","663852","ab5466"]
 static var library := {}
 var vertices := PackedVector3Array()
@@ -29,7 +28,8 @@ static func shape(kind: String, variant: int) -> ArrayMesh:
 	match kind:
 		"oak","cedar","willow","stump": part.tree(kind,variant)
 		"spire": part.crystals(variant)
-		"stele","beacon": part.pillar(kind=="beacon",variant)
+		"beacon": part.pillar()
+		"stele","cactus","glacier","chimney","crag": HarvestArt.paint(part,kind,variant)
 		"rock": part.boulders(variant)
 		_: part.mesa(kind,variant)
 	library[key] = part.finish()
@@ -80,31 +80,15 @@ func tree(kind: String, variant: int) -> void:
 		return
 	column(-UP*.14,Vector2(.45,.39),trunk,.56,BARK)
 	column(trunk,Vector2(.27,.25),trunk+UP*1.91,.49,BARK)
-	if kind=="cedar":
-		# Three ragged skirts taper to a single sunlit tip.
-		for layer in 3:
-			var foot := trunk + UP*(layer*1.55-.22)
-			var spread := 2.67-layer*.58+variant*.07
-			var tip := foot+UP*(2.63+variant*.18)
-			var lit := NEEDLES.slice(1)
-			for tier in 5:
-				var radius := spread*(1.-tier*.172)
-				var bottom := foot.lerp(tip,tier*.20)
-				var top := foot.lerp(tip,tier*.20+.20)
-				column(bottom,Vector2.ONE*radius,top,.91,lit if tier>=3 else NEEDLES,4)
-				for i in 9-tier:
-					var ray := RIGHT.rotated(UP,(i+layer*.36+tier*.61)*TAU/(9.-tier))
-					var edge := bottom+ray*radius*.99
-					var bough := radius*rng.randf_range(.15,.32)
-					var tint := lit if ray.x-ray.z>.04 else NEEDLES
-					column(edge-UP*rng.randf_range(.04,.48),Vector2.ONE*bough,top+ray*radius*.79,.79,tint)
+	if kind in ["cedar","willow"]:
+		HarvestArt.paint(self,kind,variant)
 		return
 	for i in 5:
 		var branch := RIGHT.rotated(UP,i*TAU/5.)*rng.randf_range(1.11,1.63)
 		var fork := trunk+branch+UP*rng.randf_range(.32,.86)
 		column(trunk-UP*.55,Vector2(.226,.214),fork,.67,BARK)
 		column(fork,Vector2(.161,.153),fork+branch*.23+UP*1.15,.46,BARK)
-	var shade: Array = WILLOW if kind=="willow" else FOLIAGE[variant]
+	var shade: Array = FOLIAGE[variant]
 	var step := .425
 	var levels := {}
 	# A sculpted main crown flanked by smaller, lower boughs.
@@ -116,7 +100,7 @@ func tree(kind: String, variant: int) -> void:
 			fall += rng.randf_range(-.09,.09)
 			if fall>1.04: continue
 			var rise := clampf(1.3-fall*fall*1.35,0.,1.)
-			var h := 3.79+(.23*variant)+rise*(1.29 if kind=="willow" else 1.94)
+			var h := 3.79+(.23*variant)+rise*1.94
 			var roof := snappedf(h,.31)
 			var skirt := 3.10+snappedf(rng.randf_range(-.4,.41),.21)
 			levels[Vector2i(x,z)] = Vector2(roof,skirt)
@@ -145,9 +129,9 @@ func tree(kind: String, variant: int) -> void:
 			quad(a+UP*tier.y,b+UP*tier.y,b+UP*mid,a+UP*mid,Color(shade[dark]))
 			if tier.x>mid:
 				quad(a+UP*mid,b+UP*mid,b+UP*tier.x,a+UP*tier.x,Color(shade[dark+1+int(direction.x>0 or lit>1)]))
-			if rng.randf()<(.72 if kind=="willow" else .33):
-				var drop := rng.randf_range(.38,2.62 if kind=="willow" else .99)
-				panel(position+edge+UP*(tier.y-drop),.24 if kind=="willow" else .13,drop+.12,Color(shade[dark+2 if kind=="willow" else dark]))
+			if rng.randf()<.33:
+				var drop := rng.randf_range(.38,.99)
+				panel(position+edge+UP*(tier.y-drop),.13,drop+.12,Color(shade[dark]))
 		quad(position-dx-dz+UP*tier.y,position+dx-dz+UP*tier.y,
 			position+dx+dz+UP*tier.y,position-dx+dz+UP*tier.y,Color(shade[0]))
 
@@ -171,8 +155,8 @@ func crystals(variant: int) -> void:
 		panel(b+FRONT*.24-UP*.46,.118,.42,Color("e0fff8"))
 
 
-func pillar(beacon: bool,variant: int) -> void:
-	var h := 4.18 if beacon else 2.86+variant*.42
+func pillar() -> void:
+	var h := 4.18
 	column(-UP*.15,Vector2(.96,.67),UP*.34,.94,STONE,3)
 	column(UP*.34,Vector2(.76,.53),UP*h,1.,STONE)
 	column(UP*(h-.29),Vector2(.84,.62),UP*h,1.,STONE,5)
@@ -181,7 +165,7 @@ func pillar(beacon: bool,variant: int) -> void:
 		column(p-UP*.17,Vector2(.26,.34),p+UP*rng.randf_range(.64,1.47),.96,STONE)
 	var origin := Vector3(0,h-.49,.675)
 	panel(origin,.89,.099,Color("edceb6"))
-	var flag := Color("e12770" if beacon else "b32a64")
+	var flag := Color("e12770")
 	panel(origin-UP*1.81,.741,1.81,flag)
 	for side in [-1,1]:
 		var point: Vector3 = origin+RIGHT*side*.37-UP*1.81
@@ -196,10 +180,9 @@ func pillar(beacon: bool,variant: int) -> void:
 	panel(center-UP*.65,.122,.42,sun)
 	for i in 4:
 		panel(Vector3(-.42,.83+i*.27,.536),.075,.16,Color(STONE[1]))
-	if beacon:
-		var lamp := Vector3(0,h,0)
-		column(lamp,Vector2(.25,.25),lamp+UP*.42,1.,["73395d","ffaf63","ffe58c","fff8c8","ffefb2"])
-		column(lamp+UP*.42,Vector2(.25,.25),lamp+UP*.78,0.,["f58455","ffb371","fff8c8","fff8df","ffefb2"])
+	var lamp := Vector3(0,h,0)
+	column(lamp,Vector2(.25,.25),lamp+UP*.42,1.,["73395d","ffaf63","ffe58c","fff8c8","ffefb2"])
+	column(lamp+UP*.42,Vector2(.25,.25),lamp+UP*.78,0.,["f58455","ffb371","fff8c8","fff8df","ffefb2"])
 
 
 func mesa(family: String,variant: int) -> void:

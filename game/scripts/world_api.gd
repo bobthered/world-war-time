@@ -1,5 +1,5 @@
 extends Node
-## HTTP transport only. Calling acquire_quadrants can create server recipes.
+## HTTP transport for discovery and explicit development world changes.
 
 
 func get_base_url() -> String:
@@ -18,6 +18,14 @@ func get_asset_manifest() -> Dictionary:
 
 func get_world() -> Dictionary:
 	return await _request_json("/api/world")
+
+
+func preview_reset() -> Dictionary:
+	return await _request_json("/api/development/reset")
+
+
+func reset_world(expected: String) -> Dictionary:
+	return await _request_json("/api/development/reset",HTTPClient.METHOD_POST,{},1,expected)
 
 
 func get_boss(tier: int) -> Dictionary:
@@ -54,7 +62,7 @@ func get_quadrant(coordinate: Vector2i) -> Dictionary:
 	return await _request_json("/api/quadrants/%d/%d" % [coordinate.x, coordinate.y])
 
 
-func acquire_quadrants(missing_coordinates: Array[Vector2i], level := 1) -> Dictionary:
+func acquire_quadrants(missing_coordinates: Array[Vector2i], level := 1, expected := "") -> Dictionary:
 	# The caller supplies only missing coordinates. Never expand this list here.
 	if missing_coordinates.is_empty() or missing_coordinates.size() > 9:
 		return _failure("INVALID_REQUEST", "Supply 1–9 missing coordinates.")
@@ -68,12 +76,12 @@ func acquire_quadrants(missing_coordinates: Array[Vector2i], level := 1) -> Dict
 		seen[coordinate] = true
 		coordinates.append({"x": coordinate.x, "y": coordinate.y})
 	return await _request_json(
-		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}, clampi(level, 0, preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL)
+		"/api/quadrants/acquire", HTTPClient.METHOD_POST, {"coordinates": coordinates}, clampi(level, 0, preload("res://scripts/quadrant_discovery.gd").MAX_LEVEL), expected
 	)
 
 
 func _request_json(
-	path: String, method: int = HTTPClient.METHOD_GET, payload: Dictionary = {}, level := 1
+	path: String, method: int = HTTPClient.METHOD_GET, payload: Dictionary = {}, level := 1, expected := ""
 ) -> Dictionary:
 	# A separate node per request permits independent concurrent requests.
 	var request := HTTPRequest.new()
@@ -85,7 +93,10 @@ func _request_json(
 	var body := ""
 	if method == HTTPClient.METHOD_POST:
 		headers.append("Content-Type: application/json")
-		headers.append("X-WWT-Level: %d" % level)
+		if path == "/api/quadrants/acquire":
+			headers.append("X-WWT-Level: %d" % level)
+		if expected:
+			headers.append("X-WWT-World: " + expected)
 		body = JSON.stringify(payload)
 	var start_error := request.request(get_base_url() + path, headers, method, body)
 	if start_error != OK:
