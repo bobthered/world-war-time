@@ -19,7 +19,7 @@ const TYPES := {
 	"repair":["Restore steel","Blades are snapping in the cold. Repair a worn weapon at a shop or use a Repair kit.",1],
 	"salvage":["Waste nothing","The tannery needs usable parts. Salvage a trophy from your bag.",1],
 	"heal":["Field triage","Test the field treatment while injured. Heal with Herbs or a Bandage.",1],
-	"link":["Beacon network","We lost contact with the next valley. Link a previously unvisited lantern.",1],
+	"link":["Beacon network","We lost contact with the next valley. Walk up to a gold lantern diamond in any sector. It turns mint when linked.",1],
 	"border":["Check the passes","Find a way out for the evacuees. Cross into another sector on foot.",1],
 	"trade":["Fund the ward","We need a buyer for surplus goods. Sell an item at a shop.",1],
 	"wood":["Shore up the mine","Bring me 3 Wood to brace the tunnel. I will take it when you speak to me.",1],
@@ -103,7 +103,7 @@ static func task(data, key: String) -> Dictionary:
 			label += " %d/%d"%[state.count,row[2]]
 		if back:
 			detail = name+" needs supplies. "+detail
-	if not back:
+	if not back and code!="link":
 		detail += " Track this request. Any sector counts."
 	var role: String = state.role if back else "field"
 	if back and state.has("post"):
@@ -113,6 +113,42 @@ static func task(data, key: String) -> Dictionary:
 		"length":size,"label":label,"detail":detail,"pay":reward(int(state.danger),size)}
 
 
+# A first visit cannot be repeated, so it counts even with another route pinned.
+static func link(data, lantern: String) -> void:
+	for key: String in data.changes:
+		if not key.get_file().begins_with("request-"):
+			continue
+		var job := task(data,key)
+		if job.get("code")=="link":
+			var state: Dictionary = data.changes[key]
+			state.lantern = lantern
+			_advance(state,"link")
+
+
+static func lantern_notice(data, lantern: String) -> String:
+	var updates := []
+	var waiting := false
+	for key: String in data.changes:
+		if not key.get_file().begins_with("request-"):
+			continue
+		var job := task(data,key)
+		if not job:
+			continue
+		if job.code=="link":
+			waiting = true
+		elif data.changes[key].get("lantern")==lantern:
+			var line: String = job.label if not job.code else job.title.get_slice(" / ",0)+" - "+job.label
+			if data.changes.get(TRACK)==key:
+				updates.push_front(line)
+			else:
+				updates.append(line)
+	if waiting:
+		return "Already linked. Find a gold lantern diamond."
+	if updates:
+		return "Linked  •  "+updates[0]+("  (+%d)"%(updates.size()-1) if updates.size()>1 else "")
+	return ""
+
+
 static func record(data, events: Array) -> bool:
 	var key: String = data.changes.get(TRACK,"")
 	if not key.get_file().begins_with("request-"):
@@ -120,12 +156,15 @@ static func record(data, events: Array) -> bool:
 	var current := task(data,key)
 	if not current or current.role!="field" or current.code not in events:
 		return false
-	var state: Dictionary = data.changes[key]
+	_advance(data.changes[key],current.code)
+	return true
+
+
+static func _advance(state: Dictionary, code: String) -> void:
 	state.count += 1
-	if state.count>=TYPES[current.code][2]:
+	if state.count>=TYPES[code][2]:
 		state.stage += 1
 		state.count = 0
-	return true
 
 
 static func answer(data, site: String, role: String, danger: int, route: Array, post: Vector2) -> String:

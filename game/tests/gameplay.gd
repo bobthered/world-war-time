@@ -471,10 +471,24 @@ func _fast_travel() -> bool:
 	for invalid in ["1,2",{"1,2":{}},{"1,2":{"town":true,"danger":-1}},{"x,0":{"town":false,"danger":1}}]:
 		check(not W.valid(invalid),"Invalid waypoint data accepted")
 	check(W.fare(home,east)==5 and W.fare(home,Vector2i(-3,-4))==13,"Waypoint pricing")
+	const R := World.Errands.Requests
+	var site: String = game.cache.recipes[home].id
+	R.answer(data,site,"home0",1,["link","hunt"],Vector2.INF)
+	check(game.objective().get("metres")==W.CENTER,"Compass missed new lantern")
 	_place(game._local(W.CENTER)+Vector3.BACK*2)
 	check(game.survey_stage()==-1,"Unexpected shrine search")
 	game.tap_game(game.hud.TRAVEL.get_center())
 	check(game.hud.page=="travel" and W.known(data,home) and game.hud.routes.is_empty(),"First lantern link")
+	_key(KEY_BACKSPACE)
+	check(R.task(data,R.id(site,"home0")).code=="hunt","Travel panel missed first link")
+	R.answer(data,site,"home1",1,["link"],Vector2.INF)
+	R.answer(data,site,"home2",1,["link","night"],Vector2.INF)
+	R.answer(data,site,"home3",1,["hunt","link"],Vector2.INF)
+	var pinned := R.id(site,"home3")
+	var request := R.id(site,"home1")
+	_key(KEY_F)
+	check(game.hud.info.contains("Already linked"),"Missing revisit hint: "+game.hud.info)
+	check(R.task(data,request).code=="link","Old lantern credited")
 	_key(KEY_BACKSPACE)
 	check(W.travel(game,east).contains("linked"),"Unseen shrine allowed")
 	# Simulate a separate physical visit to the other cached shrine.
@@ -483,6 +497,10 @@ func _fast_travel() -> bool:
 	data.offset = Vector2(east_landing-data.anchor)*Vector2(1,-1)
 	game._enter(data)
 	if not await _loaded(): return false
+	# Cold caches can still be acquiring the eastern strip after the shrine loads.
+	for frame in 300:
+		if not game.busy: break
+		await tree.process_frame
 	# A randomly rolled predator can notice the traveler from the eastern
 	# lantern. Isolate the fare checks from the explicit combat check below.
 	for enemy in tree.get_nodes_in_group("enemies"):
@@ -494,6 +512,9 @@ func _fast_travel() -> bool:
 	var folder := original.folder.path_join("travel")
 	data.folder = folder
 	check(game.sector==east and W.known(data,east) and W.destinations(data,east).size()==1,"Did not link east")
+	check(R.task(data,request).code=="" and game._lantern_notice().contains("Report to"),"Untracked lantern request lost")
+	check(R.task(data,R.id(site,"home2")).code=="night","Parallel chain missed link")
+	check(data.changes[R.TRACK]==pinned and R.task(data,pinned).code=="hunt","Changed pinned or future step")
 	var refusal := W.travel(game,home)
 	check(refusal.contains("more coins"),"Expected an unpaid journey refusal, got " + refusal)
 	data.inventory.exchange({},{"Coins":14})
@@ -516,6 +537,7 @@ func _fast_travel() -> bool:
 	if not await _loaded(): return false
 	var restored := Journey.new()
 	check(restored.open(folder,1) and restored.bag.Coins==9 and W.known(restored,home) and W.known(restored,east),"Travel snapshot lost fare or destinations")
+	check(R.task(restored,request).code=="" and R.lantern_notice(restored,W.key(east)).contains("Report to"),"Lantern credit lost on reload")
 	check(game.sector==home and W.nearby(game) and data.bag.Coins==9 and not data.chart.revealed(Vector2i(800,400)),"Travel revealed route or failed")
 	check(W.travel(game,east).contains("Time Veil") and data.bag.Coins==9 and game.sector==home,"Underlevel travel charged a fare or moved the player")
 	data.experience({},Journey.Progression.quest(1))

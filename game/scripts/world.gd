@@ -382,9 +382,7 @@ func _process(delta: float) -> void:
 		prompt_interval = 0.08
 		if not arena and not room:
 			_region()
-			if Waypoints.discover(self):
-				Errands.Requests.record(journey,["link"])
-				_feedback("Waypoint linked   •   " + Discovery.Names.at(sector))
+			_link_lantern()
 		_nearest()
 		if arena and is_instance_valid(arena.guardian) and arena.guardian.health > 0:
 			sound.score("boss", int(arena.definition.tier))
@@ -392,6 +390,19 @@ func _process(delta: float) -> void:
 			sound.score("battle")
 		else:
 			sound.score("vale" if room or hud.biome == People.town(sector) else "field")
+
+
+func _link_lantern() -> void:
+	if Waypoints.discover(self):
+		Errands.Requests.link(journey,Waypoints.key(sector))
+		var update := _lantern_notice()
+		_feedback(update if update else "Waypoint linked   •   " + Discovery.Names.at(sector))
+
+
+func _lantern_notice() -> String:
+	if not Waypoints.nearby(self) or not Waypoints.known(journey,sector):
+		return ""
+	return Errands.Requests.lantern_notice(journey,Waypoints.key(sector))
 
 
 func _follow_ground() -> void:
@@ -625,6 +636,10 @@ func objective() -> Dictionary:
 				target.search_radius = Errands.SEARCH_RADIUS
 			return target
 		if job.role=="field":
+			if job.get("code")=="link" and cache.ready_at(sector):
+				if not Waypoints.known(journey,sector):
+					return _goal("Link lantern",sector,Discovery.hub(cache.recipes[sector]),job.detail)
+				return {"label":"Find a new lantern","detail":job.detail}
 			return {"label":job.label,"detail":job.detail}
 		return _goal(job.label,People.area(job.site),_contact(People.area(job.site),job.role,job.point),job.detail)
 	return main_goal()
@@ -783,10 +798,9 @@ func _command(key: Key) -> void:
 		return
 	if key==KEY_F and started and not hud.menu and not hud.shop and not arena and not room:
 		atlas.hide()
-		if Waypoints.discover(self):
-			Errands.Requests.record(journey,["link"])
-			_save()
+		_link_lantern()
 		hud.open_routes()
+		hud.info = _lantern_notice()
 		_status()
 		return
 	if hud.menu and hud.page:
@@ -1568,6 +1582,7 @@ func _use_target() -> void:
 		book.open("talk",id.get_file(),rank,site)
 		return
 	if action == "Rest":
+		_link_lantern()
 		if journey.changes.has("shrine/loot"):
 			if journey.inventory.exchange({},journey.changes["shrine/loot"]):
 				journey.changes.erase("shrine/loot")
@@ -1582,7 +1597,9 @@ func _use_target() -> void:
 		journey.stamina = journey.max_stamina()
 		journey.hour = 20.0 if journey.hour >= 6 and journey.hour < 18 else 8.0
 		var signal_text := Errands.Contracts.vigil(journey,chunk.settlement)
-		_feedback(signal_text if signal_text else ("Rested until dusk" if journey.hour == 20 else "Rested until morning"))
+		var notice := _lantern_notice()
+		var rest := "Rested until dusk" if journey.hour == 20 else "Rested until morning"
+		_feedback(signal_text if signal_text else (notice if notice else rest))
 		return
 	if journey.changes.has(id):
 		return

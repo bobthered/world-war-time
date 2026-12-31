@@ -66,7 +66,7 @@ Each sector you walk through is a Voronoi cell. The closest sector site determin
 
 Every resident offers a personal request. Town residents live inside the houses. In wilderness sectors talk to the keeper beside the lantern to mark 3–10 travelers on your map. The **!** marks show their approximate positions without revealing terrain. Previously accepted shrine searches can still be finished.
 
-Track a request in the journal with **L**. Only the current step advances. Field actions count anywhere. Return to the person who asked for help to hand over requested supplies and collect payment. Danger 1 offers 1–3 steps. The limit increases by one every two danger levels up to 20 distinct objectives. Fishing enters the pool once you have a pole. At Danger 1, one step earns 250 base XP, two earn 300 and three earn 350.
+Track a request in the journal with **L**. Only the current step advances. Field actions count anywhere while tracked. A new lantern link counts for **every** accepted request currently asking for one, even when tracking another quest. Return to the person who asked for help to hand over requested supplies and collect payment. Danger 1 offers 1–3 steps. The limit increases by one every two danger levels up to 20 distinct objectives. Fishing enters the pool once you have a pole. At Danger 1, one step earns 250 base XP, two earn 300 and three earn 350.
 
 | Theme | Possible objectives |
 | --- | --- |
@@ -96,7 +96,7 @@ Each slot charts terrain within roughly 26 metres of the traveler in two-metre c
 
 ### Fast travel
 
-Walk within 4.2 metres of a lantern shrine to link it. Try the lantern just north of your starting position, then find one in another sector. Each sector has a shrine near its center. Gold shrine diamonds turn mint when linked. Links belong to the current life in this save slot. After dying, visit the lanterns again.
+Walk within 4.2 metres of a lantern shrine to link it. Try the lantern just north of your starting position, then find one in another sector. Each sector has a shrine near its center. Gold shrine diamonds turn mint when linked. Track a lantern request to point the compass at the current sector's unlinked shrine. Rest or open Travel beside it to check progress. Revisiting a mint diamond cannot earn another link. Links belong to the current life in this save slot. After dying, visit the lanterns again.
 
 Choose **Map → Waypoints** or press **F** to review linked destinations, their levels and fares. To depart, stand by a linked lantern outside combat, choose **Travel**, select a destination and confirm with **Travel** or **Enter**. Rest remains available as a separate interaction. A trip costs 3 coins plus 2 for every 800 metres of straight-line distance, rounding the distance up. One sector east costs 5 coins. One east and one north costs 7.
 

@@ -215,7 +215,8 @@ func _journal() -> void:
 		_line(132,title,GOLD,17)
 		if goal:
 			var sector: Vector2i = goal.get("area",world.sector) if main else People.area(entry.site)
-			_line(170,"%s    /    %s" % [goal.label,Names.at(sector)],MINT,16)
+			var destination := "Any sector" if goal.get("role")=="field" else Names.at(sector)
+			_line(170,"%s    /    %s" % [goal.label,destination],MINT,16)
 			_line(205,goal.detail,PAPER,16)
 			if task:
 				var danger_level := 0 if entry.has("request") else int(data.changes[id])
@@ -230,7 +231,10 @@ func _journal() -> void:
 					"The freed watchmen remember a well where the sun casts no shadow. Recover the lost hour."][(rank-1)%4]
 				_line(271,chapter,SOFT,14)
 			var tracking := "Tracking field action" if goal.get("role")=="field" else "Tracking on compass"
-			_line(329,tracking if tracked else "Select / Enter    Track this route",MINT)
+			if goal.get("code")=="link":
+				_line(329,"Tracking lanterns" if tracked else "Links count automatically. Select to track.",MINT)
+			else:
+				_line(329,tracking if tracked else "Select / Enter    Track this route",MINT)
 		else:
 			_line(196,"Leave through the arena arch to follow the next route.",PAPER)
 	else:

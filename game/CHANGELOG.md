@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Credit each new lantern link to all accepted requests currently awaiting one, preserve the tracked route, and show compass guidance, next steps and revisit hints at shrines.
 - Restored gathering while enemies are alert and added a separate combat pickup action for keyboard and touch.
 - Moved town contacts indoors. Added a keeper beside each wilderness shrine who marks 3–10 scattered travelers without uncovering terrain.
 - Replaced new shrine searches with personal requests for every resident. Chains draw from 20 objectives, save progress and scale coins and XP with length and danger. Existing shrine searches remain finishable.
