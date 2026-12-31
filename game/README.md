@@ -8,7 +8,7 @@ Start the [local backend](#local-backend) for first discovery. Open `project.god
 
 ## Development
 
-On the title screen, choose **Development → Reset server sectors** in a desktop debug build or the private Wi-Fi or owner-only tunnel playtest. Review the server world ID and sector count. **Cancel** is selected by default. Choose **Reset all server sectors** to clear the active map for everyone using that database, then **New game** to generate the starting neighborhood. Existing saves, vaults and maps stay on the device. Use **Continue** to play in previously cached areas of an older world. The new pixel art also appears in existing worlds without a reset.
+On the title screen, choose **Development → Reset server sectors** in a desktop debug build or the private Wi-Fi or owner-only tunnel playtest. Review the server world ID and sector count. **Cancel** is selected by default. Choose **Reset all server sectors** to clear the active map for everyone using that database, then **New game** to generate the starting neighborhood. Starting a new slot alone reuses the server’s existing sectors. To test a new road generator from the starting town, reset the server world first. Existing saves, vaults and maps stay on the device. Use **Continue** to play in previously cached areas of an older world. The new pixel art also appears in existing worlds without a reset.
 
 Open **Menu → Development** or press **F4** during play. The game pauses while two live previews show your current outfit and equipment. Use the arrows and Enter, click a button or tap it. **Resume** applies the current settings in play. Adjustments last until you return to the title or close the game. They leave the save and any active cheat test alone.
 

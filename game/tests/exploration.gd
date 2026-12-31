@@ -93,6 +93,28 @@ func _walk(east: bool) -> bool:
 	return false
 
 
+# Check acquired recipes and instantiated solids, not just synthetic curve data.
+func _south_route() -> bool:
+	var recipes := game.cache.recipes
+	if World.Discovery.hub(recipes[Vector2i.UP]).length()<56:
+		return false
+	var crossings := 0
+	for row in range(12,-1,-1):
+		var tile := World.Chunk.new()
+		tile.prepare(Vector2i(12,row),recipes[Vector2i.ZERO],game.paint,game.ground,
+			game.cache.content,{},recipes,{})
+		tile._outcrops()
+		for body in tile.get_children():
+			if body is StaticBody3D and body.collision_layer & game.player.collision_mask:
+				var shape := body.get_child(0) as CollisionShape3D
+				if shape.shape is CylinderShape3D and not shape.disabled \
+						and absf(tile.base.x+body.position.x)<shape.shape.radius:
+					crossings += 1
+					break
+		tile.free()
+	return crossings>=2
+
+
 func _run() -> void:
 	api = root.get_node("WorldApi")
 	if api.get_base_url() != DEMO:
@@ -108,6 +130,9 @@ func _run() -> void:
 	var initial: Dictionary = await api.get_world_stats()
 	if not initial.ok or initial.data.recipes != 9 or requests.size() != 1 or requests[0].size() != 9:
 		return _fail("Expected exactly nine starting recipes")
+	if not _south_route():
+		return _fail("Expected solid barriers due south of spawn and an off-center southern shrine")
+	print("PASS: starting road has solid crossings and southern shrine is displaced")
 	var chart := game.journey.chart
 	if game.sound.current != ("battle" if game.battle_hold > 0 else "field"):
 		return _fail("Incorrect music away from town " + game.sound.current)

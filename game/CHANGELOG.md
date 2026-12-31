@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Added a Godot exploration check that loads fresh server recipes, checks rock collision shapes due south of spawn and verifies the southern shrine is off center.
 - Routed new roads through narrow ridge crossings and moved town lanes, map markers, travel, field posts and safe zones with the shrine. Added tests for 256 approaches.
 - Show Development at the root URL served by the private tunnel bridge, in addition to keyed Wi-Fi links. Normalize outgoing API paths while keeping the existing save directory.
 - Added **Development → Reset server sectors** to the debug title screen and private Wi-Fi playtest. The menu previews the world and sector count, defaults to Cancel and keeps previous saves available offline.
