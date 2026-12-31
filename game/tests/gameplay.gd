@@ -1257,6 +1257,19 @@ func _bank_and_death(start: Vector3, initial_map: Dictionary) -> bool:
 		and _den(site) != null, "Death failed to reset this life")
 	check(fresh.inventory.vault[0] == blade and game.cache.recipes[Vector2i.ZERO].id == site,
 		"Death lost banked items or changed recipe")
+	var shade := _find("enemies","fallen/1")
+	check(shade is World.Fallen and shade.global_position.distance_to(start+Vector3.LEFT*5)<1,"Fallen not at death site")
+	check(fresh.echoes.balance>0,"No Echoes after bounty")
+	var balance := fresh.echoes.balance
+	_key(KEY_F1)
+	game.tap_game(game.hud._menu_rect(7).get_center())
+	check(game.hud.pause_page=="echoes","Echo menu")
+	game.tap_game(game.hud._echo_button(5).get_center())
+	check(fresh.echoes.balance==balance-1 and fresh.echoes.ranks[5]==1,"Touch purchase")
+	_key(KEY_BACKSPACE)
+	_key(KEY_BACKSPACE)
+	var saved_echo := Journey.new()
+	check(saved_echo.open(fresh.folder,1) and saved_echo.echoes.ranks[5]==1,"Purchase was not saved")
 	var foe := _find("enemies", "12,12/ember")
 	foe.parried()
 	_place(foe.global_position + Vector3.LEFT * 1.35)
@@ -1836,5 +1849,21 @@ func riddle() -> bool:
 	check(not game.arena and game.sector == Vector2i.ZERO and player.level == 1 and
 		player.story.count == 0 and player.story.tier == 1 and player.inventory.pack.count(null) == 64
 		and player.inventory.vault.count(null) == 94, "Death in arena lost vault or kept a life")
-	print("PASS: riddle rejection, entry, death outside the map and offline respawn")
+	check(player.echoes.fallen.size()>0,"No arena death recorded")
+	game.enter_arena(lift)
+	await _frames(2)
+	var shade := _find("enemies","fallen/%d"%player.echoes.deaths)
+	if not shade is World.Fallen:
+		check(false,"Arena Fallen missing")
+		return false
+	var tier := player.story.tier
+	shade.damage(1000000,Vector3.RIGHT)
+	game._defeat(shade)
+	check(not player.echoes.fallen.has(shade.id) and player.story.tier==tier,"Fallen counted as Warden")
+	var saved := Journey.new()
+	check(saved.open(player.folder,player.slot) and not saved.echoes.fallen.has(shade.id),"Fallen revived after reload")
+	game._enter(player)
+	if not await _loaded():
+		return false
+	print("PASS: riddle rejection, arena Fallen, permanent defeat and offline respawn")
 	return not failed

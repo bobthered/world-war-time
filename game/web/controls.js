@@ -11,6 +11,7 @@
 	const modes = {
 		title: [[], ['up', 'confirm', 'down', 'back']],
 		prologue: [[], []],
+		echoes: [[], ['up','confirm','down','back']],
 		pause: [[], ['up','confirm','down','back']],
 		controls: [[], ['back']],
 		development: [['left','right'], ['up','confirm','down','back']],

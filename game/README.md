@@ -154,6 +154,21 @@ Eight fish use the shared rarity curve, from river perch (50%) to crown koi (0.0
 
 Approach the steps of a cottage, choose **Enter**, and walk toward the [resident inside](docs/cottage.png) to talk. The door marked **Outside** returns you to the street. The shop stays on the square. Follow the longer lantern-lined streets to the other houses. The [four interior layouts](docs/interiors.png) vary in size and furnishing by building. They stay off the map and keep the same zoom you use outdoors. Saving inside keeps your progress and resumes at the outdoor doorway. [Compare the 32 models with their dialogue portraits](docs/villagers.png).
 
+### Echoes and fallen fighters
+
+Open **Menu → Echoes** to see your balance and the reward for your current life. On death, earn 1 Echo if you gained any combat or quest XP, another for each full 250 base XP, and 2 for each boss defeated. Bonus XP does not increase this payout. The balance and ranks belong to this save slot and survive death. Overwriting the slot starts fresh.
+
+Select **Buy** or use the arrows and Enter. Each upgrade starts at 1 Echo and costs its next rank, with no designed rank cap. Buying three Attack ranks costs 6 Echoes total and leaves the first Defense rank at 1.
+
+- Attack, maximum HP, maximum stamina and XP gain each add 5% of the base value per rank. Fractional XP carries forward within a life.
+- Defense divides incoming damage after armor and skills by 1 + 0.05 × rank. A damaging hit still deals at least 1 HP.
+- Luck adds 5% per rank to the chance of an extra trophy. Each full 100% guarantees another trophy.
+- Second Wind cuts the remaining chance of dying from a lethal hit by 5% per rank. It can rescue you once per life with 25% health and 1.6 seconds of protection.
+
+Each death leaves a **Fallen** fighter at the death site, including inside the corresponding boss arena. It carries a copy of your equipment, level, training and Echo ranks at death. Later purchases do not strengthen existing opponents. Multiple fighters can remain in the same area. They stay in your local timeline until defeated.
+
+Watch the amber warning and dodge across a thrust after the fighter commits. A green ring marks an opening. Repeated attacks invite a block or dodge, and holding guard can provoke a flanking spin. Defeating a Fallen awards elite XP. Lost equipment stays lost.
+
 ### Inventory, banks and death
 
 A new slot starts at level 1 in plain clothes with an empty bag. Use your fists until you equip a weapon. **I** opens the 8×8 bag. Select a piece of gear and press **Enter** to wear it. The [seven equipped slots](docs/equipment.png) hold a weapon, shield, headgear, chest armor, gloves, leg armor and boots. Equipped gear uses no bag space. Only worn gear grants its bonuses. Press **Tab**, select a slot with the arrows and press **Enter** to put the item back in the bag.

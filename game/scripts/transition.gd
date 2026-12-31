@@ -34,7 +34,11 @@ func menu(opening: bool) -> void:
 	animation.tween_property(self,"shade",0.0,0.19).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-func death() -> void:
+var farewell := ""
+
+
+func death(earned := 0, balance := 0) -> void:
+	farewell = "+%d Echoes   •   %d banked   •   Menu → Echoes"%[earned,balance]
 	_begin()
 	fallen = true
 	shade = 0.0
@@ -65,6 +69,7 @@ func _draw() -> void:
 		draw_string(font,Vector2(0,222),"YOU DIED",HORIZONTAL_ALIGNMENT_CENTER,640,36,Color(1,0.42,0.34,words))
 		draw_string(font,Vector2(0,258),"Carried gear lost   •   Bank vault safe",HORIZONTAL_ALIGNMENT_CENTER,640,16,Color(1,0.91,0.77,words))
 		draw_string(font,Vector2(0,291),"Returning to Lantern Vale at level 1",HORIZONTAL_ALIGNMENT_CENTER,640,14,Color(0.93,0.72,0.42,words))
-		draw_rect(Rect2(175,317,290,2),Color(0.83,0.4,0.28,words))
+		draw_string(font,Vector2(0,324),farewell,HORIZONTAL_ALIGNMENT_CENTER,640,16,Color(.68,.84,1.,words))
+		draw_rect(Rect2(175,343,290,2),Color(0.83,0.4,0.28,words))
 	if blackout > 0:
 		draw_rect(bounds,Color(0.025,0.02,0.06,blackout))

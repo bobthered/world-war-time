@@ -34,7 +34,9 @@ var stat_button: Rect2:
 	get: return Rect2(left+194,55,62,30)
 var skill_button: Rect2:
 	get: return Rect2(left+256,55,62,30)
-const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats","Development"]
+const MENU_ITEMS := ["Resume","Controls","Bag","World map","Journal","Cheats","Development","Echoes"]
+var echo_row := 0
+var echo_note := ""
 var return_to_cheats := false
 const HELP_BACK := Rect2(449,56,116,36)
 const KEYS := [
@@ -211,7 +213,7 @@ func _back_rect() -> Rect2:
 
 
 func _menu_rect(i: int) -> Rect2:
-	return Rect2(187,143+i*43,266,38)
+	return Rect2(187,145+i*40,266,36)
 
 
 func open_menu() -> void:
@@ -224,7 +226,21 @@ func menu_key(key: Key) -> void:
 	if pause_page == "development" and development.zoom_open and key in [KEY_BACKSPACE,KEY_ESCAPE]:
 		development.handle(self,key)
 	elif key in [KEY_BACKSPACE,KEY_ESCAPE,KEY_F1]:
-		pause_page = "pause" if pause_page in ["controls","cheats","development"] and key != KEY_F1 else ""
+		pause_page = "pause" if pause_page in ["controls","cheats","development","echoes"] and key != KEY_F1 else ""
+	elif pause_page == "echoes":
+		if key in [KEY_DOWN,KEY_S,KEY_UP,KEY_W]:
+			echo_row = posmod(echo_row+(1 if key in [KEY_DOWN,KEY_S] else -1),7)
+			echo_note = ""
+		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			var data = world.journey
+			if not data.buy_echo(echo_row):
+				echo_note = "Earn more Echoes to unlock this rank."
+			else:
+				echo_note = "Upgraded "+data.echoes.NAMES[echo_row]
+				if not world._save():
+					echo_note = "Save failed. Retry before leaving."
+				elif data.cheats.active():
+					echo_note = "Test upgrade only. Saves paused."
 	elif pause_page == "development":
 		if key == KEY_F4:
 			pause_page = ""
@@ -242,6 +258,11 @@ func menu_key(key: Key) -> void:
 		menu_row = posmod(menu_row + (1 if key in [KEY_DOWN,KEY_S] else -1),MENU_ITEMS.size())
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_I,KEY_M,KEY_L,KEY_F3,KEY_F4]:
 		if key in [KEY_ENTER,KEY_KP_ENTER]:
+			if MENU_ITEMS[menu_row]=="Echoes":
+				pause_page = "echoes"
+				echo_note = ""
+				world._status()
+				return
 			key = [KEY_NONE,KEY_F1,KEY_I,KEY_M,KEY_L,KEY_F3,KEY_F4][menu_row]
 		pause_page = "controls" if key == KEY_F1 else ""
 		if key == KEY_F4:
@@ -256,6 +277,14 @@ func menu_key(key: Key) -> void:
 
 
 func tap_menu(point: Vector2) -> void:
+	if pause_page=="echoes":
+		if HELP_BACK.has_point(point):
+			menu_key(KEY_BACKSPACE)
+		for i in 7:
+			if _echo_button(i).has_point(point):
+				echo_row = i
+				menu_key(KEY_ENTER)
+		return
 	if pause_page == "development":
 		development.tap(self,point)
 		return
@@ -273,9 +302,41 @@ func tap_menu(point: Vector2) -> void:
 			return
 
 
+func _echo_button(i: int) -> Rect2:
+	return Rect2(436,110+i*42,139,37)
+
+
+func _echoes() -> void:
+	var data = world.journey
+	var ledger = data.echoes
+	_box(39,30,562,422,INK)
+	_box(39,30,562,3,GOLD)
+	_text(60,77,"Echoes",PAPER,24)
+	_text(178,76,"%d available   •   +%d on death"%[ledger.balance,ledger.payout(data.story.tier)],GOLD,15)
+	_button(HELP_BACK,"‹   Back")
+	for i in 7:
+		var y := 110+i*42
+		var rank: int = ledger.ranks[i]
+		if i==echo_row:
+			_box(54,y,375,37,PANEL)
+		_text(63,y+16,ledger.NAMES[i],PAPER,15)
+		_text(63,y+32,ledger.HINTS[i],SOFT,12)
+		_text(253,y+23,"Rank %d"%rank,SOFT,13)
+		var bonus := "+%d%%"%(rank*5)
+		if i==6:
+			bonus = "Used" if ledger.rescued else "%.2f%%"%(ledger.rescue_chance()*100)
+		_text(380,y+23,bonus,MINT,14,true)
+		_button(_echo_button(i),"Buy   ·   %d"%(rank+1),echo_row==i)
+	var hint := "Ranks add 5%. Second Wind reduces remaining death risk by 5% per rank."
+	_text(63,431,echo_note if echo_note else hint,GOLD,13)
+
+
 func _pause_menu() -> void:
 	if pause_page != "development" or not development.zoom_open:
 		_shade(Color("08081baf"))
+	if pause_page=="echoes":
+		_echoes()
+		return
 	if pause_page == "development":
 		development.draw(self)
 		return
@@ -283,11 +344,14 @@ func _pause_menu() -> void:
 		world.journey.cheats.draw(self)
 		return
 	if pause_page == "pause":
-		_box(164,71,312,385,INK)
-		_box(164,71,312,3,GOLD)
-		_text(320,116,"Paused",PAPER,22,true)
+		_box(164,36,312,432,INK)
+		_box(164,36,312,3,GOLD)
+		_text(320,83,"Paused",PAPER,22,true)
+		_text(320,117,"%d Echoes   •   %d Fallen"%[world.journey.echoes.balance,world.journey.echoes.fallen.size()],MINT,15,true)
 		for i in MENU_ITEMS.size():
 			var label: String = MENU_ITEMS[i]
+			if label=="Echoes":
+				label = "Echoes    •    Upgrades"
 			if label == "Cheats" and not PlaytestControls.touch:
 				label += "     F3"
 			if label == "Development" and not PlaytestControls.touch:

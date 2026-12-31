@@ -133,7 +133,9 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 		moves = profile.sequence
 		signature_name = moves[1]
 		hovering = signature_name in ["flight","spiral","swarm","wake","eclipse","orbit","lance","hex","flutter"]
-	if profile.has("mesh") or profile.has("appearance"):
+	if profile.has("duelist"):
+		body = profile.duelist
+	elif profile.has("mesh") or profile.has("appearance"):
 		body = Node3D.new()
 		var shell := MeshInstance3D.new()
 		shell.mesh = profile.get("mesh",profile.get("appearance"))
@@ -145,7 +147,9 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 	for mesh in body.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = paint
 	add_child(body)
-	if behavior in Woodland.CHAINS:
+	if profile.has("duelist"):
+		bar_height = 2.6
+	elif behavior in Woodland.CHAINS:
 		woods = Woodland.new()
 		woods.bind(body)
 	else:
@@ -180,7 +184,8 @@ func setup(key: String, start: Vector3, paint: ShaderMaterial, danger := 1, drop
 	contact.position = Vector3(-.22,.047,.08)
 	contact.scale = Vector3(1.68,1.,1.36)
 	add_child(contact)
-	bar_height = 3.1 if habitat else (2.32 if wolf else 2.0)
+	if not profile.has("duelist"):
+		bar_height = 3.1 if habitat else (2.32 if wolf else 2.0)
 	if behavior == "deer":
 		bar_height = 3.95
 	elif behavior == "hawk":

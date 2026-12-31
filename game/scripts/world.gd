@@ -7,6 +7,7 @@ const Cache := preload("res://scripts/world_cache.gd")
 const Discovery := preload("res://scripts/quadrant_discovery.gd")
 const Chunk := preload("res://scripts/world_chunk.gd")
 const Journey := preload("res://scripts/journey.gd")
+const Fallen := preload("res://scripts/fallen.gd")
 const Beetle := preload("res://scripts/beetle.gd")
 const Arena := preload("res://scripts/boss_arena.gd")
 const SIZE := Chunk.Terrain.SIZE
@@ -102,6 +103,7 @@ func _ready() -> void:
 	player.interact.connect(_interact)
 	player.fallen.connect(_fallen)
 	player.defense_feedback.connect(hud.notify)
+	player.revived.connect(_save)
 	player.parry_landed.connect(_parried)
 	if DisplayServer.get_name() != "headless":
 		outlines = preload("res://scripts/outlines.gd").new()
@@ -311,8 +313,22 @@ func _attach(key: Vector2i,chunk: Chunk) -> void:
 	chunk.reveal_gate(cache.bosses.get(journey.story.tier,{}))
 	chunks[key] = chunk
 	add_child(chunk)
+	_summon_fallen(chunk,key)
 	chunk.casts_changed.connect(_shade_around.bind(key))
 	_shade_around(key)
+
+
+func _summon_fallen(parent: Node3D, key: Vector2i, arena_id := "") -> void:
+	for id in journey.echoes.fallen:
+		var entry: Dictionary = journey.echoes.fallen[id]
+		if entry.arena!=arena_id or Vector2i(entry.chunk[0],entry.chunk[1])!=key:
+			continue
+		var point := Vector3(entry.point[0],0,entry.point[1])
+		if parent is Chunk:
+			point.y = parent.field.at(point.x,-point.z).w
+		var foe := Fallen.new()
+		foe.summon(id,entry,point,paint)
+		parent.add_child(foe)
 
 
 func _shade_around(key: Vector2i) -> void:
@@ -1450,13 +1466,17 @@ func _claim(id: String, trophy := "") -> String:
 			var fanged: bool = journey.changes.get(id+"/fangs",id.ends_with("/wolf") or id.ends_with("/fang"))
 			trophy = "Fangs" if fanged else "Shells"
 	var key := id+"/loot"
-	var text := journey.collect(key,{trophy:1} if trophy else {})
+	var count := int(journey.changes.get(id+"/quantity",1))
+	if trophy and not journey.changes.has(id+"/unclaimed") and journey.echoes.ranks[Journey.Echoes.LUCK]:
+		count = journey.echoes.trophies(randf())
+	var text := journey.collect(key,{trophy:count} if trophy else {})
 	if journey.changes.has(key):
-		for suffix in ["/unclaimed","/fangs","/level","/trophy"]:
+		for suffix in ["/unclaimed","/fangs","/level","/trophy","/quantity"]:
 			journey.changes.erase(id+suffix)
 	else:
 		journey.changes[id+"/unclaimed"] = true
 		journey.changes[id+"/trophy"] = trophy
+		journey.changes[id+"/quantity"] = count
 	return text
 
 
@@ -1575,6 +1595,11 @@ func _defeat(enemy: Beetle, events := []) -> void:
 	journey.heal(journey.training.effect(Journey.Training.SIPHON) +
 		roundi(journey.max_health()*journey.training.effect(Journey.Training.HARVEST)/100.0))
 	journey.restore_stamina(journey.training.effect(Journey.Training.VIGOR))
+	if enemy is Fallen:
+		if journey.echoes.fallen.erase(enemy.id):
+			var prize := journey.reward(enemy.id,{},Journey.Progression.elite(enemy.level))
+			_feedback("Fallen defeated   •   "+prize)
+		return
 	if arena:
 		var rank := journey.story.tier
 		journey.story.tier += 1
@@ -1653,10 +1678,11 @@ func _elite_reward(enemy: Beetle, kind: String) -> String:
 
 func _trophy(kind: String) -> String:
 	var trophy := Journey.Inventory.Goods.trophy(kind)
-	if journey.inventory.exchange({},{trophy:1}):
-		return "+"+trophy
+	var count := journey.echoes.trophies(randf())
+	if journey.inventory.exchange({},{trophy:count}):
+		return "+%d %s"%[count,trophy]
 	var due: Dictionary = journey.changes.get("shrine/loot",{})
-	due[trophy] = int(due.get(trophy,0))+1
+	due[trophy] = int(due.get(trophy,0))+count
 	journey.changes["shrine/loot"] = due
 	return "Collect trophy at shrine."
 
@@ -1709,6 +1735,7 @@ func enter_arena(boss: Dictionary) -> void:
 	arena = Arena.new()
 	add_child(arena)
 	arena.build(boss,paint)
+	_summon_fallen(arena,Vector2i.ZERO,boss.id)
 	sound.score("boss", int(boss.tier))
 	player.stop_action()
 	player.position = Arena.START
@@ -1722,9 +1749,14 @@ func enter_arena(boss: Dictionary) -> void:
 
 
 func _fallen() -> void:
+	if respawn:
+		return
 	fishing.cancel()
 	respawn = true
-	curtain.death()
+	var key := Vector2i.ZERO if arena else _key(player.position,origin)
+	var local := player.position if arena else player.position-_local(key*SIZE)
+	var earned := journey.echoes.record(journey,key,local,arena.definition.id if arena else "")
+	curtain.death(earned,journey.echoes.balance)
 	sound.score("vale")
 	player.stop_action()
 	player.create_tween().tween_method(player.model.collapse,0.0,1.0,.53)

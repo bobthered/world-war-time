@@ -5,7 +5,9 @@ const SLOTS := 3
 const STARTING_LEVEL := 1
 const Waypoints := preload("res://scripts/waypoints.gd")
 const Cartography := preload("res://scripts/cartography.gd")
-const VERSION := 10
+const VERSION := 11
+const Echoes := preload("res://scripts/echoes.gd")
+var echoes := Echoes.new()
 const Patterns := preload("res://scripts/patterns.gd")
 var book := Patterns.new()
 const Progression := preload("res://scripts/progression.gd")
@@ -47,18 +49,39 @@ var offset := Vector2.ZERO
 var yaw := PI / 4
 
 
+func buy_echo(i: int) -> bool:
+	if i<0 or i>=echoes.ranks.size() or echoes.balance<=echoes.ranks[i]:
+		return false
+	var hp := max_health()
+	var energy := max_stamina()
+	echoes.ranks[i] += 1
+	echoes.balance -= echoes.ranks[i]
+	health += max_health()-hp
+	stamina += max_stamina()-energy
+	return true
+
+
+func second_wind(roll: float) -> bool:
+	if health>0 or echoes.rescued or roll>=echoes.rescue_chance():
+		return false
+	echoes.rescued = true
+	health = ceili(max_health()*.25)
+	return true
+
+
 func max_health() -> int:
-	return 100 + training.bonus(2) + book.totals[2]
+	return roundi((100 + training.bonus(2) + book.totals[2])*(1.+echoes.boost(Echoes.HP)))
 
 
 func max_stamina() -> int:
-	return 100 + training.bonus(3) + book.totals[3] + (40 if style == 3 else 0)
+	return roundi((100 + training.bonus(3) + book.totals[3] + (40 if style == 3 else 0))*(1.+echoes.boost(Echoes.ENERGY)))
 
 
 func power() -> int:
 	var item := inventory.held()
 	var base := Inventory.Crystals.attack(training.bonus(0) + book.totals[0] + item.damage + [0, 7, 18][item.rank],item)
-	return roundi(base * 1.2) if style == 1 else base
+	var adjusted := roundi(base*1.2) if style==1 else base
+	return (adjusted*(100+5*int(echoes.ranks[Echoes.ATTACK]))+99)/100
 
 
 # The shell vest predates the other slots. Preserve its save flags and shop upgrade.
@@ -503,6 +526,9 @@ func trade(site: String, choice: int, danger := 1) -> String:
 
 
 func restart_life() -> void:
+	echoes.earned_xp = 0
+	echoes.remainder = 0
+	echoes.rescued = false
 	var bank := inventory.vault
 	inventory = Inventory.new(false)
 	inventory.vault = bank
@@ -550,6 +576,7 @@ func experience(items: Dictionary, amount: int, drop := {}) -> String:
 		parts.append("+" + Inventory.rarity(drop) + " " + drop.kind)
 	if amount <= 0:
 		return "   ".join(parts)
+	amount = echoes.experience(amount)
 	xp += amount
 	parts.append("+%d XP" % amount)
 	# Binary search keeps large rewards bounded and the calculation exact.
@@ -598,8 +625,12 @@ func _read(number: int) -> Dictionary:
 		if not Waypoints.valid(data.changes.get(Waypoints.KEY,{})):
 			continue
 		if not Inventory._integer(data.get("style", 0), 0, 3) or not Inventory._integer(data.level, 0, MAX_LEVEL) \
-				or not Inventory._integer(data.health, 1, 30000000) or not Inventory._integer(data.xp,0,9007199254740991):
+				or not Inventory._integer(data.health, 1, Echoes.LIMIT) or not Inventory._integer(data.xp,0,9007199254740991):
 			continue
+		var ledger := Echoes.new()
+		if data.version>=11 and not ledger.restore(data.get("echoes")):
+			continue
+		data.ledger = ledger
 		var storage := Inventory.new()
 		if not storage.restore(data):
 			continue
@@ -695,6 +726,7 @@ func open(directory: String, number: int, overwrite := false) -> bool:
 	offset = Vector2(data.offset[0], data.offset[1])
 	yaw = data.yaw
 	hour = data.hour
+	echoes = data.ledger
 	inventory = data.storage
 	training = data.training
 	story = data.history
@@ -741,7 +773,7 @@ func _write_snapshot() -> bool:
 	var data := {
 		"version": VERSION, "slot": slot, "revision": revision + 1,
 		"patterns": {"known":book.learned.keys(),"gear":book.fitted},
-		"story": story.snapshot(),
+		"story": story.snapshot(), "echoes": echoes.snapshot(),
 		"training": training.snapshot(),
 		"anchor": [anchor.x, anchor.y], "offset": [offset.x, offset.y],
 		"yaw": yaw, "hour": hour, "changes": changes,

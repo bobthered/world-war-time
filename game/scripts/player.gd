@@ -5,6 +5,7 @@ signal strike(start: float, finish: float)
 signal interact
 signal primary
 signal fallen
+signal revived
 signal defense_feedback(text: String)
 signal parry_landed
 
@@ -287,13 +288,24 @@ func hit(amount: int, push: Vector3, attacker: CharacterBody3D = null, ground_at
 		reduction += training.effect(Training.WALL)
 	if journey.health*10 < journey.max_health()*3:
 		reduction += training.effect(Training.SHELTER)
-	var damage := roundi((amount-journey.defense())*(1.0-reduction/100.0))
+	var damage := roundi((amount-journey.defense())*(1.0-reduction/100.0)/(1.+journey.echoes.boost(Journey.Echoes.DEFENSE)))
 	journey.health = maxi(0, journey.health - maxi(1,damage))
 	follow_time = 0
 	reaction = .24
 	invulnerable = 0.95+training.effect(Training.REBOUND)/1000.0
 	impulse = push.normalized() * 7.5*(1.0-training.effect(Training.GRIT)/100.0)
 	if journey.health == 0:
+		_lethal()
+
+
+func _lethal() -> void:
+	if journey.second_wind(randf()):
+		invulnerable = 1.6
+		heat_time = 0
+		burning = false
+		defense_feedback.emit("Second Wind   •   25% HP")
+		revived.emit()
+	else:
 		fallen.emit()
 
 
@@ -437,7 +449,7 @@ func terrain_tick(delta: float, surface: Vector2) -> void:
 		var amount := ceili(journey.max_health()*0.12*(1.0-ward/100.0))
 		journey.health = maxi(0,journey.health-amount)
 		if journey.health==0:
-			fallen.emit()
+			_lethal()
 
 
 func ground_velocity(requested: Vector3, delta: float) -> Vector3:

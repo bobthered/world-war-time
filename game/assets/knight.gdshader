@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 armor_dye = vec3(0.0);
+uniform bool fallen = false;
 uniform float gloss = 1.0;
 
 // The two black panels from character_parts.face are the only eye marks.
@@ -41,6 +42,11 @@ void fragment() {
 	if (base.r>.93 && base.g>.66 && base.b<.74) { shade = 0.; }
 	vec3 paint = base*mix(vec3(1.),vec3(.67,.61,.81),shade);
 	paint += vec3(.119,.122,.115)*gloss*step(.84,key)*step(.6,base.b);
+	if (fallen) {
+		float light = dot(paint,vec3(.3,.55,.15));
+		paint = mix(vec3(.085,.025,.17),vec3(.74,.45,1.),light);
+		if ((base.r>.65 && base.g<base.r*.43 && base.b<.46) || max(max(COLOR.r,COLOR.g),COLOR.b)<.001) { paint = vec3(1.,.18,.36); }
+	}
 	paint = floor(paint*31.+.5)/31.;
 	ALBEDO = OUTPUT_IS_SRGB ? paint : pow(paint,vec3(2.2));
 }
