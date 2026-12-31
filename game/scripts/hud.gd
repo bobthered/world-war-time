@@ -15,6 +15,7 @@ const Inventory := preload("res://scripts/inventory.gd")
 const Crystals := Inventory.Crystals
 const Names := preload("res://scripts/sector_names.gd")
 const Waypoints := preload("res://scripts/waypoints.gd")
+const BUILD_BUTTON := Rect2(476,205,155,38)
 const FIELD_BUTTON := Rect2(476,162,155,38)
 const TRAVEL := Rect2(476,119,155,38)
 const ENHANCE := Rect2(407,94,171,45)
@@ -613,6 +614,8 @@ func _draw() -> void:
 	if not data.fault.is_empty():
 		_tag(130,data.fault,RED)
 	if not menu:
+		if world.bridge_offer and not world.paused:
+			_button(BUILD_BUTTON,("" if PlaytestControls.touch else "B   ")+"Build · %d Wood"%world.Chunk.BRIDGE_WOOD,true)
 		if Waypoints.nearby(world) and not world.paused:
 			_button(TRAVEL,"Travel" if PlaytestControls.touch else "F   Fast travel",true)
 			var stage: int = world.survey_stage()

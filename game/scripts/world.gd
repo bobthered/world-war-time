@@ -15,6 +15,7 @@ const MIN_RADIUS := 2
 const INTERACTION_RANGE := 4.2
 const ACTIONS := {"Chop tree":"Chop", "Gather herb":"Gather", "Rest":"Rest", "Open vault":"Bank",
 	"Open chest":"Open", "Collect loot":"Loot", "Take sunstone":"Take", "Leave arena":"Leave", "Leave house":"Leave"}
+var bridge_offer := false
 var primary_label := "Strike"
 var battle_hold := 0.0
 var opponent := ""
@@ -402,7 +403,7 @@ func _follow_ground() -> void:
 		_build(key)
 	var chunk: Chunk = chunks[key]
 	var offset := player.position - chunk.position
-	player.position.y = chunk.field.at(offset.x, -offset.z).w
+	player.position.y = chunk.floor_height(Vector2(offset.x,-offset.z))
 
 
 func _water(pos: Vector3, include_rocks := false) -> bool:
@@ -694,6 +695,8 @@ func tap_game(point: Vector2) -> bool:
 		hud.tap_panel(point)
 	elif hud.pause_page:
 		hud.tap_menu(point)
+	elif bridge_offer and hud.BUILD_BUTTON.has_point(point):
+		_command(KEY_B)
 	elif Waypoints.nearby(self) and hud.FIELD_BUTTON.has_point(point) and survey_stage()!=-2:
 		_command(KEY_Y)
 	elif Waypoints.nearby(self) and hud.TRAVEL.has_point(point):
@@ -754,6 +757,11 @@ func _command(key: Key) -> void:
 		return
 	if key == KEY_L and started and not paused:
 		book.open("journal")
+		return
+	if key==KEY_B and started and not paused:
+		_nearest()
+		if bridge_offer:
+			_build_bridge()
 		return
 	if key==KEY_Y and not paused and Waypoints.nearby(self):
 		_feedback(Errands.bulletin(journey,cache.recipes[sector]))
@@ -1123,7 +1131,7 @@ func height_at(pos: Vector3) -> float:
 		return NAN
 	var chunk: Chunk = chunks[key]
 	var local := pos - chunk.position
-	return chunk.field.at(local.x, -local.z).w
+	return chunk.floor_height(Vector2(local.x,-local.z))
 
 
 func clear_path(a: Vector3, b: Vector3) -> bool:
@@ -1234,44 +1242,87 @@ func _clear_nameplates() -> void:
 		label.visible = absf(gap.x) > width or absf(gap.y) > 1.55
 
 
-# Either bank can start a short east-west span. Leave fishing available
-# away from the trail and never charge for blocked or overlapping decks.
-func _bridge_site() -> String:
+# Offer a river row or a chord through the nearest pond. Prefer the axis
+# facing the opposite bank and try the other axis if a landing is blocked.
+func _bridge_site() -> Dictionary:
 	var tile: Chunk = chunks.get(_key(player.position,origin))
-	if not tile:
-		return ""
+	if not tile or arena or room:
+		return {}
 	var local := player.position-tile.position
 	var p := tile.base+Vector2(local.x,-local.z)
+	if tile.water(p) or tile.on_bridge(p):
+		return {}
 	var row := roundi(p.y)
-	var x := Chunk.river_x(row)
-	if absf(x-p.x)>5.6 or tile.water(p) or tile.on_bridge(p):
-		return ""
-	var center := Vector2(x,row)
-	if not tile.water(center) or (tile._path(p)>2.6 and tile._path(center)>2.6):
-		return ""
-	for nearby_row in range(row-3,row+4):
-		if journey.changes.has(tile.bridge_key(nearby_row)):
-			return ""
-	var mid := player.position+Vector3(x-p.x,0,p.y-row)
-	var west := mid-Vector3.RIGHT*3.6
-	var east := mid+Vector3.RIGHT*3.6
-	if is_nan(height_at(west)) or is_nan(height_at(east)) or not clear_path(west,east):
-		return ""
-	return tile.bridge_key(row)
+	if absf(Chunk.river_x(row)-p.x)<=5.6:
+		var deck := Chunk.river_span(row)
+		if tile.water(deck.get_center()) and _clear_span(tile,deck):
+			return {"key":tile.bridge_key(row)}
+		return {}
+	var center := Vector2(-15,-10)
+	if p.distance_to(center)>11:
+		center = ((p-Vector2(55,56))/100).round()*100+Vector2(55,56)
+	var delta := p-center
+	if delta.length()>11.4:
+		return {}
+	var north_south := absf(delta.y)>absf(delta.x)*.75
+	for vertical in [north_south,not north_south]:
+		var lane: String = ("N" if vertical else "E")+str(roundi(delta.x if vertical else delta.y))
+		var deck := Chunk.pool_span(center,lane)
+		var axis: Vector2 = Vector2.DOWN if vertical else Vector2.RIGHT
+		var near := deck.get_center()+axis*delta.dot(axis)
+		if not tile.water(deck.get_center()) or not tile.water(near.direction_to(deck.get_center())*3.4+near):
+			continue
+		if _clear_span(tile,deck):
+			return {"key":tile.pool_key(center),"lane":lane}
+	return {}
+
+
+func _clear_span(tile: Chunk, deck: Rect2) -> bool:
+	var half := Vector2(deck.size.x*.5,0) if deck.size.x>deck.size.y else Vector2(0,deck.size.y*.5)
+	var center := deck.get_center()-tile.base
+	var mid := tile.position+Vector3(center.x,0,-center.y)
+	var side := Vector3(half.x,0,-half.y)
+	var a := mid-side
+	var b := mid+side
+	a.y = height_at(a)
+	b.y = height_at(b)
+	if is_nan(a.y) or is_nan(b.y) or not clear_path(a,b):
+		return false
+	var steps := ceili(half.length()*4)
+	for i in steps+1:
+		var point := a.lerp(b,float(i)/steps)
+		var part: Chunk = chunks.get(_key(point,origin))
+		if not part:
+			return false
+		var offset := point-part.position
+		var p := part.base+Vector2(offset.x,-offset.z)
+		if part.passes.obstructed(p,.45) or part.inside_house(p):
+			return false
+		for other in part.decks:
+			var shift := Vector2((tile.area-part.area)*800)
+			if other.intersects(Rect2(deck.position+shift,deck.size)):
+				return false
+	return true
 
 
 func _build_bridge() -> void:
-	var key := _bridge_site()
-	if key.is_empty():
+	var site := _bridge_site()
+	if site.is_empty():
 		return
 	if not journey.pay({"Wood":Chunk.BRIDGE_WOOD}):
 		hud.notify("Chop trees for %d Wood to build a bridge." % Chunk.BRIDGE_WOOD)
 		return
-	journey.changes[key] = true
+	if site.has("lane"):
+		if not journey.changes.has(site.key):
+			journey.changes[site.key] = {}
+		journey.changes[site.key][site.lane] = true
+	else:
+		journey.changes[site.key] = true
 	for tile: Chunk in chunks.values():
 		tile.refresh_bridges()
-	if staging and staging.earth:
+	if staging and staging.earth and not staging.field.heights.is_empty():
 		staging.refresh_bridges()
+	_follow_ground()
 	journey.chart.has_position = false
 	journey.chart.explore(origin,player.position,sector,chunks)
 	sound.effect("chop")
@@ -1294,6 +1345,7 @@ func _search_zone() -> Dictionary:
 
 
 func _nearest() -> void:
+	bridge_offer = false
 	_clear_nameplates()
 	interaction = null
 	var closest := INF
@@ -1341,16 +1393,19 @@ func _nearest() -> void:
 	# Combat always takes priority over a cast, including a bite in progress.
 	if attack or opponent or player.link_ready():
 		fishing.cancel()
+		return
 	elif fishing.active():
 		interaction = null
 		primary_label = "Reel" if fishing.hooked() else "Wait"
 		hud.prompt = "" if fishing.hooked() else "Watch the float   •   Move to cancel"
 		return
-	elif not interaction and _search_zone():
+	else:
+		bridge_offer = not _bridge_site().is_empty()
+	if not interaction and _search_zone():
 		primary_label = "Search"
 		hud.prompt = "Search   /   "+Errands.tracked(journey).label
 		return
-	elif not interaction and not arena and not room and not _bridge_site().is_empty():
+	elif bridge_offer and not interaction and not journey.has_pole():
 		primary_label = "Build"
 		hud.prompt = "Build bridge   ·   %d/%d Wood" % [journey.bag.Wood,Chunk.BRIDGE_WOOD]
 		return

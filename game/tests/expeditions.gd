@@ -37,6 +37,7 @@ func _run() -> void:
 	_equipment()
 	_surfaces()
 	_relief()
+	_bridges()
 	if not failed:
 		print("PASS: 256 global odds, 248 distinct commissions and recipes, shop, vault, journal, vigil, nest, payout, 64 route seeds")
 	quit(int(failed))
@@ -575,6 +576,28 @@ func _equipment() -> void:
 	check(not full.cycle() and full.pack==original and full.held().kind=="Axe","Lost larger weapon during swap")
 	if not failed:
 		print("PASS: seven equipment slots, armor footprints, v9 migration, full-bag swaps, vault and death")
+
+
+func _bridges() -> void:
+	var tile := Chunk.new()
+	tile.paint = ShaderMaterial.new()
+	tile.paint.shader = preload("res://assets/paint.gdshader")
+	tile.area = Vector2i(-1,-1)
+	var pool := Vector2(-45,-44)
+	var lane := Chunk.pool_span(pool,"E0")
+	tile.changes = {tile.pool_key(pool):{"E0":true},tile.bridge_key(400):true}
+	for base in [Vector2(-80,-48),Vector2(-48,-48)]:
+		tile.base = base
+		tile.refresh_bridges()
+		check(tile.decks.has(lane) and tile.timber.mesh.get_surface_count()==1,"Missing pond mesh across negative chunk seam")
+		check(not tile.water(pool) and tile.water(pool+Vector2.DOWN*2),"Pond deck bounds")
+	for y in [399,-401]:
+		tile.area.y = -1 if y==399 else 0
+		tile.base = Vector2(16,368 if y==399 else -400)
+		tile.refresh_bridges()
+		var p := Vector2(19,y+1)
+		check(tile.on_bridge(p) and is_equal_approx(Chunk.rise(tile.decks[0],p),Chunk.rise(Chunk.river_span(400),Vector2(19,400))),"River arch seam")
+	tile.free()
 
 
 func _relief() -> void:

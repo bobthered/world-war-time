@@ -3,8 +3,6 @@ render_mode unshaded, cull_disabled;
 uniform float bend = 0.0;
 uniform vec2 detours[8];
 uniform vec2 hub = vec2(0.0);
-uniform int deck_count = 0;
-uniform float deck_rows[12];
 uniform bool routed = false;
 uniform bool winding = false;
 uniform vec2 curves[16];
@@ -218,14 +216,7 @@ void fragment() {
 	}
 	edge += (noise(detail,1.)-.5)*.51+(speck-.5)*.16;
 	if (waterside) {
-		float deck = 99.;
-		if (river<=.8) {
-			for (int i=0; i<deck_count; i++) {
-				deck = min(deck,abs(p.y-deck_rows[i]));
-			}
-		}
-		edge = deck<=1.55 ? -.9 : 1.;
-		dist = deck;
+		edge = 1.;
 	}
 	if (edge<.32) {
 		// A slim soil lip beneath the turf. Darkest on the lee side.
@@ -260,17 +251,7 @@ void fragment() {
 				tone = a<0. ? vec3(.739,.357,.485) : vec3(1.,.884,.705);
 			}
 		}
-		if (waterside) {
-			float run = p.x*1.26;
-			float plank = fract(run);
-			float grade = hash_cell(vec2(floor(run),0.),200.);
-			tone = mix(vec3(.67,.324,.351),vec3(.88,.513,.415),step(.37,grade));
-			if (plank<.15) { tone = vec3(.277,.152,.31); }
-			if (plank>.80) { tone = vec3(.978,.677,.489); }
-			if (dist>1.18) { tone *= vec3(.63,.51,.64); }
-			if (dist>1.04 && dist<1.23 && abs(plank-.48)<.13) { tone = vec3(1.,.817,.58); }
-		}
-		if (edge<=.138 || waterside) { tone = shift_ink(tone,climate.x); }
+		if (edge<=.138) { tone = shift_ink(tone,climate.x); }
 	}
 	// Project hard-edged indigo shadows, quantized in the world plane.
 	float shadow = shade_at(detail);

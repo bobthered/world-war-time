@@ -8,6 +8,7 @@ Only game changes are recorded here. See the [root changelog](../CHANGELOG.md) f
 
 #### Changed
 
+- Enabled 3 Wood bridges along clear river and pond banks, including off-road locations. Raised the plank deck and walking surface together, retained existing crossings and added a separate Build button for anglers.
 - Added six field quest stories at lantern shrines. Search three off-road areas, resume from the journal and return for coins and XP once per life. Added map search circles and nearby town directions in Fast Travel.
 - Removed gameplay stack limits for resources, consumables, trophies, crystals and coins. Existing saves merge split stacks within each grid, and banks transfer the full quantity. Equipment retains its individual footprint.
 - Added quantity entry and Sell all at outfitters, including a touch keypad, price preview and confirmation. Invalid quantities and failed payouts leave goods intact.

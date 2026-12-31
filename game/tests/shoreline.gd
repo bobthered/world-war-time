@@ -39,6 +39,8 @@ func run() -> void:
 	port.add_child(plane)
 	var chunk := Chunk.new()
 	port.add_child(chunk)
+	chunk.paint = ShaderMaterial.new()
+	chunk.paint.shader = preload("res://assets/paint.gdshader")
 	for winding in [false,true]:
 		chunk.passes = Chunk.Passes.new("water",Vector2.ZERO,winding)
 		ink.set_shader_parameter("winding",winding)
@@ -47,6 +49,7 @@ func run() -> void:
 		else:
 			ink.set_shader_parameter("detours",chunk.passes.shifts)
 		chunk.base = Vector2(0,-16)
+		chunk.position = Vector3(chunk.base.x-CENTER.x,0,CENTER.y-chunk.base.y)
 		chunk.earth = ink
 		for built in [false,true]:
 			chunk.changes = {"bridge/0/397":true} if built else {}
@@ -125,7 +128,7 @@ func compare(frame: Image, chunk: Chunk) -> bool:
 			elif deep:
 				boards += 1
 				# The mahogany joints are the darkest part of a plank.
-				if color.r<.14 or color.r<color.g:
+				if color.r<.10 or color.r<color.g:
 					errors += 1
 			else:
 				dry += 1

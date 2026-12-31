@@ -161,6 +161,9 @@ func run(scene: World) -> bool:
 	game._primary()
 	check(not game._water(crossing) and game.journey.bag.Wood==0,"Bridge cost or deck")
 	check(game._water(crossing+Vector3.BACK*2),"Bridge opened unrelated water")
+	var ground := game.height_at(crossing)
+	_place(crossing)
+	check(absf(game.player.position.y-ground)<.001 and ground>game.height_at(game._local(Vector2i(414,397)))+.25,"Player did not climb deck")
 	var after_bridge := Journey.new()
 	check(after_bridge.open(game.journey.folder,1) and after_bridge.changes.has("bridge/0/397"),"Bridge not saved")
 	game.player.position = game._local(Vector2i(421,397))
@@ -171,6 +174,17 @@ func run(scene: World) -> bool:
 	game.player.position = game._local(Vector2i(414,397))
 	game._moved(game._local(Vector2i(421,397)))
 	check(game.player.position.x==game._local(Vector2i(414,397)).x,"Return over bridge")
+	# Build beyond the road and across the village pond from its north bank.
+	for bank in [Vector2i(419,414),Vector2i(385,396)]:
+		_place(game._local(bank))
+		var site := game._bridge_site()
+		check(not site.is_empty(),"Missing shore crossing "+str(bank))
+		if not site.is_empty():
+			game.journey.inventory.exchange({},{"Wood":3})
+			game._build_bridge()
+			check(game.journey.bag.Wood==0 and game._bridge_site().is_empty(),"Charge or overlap")
+			var target := Vector2i(385,390) if bank.x==385 else Vector2i(424,414)
+			check(not game._water(game._local(target)),"Unwalkable crossing "+str(target))
 	_place(start)
 	var prefix := "12,12/"
 	var grove := _find("interactions", prefix + "grove")
@@ -825,7 +839,7 @@ func _fieldcraft(start: Vector3) -> bool:
 		game.player.direction = Vector3.RIGHT
 		await _frames(4)
 		game._nearest()
-		if game.hud.prompt.begins_with("Fishing pole"):
+		if game.fishing.find_water(game) and not game.interaction and not game.opponent:
 			break
 	check(game.primary_label!="Cast" and not game.journey.has_pole(),"Free fishing pole")
 	game.fishing.action(game)

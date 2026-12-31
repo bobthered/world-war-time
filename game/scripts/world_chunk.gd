@@ -114,7 +114,6 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 	town = not modern or recipe.npcs.has("mira")
 	ground = ground.duplicate()
 	earth = ground
-	refresh_bridges()
 	hub = Passes.Discovery.hub(recipe)
 	ground.set_shader_parameter("hub",hub)
 	var routed: bool = recipe.get("traversal",{}).get("policy")=="mountain-passes-v3"
@@ -159,6 +158,7 @@ func prepare(key: Vector2i, recipe: Dictionary, material: ShaderMaterial,
 
 func sculpt() -> void:
 	_mesh(field.mesh(road,passes,houses.size()),earth)
+	refresh_bridges()
 	_outcrops()
 	_scatter_props()
 
@@ -715,11 +715,12 @@ func footing(local: Vector2) -> Vector2:
 	return Vector2(blend.x,1.0 if hot else 0.0)
 
 
-# The river runs north/south. Store crossings by global integer northing
-# and river column so adjacent chunks (including sector seams) share a deck.
+# Rectangles use sector-relative east/north metres. River rows retain their
+# original global keys, so both sides of a storage seam see the same span.
 const BRIDGE_WOOD := 3
 const HALF_DECK := 1.55
-var decks := PackedFloat32Array()
+var decks: Array[Rect2] = []
+var timber: MeshInstance3D
 
 
 static func river_x(north: float) -> float:
@@ -730,27 +731,145 @@ func bridge_key(row: int) -> String:
 	return "bridge/%d/%d" % [area.x,area.y*800+400+row]
 
 
+static func span(center: Vector2, half_length: float, vertical := false) -> Rect2:
+	var extent := Vector2(HALF_DECK,half_length) if vertical else Vector2(half_length,HALF_DECK)
+	return Rect2(center-extent,extent*2)
+
+
+static func river_span(row: int) -> Rect2:
+	return span(Vector2(river_x(row),row),4.0)
+
+
+func pool_key(center: Vector2) -> String:
+	return "pool-bridges/%d,%d/%d,%d"%[area.x,area.y,center.x,center.y]
+
+
+static func pool_span(center: Vector2, lane: String) -> Rect2:
+	var radius := Vector2(6.6,4.8) if center==Vector2(-15,-10) else Vector2(8,6)
+	var vertical := lane.begins_with("N")
+	var offset := lane.substr(1).to_int()
+	var across := maxf(0,absi(offset)-HALF_DECK)
+	var fraction := across/(radius.x if vertical else radius.y)
+	var length := (radius.y if vertical else radius.x)*sqrt(maxf(0,1-fraction*fraction))
+	return span(center+(Vector2.RIGHT if vertical else Vector2.DOWN)*offset,length+.85,vertical)
+
+
+func _pool_decks(center: Vector2) -> void:
+	var lanes: Dictionary = changes.get(pool_key(center),{})
+	for lane: String in lanes:
+		var deck := pool_span(center,lane)
+		if deck.intersects(Rect2(base,Vector2.ONE*32)):
+			decks.append(deck)
+
+
 func refresh_bridges() -> void:
 	map_samples.clear()
 	decks.clear()
 	if base.x<=30 and base.x+32>=8:
 		for row in range(int(base.y)-2,int(base.y)+35):
 			if changes.has(bridge_key(row)):
-				decks.append(row)
-	earth.set_shader_parameter("deck_count",decks.size())
-	if not decks.is_empty():
-		var rows := decks.duplicate()
-		rows.resize(12)
-		earth.set_shader_parameter("deck_rows",rows)
+				decks.append(river_span(row))
+	if base.distance_to(Vector2(-15,-10))<60:
+		_pool_decks(Vector2(-15,-10))
+	var center := ((base+Vector2.ONE*16-Vector2(55,56))/100).round()*100+Vector2(55,56)
+	_pool_decks(center)
+	if timber:
+		timber.free()
+		timber = null
+	if decks.is_empty():
+		return
+	var art := Scenery.new()
+	for deck in decks:
+		_draw_span(art,deck)
+	if not art.vertices.is_empty():
+		timber = MeshInstance3D.new()
+		timber.mesh = art.finish()
+		timber.material_override = _ink()
+		add_child(timber)
 
 
 func on_bridge(p: Vector2) -> bool:
-	if decks.is_empty() or absf(p.x-river_x(p.y))>3.2:
-		return false
-	for row in decks:
-		if absf(p.y-row)<=HALF_DECK:
+	for deck in decks:
+		if deck.has_point(p):
 			return true
 	return false
+
+
+static func rise(deck: Rect2, p: Vector2) -> float:
+	var vertical := deck.size.y>deck.size.x
+	var t := (p.y-deck.position.y)/deck.size.y if vertical else (p.x-deck.position.x)/deck.size.x
+	return .035+minf(1.12,deck.size.length()*.095)*4*t*(1-t)
+
+
+func floor_height(local: Vector2) -> float:
+	var h := field.at(local.x,local.y).w
+	for deck in decks:
+		if deck.has_point(base+local):
+			return h+rise(deck,base+local)
+	return h
+
+
+func _deck_vertex(deck: Rect2, p: Vector2) -> Vector3:
+	var q := p-base
+	var h := field.at(q.x,q.y).w if field else 0.0
+	return Vector3(q.x,h+rise(deck,p),-q.y)
+
+
+# Clip the boards to the terrain tile, keeping plank spacing and arch phase
+# relative to the entire crossing even if the neighbouring tile streams out.
+func _draw_span(art: Scenery, deck: Rect2) -> void:
+	var rect := deck.intersection(Rect2(base,Vector2.ONE*32))
+	if not rect.has_area():
+		return
+	var horizontal := deck.size.x>deck.size.y
+	# Short capped pilings just outside the walking strip frame both ramps.
+	for side in [-1,1]:
+		for end_sign in [-1,1]:
+			var peg := deck.get_center()
+			peg.x += end_sign*(deck.size.x*.5-.64) if horizontal else side*(HALF_DECK+.07)
+			peg.y += side*(HALF_DECK+.07) if horizontal else end_sign*(deck.size.y*.5-.64)
+			if _owns(peg):
+				var foot := _deck_vertex(deck,peg)
+				art.block(foot-Vector3.UP*.55,.31,1.0,.31,Scenery.WOOD,1)
+				art.block(foot+Vector3.UP*.30,.35,.09,.35,Scenery.BRASS,2)
+				art.block(foot+Vector3.UP*.45,.36,.11,.36,Scenery.WOOD,3)
+	var along := Vector2.AXIS_X if horizontal else Vector2.AXIS_Y
+	var across := 1-along
+	var count := roundi(deck.size[along]/.65)
+	var step := deck.size[along]/count
+	const CUTS := [0.0,.12,.84,1.0]
+	for strip in count*3:
+		var index := strip/3
+		var start := deck.position[along]+index*step
+		var u := maxf(rect.position[along],start+CUTS[strip%3]*step)
+		var end := minf(rect.end[along],start+CUTS[strip%3+1]*step)
+		if end<=u:
+			continue
+		var v := rect.position[across]
+		while v<rect.end[across]-.0001:
+			var far := minf(rect.end[across],floorf(v+.0001)+1)
+			var a := deck.position[across]
+			for mark in [a+.18,deck.end[across]-.18]:
+				if mark>v+.0001:
+					far = minf(far,mark)
+			var low := Vector2(u,v) if along==0 else Vector2(v,u)
+			var high := Vector2(end,far) if along==0 else Vector2(far,end)
+			var p := _deck_vertex(deck,low)
+			var q := _deck_vertex(deck,Vector2(high.x,low.y))
+			var r := _deck_vertex(deck,high)
+			var s := _deck_vertex(deck,Vector2(low.x,high.y))
+			var edge := v<a+.1799 or far>deck.end[across]-.1799
+			var tone := 1 if strip%3==0 else (5 if strip%3==2 else (3 if index%3==1 else 4))
+			art.quad(p,q,r,s,Color(Scenery.WOOD[maxi(1,tone-int(edge)*2)]))
+			if is_equal_approx(v,a) or is_equal_approx(far,deck.end[across]):
+				var left := p if along==0 else s
+				var right := q if along==0 else p
+				if not is_equal_approx(v,a):
+					left = s if along==0 else r
+					right = r if along==0 else q
+				var down := Vector3.DOWN*.24
+				art.quad(left,right,right+down,left+down,Color(Scenery.WOOD[1]))
+			v = far
 
 
 func water(p: Vector2) -> bool:
