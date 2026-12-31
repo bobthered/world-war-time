@@ -657,6 +657,61 @@ func _harvest_sites() -> void:
 		print("PASS: eight harvest actions, materials, save progress, collision removal and depleted sites")
 
 
+func _smithy(site: String) -> bool:
+	var original := game.journey.inventory
+	var inv := Journey.Inventory.new()
+	game.journey.inventory = inv
+	inv.weapon = Journey.Inventory.forge(site,0)
+	inv.wear(80)
+	check(inv.weapon.is_empty(),"Last sword did not break")
+	var door := _find("interactions",site+"/home1")
+	if not door or not "Blacksmith" in door.get_meta("sign"):
+		check(false,"Missing blacksmith sign")
+		return false
+	await _visit("home1")
+	if not game.book.visible or game.book.role!="home1":
+		check(false,"No blacksmith dialogue")
+		return false
+	_key(KEY_1)
+	check(game.hud.smithing and game.hud.shop==site,"No smithy menu")
+	game.tap_game(game.hud._smith_rect(2).get_center())
+	check(inv.held().kind=="Axe" and inv.held().durability==12 and inv.totals().Coins==0,"Free axe")
+	inv.wear(6)
+	_key(KEY_3)
+	check(inv.held().durability==6,"Duplicate free weapon")
+	check(inv.stow_hand(0),"Stow axe")
+	var slot := inv.pack.find_custom(func(item): return item is Dictionary)
+	check(inv.quote(slot,false)==0,"Free axe resale")
+	_key(KEY_3)
+	check(inv.weapon.is_empty(),"Spare weapon ignored")
+	inv.discard(slot)
+	_key(KEY_1)
+	check(inv.weapon.is_empty(),"Bought without coins")
+	inv.exchange({},{"Coins":40})
+	_key(KEY_1)
+	check(inv.held()==Journey.Inventory.forge(site,0) and inv.totals().Coins==28,"Sword purchase")
+	inv.wear(10)
+	_key(KEY_4)
+	check(game.hud.service=="repair","Smith repair")
+	_key(KEY_ENTER)
+	check(inv.held().durability==80 and inv.totals().Coins==26,"Repair payment")
+	_key(KEY_BACKSPACE)
+	game.tap_game(game.hud._smith_rect(1).get_center())
+	var saved := Journey.new()
+	check(saved.open(game.journey.folder,game.journey.slot) and saved.bag.Coins==11 and saved.inventory.held().kind=="Sword" and saved.inventory.pack.has(Journey.Inventory.forge(site,1)),"Smith save")
+	_key(KEY_BACKSPACE)
+	check(not game.paused and not game.hud.smithing,"Smith exit")
+	var full := Journey.Inventory.new()
+	full.exchange({},{"Coins":40,"Wood":63*20})
+	full.smith(site,2)
+	full.smith(site,0)
+	check(full.held().kind=="Axe" and full.totals().Coins==40 and full.pack.count(null)==0,"Full bag safety")
+	game.journey.inventory = original
+	await _outside()
+	print("PASS: smith door, broken sword, emergency axe, no resale, stock, repair and reload")
+	return not failed
+
+
 func _fieldcraft(start: Vector3) -> bool:
 	var data := Journey.new()
 	data.inventory = Journey.Inventory.new(true)
@@ -706,6 +761,8 @@ func _fieldcraft(start: Vector3) -> bool:
 	loaded.restart_life()
 	check(loaded.defense()==0 and loaded.inventory.vault[0].count==5,"Death must clear armor and keep bank")
 	var site: String = game.cache.recipes[Vector2i.ZERO].id
+	if not await _smithy(site):
+		return false
 	var door := _find("interactions",site+"/home0")
 	if not door:
 		push_error("No front door")

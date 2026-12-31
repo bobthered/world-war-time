@@ -160,10 +160,14 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 			_block(Vector3(0,2.03,back+2.35),Vector3(4.3,.16,.25),WOOD)
 		1:
 			_partition(bed-Vector3.RIGHT*side*2.1,5.,rug,true)
-			_cot(bed-Vector3.RIGHT*side*4.1,rug)
-			_partition(bed-Vector3.RIGHT*side*6.2,5.,rug,true)
-			_display(Vector3(-side*(half_width-3.45),0,mid+1.),1,rug)
-			_display(Vector3(-side*4.,0,back+4.2),1,rug)
+			# Keep the forge on the hearth side, away from the door and residents.
+			var anvil := hearth+Vector3(side*1.3,0,3.45)
+			_block(anvil+Vector3.UP*.34,Vector3(1.38,.68,1.18),WOOD,true)
+			for j in 4:
+				var rack := Vector3(side*(3.+j*.84),0,back+.52)
+				_block(rack+Vector3.UP*1.15,Vector3(.14,2.3,.14),OAK)
+				_block(rack+Vector3(.17,2.07,0),Vector3(.74,.53,.22),Color("a591be"))
+			_block(Vector3(side*4.3,.39,back+.52),Vector3(4.2,.78,.92),WOOD,true)
 		2:
 			var table := Vector3(0,0,back+4.3)
 			_display(table,2,rug)
@@ -186,6 +190,8 @@ func build(site: String, role: String, paint: ShaderMaterial, count: int) -> voi
 	var art := People.Scenery.new()
 	art.rng.seed = seed_value
 	art.furnish(index,half_width,back,bed,hearth,stores)
+	if index==1:
+		art.smithy(hearth+Vector3(side*1.3,0,3.45))
 	details.mesh = art.finish()
 	var pigment := paint.duplicate()
 	pigment.set_shader_parameter("pigment",true)

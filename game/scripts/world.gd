@@ -28,6 +28,7 @@ var cache: Cache
 var origin: Vector2i
 var sector: Vector2i
 var veil := {}
+var terrain_revision := 0
 var chunks := {}
 var render_radius := MIN_RADIUS
 # One shared scenery material per palette keeps the cutaway in sync on WebGL.
@@ -149,7 +150,7 @@ func _start(slot: int, introduce := false, overwrite := false) -> void:
 
 
 func _enter(next: Journey) -> void:
-	veil.clear()
+	veil = {}
 	fishing.cancel()
 	if room:
 		room.queue_free()
@@ -184,6 +185,7 @@ func _enter(next: Journey) -> void:
 	hud.cell = 0
 	hud.discard_pending = false
 	hud.shop = ""
+	hud.smithing = false
 	hud.service = ""
 	hud.confirm_sale = false
 	atlas.hide()
@@ -253,6 +255,7 @@ func _plan() -> void:
 		if maxi(d.x, d.y) > render_radius or newly_ready:
 			chunks[key].queue_free()
 			chunks.erase(key)
+			terrain_revision += 1
 	if not cache.ready_at(sector) or not cache.ready_at(Discovery.coordinate(player.position,origin)):
 		$Mist.visible = true
 		return
@@ -312,6 +315,7 @@ func _attach(key: Vector2i,chunk: Chunk) -> void:
 	chunk.position = _local(key*SIZE)
 	chunk.reveal_gate(cache.bosses.get(journey.story.tier,{}))
 	chunks[key] = chunk
+	terrain_revision += 1
 	add_child(chunk)
 	_summon_fallen(chunk,key)
 	chunk.casts_changed.connect(_shade_around.bind(key))
@@ -479,7 +483,7 @@ func _moved(previous: Vector3) -> void:
 		var delta := -_local(anchor)
 		origin = anchor
 		player.position += delta
-		veil.clear()
+		veil = {}
 		for chunk in chunks.values():
 			chunk.position += delta
 		# Flying shards are independent of the shooter's motion.
@@ -491,7 +495,7 @@ func _moved(previous: Vector3) -> void:
 		_plan()
 	if next != sector:
 		sector = next
-		veil.clear()
+		veil = {}
 		_refresh()
 		_status()
 	_follow_ground()
@@ -500,8 +504,8 @@ func _moved(previous: Vector3) -> void:
 
 
 func _contact(area: Vector2i,role: String, fallback := Vector2.ZERO) -> Vector2:
-	if role=="home0":
-		role = "mira"
+	if role in ["home0","home1"]:
+		role = "mira" if role=="home0" else "Nell"
 	if role not in People.INDOORS:
 		var anchor := Discovery.hub(cache.recipes.get(area,{}))
 		return anchor if role in ["night","day"] else Chunk.Passes.post(fallback,anchor)
@@ -794,6 +798,17 @@ func _command(key: Key) -> void:
 	if key != KEY_DELETE:
 		hud.discard_pending = false
 	if not hud.shop.is_empty():
+		if hud.smithing and not hud.service:
+			if key in [KEY_1,KEY_2,KEY_3]:
+				hud.info = journey.inventory.smith(hud.shop,key-KEY_1)
+				player.chain_time = 0
+				if not _save():
+					hud.info = journey.fault
+				return
+			if key==KEY_4:
+				key = KEY_6
+			elif key not in [KEY_6,KEY_E,KEY_ESCAPE]:
+				return
 		if key in [KEY_7,KEY_8] and not hud.service:
 			hud.service = "materials" if key==KEY_7 else "plans"
 			hud.plan_tab = 0
@@ -847,6 +862,7 @@ func _command(key: Key) -> void:
 			return
 		if key in [KEY_ESCAPE, KEY_E]:
 			hud.shop = ""
+			hud.smithing = false
 			player.wait_for_release = key == KEY_E
 			_status()
 		elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_9]:
@@ -1100,6 +1116,7 @@ func clear_path(a: Vector3, b: Vector3) -> bool:
 # Nearest open edge in local metres. Clip the luminous line at corners so
 # another territory's gate never appears to run across an open path.
 func _find_veil() -> void:
+	var previous := veil
 	veil = {}
 	var closest := 24.
 	var site := Vector2(Discovery.site(sector))
@@ -1124,6 +1141,11 @@ func _find_veil() -> void:
 		# Anchor to the two sites, not the traveler's moving projection.
 		var mid := _local(sector*800+Discovery.site(sector))+axis*delta.length()*.5
 		var index := roundi(tangent.dot(edge-mid)/2.)
+		closest = distance
+		# The sample window only moves every two metres along the boundary.
+		if previous.get("other")==other and previous.index==index and previous.revision==terrain_revision and previous.level==level:
+			veil = previous
+			continue
 		var points := PackedVector3Array()
 		for i in range(index-18,index+19):
 			var spot := mid+tangent*i*2.
@@ -1134,8 +1156,8 @@ func _find_veil() -> void:
 				var local := spot-tile.position
 				spot.y = tile.field.at(local.x,-local.z).w
 				points.append(spot)
-		veil = {"level":level,"place":Discovery.Names.at(other),"points":points,"parity":index%2}
-		closest = distance
+		veil = {"level":level,"place":Discovery.Names.at(other),"points":points,"parity":index%2,
+			"other":other,"index":index,"revision":terrain_revision}
 
 
 func _region() -> void:
@@ -1324,7 +1346,7 @@ func _nearest() -> void:
 		var info: Dictionary = Chunk.HARVEST[kind]
 		var cuts := int(journey.changes.get(interaction.get_meta("id") + _progress_key(kind), 0))
 		primary_label = hud.prompt.get_slice(" ",0)
-		hud.prompt += " · Equip a blade or axe" if journey.weapon < 0 else " · %d/%d" % [cuts, info.strength]
+		hud.prompt += " · Free axe at the blacksmith" if journey.weapon < 0 else " · %d/%d" % [cuts, info.strength]
 		if journey.weapon < 0:
 			primary_label = "Punch"
 
@@ -1428,7 +1450,7 @@ func _use_target() -> void:
 	match action:
 		"Chop tree":
 			if journey.weapon < 0:
-				hud.notify("Equip a sword or axe to harvest")
+				hud.notify("No weapon? Ask a blacksmith for a free axe.")
 			elif player.swing(true):
 				chop_target = interaction
 			else:
@@ -1723,7 +1745,7 @@ func _enter_house(site: String, role: String, count: int) -> void:
 	player.model.rotation.y = PI
 	player.wait_for_release = true
 	camera.set_indoor(true)
-	hud.biome = People.profile(site,"mira").first + "'s shop" if role=="home0" else People.profile(site,role).first + "'s house"
+	hud.biome = People.profile(site,"mira").first + "'s shop" if role=="home0" else People.profile(site,role).first + ("'s smithy" if role=="home1" else "'s house")
 	hud.remaining = 0.0
 	hud.prompt = ""
 	prompt_interval = 0

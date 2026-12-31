@@ -168,6 +168,8 @@ func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dict
 			var cells: PackedByteArray = tiles.get(key, PackedByteArray())
 			if cells.is_empty():
 				cells.resize(SIDE * SIDE)
+			if chunk.map_samples.is_empty():
+				chunk.map_samples.resize(SIDE*SIDE)
 			var focus := center - Vector2i(x, y) * SIDE
 			var changed := false
 			for j in SIDE:
@@ -177,9 +179,15 @@ func explore(origin: Vector2i, position: Vector3, sector: Vector2i, chunks: Dict
 					if delta.length_squared() > (RADIUS / STEP) ** 2:
 						continue
 					var sample := Vector2i(i,j) * STEP + Vector2i.ONE
-					if cells[index] == UNKNOWN and Discovery.region(Vector3.ZERO,key*SIZE+sample) != sector:
-						continue
-					var code := _sample(chunk,Vector2(sample))
+					if cells[index] == UNKNOWN:
+						if not chunk.map_owners.has(index):
+							chunk.map_owners[index] = Discovery.region(Vector3.ZERO,key*SIZE+sample)
+						if chunk.map_owners[index] != sector:
+							continue
+					var code := chunk.map_samples[index]
+					if code==UNKNOWN:
+						code = _sample(chunk,Vector2(sample))
+						chunk.map_samples[index] = code
 					if cells[index] == code:
 						continue
 					cells[index] = code

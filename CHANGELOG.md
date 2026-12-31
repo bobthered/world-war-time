@@ -8,6 +8,8 @@ Project-wide changes are recorded here. Component histories: [game](game/CHANGEL
 
 #### Changed
 
+- Added a signed blacksmith in each town with a forge, weapon sales, repairs and a free worn axe for travelers without a carried weapon. Kit runs the Lantern Vale smithy.
+- Reduced repeated work at locked sector boundaries by reusing map samples, Time Veil geometry and drawing commands. Map samples stay local to loaded chunks and refresh when bridges and gates change.
 - Guaranteed one Echo per death and added one immediate Echo per Fallen defeat alongside elite XP. Version 11 saves receive credit for past wins and any shortfall below the lifetime death minimum, including spent Echoes in the calculation.
 - Added permanent Echo upgrades for Attack, Defense, HP, Stamina, XP, Luck and Second Wind. Each save tracks its own death rewards, independent rank costs and purchases through the pause menu.
 - Death now leaves a Fallen opponent with the former character's build at the death site or in the corresponding arena. Fighters react to attacks, guard, flank, evade and chain telegraphed strikes. Defeating one awards elite XP and retires it from that save.

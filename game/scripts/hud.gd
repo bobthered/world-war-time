@@ -76,6 +76,7 @@ var worn_slot := -1
 const REPAIR_HAND := Rect2(292,235,265,29)
 var discard_pending := false
 var shop := ""
+var smithing := false
 var service := ""
 var confirm_sale := false
 var message := ""
@@ -136,6 +137,7 @@ func _process(delta: float) -> void:
 	if pause_page == "development":
 		development.update(self,delta)
 	active = world.started
+	_position_barrier()
 	if active:
 		if not world.paused:
 			remaining = maxf(0, remaining - delta)
@@ -394,6 +396,11 @@ func tap_panel(point: Vector2) -> void:
 			confirm_sale = false
 		return
 	if not menu:
+		if smithing:
+			for i in 4:
+				if _smith_rect(i).has_point(point):
+					world._command(KEY_1+i)
+			return
 		if PLANS.has_point(point):
 			world._command(KEY_8)
 		elif SEAL.has_point(point):
@@ -435,31 +442,60 @@ func tap_panel(point: Vector2) -> void:
 		info = ""
 
 
-func _time_veil(camera: Camera3D, offset: Vector2) -> void:
+# Keep the barrier's draw commands while the orthographic camera translates.
+# The two text labels stay fixed in the HUD.
+var barrier := Node2D.new()
+var drawn_gate := {}
+var drawn_scale := 0.
+
+
+func _ready() -> void:
+	barrier.show_behind_parent = true
+	barrier.hide()
+	barrier.draw.connect(_draw_barrier)
+	add_child(barrier)
+
+
+func _position_barrier() -> void:
 	var gate: Dictionary = world.veil
-	if not gate or world.room or world.arena or world.journey.level>=gate.level:
+	barrier.visible = active and not world.paused and not world.room and not world.arena and not gate.is_empty() and world.journey.level<gate.level
+	if not barrier.visible:
 		return
+	var camera: Camera3D = world.camera
+	var scale_px: float = camera.pixels_per_metre
+	barrier.position = (camera.unproject_position(Vector3.ZERO)-get_parent().offset).round()
+	if not is_same(gate,drawn_gate) or drawn_scale!=scale_px:
+		drawn_gate = gate
+		drawn_scale = scale_px
+		barrier.queue_redraw()
+
+
+func _draw_barrier() -> void:
+	if not drawn_gate:
+		return
+	var camera: Camera3D = world.camera
+	var anchor := camera.unproject_position(Vector3.ZERO)
+	var lift := camera.unproject_position(Vector3.UP*1.6)-anchor
 	var last := Vector2.ZERO
-	var lift := camera.unproject_position(Vector3.UP*1.6)-camera.unproject_position(Vector3.ZERO)
-	for i in gate.points.size():
-		var foot := (camera.unproject_position(gate.points[i])-offset).round()
+	for i in drawn_gate.points.size():
+		var foot := (camera.unproject_position(drawn_gate.points[i])-anchor).round()
 		if i:
-			draw_colored_polygon(PackedVector2Array([last,foot,foot+lift,last+lift]),Color("ffaa422f"))
-			draw_line(last,foot,GOLD,2)
-		if (i+gate.parity)%2==0:
+			barrier.draw_colored_polygon(PackedVector2Array([last,foot,foot+lift,last+lift]),Color("ffaa422f"))
+			barrier.draw_line(last,foot,GOLD,2)
+		if (i+drawn_gate.parity)%2==0:
 			var c := (foot+lift*.5).round()
-			draw_colored_polygon(PackedVector2Array([c+Vector2(0,-10),c+Vector2(8,0),c+Vector2(0,10),c-Vector2(8,0)]),INK)
+			barrier.draw_colored_polygon(PackedVector2Array([c+Vector2(0,-10),c+Vector2(8,0),c+Vector2(0,10),c+Vector2(-8,0)]),INK)
 			for s in [-1,1]:
-				draw_polyline(PackedVector2Array([c,c+Vector2(-3,5*s),c+Vector2(3,5*s),c]),GOLD,1.5)
+				barrier.draw_polyline(PackedVector2Array([c,c+Vector2(-3,5*s),c+Vector2(3,5*s),c]),GOLD,1.5)
 		last = foot
-	_tag(309,"Time Veil   •   %s   •   Requires Lv %d   /   You Lv %d"%[gate.place,gate.level,world.journey.level],GOLD)
-	_tag(333,"Quests and victories bring you in sync with this era.",PAPER)
 
 
 func _world_markers() -> void:
 	var camera: Camera3D = world.camera
 	var offset: Vector2 = get_parent().offset
-	_time_veil(camera,offset)
+	if barrier.visible and drawn_gate and is_same(drawn_gate,world.veil):
+		_tag(309,"Time Veil   •   %s   •   Requires Lv %d   /   You Lv %d"%[drawn_gate.place,drawn_gate.level,world.journey.level],GOLD)
+		_tag(333,"Quests and victories bring you in sync with this era.",PAPER)
 	var panels: Array[Rect2] = [Rect2(left,9,348,48),Rect2(left,56,318,42),Rect2(right-198,12,198,62),MENU_BUTTON]
 	if remaining > 0:
 		panels.append(_tag_rect(205 if world.arena else 123,message))
@@ -495,6 +531,8 @@ func _draw() -> void:
 			_catalog(data,true)
 		elif service:
 			_counter(data)
+		elif smithing:
+			_smith(data)
 		else:
 			_merchant(data)
 		return
@@ -820,10 +858,46 @@ func _counter(data) -> void:
 		_text(294,279,("Restore fully   •   −%d coins" if repair else "Sell one   •   +%d coins") % amount,MINT,16)
 	else:
 		_text(294,279,"Select a damaged weapon" if repair else "Select goods to sell",SOFT,14)
+	if item and item.get("relief",false) and not repair:
+		_text(294,301,"Free tools have no resale value.",GOLD,13)
 	var hint := "A broken weapon is lost. Repair it before zero." if repair else "Sell one item at a time. Gear sales are permanent."
 	_text(60,351,hint,SOFT,14)
 	_text(60,385,"Confirm again to sell this item." if confirm_sale else info,GOLD,14)
 	_text(60,428,"Tap a cell, then Confirm." if PlaytestControls.touch else "Arrow keys    Select      Enter    Confirm",MINT,14)
+
+
+func _smith_rect(i: int) -> Rect2:
+	return Rect2(74,129+i*62,492,56)
+
+
+func _smith(data) -> void:
+	_shade(Color("08081bc7"))
+	_box(52,46,536,388,INK)
+	_box(52,46,536,3,GOLD)
+	_text(74,83,world.People.profile(shop,"home1").first+"   /   Blacksmith",GOLD,22)
+	_button(_back_rect(),"‹   Back")
+	_text(74,112,"%d coins    •    %s in hand"%[data.bag.Coins,data.inventory.held().kind],MINT,14)
+	for i in 4:
+		var y := int(_smith_rect(i).position.y)
+		_box(74,y,492,56,PANEL)
+		_box(74,y,4,56,GOLD if i<2 else MINT)
+		var title := "Worn axe"
+		var cost := "Free"
+		var detail := "12 durability   •   Only if unarmed with no spare weapon"
+		if i<2:
+			var item := Inventory.forge(shop,i)
+			title = "Buy "+item.kind
+			cost = "%d coins"%Inventory.SMITH_PRICES[i]
+			detail = "%d damage    •    %d stamina    •    %d ms    •    %d durability"%[item.damage,item.cost,item.ms,item.durability]
+		elif i==3:
+			title = "Repair a weapon"
+			cost = "Select"
+			detail = "Restore a damaged weapon before it breaks."
+		_text(92,y+23,"%d     %s"%[i+1,title],PAPER,16)
+		_text(92,y+44,detail,SOFT,13)
+		_text(508,y+24,cost,MINT,15,true)
+	var hint := "New weapons equip automatically if your hands are empty."
+	_text(74,408,info if info else hint,GOLD,14)
 
 
 func _merchant(data) -> void:

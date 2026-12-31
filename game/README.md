@@ -100,7 +100,7 @@ The prologue plays on a new adventure, including when you switch to an empty slo
 
 The traveler uses flat colors and larger pixels. A thin dark outline separates villagers and enemies from the scenery. Objects and villagers within 4.2 metres get a four-pixel white outline. Floating labels hide when they would cover the traveler. Enemies get the thicker line when their bodies are within the next attack's arc and reach. A common sword or axe reaches 3.45 metres, rare drops reach up to 4.43 metres and fists reach 1.9 metres. The near edge of an enemy counts, so a common blade can touch an ordinary foe centered about 4.13 metres away. The button names the nearest interaction when no enemy is in your swing.
 
-Open the red chest with gold trim just right of the shrine. Each town has one per life with coins, healing herbs, two berries and a guaranteed sword or axe. Its stats and type are rolled once. Press **Q** or tap **Switch** to equip it, or select it with **I** and **Enter**. Enemies drop trophies. For another weapon, explore until you find another town. Buy the shell vest pattern for 3 coins from Mira in the shop northwest of the shrine. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Follow the south and east roads about 42 metres from the shrine to find two Straw mantises outside town. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a mantis blade. Select a blade in the bag and use it to salvage one shell. Repeat for the second blade. Press **I** and then **C** to turn the wood and both shells into a vest.
+Open the red chest with gold trim just right of the shrine. Each town has one per life with coins, healing herbs, two berries and a guaranteed sword or axe. Its stats and type are rolled once. Press **Q** or tap **Switch** to equip it, or select it with **I** and **Enter**. Enemies drop trophies. For a replacement, visit the building marked **Blacksmith**. Buy the shell vest pattern for 3 coins from Mira in the shop northwest of the shrine. Approach the maple just above and left of the starting spot. Press **J** or tap **Chop**, allowing each chop to land. An axe takes six hits and a sword takes eighteen. A fallen tree gives three wood. Follow the south and east roads about 42 metres from the shrine to find two Straw mantises outside town. Parry the bite or sidestep the bite and roll away from the marked leap. Strike when the mint ring pulses. Each drops a mantis blade. Select a blade in the bag and use it to salvage one shell. Repeat for the second blade. Press **I** and then **C** to turn the wood and both shells into a vest.
 
 | Input | Action |
 | --- | --- |
@@ -123,6 +123,7 @@ Open the red chest with gold trim just right of the shrine. Each town has one pe
 | L | Read the field journal, or talk to Mira at her shop |
 | Left or Right in journal | Turn the page |
 | T in inventory | Save and return to the title |
+| 1–4 at a blacksmith | Buy a sword, buy an axe, request a free worn axe or repair a weapon |
 | 5 or 6 at an outfitter | Sell items or repair weapons |
 | 7, 8 or 9 at an outfitter | Order materials, buy recipes or trade a Warden seal for a shield |
 | 1–4 at Mira's shop | Accept or collect the bounty, buy an herb, improve the equipped weapon or reinforce armor |
@@ -168,6 +169,17 @@ Select **Buy** or use the arrows and Enter. Each upgrade starts at 1 Echo and co
 Each death leaves a **Fallen** fighter at the death site, including inside the corresponding boss arena. It carries a copy of your equipment, level, training and Echo ranks at death. Later purchases do not strengthen existing opponents. Multiple fighters can remain in the same area. They stay in your local timeline until defeated.
 
 Watch the amber warning and dodge across a thrust after the fighter commits. A green ring marks an opening. Repeated attacks invite a block or dodge, and holding guard can provoke a flanking spin. Defeating a Fallen immediately awards 1 Echo and elite XP. When loading a version 11 save, the game credits past Fallen defeats and brings lifetime Echo earnings up to at least one per recorded death before adding the defeat rewards. Lost equipment stays lost.
+
+### Blacksmith
+
+Look for the **Blacksmith** sign in any town. In Lantern Vale, talk to **Kit** inside and choose **Show me weapons and repairs**. Tap the row or press its number.
+
+1. Buy a sword for 12 coins.
+2. Buy an axe for 15 coins.
+3. If you have no weapon equipped or in your bag, take a free worn axe. It equips even with a full bag. Its 12 durability is enough for two oaks or cedars, yielding six wood. You can replace it when it breaks. It has no resale value.
+4. Repair a damaged weapon for one coin per five missing durability, rounded up. Visit before it breaks. Outfitters still offer repairs.
+
+Each smith stocks common weapons with stable local stats. Purchases equip if your hands are empty. Otherwise the weapon must fit in your bag. The shop displays each weapon's stats before purchase.
 
 ### Inventory, banks and death
 

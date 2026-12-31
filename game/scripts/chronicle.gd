@@ -135,6 +135,8 @@ func _choices() -> Dictionary:
 	var options := {}
 	if role == "mira":
 		options.shop = "Show me supplies and trades." if world.journey.barters(site) else "Show me your wares and bounties."
+	if role=="home1":
+		options.smith = "Show me weapons and repairs."
 	var chapter: int = world.journey.story.tier
 	options.tale = ["Why must I stop the Bell Hound?", "Did you hear the third bell?",
 		"What did you find after the fire?", "Where did the soldiers go?", "Has the fighting stopped?"][0 if chapter == 1 else 1+(chapter-2)%4]
@@ -153,7 +155,8 @@ func _answer(index: int) -> void:
 	match action:
 		"leave": close()
 		"again": reply = ""
-		"shop":
+		"shop","smith":
+			world.hud.smithing = action=="smith"
 			world.hud.shop = site
 			world.hud.info = ""
 			close()
@@ -253,6 +256,8 @@ func tap(point: Vector2) -> void:
 
 func _conversation() -> void:
 	var words := Errands.greeting(world.journey,site,role)
+	if role=="home1":
+		words = "I can mend a chipped blade, but bring it in before it snaps. If you're empty-handed, take a worn axe on the house."
 	if reply == "tale":
 		words = People.account(world.journey,role)
 	elif reply == "job":

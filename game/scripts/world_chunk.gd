@@ -71,6 +71,9 @@ var counter := Vector2(6, -3)
 var biomes := {}
 var roster := {}
 var town := true
+# Transient map samples belong to this loaded terrain, never to the save.
+var map_samples := PackedByteArray()
+var map_owners := {}
 var gate: Node3D
 var trial: Node3D
 var fallback_ruin := RUIN
@@ -350,6 +353,7 @@ func _landmark_base(model: Node3D, mesh: Mesh) -> void:
 # Only the current server-designated entrance exists in the overworld.
 func reveal_gate(boss: Dictionary) -> void:
 	if current_gate!=boss.get("id",""):
+		map_samples.clear()
 		if is_instance_valid(gate):
 			shadows.erase(gate.get_instance_id())
 			casts_changed.emit()
@@ -365,6 +369,7 @@ func reveal_gate(boss: Dictionary) -> void:
 	if not _owns(ruin):
 		return
 	var p := ruin - base
+	map_samples.clear()
 	gate = _prop(boss.gate,p,1.)
 	_interactive(gate,"Enter " + boss.gate,settlement+"/gate")
 	light_gate(gate,boss)
@@ -516,6 +521,8 @@ func _village() -> void:
 			var names := PackedStringArray()
 			for role in People.tenants(i,houses.size()):
 				names.append("Shop" if role=="mira" else People.profile(settlement,role).first)
+			if i==1:
+				names.insert(0,"Blacksmith")
 			var sign := " / ".join(names)
 			door.set_meta("sign",sign)
 			door.add_child(People.WorldLabel.new(sign,3.48,Color("ffe49d"),0.6))
@@ -724,6 +731,7 @@ func bridge_key(row: int) -> String:
 
 
 func refresh_bridges() -> void:
+	map_samples.clear()
 	decks.clear()
 	if base.x<=30 and base.x+32>=8:
 		for row in range(int(base.y)-2,int(base.y)+35):

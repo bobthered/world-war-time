@@ -329,6 +329,23 @@ func wall() -> void:
 	pennant(Vector3(0,1.82,.61),.53,1.03)
 
 
+func smithy(p: Vector3) -> void:
+	# Iron bands around an oak stump, stepped horn, hot billet and tongs.
+	block(p,1.42,.78,1.23,WOOD)
+	for height in [.08,.6]:
+		block(p+UP*height,1.5,.13,1.3,SLATE,1)
+	block(p+UP*.78,1.59,.19,1.02,SLATE)
+	block(p+UP*.97,.93,.42,.82,SLATE,1)
+	block(p+UP*1.39,2.05,.36,1.04,SLATE,2)
+	for i in 3:
+		block(p+Vector3(-1.14-.23*i,1.46+.075*i,0),.24,.29-.075*i,.8-.23*i,SLATE)
+	block(p+Vector3(.13,1.75,0),1.44,.13,.26,BRASS,3)
+	for z in [-.18,.18]:
+		block(p+Vector3(.98,1.75,z),1.,.13,.1,SLATE,1)
+	for i in 4:
+		block(p+Vector3(-.42+i*.22,2.09+.13*(i%3),0),.08,.13,.09,BRASS,3)
+
+
 func furnish(v: int, half_width := 7., back := -6., bed := Vector3(4.8,0,-3.1),
 		hearth := Vector3(-4.46,0,-5.2), stores := Vector3(-3.56,0,4.35)) -> void:
 	# Wood inlays, woven border, foot of the bed, hearth, supply crates.

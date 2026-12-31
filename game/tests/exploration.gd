@@ -170,6 +170,16 @@ func _run() -> void:
 		var h := game.height_at(p)
 		if not is_nan(h) and not is_equal_approx(h,p.y):
 			return _fail("Time Veil detached from the ground")
+	var drawn := game.veil
+	game._find_veil()
+	if not is_same(game.veil,drawn):
+		return _fail("Stationary border rebuilt geometry")
+	game.journey.level = 2
+	game._find_veil()
+	if game.veil:
+		return _fail("Stale Time Veil after leveling")
+	game.journey.level = 1
+	game._find_veil()
 	print("PASS: level 1 blocked at the level 2 Time Veil")
 	if "--veil-preview" in OS.get_cmdline_user_args():
 		game.hud.remaining = 0.

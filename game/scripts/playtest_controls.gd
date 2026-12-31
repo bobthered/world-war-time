@@ -68,7 +68,7 @@ func _process(_delta: float) -> void:
 		elif scene.hud.menu:
 			next = scene.hud.page if scene.hud.page else ("bank" if scene.hud.banking else "bag")
 		elif scene.hud.shop:
-			next = "counter" if scene.hud.service else "shop"
+			next = "counter" if scene.hud.service else ("smith" if scene.hud.smithing else "shop")
 		elif not scene.started:
 			next = "loading"
 		elif scene.blocked or not scene.problem.is_empty():

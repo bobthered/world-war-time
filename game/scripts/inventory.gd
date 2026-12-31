@@ -209,6 +209,39 @@ static func roll(source: String, danger: int, guaranteed := false) -> Dictionary
 		"ms": rng.randi_range(31,43)*10 + 160*axe - mini(7,bonus)*16}
 
 
+const SMITH_PRICES := [12,15]
+
+
+static func forge(site: String, choice: int) -> Dictionary:
+	# Town stock is stable, always common and priced above its resale value.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (site+"/forge/"+WEAPONS[choice]).hash()
+	var kind: String = WEAPONS[choice]
+	return {"kind":kind,"damage":rng.randi_range(14,19)+choice*8,"cost":rng.randi_range(8,10)+choice*5,
+		"ms":rng.randi_range(32,40)*10+choice*160,"rank":0,"grade":1,"durability":DURABILITY[kind]}
+
+
+func smith(site: String, choice: int) -> String:
+	if choice==2:
+		if weapon or pack.any(func(item): return item is Dictionary and item.kind in WEAPONS):
+			return "You already carry a weapon. Equip it from your bag."
+		# A full bag must never block the emergency tool.
+		weapon = {"kind":"Axe","damage":8,"cost":14,"ms":540,"rank":0,"durability":12,"relief":true}
+		return "Worn axe equipped. Enough for two oaks."
+	if choice<0 or choice>=SMITH_PRICES.size():
+		return "Choose a weapon."
+	var price: int = SMITH_PRICES[choice]
+	if totals().Coins<price:
+		return "Not enough coins."
+	var item := forge(site,choice)
+	if not exchange({"Coins":price},{},{} if weapon.is_empty() else item):
+		return "Clear space in your bag first."
+	if weapon.is_empty():
+		weapon = item
+		return item.kind+" equipped."
+	return item.kind+" added to your bag."
+
+
 func held() -> Dictionary:
 	return weapon if weapon else FISTS
 
@@ -245,6 +278,8 @@ func quote(index: int, repair: bool) -> int:
 		var max_wear: int = DURABILITY[item.kind]
 		if repair:
 			return ceili((max_wear-item.durability) / 5.0)
+		if item.get("relief",false):
+			return 0
 		var grade := mini(QUALITY.size(),int(item.get("grade",1)))
 		var base := maxi(1,floori((item.damage*0.5+item.rank*5)*item.durability/max_wear))
 		return base + Market.value(QUALITY.size(),grade-1,2)-2
@@ -441,7 +476,7 @@ static func _validate(item: Variant, version: int, carried: bool) -> bool:
 		item.defense = int(item.defense)
 	elif item.kind in WEAPONS:
 		if not _integer(item.get("grade",1),1,2147483647) or item.get("element","") not in ELEMENTS \
-				or not item.get("honed",false) is bool:
+				or not item.get("honed",false) is bool or not item.get("relief",false) is bool:
 			return false
 		if item.has("grade"):
 			item.grade = int(item.grade)

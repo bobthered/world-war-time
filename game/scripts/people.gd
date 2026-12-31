@@ -67,7 +67,7 @@ static func resident(site: String, role: String, paint: ShaderMaterial) -> Node3
 	npc.set_meta("action","Speak to "+person.name)
 	npc.set_meta("id",site+"/"+role)
 	npc.add_to_group("interactions")
-	var tag := WorldLabel.new(person.first,3.0,Color("ffe49d"),0.56 if role.begins_with("home") else 0.67)
+	var tag := WorldLabel.new(person.first+" / Smith" if role=="home1" else person.first,3.0,Color("ffe49d"),0.56 if role.begins_with("home") else 0.67)
 	if role=="home0" and site.ends_with(":0,0"):
 		npc.set_meta("angler",true)
 		npc.set_meta("nameplate",tag)
@@ -106,6 +106,8 @@ static func profile(site: String, role: String) -> Dictionary:
 		var house := role.trim_prefix("home").to_int()
 		var portrait := 8 + 8*posmod(p.x+2*p.y+1,3) + posmod(3*p.x+5*p.y+house,8)
 		var given: String = ["Robin","Kit","Morgan","Reed"][house%4]
+		if house==1 and p!=Vector2i.ZERO:
+			given = ["Bryn","Ivo","Ren","Edda","Gus","Tess","Ash","Finn"][portrait%8]
 		var surname := "" if p==Vector2i.ZERO else " "+_family(p.x)+"-"+_family(p.y)
 		return {"name":given+surname,"first":given,"face":portrait,"tint":Color.WHITE}
 	var face := index

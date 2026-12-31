@@ -60,7 +60,7 @@ func render() -> void:
 		panel.position = Vector2(8,8)+Vector2(i%2,i/2)*Vector2(SIZE+Vector2i(8,40))
 		sheet.add_child(panel)
 		var label := Label.new()
-		label.text = ["Outfitter","Infirmary","Map room","Lamp workshop"][i]
+		label.text = ["Outfitter","Blacksmith","Map room","Lamp workshop"][i]
 		label.position = panel.position+Vector2(10,SIZE.y+6)
 		label.add_theme_color_override("font_color",Color("bdeae4"))
 		label.add_theme_font_size_override("font_size",16)
